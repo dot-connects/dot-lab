@@ -103,7 +103,7 @@ class _RootState extends State<_Root> {
       app.writes[b.id] = () async {
         var r = AiState.failed;
         try {
-          await makingStart(b.title);
+          await makingWriteStart(b.title);
           final stage = app.stages.putIfAbsent(b.id, () => ValueNotifier(null));
           app.started[b.id] = DateTime.now();
           r = await app.pipe.write(b, onStage: (s, d, t) => stage.value = (s, d, t));
@@ -205,6 +205,12 @@ class _RootState extends State<_Root> {
   Book _book(ShelfBook s) => _books.firstWhere((b) => b.id == s.id);
 
   void _open(ShelfBook s) {
+    if (s.id == pickingId) {
+      // back to the picking still running (the same run: no second pick); it may have just ended
+      final run = app.picking;
+      run == null ? _reload() : _go(run.screen);
+      return;
+    }
     final b = _book(s);
     // a book still at "picked" with no pages resumes at the photo review; one with pages opens (text or not)
     // a write still running (resumed at start-up) shows the making screen waiting on it, not a failed book
@@ -266,7 +272,10 @@ class _RootState extends State<_Root> {
   Widget build(BuildContext context) {
     if (!app.prefs.onboarded) return Onboarding(onAllow: _allow);
     return Shelf(
-      books: [for (final b in _books) shelfOf(b, app.booksDir)],
+      books: [
+        if (app.picking case final p?) ShelfBook(id: pickingId, title: '새 책', start: p.from, end: p.to, pages: 0, busy: '사진 고르는 중'),
+        for (final b in _books) shelfOf(b, app.booksDir, busy: app.writes.containsKey(b.id) || app.making.contains(b.id) ? '만드는 중' : null),
+      ],
       view: _view,
       onViewChanged: _setView,
       onOpen: _open,

@@ -21,7 +21,9 @@ class PickingScreen extends StatefulWidget {
   final int must;
   final VoidCallback onClose;
   final VoidCallback? onLeave; // back to the shelf, the picking goes on
+  final DateTime? started; // when the picking began: the time line under the title (operator 11-29)
   const PickingScreen({
+    this.started,
     this.onLeave,
     super.key,
     required this.sample,
@@ -51,6 +53,22 @@ class _PickingScreenState extends State<PickingScreen> with SingleTickerProvider
   Timer? _hop;
   int _at = 0;
   final _rnd = math.Random(7);
+  Timer? _tick; // the elapsed time, once a second
+
+  @override
+  void initState() {
+    super.initState();
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted && widget.picked == null) setState(() {});
+    });
+  }
+
+  /// "보통 2~3분 걸려요 · 0:42" (the same 2~3분 the step before promised), then honest when it runs long.
+  String get _time {
+    final e = DateTime.now().difference(widget.started ?? DateTime.now());
+    final t = '${e.inMinutes}:${two(e.inSeconds % 60)}';
+    return e.inSeconds >= 240 ? '조금 더 걸리고 있어요 · $t' : '보통 2~3분 걸려요 · $t';
+  }
 
   _Phase get _phase => widget.picked != null
       ? _Phase.done
@@ -89,6 +107,7 @@ class _PickingScreenState extends State<PickingScreen> with SingleTickerProvider
   @override
   void dispose() {
     _hop?.cancel();
+    _tick?.cancel();
     _sweep.dispose();
     super.dispose();
   }
@@ -130,6 +149,7 @@ class _PickingScreenState extends State<PickingScreen> with SingleTickerProvider
         if (w.onLeave != null && p != _Phase.done) Btn('나가 있기 · 다 고르면 알려 드릴게요', ghost: true, onTap: w.onLeave),
       ],
       body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (p != _Phase.done) Padding(padding: const EdgeInsets.only(bottom: 10), child: Text(_time, style: nm(12.5, color: C.ink2))),
         TweenAnimationBuilder<double>(
           tween: Tween(end: _count.toDouble()),
           duration: d(p == _Phase.looking ? 450 : 900),

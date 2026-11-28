@@ -31,7 +31,11 @@ class BookView extends StatelessWidget {
   final VoidCallback? onSpread; // toggles one page / two pages
   final bool chrome; // the bars are showing (a tap in the middle of the book toggles them)
   final String? pageLabel; // "3 / 24", shown with the bars
+  // right after making: [다듬기][내보내기][완료] (完료 = it is on the shelf, operator 11-29); opened from the shelf: one
+  // ⋯ with both inside
+  final VoidCallback? onDone;
   const BookView({
+    this.onDone,
     this.chrome = true,
     this.pageLabel,
     this.spread = false,
@@ -45,6 +49,30 @@ class BookView extends StatelessWidget {
     this.tip,
     this.banner,
   });
+
+  void _more(BuildContext context) => showModalBottomSheet<void>(
+        context: context,
+        backgroundColor: C.paper,
+        showDragHandle: true,
+        builder: (c) => SafeArea(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            for (final (icon, t, sub, f) in [
+              (Icons.ios_share, '내보내기', '사진첩·PDF·공유', onExport),
+              (Icons.edit_outlined, '다듬기', '표지·글자·제목·사진 고치기', onEdit),
+            ])
+              ListTile(
+                leading: Icon(icon, color: C.ink),
+                title: Text(t, style: ui(15, w: FontWeight.w700)),
+                subtitle: Text(sub, style: ui(12.5, color: C.ink2)),
+                onTap: () {
+                  Navigator.of(c).pop();
+                  f();
+                },
+              ),
+            const SizedBox(height: 8),
+          ]),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -105,9 +133,23 @@ class BookView extends StatelessWidget {
                   ),
                   const SizedBox(width: 10),
                 ],
-                em('다듬기', false, onEdit),
-                const SizedBox(width: 6),
-                em('내보내기', true, onExport),
+                if (onDone != null) ...[
+                  em('다듬기', false, onEdit),
+                  const SizedBox(width: 6),
+                  em('내보내기', false, onExport),
+                  const SizedBox(width: 6),
+                  em('완료', true, onDone!),
+                ] else
+                  Semantics(
+                    button: true,
+                    label: '다듬기·내보내기',
+                    child: GestureDetector(
+                      key: const ValueKey('book-more'),
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => _more(context),
+                      child: const SizedBox(width: 44, height: 44, child: Icon(Icons.more_horiz, size: 24, color: C.ink)),
+                    ),
+                  ),
               ]),
             ),
           ),

@@ -7,10 +7,15 @@ const _ch = MethodChannel('kr.dot.tripbook/making');
 // one service for every job (a picking and a write can overlap now that the picking can be left): count them and stop
 // the service only when the last one ends
 var _jobs = 0;
-Future<void> makingStart(String title) {
+/// The ongoing notification: [head] is its title, [text] the line under it (operator 11-29: say what and how long).
+Future<void> makingStart(String head, String text) {
   _jobs++;
-  return _ch.invokeMethod('start', {'title': title}).catchError((_) {});
+  return _ch.invokeMethod('start', {'head': head, 'text': text}).catchError((_) {});
 }
+
+/// The ongoing notification of a write.
+Future<void> makingWriteStart(String title) =>
+    makingStart('${title.isEmpty ? '책' : "'$title'"} 만드는 중 · 보통 2~3분', 'AI 편집자가 글을 쓰고 있어요 · 다 되면 알려 드릴게요');
 
 /// [head]: the notification's title ("책이 다 됐어요" unless the picking finished: "사진을 다 골랐어요").
 Future<void> makingDone(String title, String book, {String? head}) {

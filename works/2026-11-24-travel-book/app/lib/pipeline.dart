@@ -718,6 +718,7 @@ class Pipeline {
     if (out.pages.length < 2) return AiState.failed;
     final used = {for (final p in out.pages) ...p.ids};
     if (b.title.isEmpty) b.title = out.title;
+    fixPeriods(out.pages, b.from, b.to);
     b
       ..pages = out.pages
       ..original = out.pages

@@ -133,4 +133,18 @@ void main() {
       }
     });
   }
+
+  test('Korean cover period replaces the AI day words; numeric ones stay', () {
+    final d = DateTime(2025, 12, 19), e = DateTime(2025, 12, 25);
+    expect(koPeriod(d, e), '12월 19일 – 25일');
+    expect(koPeriod(DateTime(2025, 12, 29), DateTime(2026, 1, 3)), '12월 29일 – 1월 3일');
+    expect(koPeriod(d, d), '12월 19일');
+    final pages = [
+      PageSpec('a/c1', ['x'], text: {'title': '캐나다', 'period': '2025년 12월 19일부터 이레'}),
+      PageSpec('a/c2', ['x'], text: {'period': '2025.12.19 — 12.25'}),
+    ];
+    fixPeriods(pages, d, e);
+    expect(pages[0].text['period'], '12월 19일 – 25일');
+    expect(pages[1].text['period'], '2025.12.19 — 12.25');
+  });
 }

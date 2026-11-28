@@ -57,7 +57,9 @@ object Making {
                 if (Build.VERSION.SDK_INT >= 33 &&
                     activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
                 ) activity.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7)
-                val i = Intent(c, MakingService::class.java).putExtra("title", call.argument<String>("title") ?: "")
+                val i = Intent(c, MakingService::class.java)
+                    .putExtra("head", call.argument<String>("head") ?: "책 만드는 중")
+                    .putExtra("text", call.argument<String>("text") ?: "다 되면 알려 드릴게요")
                 try {
                     c.startForegroundService(i)
                 } catch (_: Exception) {
@@ -100,11 +102,18 @@ class MakingService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         Making.ensureChannel(this)
-        val title = intent?.getStringExtra("title").orEmpty()
+        // operator 11-29: the plain one was easy to miss -- what it is doing and for how long, a running clock, and
+        // the app's ink as the notification's colour (allowed for a foreground service)
         val n = Notification.Builder(this, Making.CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_book)
-            .setContentTitle("책 만드는 중")
-            .setContentText(if (title.isEmpty()) "다 되면 알려 드릴게요" else "$title · 다 되면 알려 드릴게요")
+            .setContentTitle(intent?.getStringExtra("head") ?: "책 만드는 중")
+            .setContentText(intent?.getStringExtra("text") ?: "다 되면 알려 드릴게요")
+            .setCategory(Notification.CATEGORY_PROGRESS)
+            .setWhen(System.currentTimeMillis())
+            .setShowWhen(true)
+            .setUsesChronometer(true)
+            .setColor(0xFF2B2621.toInt())
+            .setColorized(true)
             .setContentIntent(Making.openIntent(this, null))
             .setOngoing(true)
             .setProgress(0, 0, true)

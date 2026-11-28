@@ -7,7 +7,7 @@ import '../core/paginate.dart' show travelKm;
 import '../pipeline.dart' show fileId;
 import 'exporter.dart' show coverShots;
 
-ShelfBook shelfOf(Book b, String booksDir) {
+ShelfBook shelfOf(Book b, String booksDir, {String? busy}) {
   final pool = {for (final c in b.pool) c.id: c};
   final picked = [for (final p in b.picks) pool[p.id]].nonNulls.toList()..sort((a, x) => a.local.compareTo(x.local));
   final shot = b.pages.isEmpty ? null : coverShots('$booksDir/${b.id}').firstOrNull?.path;
@@ -26,5 +26,6 @@ ShelfBook shelfOf(Book b, String booksDir) {
     theme: b.theme,
     stage: b.stage,
     coverIsPage: shot != null,
+    busy: busy,
   );
 }

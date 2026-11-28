@@ -10,9 +10,11 @@ import 'package:tripbook/book/store.dart';
 import 'package:tripbook/core/book.dart';
 import 'package:tripbook/core/models.dart';
 import 'package:tripbook/core/prefs.dart';
+import 'package:tripbook/core/timeline.dart';
 import 'package:tripbook/flow/app.dart';
 import 'package:tripbook/flow/making_flow.dart';
 import 'package:tripbook/pipeline.dart';
+import 'package:tripbook/ui/new_book/draft.dart';
 import 'package:tripbook/ui/tokens.dart';
 
 import 'harness.dart';
@@ -32,7 +34,26 @@ class _Src implements PhoneSource {
 
 class _Pipe extends Pipeline {
   final done = Completer<AiState>();
-  var writes = 0;
+  final picked = Completer<PickResult>();
+  var writes = 0, picks = 0;
+  @override
+  Future<PickResult> pick({
+    required DateTime from,
+    required DateTime to,
+    required List<Shot> shots,
+    required int inRange,
+    required int albums,
+    required BookOptions opts,
+    Set<String> must = const {},
+    List<NoteInput> notes = const [],
+    Timeline? timeline,
+    void Function(PickProgress)? onProgress,
+    Directory? lab,
+  }) {
+    picks++;
+    return picked.future;
+  }
+
   _Pipe(BookStore store) : super(src: FakeSource(), ai: FakeAi(), store: store, layoutsJson: (_) async => '{}');
   @override
   Future<AiState> write(Book b, {List<NoteInput> notes = const [], void Function(WriteStage, int, int)? onStage}) {
@@ -64,6 +85,41 @@ void main() {
     galleryThumbs = (_, _) async => jpg;
   });
   tearDown(() => galleryThumbs = null);
+
+  testWidgets('leaving the picking keeps it; the shelf stand-in goes back to the same pick (one /pick)', (t) async {
+    t.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final store = _Store(), pipe = _Pipe(store);
+    final app = App(prefs: Prefs(File('unused')), store: store, pipe: pipe, src: _Src());
+    final d = NewBookDraft()
+      ..start = DateTime(2026, 6, 12)
+      ..end = DateTime(2026, 6, 13)
+      ..albums = {'a'};
+    final nav = GlobalKey<NavigatorState>();
+    await t.pumpWidget(MaterialApp(navigatorKey: nav, theme: appTheme(), home: const Scaffold(body: Text('책장'))));
+    unawaited(nav.currentState!.push(MaterialPageRoute<void>(builder: (_) => MakingFlow(app: app, draft: d))));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 500));
+    expect(pipe.picks, 1);
+    expect(app.picking, isNotNull);
+    await t.tap(find.text('나가 있기 · 다 고르면 알려 드릴게요'));
+    await t.pump(const Duration(milliseconds: 500));
+    expect(find.text('책장'), findsOneWidget);
+    expect(app.picking!.left, isTrue);
+
+    unawaited(nav.currentState!.push(MaterialPageRoute<void>(builder: (_) => app.picking!.screen)));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 500));
+    expect(find.text('사진을 고르고 있어요'), findsOneWidget);
+    expect(pipe.picks, 1); // watching, not picking again
+    expect(app.picking!.left, isFalse);
+
+    pipe.picked.complete(PickResult(_book(), const [], AiState.failed));
+    await t.pump(const Duration(milliseconds: 500));
+    expect(app.picking, isNull);
+    expect(find.textContaining('이 8장으로'), findsOneWidget); // on to the review
+    await t.pumpWidget(const SizedBox()); // stop the picking screen's clock
+  });
 
   testWidgets('leaving the making screen keeps the write; reopening waits for the same one', (t) async {
     t.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);

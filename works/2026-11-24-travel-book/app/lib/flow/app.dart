@@ -17,8 +17,21 @@ class App {
   final started = <String, DateTime>{}; // when each write began: the making screen's clock survives leaving it
   final stages = <String, ValueNotifier<(WriteStage, int, int)?>>{}; // where each of those is (the making screen shows it)
   final shelfChanged = ValueNotifier(0); // bumped when a book finishes away from its screen: the shelf reloads
+  PickRun? picking; // a picking still running after its screen was left: the shelf shows it, a tap goes back to it
   App({required this.prefs, required this.store, required this.pipe, required this.src});
   String get booksDir => store.root.path;
+}
+
+/// One /pick in flight. It outlives the picking screen ([나가 있기]); [screen] is that screen's widget, pushed again
+/// when the shelf's "사진 고르는 중" is tapped, and it attaches to this same run (no second pick, no second charge).
+class PickRun {
+  final Widget screen;
+  final DateTime from, to; // the trip's dates, for the shelf
+  final started = DateTime.now();
+  final progress = ValueNotifier<PickProgress?>(null);
+  late final Future<PickResult> result;
+  bool left = false; // [나가 있기]: tell them when it is done
+  PickRun(this.screen, {required this.from, required this.to});
 }
 
 /// Runs [work] behind a spinner (the trip scan, a rewrite); the page under it stays as it was. [label] says what it is

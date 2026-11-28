@@ -17,6 +17,23 @@ const _months = ['january', 'february', 'march', 'april', 'may', 'june', 'july',
 
 String _2(int n) => n.toString().padLeft(2, '0');
 String _hm(DateTime t) => '${_2(t.hour)}:${_2(t.minute)}';
+/// A cover's date line in Korean: "12월 19일 – 25일", "12월 29일 – 1월 3일", one day "12월 19일".
+String koPeriod(DateTime s, DateTime e) {
+  final a = '${s.month}월 ${s.day}일';
+  if (s.year == e.year && s.month == e.month && s.day == e.day) return a;
+  return '$a – ${s.month == e.month && s.year == e.year ? '' : '${e.month}월 '}${e.day}일';
+}
+
+/// The AI writes the cover's period; written in Korean it came out as "12월 19일부터 이레" (native day words, cut
+/// short on the cover; operator 11-29), so a Korean period is replaced by [koPeriod]. A numeric one is left as the
+/// theme designed it.
+void fixPeriods(List<PageSpec> pages, DateTime from, DateTime to) {
+  for (final p in pages) {
+    final t = p.text['period'];
+    if (t != null && RegExp('[가-힣]').hasMatch(t)) p.text['period'] = koPeriod(from, to);
+  }
+}
+
 String _md(DateTime t) => '${_2(t.month)}.${_2(t.day)}';
 DateTime _day(String ymd) => DateTime.parse(ymd);
 

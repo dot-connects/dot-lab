@@ -155,7 +155,8 @@ void main() {
     expect(find.text('표지로 쓰기'), findsOneWidget);
   });
 
-  Widget book({BookTip? tip, BookBanner? banner}) => BookView(
+  Widget book({BookTip? tip, BookBanner? banner, VoidCallback? onDone}) => BookView(
+        onDone: onDone,
         title: '제주 2박 3일',
         page: const ColoredBox(color: Color(0xFFDDDDDD)),
         onBack: no,
@@ -165,11 +166,24 @@ void main() {
         banner: banner,
       );
 
+  testWidgets('book opened from the shelf: 다듬기 and 내보내기 under ⋯', (t) async {
+    var exported = 0;
+    await pump(t, BookView(title: '제주', page: const SizedBox(), onBack: no, onEdit: no, onExport: () => exported++), 'd5-1-book-shelf');
+    expect(find.text('다듬기'), findsNothing);
+    await t.tap(find.byKey(const ValueKey('book-more')));
+    await t.pumpAndSettle();
+    expect(find.text('다듬기'), findsOneWidget);
+    await t.tap(find.text('내보내기'));
+    await t.pumpAndSettle();
+    expect(exported, 1);
+  });
+
   testWidgets('book view + page sheet (and the spent rewrite state)', (t) async {
     var ok = false;
-    await pump(t, book(tip: BookTip('책장에 넣었어요. 이번 책은 무료예요 (2권 중 첫 번째).', onOk: () => ok = true)), 'd5-1-book');
+    await pump(t, book(tip: BookTip('이번 책은 무료예요 (2권 중 첫 번째).', onOk: () => ok = true), onDone: no), 'd5-1-book');
     expect(find.text('다듬기'), findsOneWidget);
     expect(find.text('내보내기'), findsOneWidget);
+    expect(find.text('완료'), findsOneWidget);
     await t.tap(find.text('확인'));
     expect(ok, isTrue);
     var rewrote = 0;

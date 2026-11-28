@@ -59,6 +59,7 @@ enum _Phase { picking, review, writing }
 class _MakingFlowState extends State<MakingFlow> {
   late var _phase = widget.book == null ? _Phase.picking : _Phase.review;
   PickProgress? _p;
+  DateTime? _started; // when the picking began (coming back from the shelf shows the real elapsed time)
   late Book? _book = widget.book;
   List<(String, String)> _ask = [];
   String? _notice; // the picker did not answer: the review says so
@@ -82,55 +83,93 @@ class _MakingFlowState extends State<MakingFlow> {
   @override
   void dispose() {
     mc.keepScreenOn(false).catchError((_) {});
+    _watch?.progress.removeListener(_onProgress);
     super.dispose();
   }
 
-  /// Leaving the picking: back to the shelf; the pick goes on (a foreground notification keeps the app alive) and
-  /// "사진을 다 골랐어요" opens the review.
+  /// Leaving the picking: back to the shelf; the pick goes on (a foreground notification keeps the app alive), the
+  /// shelf shows "사진 고르는 중" (a tap comes back here), and "사진을 다 골랐어요" opens the review.
   void _leavePick() {
-    _left = true;
+    app.picking?.left = true;
     Navigator.of(context).popUntil((r) => r.isFirst);
   }
 
-  bool _left = false; // [나가 있기]: tell them when it is done (closing with ✕ does not ask for that)
+  /// The pick runs once in [App.picking]; this screen (first time, or again from the shelf) only watches it.
+  PickRun _startPick() {
+    final d = widget.draft!;
+    final run = PickRun(widget, from: d.start!, to: d.end!);
+    unawaited(makingStart('사진 고르는 중 · 보통 2~3분', '다 고르면 알려 드릴게요'));
+    run.result = () async {
+      try {
+        final r = await app.pipe.pick(
+          from: d.start!,
+          to: d.end!,
+          shots: widget.shots,
+          inRange: widget.inRange,
+          albums: d.albums.length,
+          opts: d.opts,
+          must: d.mustInclude,
+          notes: _notes,
+          timeline: widget.timeline,
+          onProgress: (p) => run.progress.value = p,
+          lab: kLab ? await labDir(await getTemporaryDirectory()) : null,
+        );
+        // away = left for the shelf (and not back), or out of the app; closing with ✕ does not ask to be told
+        if (run.left || WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+          final line = r.ai == AiState.ok ? '${r.book.picks.length}장을 골랐어요. 눌러서 확인해요' : 'AI 대신 폰이 ${r.book.picks.length}장을 골랐어요. 눌러서 확인해요';
+          unawaited(makingDone(line, r.book.id, head: '사진을 다 골랐어요'));
+        } else {
+          unawaited(makingStop());
+        }
+        return r;
+      } catch (_) {
+        unawaited(makingStop());
+        rethrow;
+      } finally {
+        if (identical(app.picking, run)) app.picking = null;
+        app.shelfChanged.value++; // "사진 고르는 중" becomes the picked book (or goes)
+      }
+    }();
+    return run;
+  }
+
+  PickRun? _watch; // the pick this screen watches
+
+  void _onProgress() {
+    if (mounted) setState(() => _p = _watch?.progress.value ?? _p);
+  }
+
+  static final _picked = Expando<bool>('picked'); // screens whose pick has started (a re-push only watches)
 
   Future<void> _pick() async {
-    final d = widget.draft!;
     unawaited(mc.keepScreenOn(true).catchError((_) {}));
-    unawaited(makingStart('사진 고르는 중'));
+    final attach = app.picking != null && identical(app.picking!.screen, widget);
+    if (!attach && _picked[widget] == true) {
+      // pushed again from the shelf just as its pick ended: never pick (and pay) twice; the shelf has the book now
+      WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? Navigator.of(context).pop() : null);
+      return;
+    }
+    _picked[widget] = true;
+    final run = _watch = attach ? app.picking! : (app.picking = _startPick());
+    if (attach) run.left = false; // watching again
+    _started = run.started;
+    _p = run.progress.value;
+    run.progress.addListener(_onProgress);
+    if (!attach) app.shelfChanged.value++; // the shelf shows "사진 고르는 중" from now on
     final PickResult r;
     try {
-      r = await app.pipe.pick(
-      from: d.start!,
-      to: d.end!,
-      shots: widget.shots,
-      inRange: widget.inRange,
-      albums: d.albums.length,
-      opts: d.opts,
-      must: d.mustInclude,
-      notes: _notes,
-      timeline: widget.timeline,
-      onProgress: (p) => mounted ? setState(() => _p = p) : null,
-      lab: kLab ? await labDir(await getTemporaryDirectory()) : null,
-    );
+      r = await run.result;
     } catch (_) {
-      // nothing was saved: the notification and the screen go, and the person starts the picking again
-      unawaited(makingStop());
+      // nothing was saved: the screen goes, and the person starts the picking again
       unawaited(mc.keepScreenOn(false).catchError((_) {}));
       if (mounted) {
         toast(context, '사진을 고르다 멈췄어요. 다시 한 번 해 주세요.');
         Navigator.of(context).pop();
       }
       return;
+    } finally {
+      run.progress.removeListener(_onProgress);
     }
-    final away = _left || (mounted && WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed);
-    if (away) {
-      final line = r.ai == AiState.ok ? '${r.book.picks.length}장을 골랐어요. 눌러서 확인해요' : 'AI 대신 폰이 ${r.book.picks.length}장을 골랐어요. 눌러서 확인해요';
-      unawaited(makingDone(line, r.book.id, head: '사진을 다 골랐어요'));
-    } else {
-      unawaited(makingStop());
-    }
-    if (!mounted) app.shelfChanged.value++; // closed or left: the shelf shows the picked book
     if (!mounted) return;
     _book = r.book;
     if (r.ai != AiState.ok) {
@@ -170,7 +209,7 @@ class _MakingFlowState extends State<MakingFlow> {
   /// The write itself, held in app.writes so it outlives this screen ([나가 있기] pops to the shelf).
   Future<AiState> _run(Book b, List<NoteInput> notes) async {
     app.making.add(b.id);
-    unawaited(makingStart(b.title)); // leaving the app keeps it going; "다 됐어요" if they are away at the end
+    unawaited(makingWriteStart(b.title)); // leaving the app keeps it going; "다 됐어요" if they are away at the end
     final stage = app.stages.putIfAbsent(b.id, () => ValueNotifier(null));
     app.started[b.id] = DateTime.now();
     var r = AiState.failed;
@@ -208,11 +247,11 @@ class _MakingFlowState extends State<MakingFlow> {
     final tip = failed != null
         ? null
         : widget.paid || n > freeBooks
-            ? '책장에 넣었어요.'
-            : '책장에 넣었어요. 이번 책은 무료예요 ($freeBooks권 중 ${n == 1 ? '첫' : '두'} 번째).';
+            ? null // [완료] says it is on the shelf
+            : '이번 책은 무료예요 ($freeBooks권 중 ${n == 1 ? '첫' : '두'} 번째).';
     // The new-book steps are done: back from the book goes to the shelf, not to step 3 (emulator run 2026-11-26).
     Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute<void>(builder: (_) => BookScreen(app: app, book: _book!, failed: failed, tip: tip, notes: _notes)),
+      MaterialPageRoute<void>(builder: (_) => BookScreen(app: app, book: _book!, failed: failed, tip: tip, notes: _notes, fresh: true)),
       (r) => r.isFirst,
     );
   }
@@ -436,6 +475,7 @@ class _MakingFlowState extends State<MakingFlow> {
           must: p?.must ?? 0,
           onClose: close,
           onLeave: _leavePick,
+          started: _started,
         );
       case _Phase.review:
         final b = _book!;

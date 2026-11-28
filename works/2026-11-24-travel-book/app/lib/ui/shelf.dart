@@ -54,6 +54,7 @@ class _ShelfState extends State<Shelf> {
   int _page = 0; // 한 권씩: the book in front (index into [_ordered])
 
   void _longPress(ShelfBook b, BuildContext bookCtx) {
+    if (b.busy != null) return; // nothing to rename, export or delete yet
     final box = bookCtx.findRenderObject() as RenderBox;
     final stack = _stackKey.currentContext!.findRenderObject() as RenderBox;
     final tl = stack.globalToLocal(box.localToGlobal(Offset.zero));
@@ -71,6 +72,7 @@ class _ShelfState extends State<Shelf> {
   @override
   Widget build(BuildContext context) {
     final books = widget.books;
+    final real = books.where((b) => b.id != pickingId).length;
     final photos = books.fold(0, (s, b) => s + b.photos);
     final view = widget.view;
     final ordered = _ordered;
@@ -122,7 +124,7 @@ class _ShelfState extends State<Shelf> {
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text('내 책장', style: ui(25, w: FontWeight.w800, h: 1.2).copyWith(letterSpacing: -.7)),
                       const SizedBox(height: 3),
-                      Text(books.isEmpty ? '아직 비어 있어요' : '${books.length}권 · 사진 ${fmtInt(photos)}장',
+                      Text(books.isEmpty ? '아직 비어 있어요' : '$real권 · 사진 ${fmtInt(photos)}장',
                           style: nm(13, color: ink2, ls: -.1)),
                     ]),
                   ),
@@ -345,7 +347,7 @@ class _ShelfState extends State<Shelf> {
               w,
               [for (var j = i; j < i + 2; j++) j < b.length ? _book(b[j], w: w, h: h) : null],
               // date · pages only: the title is on the cover, the rendered first page (operator 11-29)
-              [for (var j = i; j < i + 2 && j < b.length; j++) '${_short(b[j].start)} · ${b[j].pages}쪽'],
+              [for (var j = i; j < i + 2 && j < b.length; j++) b[j].busy ?? '${_short(b[j].start)} · ${b[j].pages}쪽'],
             ),
         ]);
       });
@@ -500,7 +502,7 @@ class _ShelfState extends State<Shelf> {
                       Text(b.title,
                           style: ui(17, w: FontWeight.w800, h: 1.3).copyWith(letterSpacing: -.4), maxLines: 2, overflow: TextOverflow.ellipsis),
                       const Spacer(),
-                      Row(children: [
+                      if (b.busy != null) Text(b.busy!, style: ui(12.5, w: FontWeight.w700)) else Row(children: [
                         n(b.places, '곳'),
                         const SizedBox(width: 12),
                         n(b.photos, '장'),
@@ -649,6 +651,7 @@ class _Cover extends StatelessWidget {
               child: Text(b.title, maxLines: 4, overflow: TextOverflow.ellipsis, style: ui(w > 100 ? 13 : 9, w: FontWeight.w700)),
             ),
           IgnorePointer(child: CustomPaint(painter: _Finish(u))),
+          if (b.busy != null) Positioned(left: 0, right: 0, bottom: 0, child: _Busy(b.busy!, small: w < 100)),
           if (w >= 60)
             IgnorePointer(
               child: Opacity(
@@ -663,6 +666,27 @@ class _Cover extends StatelessWidget {
 }
 
 /// Light and board marks over the cover image (r31 recipe: hinge groove, spine shade, top light, hairlines).
+/// "사진 고르는 중" / "만드는 중" across the foot of a cover still being made, with a small spinner.
+class _Busy extends StatelessWidget {
+  final String text;
+  final bool small;
+  const _Busy(this.text, {this.small = false});
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: EdgeInsets.symmetric(horizontal: small ? 4 : 8, vertical: small ? 4 : 7),
+        color: C.ink.withValues(alpha: .82),
+        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          SizedBox(
+            width: small ? 8 : 11,
+            height: small ? 8 : 11,
+            child: CircularProgressIndicator(strokeWidth: small ? 1.2 : 1.6, color: C.paper),
+          ),
+          SizedBox(width: small ? 3 : 6),
+          Flexible(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: ui(small ? 8.5 : 12, w: FontWeight.w700, color: C.paper))),
+        ]),
+      );
+}
+
 class _Finish extends CustomPainter {
   final double u;
   const _Finish(this.u);

@@ -1,5 +1,8 @@
 // Shelf list, year grouping and the free-book count. Pure Dart: tested on the VM.
 
+/// The id of the shelf's stand-in for a picking still running (App.picking): no book exists until it ends.
+const pickingId = '_picking';
+
 class ShelfBook {
   final String id;
   final String title;
@@ -10,6 +13,7 @@ class ShelfBook {
   final String theme;
   final String stage; // picked|written
   final bool coverIsPage; // [cover] is the rendered cover page (title on it), not a bare photo
+  final String? busy; // still being made: "사진 고르는 중" / "만드는 중" on the cover; no long-press menu
   const ShelfBook({
     required this.id,
     required this.title,
@@ -23,6 +27,7 @@ class ShelfBook {
     this.theme = 'a',
     this.stage = 'written',
     this.coverIsPage = false,
+    this.busy,
   });
 
   /// Calendar days the trip covers, inclusive (06-12..06-14 = 3).

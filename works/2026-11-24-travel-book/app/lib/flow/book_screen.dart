@@ -24,7 +24,8 @@ class BookScreen extends StatefulWidget {
   final AiState? failed; // the AI did not write this book (off = month limit, failed = offline/error)
   final String? tip;
   final List<NoteInput> notes;
-  const BookScreen({super.key, required this.app, required this.book, this.failed, this.tip, this.notes = const []});
+  final bool fresh; // just made: [완료] in the top bar
+  const BookScreen({super.key, required this.app, required this.book, this.failed, this.tip, this.notes = const [], this.fresh = false});
   @override
   State<BookScreen> createState() => _BookScreenState();
 }
@@ -127,6 +128,12 @@ class _BookScreenState extends State<BookScreen> {
     return BookView(
       title: b.title,
       onBack: Navigator.of(context).pop,
+      onDone: widget.fresh
+          ? () {
+              toast(context, '책장에 꽂았어요');
+              Navigator.of(context).pop();
+            }
+          : null,
       onEdit: () async {
         final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => EditFlow(app: app, book: b)));
         if (saved == true && mounted) setState(() => _version++);
