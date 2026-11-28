@@ -312,7 +312,7 @@ class Segmenter(private val ctx: Context) {
      * when needed): the high-res selfie multiclass (1 - background, separates blankets and sofas) once downloaded,
      * else the 0.25 MB selfie segmenter in the APK (person confidence). A soft ramp 0.3..0.7.
      */
-    fun personAlpha(frame: Bitmap, src: android.graphics.Rect): Bitmap? {
+    fun personAlpha(frame: Bitmap, src: android.graphics.Rect, tip: android.graphics.PointF? = null): Bitmap? {
         val big = HiRes.file(ctx)
         val hi = big.isFile
         if (!hi) HiRes.fetch(ctx)   // first person grab: fetch it for the next ones
@@ -329,10 +329,20 @@ class Segmenter(private val ctx: Context) {
             val conf = s.segment(img).confidenceMasks().orElse(null) ?: return null
             val bg = conf[0]; val w = bg.width; val h = bg.height
             val f = floats(bg)
+            // multiclass: 0 background .. 5 "others" (accessories) - a desk or sofa in front lands in "others"
+            // (operator 11-29: a table came along with the person), so it counts as background
+            val other = if (hi && conf.size > 5) floats(conf[5]) else null
             conf.forEach { it.close() }
+            val person = FloatArray(w * h) { i -> if (hi) 1f - f[i] - (other?.get(i) ?: 0f) else f[i] }
+            // one person grabbed: only the piece the claw touched (operator 11-29: stray blobs and a second person came
+            // along). A group (no tip) keeps every piece.
+            val keep = tip?.let { t ->
+                val sx = ((t.x - src.left) / src.width() * w).toInt().coerceIn(0, w - 1)
+                val sy = ((t.y - src.top) / src.height() * h).toInt().coerceIn(0, h - 1)
+                AnimalCut.piece(BooleanArray(w * h) { person[it] > 0.5f }, w, h, sx, sy)
+            }?.let { k -> Mask(w, h, k, Mask.Kind.PERSON).grown(2).bits }
             val px = IntArray(w * h) { i ->
-                val person = if (hi) 1f - f[i] else f[i]
-                val p = ((person - 0.3f) / 0.4f).coerceIn(0f, 1f)
+                val p = if (keep != null && !keep[i]) 0f else ((person[i] - 0.3f) / 0.4f).coerceIn(0f, 1f)
                 ((p * p * (3 - 2 * p)) * 255).roundToInt() shl 24
             }
             val small = Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888)
