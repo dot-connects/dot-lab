@@ -1,4 +1,5 @@
 // D5 host: a saved book in the WebView runtime, failure banners with [다시 시도], and the page long-press sheet.
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../book/web_view.dart';
@@ -102,9 +103,22 @@ class _BookScreenState extends State<BookScreen> {
   }
 
   /// Two pages side by side: the person's choice, else wide screens (landscape, unfolded foldables, tablets).
+  /// Two pages side by side on a wide screen only: on a portrait phone they were a third of the screen (operator
+  /// 11-29: [두 쪽] turns the phone instead).
   bool _spread(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
-    return app.prefs.spread ?? size.width > size.height * 0.9;
+    return size.width > size.height * 0.9;
+  }
+
+  /// [두 쪽] / [한 쪽]: lock to landscape or portrait; leaving the book lets the phone turn freely again.
+  void _turnPhone(bool twoPages) => SystemChrome.setPreferredOrientations(twoPages
+      ? const [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]
+      : const [DeviceOrientation.portraitUp]);
+
+  @override
+  void dispose() {
+    SystemChrome.setPreferredOrientations(const []);
+    super.dispose();
   }
 
   @override
@@ -131,9 +145,7 @@ class _BookScreenState extends State<BookScreen> {
       chrome: _chrome,
       pageLabel: _page,
       spread: _spread(context),
-      onSpread: () => setState(() => app.prefs
-        ..spread = !_spread(context)
-        ..save()),
+      onSpread: () => _turnPhone(!_spread(context)),
       page: BookWebView(
         book: bookJs(b),
         booksDir: app.booksDir,

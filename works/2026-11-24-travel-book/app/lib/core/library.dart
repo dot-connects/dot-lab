@@ -9,6 +9,7 @@ class ShelfBook {
   final String? cover; // asset path or file path; null = no image yet
   final String theme;
   final String stage; // picked|written
+  final bool coverIsPage; // [cover] is the rendered cover page (title on it), not a bare photo
   const ShelfBook({
     required this.id,
     required this.title,
@@ -21,6 +22,7 @@ class ShelfBook {
     this.cover,
     this.theme = 'a',
     this.stage = 'written',
+    this.coverIsPage = false,
   });
 
   /// Calendar days the trip covers, inclusive (06-12..06-14 = 3).

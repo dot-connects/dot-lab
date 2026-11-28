@@ -352,7 +352,8 @@ class _ShelfState extends State<Shelf> {
                     child: i + j >= b.length
                         ? null
                         : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(b[i + j].title,
+                            // the title is on the cover itself once it is the rendered page (operator 11-29)
+                            if (!b[i + j].coverIsPage) Text(b[i + j].title,
                                 style: ui(14.5, w: FontWeight.w700).copyWith(letterSpacing: -.3), maxLines: 1, overflow: TextOverflow.ellipsis),
                             const SizedBox(height: 3),
                             Text('${_short(b[i + j].start)} · ${b[i + j].pages}쪽', style: nm(12.5, color: C.ink2)),

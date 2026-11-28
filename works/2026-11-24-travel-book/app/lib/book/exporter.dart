@@ -64,6 +64,23 @@ class BookExporter {
     }
   }
 
+  /// The theme's own cover (page 1) as `<books>/<id>/cover-<ms>.jpg`, for the shelf (operator 11-29: it showed the bare
+  /// photo). A new name each time, so the image cache never shows an old one; older snapshots are deleted.
+  Future<String?> renderCover(String id, Map<String, Object?> bookJs) async {
+    final dir = Directory('$booksDir/$id');
+    if (!dir.existsSync()) return null;
+    String? out;
+    await for (final (_, path) in render('cover-$id', bookJs, 1)) {
+      final f = File('${dir.path}/cover-${DateTime.now().millisecondsSinceEpoch}.jpg');
+      File(path).copySync(f.path);
+      out = f.path;
+    }
+    for (final old in coverShots(dir.path)) {
+      if (old.path != out) old.deleteSync();
+    }
+    return out;
+  }
+
   /// Saves the page images into the gallery album; [tick] after each one.
   Future<void> toGallery(List<String> paths, String title, void Function(int done) tick) async {
     final name = fileTitle(title);
@@ -92,4 +109,12 @@ class BookExporter {
 
   Future<void> share(List<String> paths, String title) =>
       SharePlus.instance.share(ShareParams(files: [for (final p in paths) XFile(p)], title: title));
+}
+
+/// Cover snapshots in a book's folder, newest first.
+List<File> coverShots(String bookDir) {
+  final d = Directory(bookDir);
+  if (!d.existsSync()) return const [];
+  return d.listSync().whereType<File>().where((f) => RegExp(r'[\\/]cover-\d+\.jpg$').hasMatch(f.path)).toList()
+    ..sort((a, b) => b.path.compareTo(a.path));
 }

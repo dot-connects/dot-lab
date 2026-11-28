@@ -5,11 +5,13 @@ import '../core/book.dart';
 import '../core/library.dart';
 import '../core/paginate.dart' show travelKm;
 import '../pipeline.dart' show fileId;
+import 'exporter.dart' show coverShots;
 
 ShelfBook shelfOf(Book b, String booksDir) {
   final pool = {for (final c in b.pool) c.id: c};
   final picked = [for (final p in b.picks) pool[p.id]].nonNulls.toList()..sort((a, x) => a.local.compareTo(x.local));
-  final cover = b.cover == null ? null : '$booksDir/${b.id}/img/${fileId(b.cover!)}.jpg';
+  final shot = b.pages.isEmpty ? null : coverShots('$booksDir/${b.id}').firstOrNull?.path;
+  final cover = shot ?? (b.cover == null ? null : '$booksDir/${b.id}/img/${fileId(b.cover!)}.jpg');
   final km = travelKm(picked).round();
   return ShelfBook(
     id: b.id,
@@ -23,5 +25,6 @@ ShelfBook shelfOf(Book b, String booksDir) {
     cover: cover != null && File(cover).existsSync() ? cover : (picked.isEmpty ? null : 'gallery:${picked.first.id}'),
     theme: b.theme,
     stage: b.stage,
+    coverIsPage: shot != null,
   );
 }

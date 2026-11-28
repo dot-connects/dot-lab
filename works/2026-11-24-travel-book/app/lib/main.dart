@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'ai/client.dart';
+import 'book/exporter.dart';
 import 'book/phone_source.dart';
 import 'book/shelf_of.dart';
 import 'book/store.dart';
@@ -132,6 +133,36 @@ class _RootState extends State<_Root> {
     final bs = await app.store.all();
     if (mounted) setState(() => _books = bs);
     unawaited(_syncMade(bs));
+    unawaited(_snapCovers(bs));
+  }
+
+  bool _snapping = false;
+
+  /// Books whose cover page changed since its snapshot (made, edited, renamed, or from before snapshots): render the
+  /// cover again, one book at a time in the background, then show the shelf again.
+  Future<void> _snapCovers(List<Book> bs) async {
+    if (_snapping) return;
+    _snapping = true;
+    var any = false;
+    try {
+      for (final b in bs) {
+        if (b.pages.isEmpty || app.writes.containsKey(b.id)) continue;
+        final dir = '${app.booksDir}/${b.id}', json = File('$dir/book.json');
+        final shot = coverShots(dir).firstOrNull;
+        if (shot != null && json.existsSync() && !shot.lastModifiedSync().isBefore(json.lastModifiedSync())) continue;
+        try {
+          if (await BookExporter(app.booksDir).renderCover(b.id, bookJs(b)) != null) any = true;
+        } catch (e) {
+          debugPrint('cover snapshot failed: $e'); // the shelf keeps the photo
+        }
+      }
+    } finally {
+      _snapping = false;
+    }
+    if (any && mounted) {
+      final fresh = await app.store.all();
+      if (mounted) setState(() => _books = fresh);
+    }
   }
 
   /// Free books are counted per phone on the server: send the written books, keep the larger count (never goes down).
