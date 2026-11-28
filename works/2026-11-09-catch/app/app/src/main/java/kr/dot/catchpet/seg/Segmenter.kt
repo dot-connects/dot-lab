@@ -54,6 +54,9 @@ class Segmenter(private val ctx: Context) {
     /** The tracked masks of the latest loop frame (grid ScreenMap.GRID_W x GRID_H, covering the upright frame). */
     @Volatile var masks: List<Mask> = emptyList(); private set
 
+    /** The masks steady enough to name on screen ("○○ 찾았다!"): operator 11-29 saw it pop up over an empty view. */
+    @Volatile var sure: List<Mask> = emptyList(); private set
+
     /** While the app is in the background the loop skips (review M3): no model runs on a stale frame. */
     @Volatile var paused = false
 
@@ -71,10 +74,10 @@ class Segmenter(private val ctx: Context) {
                     val n = pass++
                     val raw = run(f, full = n % 2 == 0, pets = n % 4 == 0)
                     if (raw.isNotEmpty()) seenAt = System.currentTimeMillis()
-                    masks = listOfNotNull(
-                        people.update(raw.firstOrNull { it.kind == Mask.Kind.PERSON }),
-                        animals.update(raw.firstOrNull { it.kind == Mask.Kind.DOG || it.kind == Mask.Kind.CAT }),
-                    )
+                    val p = people.update(raw.firstOrNull { it.kind == Mask.Kind.PERSON })
+                    val a = animals.update(raw.firstOrNull { it.kind == Mask.Kind.DOG || it.kind == Mask.Kind.CAT })
+                    masks = listOfNotNull(p, a)
+                    sure = listOfNotNull(p?.takeIf { people.steady && it.area >= LABEL_AREA }, a?.takeIf { animals.steady && it.area >= LABEL_AREA })
                 }
             } catch (e: Exception) {
                 Log.w(TAG, "segment failed", e)
@@ -389,6 +392,8 @@ class Segmenter(private val ctx: Context) {
         private const val TAG = "Segmenter"
         const val PERSON = 15
         const val THRESHOLD = 0.3f
+        /** Grid cells (of 90x160) a mask needs before it gets a label: ~0.7% of the view. */
+        const val LABEL_AREA = 100
         const val DET_SCORE = 0.3f     // a detector box names a kind only from this score
         const val SMALL_SCORE = 0.15f  // int8 classifier group score (negatives stayed <= 0.07, research/small-animals.md)
         /** ImageNet labels -> the small pet species word (research/small-animals.md). */

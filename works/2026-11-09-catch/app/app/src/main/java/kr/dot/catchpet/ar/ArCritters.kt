@@ -161,7 +161,7 @@ class ArCritters(private val ctx: Context, private val ar: ArSource, private val
         if (hypot(hx, hz) < 0.3f) { hx = y[0]; hz = y[2] }
         repeat(12) {
             val pl = planes[rnd.nextInt(planes.size)]
-            val (x, zz) = ArMath.ground(eye.tx(), eye.tz(), hx, hz, 1f + rnd.nextFloat() * 2f, (rnd.nextFloat() * 2f - 1f) * 25f)
+            val (x, zz) = ArMath.ground(eye.tx(), eye.tz(), hx, hz, 1f + rnd.nextFloat() * 3.5f, (rnd.nextFloat() * 2f - 1f) * 25f)
             val pose = Pose.makeTranslation(x, pl.centerPose.ty(), zz)
             val inside = pl.isPoseInPolygon(pose)
             // ponytail: after ~3 s on a small plane, accept its extension (rooms rarely map fully); tune on a phone

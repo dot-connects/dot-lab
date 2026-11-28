@@ -139,13 +139,20 @@ fun iou(a: Mask, b: Mask): Float {
 class Tracker(private val hold: Int = 4) {
     private var last: Mask? = null
     private var misses = 0
+    private var hits = 0
+
+    /** Seen in [STEADY] passes in a row, then kept while held: one-frame flickers on an empty view never get there. */
+    val steady: Boolean get() = last != null && hits >= STEADY
 
     fun update(m: Mask?): Mask? {
-        if (m != null && m.area > 0) { last = m; misses = 0; return m }
+        if (m != null && m.area > 0) { last = m; misses = 0; hits++; return m }
         misses++
-        if (misses > hold) last = null
+        if (hits < STEADY) hits = 0
+        if (misses > hold) { last = null; hits = 0 }
         return last
     }
+
+    companion object { const val STEADY = 3 }
 }
 
 /** 0 at the centre of a span, 1 at (or past) its edge. */

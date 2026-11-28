@@ -687,7 +687,7 @@ private class CatchGame(
     private fun stepLabels(c: Claw, dt: Float, m: ScreenMap?) {
         for (l in labels.values) l.seen = false
         val on = c.st == Claw.St.AIM && capsule == null && m != null
-        if (m != null) for ((i, t) in seg.masks.withIndex()) {
+        if (m != null) for ((i, t) in seg.sure.withIndex()) {
             if (t.kind == Mask.Kind.CRITTER) continue
             val b = t.box ?: continue
             val x = m.gridToViewX((b.x0 + b.x1 + 1) / 2f) / d

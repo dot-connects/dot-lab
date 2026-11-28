@@ -61,6 +61,20 @@ class TrackerTest {
         assertSame(full, t.update(empty))
         assertNull(t.update(empty))
     }
+
+    @Test fun steadyNeedsThreeHitsInARowThenSurvivesHeldMisses() {
+        val m = Mask(1, 1, booleanArrayOf(true), Mask.Kind.CAT)
+        val t = Tracker(4)
+        // flicker: hit, miss, hit, miss ... never steady
+        repeat(4) { t.update(m); t.update(null) }
+        assertEquals(false, t.steady)
+        t.update(m); t.update(m); t.update(m)
+        assertEquals(true, t.steady)
+        t.update(null); t.update(null)
+        assertEquals(true, t.steady)
+        repeat(3) { t.update(null) }
+        assertEquals(false, t.steady)
+    }
 }
 
 class ClawTest {

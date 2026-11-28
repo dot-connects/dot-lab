@@ -212,7 +212,8 @@ class Critters(
             var az = yaw
             var feet = 0f
             for (i in 0 until 16) {
-                feet = FEET_MIN + rnd.nextFloat() * (FEET_MAX - FEET_MIN)
+                val lo = if (scene) SPAWN_MIN_SCENE else SPAWN_MIN
+                feet = lo + rnd.nextFloat() * (SPAWN_MAX - lo)
                 az = yaw + (rnd.nextFloat() * 2 - 1) * (if (scene) SCENE_SPREAD_DEG else SPREAD_DEG)
                 val taken = live.map { it.az } + listOfNotNull(lastCaughtAz)
                 if (taken.all { abs(diff(az, it)) >= 20f }) break
@@ -237,6 +238,11 @@ class Critters(
         /** Feet line range (share of the view height): FEET_MIN is the far edge of the floor. */
         const val FEET_MIN = 0.6f
         const val FEET_MAX = 0.93f
+        /** Where new critters stand (operator 11-29: all sat at the bottom). The yard's horizon is 0.52; the camera floor
+         *  can reach higher. Kept off the bottom edge, where the buttons are. */
+        const val SPAWN_MIN_SCENE = 0.55f
+        const val SPAWN_MIN = 0.45f
+        const val SPAWN_MAX = 0.86f
 
         /** Size by distance: 0.45 at the far edge .. 1.0 at the near edge. */
         fun perspective(feet01: Float): Float =
