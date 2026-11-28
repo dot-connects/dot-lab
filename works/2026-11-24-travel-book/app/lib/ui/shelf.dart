@@ -124,7 +124,7 @@ class _ShelfState extends State<Shelf> {
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text('내 책장', style: ui(25, w: FontWeight.w800, h: 1.2).copyWith(letterSpacing: -.7)),
                       const SizedBox(height: 3),
-                      Text(books.isEmpty ? '아직 비어 있어요' : '$real권 · 사진 ${fmtInt(photos)}장',
+                      Text(books.isEmpty ? '아직 비어 있어요' : real == 0 ? '첫 책을 만드는 중' : '$real권 · 사진 ${fmtInt(photos)}장',
                           style: nm(13, color: ink2, ls: -.1)),
                     ]),
                   ),
@@ -465,7 +465,7 @@ class _ShelfState extends State<Shelf> {
           SliverMainAxisGroup(slivers: [
             PinnedHeaderSliver(
               child: Builder(builder: (_) {
-                final t = yearTotals(books);
+                final t = yearTotals([for (final b in books) if (b.id != pickingId) b]);
                 return _yearHead(year, '${t.books}권 · ${t.places}곳 · ${t.days}일');
               }),
             ),

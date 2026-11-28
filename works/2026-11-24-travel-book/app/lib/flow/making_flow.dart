@@ -98,7 +98,8 @@ class _MakingFlowState extends State<MakingFlow> {
   PickRun _startPick() {
     final d = widget.draft!;
     final run = PickRun(widget, from: d.start!, to: d.end!);
-    unawaited(makingStart('사진 고르는 중 · 보통 2~3분', '다 고르면 알려 드릴게요'));
+    final tag = 'pick:${run.started.microsecondsSinceEpoch}';
+    unawaited(makingStart(tag, '사진 고르는 중 · 보통 2~3분', '다 고르면 알려 드릴게요'));
     run.result = () async {
       try {
         final r = await app.pipe.pick(
@@ -117,13 +118,14 @@ class _MakingFlowState extends State<MakingFlow> {
         // away = left for the shelf (and not back), or out of the app; closing with ✕ does not ask to be told
         if (run.left || WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
           final line = r.ai == AiState.ok ? '${r.book.picks.length}장을 골랐어요. 눌러서 확인해요' : 'AI 대신 폰이 ${r.book.picks.length}장을 골랐어요. 눌러서 확인해요';
-          unawaited(makingDone(line, r.book.id, head: '사진을 다 골랐어요'));
+          unawaited(makingDone(tag, line, r.book.id, head: '사진을 다 골랐어요'));
         } else {
-          unawaited(makingStop());
+          unawaited(makingStop(tag));
         }
         return r;
       } catch (_) {
-        unawaited(makingStop());
+        // told "다 고르면 알려 드릴게요" and gone: say it stopped (on the screen, the screen says so)
+        unawaited(run.left ? makingDone(tag, '다시 한 번 해 주세요', null, head: '사진 고르기가 멈췄어요') : makingStop(tag));
         rethrow;
       } finally {
         if (identical(app.picking, run)) app.picking = null;
@@ -209,7 +211,7 @@ class _MakingFlowState extends State<MakingFlow> {
   /// The write itself, held in app.writes so it outlives this screen ([나가 있기] pops to the shelf).
   Future<AiState> _run(Book b, List<NoteInput> notes) async {
     app.making.add(b.id);
-    unawaited(makingWriteStart(b.title)); // leaving the app keeps it going; "다 됐어요" if they are away at the end
+    unawaited(makingWriteStart(b.id, b.title)); // leaving the app keeps it going; "다 됐어요" if they are away at the end
     final stage = app.stages.putIfAbsent(b.id, () => ValueNotifier(null));
     app.started[b.id] = DateTime.now();
     var r = AiState.failed;
@@ -233,7 +235,7 @@ class _MakingFlowState extends State<MakingFlow> {
       app.started.remove(b.id);
       // away = out of the app, or back on the shelf: either way they were told "다 되면 알려 드릴게요"
       final away = !mounted || WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed;
-      unawaited(r == AiState.ok && away ? makingDone(b.title, b.id) : makingStop());
+      unawaited(r == AiState.ok && away ? makingDone('write:${b.id}', b.title, b.id) : makingStop('write:${b.id}'));
       app.writes.remove(b.id);
       app.shelfChanged.value++;
       // the thumbnails of this pick (Glide re-encodes each size to disk, up to 250 MB) are not needed again

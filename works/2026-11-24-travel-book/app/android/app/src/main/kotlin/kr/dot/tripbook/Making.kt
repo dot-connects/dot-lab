@@ -60,6 +60,7 @@ object Making {
                 val i = Intent(c, MakingService::class.java)
                     .putExtra("head", call.argument<String>("head") ?: "책 만드는 중")
                     .putExtra("text", call.argument<String>("text") ?: "다 되면 알려 드릴게요")
+                    .putExtra("when", call.argument<Number>("when")?.toLong() ?: System.currentTimeMillis())
                 try {
                     c.startForegroundService(i)
                 } catch (_: Exception) {
@@ -78,7 +79,7 @@ object Making {
                     .setAutoCancel(true)
                     .build()
                 try {
-                    c.getSystemService(NotificationManager::class.java).notify(DONE, n)
+                    c.getSystemService(NotificationManager::class.java).notify(call.argument<String>("book")?.hashCode() ?: DONE, n) // one per book: a later one must not replace it
                 } catch (_: SecurityException) {
                     // notifications refused: the shelf shows the finished book anyway
                 }
@@ -109,7 +110,7 @@ class MakingService : Service() {
             .setContentTitle(intent?.getStringExtra("head") ?: "책 만드는 중")
             .setContentText(intent?.getStringExtra("text") ?: "다 되면 알려 드릴게요")
             .setCategory(Notification.CATEGORY_PROGRESS)
-            .setWhen(System.currentTimeMillis())
+            .setWhen(intent?.getLongExtra("when", System.currentTimeMillis()) ?: System.currentTimeMillis())
             .setShowWhen(true)
             .setUsesChronometer(true)
             .setColor(0xFF2B2621.toInt())

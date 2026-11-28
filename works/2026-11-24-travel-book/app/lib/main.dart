@@ -103,7 +103,7 @@ class _RootState extends State<_Root> {
       app.writes[b.id] = () async {
         var r = AiState.failed;
         try {
-          await makingWriteStart(b.title);
+          await makingWriteStart(b.id, b.title);
           final stage = app.stages.putIfAbsent(b.id, () => ValueNotifier(null));
           app.started[b.id] = DateTime.now();
           r = await app.pipe.write(b, onStage: (s, d, t) => stage.value = (s, d, t));
@@ -122,7 +122,7 @@ class _RootState extends State<_Root> {
           app.started.remove(b.id);
           app.writes.remove(b.id);
           final away = WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed;
-          await (r == AiState.ok && away ? makingDone(b.title, b.id) : makingStop()).catchError((_) {});
+          await (r == AiState.ok && away ? makingDone('write:${b.id}', b.title, b.id) : makingStop('write:${b.id}')).catchError((_) {});
           await _reload();
         }
         return r;
