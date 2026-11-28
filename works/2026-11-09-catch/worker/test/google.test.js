@@ -1,6 +1,6 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { googleToken, getPurchase, consumePurchase, decodeIntegrity, _resetTokenCache } from "../src/google.js";
+import { googleToken, getPurchase, acknowledgePurchase, decodeIntegrity, _resetTokenCache } from "../src/google.js";
 
 const b64url = b => Buffer.from(b).toString("base64url");
 const fromB64url = s => new Uint8Array(Buffer.from(s, "base64url"));
@@ -30,7 +30,7 @@ beforeEach(() => {
     GOOGLE_SA: "﻿" + JSON.stringify({ client_email: "sa@x.iam.gserviceaccount.com", private_key: PEM, token_uri: "https://oauth2.googleapis.com/token" }) + "\n" };
   fake = makeFake([
     ["oauth2.googleapis.com/token", ok({ access_token: "at", expires_in: 3600 })],
-    [":consume", () => new Response(null, { status: 204 })],
+    [":acknowledge", () => new Response(null, { status: 204 })],
     ["/purchases/products/", ok({ purchaseState: 0, consumptionState: 0, orderId: "GPA.1" })],
     [":decodeIntegrityToken", ok({ tokenPayloadExternal: { requestDetails: { requestHash: "H" } } })],
   ]);
@@ -67,11 +67,11 @@ test("getPurchase hits the v3 products URL with the bearer", async () => {
   assert.equal(c.headers.authorization, "Bearer at");
 });
 
-test("consumePurchase POSTs :consume and returns true on 204", async () => {
-  assert.equal(await consumePurchase(env, "sheet_figure", "T1", fake), true);
-  const c = fake.calls.find(c => c.url.endsWith(":consume"));
+test("acknowledgePurchase POSTs :acknowledge (never :consume) and returns true on 204", async () => {
+  assert.equal(await acknowledgePurchase(env, "sheet_figure", "T1", fake), true);
+  const c = fake.calls.find(c => c.url.endsWith(":acknowledge"));
   assert.equal(c.method, "POST");
-  assert.match(c.url, /products\/sheet_figure\/tokens\/T1:consume$/);
+  assert.match(c.url, /products\/sheet_figure\/tokens\/T1:acknowledge$/);
 });
 
 test("decodeIntegrity POSTs {integrity_token} and returns tokenPayloadExternal", async () => {

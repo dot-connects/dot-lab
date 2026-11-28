@@ -24,7 +24,7 @@ test("a fresh token is new, the same token while drawing is busy", async () => {
 test("finish -> cached with key and layout; markConsumed shows up", async () => {
   await led.claim("T", "sheet_fluff", "dev-a", 1000);
   await led.finish("T", "sheet/abc.webp", "12");
-  assert.deepEqual(await led.claim("T", "sheet_fluff", "dev-a", 5000), { go: "cached", key: "sheet/abc.webp", layout: "12", consumed: 0 });
+  assert.deepEqual(await led.claim("T", "sheet_fluff", "dev-a", 5000), { go: "cached", key: "sheet/abc.webp", layout: "12", consumed: 0, device: "dev-a" });
   await led.markConsumed("T");
   assert.equal((await led.claim("T", "sheet_fluff", "dev-a", 6000)).consumed, 1);
 });
@@ -86,4 +86,11 @@ test("L3: a drawing row is taken over only after 10 minutes (a draw can take 3+)
   await led.claim("T", "sheet_fluff", "dev-a", 0);
   assert.deepEqual(await led.claim("T", "sheet_fluff", "dev-a", 590_000), { go: "busy" });
   assert.deepEqual(await led.claim("T", "sheet_fluff", "dev-a", 601_000), { go: "draw" });
+});
+
+test("redo turns a done row back into one the next claim draws (an R2 part expired)", async () => {
+  await led.claim("T", "sheet_both", "dev-a", 1000);
+  await led.finish("T", "sheet/abc", "12");
+  await led.redo("T");
+  assert.deepEqual(await led.claim("T", "sheet_both", "dev-a", 2000), { go: "draw" });
 });

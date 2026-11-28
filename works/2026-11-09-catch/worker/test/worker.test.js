@@ -38,10 +38,10 @@ beforeEach(() => {
   sqlite.exec(readFileSync(new URL("../schema.sql", import.meta.url), "utf8"));
   ledger = new Ledger({ prepare: sql => ({ bind: (...a) => ({ first: async () => sqlite.prepare(sql).get(...a) ?? null, run: async () => sqlite.prepare(sql).run(...a) }) }) });
   purchases = new Map();   // token -> ProductPurchase
-  google = { consumed: [], verdict: () => verdict(),
+  google = { acked: [], verdict: () => verdict(),
     decodeIntegrity: async () => google.verdict(),
     getPurchase: async (e, product, token) => { if (!purchases.has(token)) throw Object.assign(new Error("x"), { status: 410 }); return purchases.get(token); },
-    consumePurchase: async (e, product, token) => { google.consumed.push(token); return true; } };
+    acknowledgePurchase: async (e, product, token) => { google.acked.push(token); return true; } };
   const r2 = new Map();
   env = { OPENAI_KEY: "k", PREVIEW_FREE: "5", ALL_DAY: "100", DEBUG_PURCHASE: "tok-123", CERT_SHA256: "AB:CD:EF:12:34:56:78:90", FREE_SHEETS: "3", google,
     SHEETS: { m: r2, put: async (k, v, o) => { r2.set(k, { v, o }); }, get: async k => r2.has(k) ? { arrayBuffer: async () => r2.get(k).v.buffer, httpMetadata: r2.get(k).o.httpMetadata } : null },
@@ -401,12 +401,12 @@ test("/quota tells the app what is left", async () => {
   assert.equal((await call(null, { method: "GET", path: "/quota?device=x" })).status, 400);
 });
 
-test("a paid sheet: verified, drawn once, stored, consumed; the same token again gets the stored sheet", async () => {
+test("a paid sheet: verified, drawn once, stored, acknowledged (never consumed); the same token again gets the stored sheet", async () => {
   purchases.set("PT1", { purchaseState: 0, consumptionState: 0 });
   const r = await paid({ product: "sheet_fluff", purchaseToken: "PT1" });
   assert.equal(r.status, 200);
   assert.deepEqual({ img: r.body.image, layout: r.body.layout, free: r.body.free_left }, { img: "Zm9v", layout: "12", free: undefined });
-  assert.deepEqual(google.consumed, ["PT1"]);
+  assert.deepEqual(google.acked, ["PT1"]);
   assert.equal(env.SHEETS.m.size, 1);
   assert.ok(![...env.SHEETS.m.keys()][0].includes("PT1"), "the R2 key is a hash, not the token");
   purchases.set("PT1", { purchaseState: 0, consumptionState: 1 });   // Google now says consumed
@@ -414,17 +414,17 @@ test("a paid sheet: verified, drawn once, stored, consumed; the same token again
   assert.equal(again.status, 200);
   assert.equal(again.body.image, "Zm9v");
   assert.equal(calls.length, 1, "drawn once");
-  assert.deepEqual(google.consumed, ["PT1"], "not consumed twice");
+  assert.deepEqual(google.acked, ["PT1"], "not acknowledged twice");
   assert.equal((await call(null, { method: "GET", path: "/quota?device=dev-aaaaaaaa" })).body.free_left, 3, "a paid sheet uses no free one");
 });
 
-test("a consume that failed is retried when the stored sheet is fetched again", async () => {
+test("an acknowledge that failed is retried when the stored sheet is fetched again", async () => {
   purchases.set("PT2", { purchaseState: 0, consumptionState: 0 });
-  google.consumePurchase = async () => { throw Object.assign(new Error("x"), { status: 503 }); };
+  google.acknowledgePurchase = async () => { throw Object.assign(new Error("x"), { status: 503 }); };
   assert.equal((await paid({ product: "sheet_fluff", purchaseToken: "PT2" })).status, 200);
-  google.consumePurchase = async (e, p, t) => { google.consumed.push(t); return true; };
+  google.acknowledgePurchase = async (e, p, t) => { google.acked.push(t); return true; };
   assert.equal((await paid({ product: "sheet_fluff", purchaseToken: "PT2" })).status, 200);
-  assert.deepEqual(google.consumed, ["PT2"]);
+  assert.deepEqual(google.acked, ["PT2"]);
 });
 
 test("pending, cancelled, consumed or unknown tokens draw nothing; a pending one can come back later", async () => {
@@ -446,14 +446,14 @@ test("product and style must match; a token is bound to its product", async () =
   assert.equal((await paid({ product: "sheet_figure", style: "figure", purchaseToken: "PT3" })).status, 400);
 });
 
-test("a model failure on a paid sheet: 502, not consumed, the same token draws on retry", async () => {
+test("a model failure on a paid sheet: 502, not acknowledged, the same token draws on retry", async () => {
   purchases.set("PT4", { purchaseState: 0, consumptionState: 0 });
   env.callModel = async () => { throw Object.assign(new Error("x"), { sent: true }); };
   assert.equal((await paid({ product: "sheet_fluff", purchaseToken: "PT4" })).status, 502);
-  assert.deepEqual(google.consumed, []);
+  assert.deepEqual(google.acked, []);
   env.callModel = async job => { calls.push(job); return { mime: "image/webp", data: "Zm9v" }; };
   assert.equal((await paid({ product: "sheet_fluff", purchaseToken: "PT4" })).status, 200);
-  assert.deepEqual(google.consumed, ["PT4"]);
+  assert.deepEqual(google.acked, ["PT4"]);
 });
 
 test("a second request while the first still draws gets 409 busy", async () => {
@@ -542,13 +542,13 @@ test("M3: paid sheets have their own ceiling, so free testers cannot block buyer
   assert.equal((await paid({ product: "sheet_fluff", purchaseToken: "PT9" })).body.error, "off", "the master switch still stops it");
 });
 
-test("M4: a failed R2 write still hands over the drawn sheet and consumes", async () => {
+test("M4: a failed R2 write still hands over the drawn sheet and acknowledges", async () => {
   purchases.set("PT10", { purchaseState: 0, consumptionState: 0 });
   env.SHEETS.put = async () => { throw new Error("r2 down"); };
   const r = await paid({ product: "sheet_fluff", purchaseToken: "PT10" });
   assert.equal(r.status, 200);
   assert.equal(r.body.image, "Zm9v");
-  assert.deepEqual(google.consumed, ["PT10"]);
+  assert.deepEqual(google.acked, ["PT10"]);
 });
 
 test("L2: reports stop at 20 a device a day", async () => {
@@ -630,7 +630,7 @@ test("both (free): a 5xx half gives the slot back, a refused or billed half keep
   assert.equal((await paid({ style: "bad" })).status, 400);
 });
 
-test("both (paid): sheet_both draws both, stores two parts, consumes once; the token again gets both stored", async () => {
+test("both (paid): sheet_both draws both, stores two parts, acknowledges once; the token again gets both stored", async () => {
   purchases.set("PB1", { purchaseState: 0, consumptionState: 0 });
   assert.equal((await both({ product: "sheet_fluff", purchaseToken: "PB1" })).status, 400, "a single product cannot buy both");
   const r = await both({ product: "sheet_both", purchaseToken: "PB1" });
@@ -638,7 +638,7 @@ test("both (paid): sheet_both draws both, stores two parts, consumes once; the t
   assert.deepEqual(Object.keys(r.body.sheets), ["fluff", "figure"]);
   assert.equal(r.body.free_left, undefined);
   assert.deepEqual([...env.SHEETS.m.keys()].map(k => k.split(".")[1]), ["fluff", "figure"]);
-  assert.deepEqual(google.consumed, ["PB1"]);
+  assert.deepEqual(google.acked, ["PB1"]);
   assert.equal(counts.m.get("paidusd|2026-11"), 16);
   const again = await both({ product: "sheet_both", purchaseToken: "PB1" });
   assert.equal(again.status, 200);
@@ -647,18 +647,18 @@ test("both (paid): sheet_both draws both, stores two parts, consumes once; the t
   assert.equal((await paid({ product: "sheet_both", purchaseToken: "PB1" })).status, 400, "a both token is not a fluff sheet");
 });
 
-test("both (paid): one half failing is not consumed; the retry draws only the missing half", async () => {
+test("both (paid): one half failing is not acknowledged; the retry draws only the missing half", async () => {
   purchases.set("PB2", { purchaseState: 0, consumptionState: 0 });
   env.callModel = async job => { calls.push(job); if (!job.ref) throw Object.assign(new Error("x"), { sent: true }); return { mime: "image/webp", data: "Zm9v" }; };
   assert.equal((await both({ product: "sheet_both", purchaseToken: "PB2" })).status, 502);
-  assert.deepEqual(google.consumed, []);
+  assert.deepEqual(google.acked, []);
   env.callModel = async job => { calls.push(job); return { mime: "image/webp", data: "Zmln" }; };
   const r = await both({ product: "sheet_both", purchaseToken: "PB2" });
   assert.equal(r.status, 200);
   assert.equal(calls.length, 3, "2 first, then the figure only");
   assert.equal(calls[2].ref, false);
   assert.deepEqual({ fl: r.body.sheets.fluff.image, fi: r.body.sheets.figure.image }, { fl: "Zm9v", fi: "Zmln" });
-  assert.deepEqual(google.consumed, ["PB2"]);
+  assert.deepEqual(google.acked, ["PB2"]);
 });
 
 test("both (dev): draws both, no limits", async () => {
@@ -747,4 +747,27 @@ test("callCard posts to the Responses API with a small image and a JSON schema; 
   await assert.rejects(callCard({ kind: "cat", image: "AAAA" }, { OPENAI_KEY: "k" }), e => e.sent && e.billed);
   fakeFetch(reply(400, { error: { code: "invalid_image" } }));
   await assert.rejects(callCard({ kind: "cat", image: "AAAA" }, { OPENAI_KEY: "k" }), e => e.sent && e.rejected);
+});
+
+test("H3: a done token whose stored part expired draws that part again; consumed meanwhile -> 402, not 409 forever", async () => {
+  purchases.set("PB7", { purchaseState: 0, consumptionState: 0 });
+  assert.equal((await both({ product: "sheet_both", purchaseToken: "PB7" })).status, 200);
+  const gone = [...env.SHEETS.m.keys()].find(k => k.endsWith(".figure"));
+  env.SHEETS.m.delete(gone);
+  const r = await both({ product: "sheet_both", purchaseToken: "PB7" });
+  assert.equal(r.status, 200);
+  assert.equal(calls.length, 3, "only the missing figure is drawn again");
+  env.SHEETS.m.delete(gone);
+  purchases.set("PB7", { purchaseState: 0, consumptionState: 1 });   // the app consumed it
+  assert.deepEqual((await both({ product: "sheet_both", purchaseToken: "PB7" })).body, { error: "purchase" });
+  assert.equal(calls.length, 3);
+});
+
+test("M2: another phone's token draws nothing and gets no stored sheet", async () => {
+  purchases.set("PB8", { purchaseState: 0, consumptionState: 0, obfuscatedExternalAccountId: "dev-bbbbbbbb" });
+  assert.deepEqual((await both({ product: "sheet_both", purchaseToken: "PB8" })).body, { error: "purchase" });
+  purchases.set("PB9", { purchaseState: 0, consumptionState: 0, obfuscatedExternalAccountId: "dev-aaaaaaaa" });
+  assert.equal((await both({ product: "sheet_both", purchaseToken: "PB9" })).status, 200);
+  assert.equal((await both({ product: "sheet_both", purchaseToken: "PB9", device: "dev-bbbbbbbb" })).status, 402);
+  assert.equal(calls.length, 2);
 });

@@ -182,7 +182,8 @@ internal fun isShownPet(ctx: Context, id: String) = petId(ctx) == id && PetPrefs
 internal fun removeEntries(ctx: Context, ids: List<String>): Int {
     val pet = petId(ctx)
     val prefs = ctx.getSharedPreferences("catchpet", Context.MODE_PRIVATE)
-    val gone = ids.filter { !AiWork.isBusy(it) }   // a drawing in progress (maybe paid) finishes first
+    // a drawing in progress, or a payment not finished yet, finishes first (review M3: a paid sheet needs its entry)
+    val gone = ids.filter { !AiWork.isBusy(it) && !Billing.holds(it) }
     for (id in gone) { Dex.delete(ctx, id); prefs.edit().remove("ai_ok_$id").apply() }
     if (pet != null && pet in gone) {
         prefs.edit().remove("pet").apply()
@@ -195,14 +196,14 @@ internal fun removeEntries(ctx: Context, ids: List<String>): Int {
 internal fun DeleteDialog(es: List<Dex.Entry>, onDone: (Boolean) -> Unit) {
     val who = if (es.size == 1) Dex.withObject(es[0].name) else "${es.size}마리를"
     val bought = es.any { it.ai.owned }
-    val drawing = es.count { AiWork.isBusy(it.id) }
+    val drawing = es.count { AiWork.isBusy(it.id) || Billing.holds(it.id) }
     androidx.compose.material3.AlertDialog(
         onDismissRequest = { onDone(false) },
         containerColor = Book.Paper,
         title = { Text("$who 지울까요?", fontFamily = Book.Display, color = Book.Ink) },
         text = {
             Text("사진과 그려 본 그림이 이 폰에서 지워져요." + (if (bought) " 산 펫 그림도 함께 지워지고" else "") + " 되돌릴 수 없어요." +
-                (if (drawing > 0) " 지금 그리는 중인 ${drawing}마리는 다 그린 뒤에 지울 수 있어서 이번엔 빠져요." else ""),
+                (if (drawing > 0) " 그리는 중이거나 결제가 끝나지 않은 ${drawing}마리는 다 만든 뒤에 지울 수 있어서 이번엔 빠져요." else ""),
                 fontFamily = Book.Body, color = Book.Ink)
         },
         confirmButton = { InkPill("지우기", Color(0xFFFF8A80), onClick = { onDone(true) }) },
@@ -246,7 +247,7 @@ private fun RealAi(ctx: Context, e: Dex.Entry, changed: () -> Unit) {
     var reporting by remember { mutableStateOf<String?>(null) }   // the look being reported
     reporting?.let { style -> ReportDialog(ctx, e, style) { reporting = null } }
     // operator 11-18: free previews and free pet sheets per device, the counts on the button
-    LaunchedEffect(e.id) { AiWork.refresh(ctx); Billing.start(ctx) }
+    LaunchedEffect(e.id) { AiWork.refresh(ctx) }
     val left = remember(AiWork.rev) { AiWork.left(ctx) }
     val token = remember { Purchase.token(ctx) }
     val dev = AiWork.dev

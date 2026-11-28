@@ -99,7 +99,7 @@ class AiClient(private val base: String, private val deviceId: String, private v
             try {
                 c.requestMethod = "POST"
                 c.connectTimeout = 30_000
-                c.readTimeout = 200_000
+                c.readTimeout = 400_000   // above the Worker's worst paid draw (two medium 1536 calls, 3+ min each; review C1)
                 c.doOutput = true
                 c.setRequestProperty("content-type", "application/json")
                 c.setRequestProperty("x-app", "catchpet")

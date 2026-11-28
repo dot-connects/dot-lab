@@ -3,7 +3,9 @@
 //   absent  -> claim inserts "drawing"            -> {go:"new"}  (the caller asks Google on new AND draw; refused -> forget/fail)
 //   drawing -> claim within 10 min                -> {go:"busy"}; older -> taken over -> {go:"draw"}
 //   failed  -> claim                              -> {go:"draw"}
-//   done    -> claim                              -> {go:"cached", key, layout, consumed}
+//   done    -> claim                              -> {go:"cached", key, layout, consumed, device}
+//   done, a stored part gone (R2 30 days) -> redo -> failed -> the next claim draws (review 11-29 H3)
+// The column "consumed" means acknowledged since 11-29 (the Worker no longer consumes; no migration needed).
 const STALE = 600_000;   // above any draw (medium 1536 can take 3+ min): a live draw is never taken over (review L3)
 
 export class Ledger {
@@ -14,10 +16,10 @@ export class Ledger {
     const ins = await this.#q("INSERT INTO purchases (token, product, device, state, at) VALUES (?1, ?2, ?3, 'drawing', ?4) ON CONFLICT(token) DO NOTHING RETURNING token",
       token, product, device, now).first();
     if (ins) return { go: "new" };
-    const row = await this.#q("SELECT product, state, sheet_key, layout, consumed FROM purchases WHERE token = ?1", token).first();
+    const row = await this.#q("SELECT product, state, sheet_key, layout, consumed, device FROM purchases WHERE token = ?1", token).first();
     if (!row) return { go: "busy" };   // forgotten between the two statements: let the app retry
     if (row.product !== product) return { go: "mismatch" };
-    if (row.state === "done") return { go: "cached", key: row.sheet_key, layout: row.layout, consumed: row.consumed };
+    if (row.state === "done") return { go: "cached", key: row.sheet_key, layout: row.layout, consumed: row.consumed, device: row.device };
     const took = row.state === "failed"
       ? await this.#q("UPDATE purchases SET state = 'drawing', at = ?2 WHERE token = ?1 AND state = 'failed' RETURNING token", token, now).first()
       : await this.#q("UPDATE purchases SET at = ?2 WHERE token = ?1 AND state = 'drawing' AND at <= ?3 RETURNING token", token, now, now - STALE).first();
@@ -27,6 +29,7 @@ export class Ledger {
   async forget(token) { await this.#q("DELETE FROM purchases WHERE token = ?1 AND state = 'drawing'", token).run(); }
   async finish(token, key, layout) { await this.#q("UPDATE purchases SET state = 'done', sheet_key = ?2, layout = ?3 WHERE token = ?1", token, key, layout).run(); }
   async fail(token) { await this.#q("UPDATE purchases SET state = 'failed' WHERE token = ?1 AND state = 'drawing'", token).run(); }
+  async redo(token) { await this.#q("UPDATE purchases SET state = 'failed' WHERE token = ?1 AND state = 'done'", token).run(); }
   async markConsumed(token) { await this.#q("UPDATE purchases SET consumed = 1 WHERE token = ?1", token).run(); }
 
   async freeLeft(device, total) {

@@ -93,33 +93,60 @@ object Billing {
     private val main = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var store: PlayStore? = null
     private lateinit var sheets: PaidSheets
+    private lateinit var ledger: Ledger
     private var details: ProductDetails? = null
+    private val refreshing = Mutex()
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("catchpet", Context.MODE_PRIVATE)
 
-    /** Once per process: connect, read the price, finish every purchase left over (a crash mid-draw loses nothing). */
-    fun start(ctx: Context) {
-        if (AiWork.dev || store != null) return
-        val app = ctx.applicationContext
-        val p = prefs(app)
-        val drawn = object : Drawn {
-            override fun has(token: String) = p.getStringSet("bill_drawn", emptySet())!!.contains(token)
-            override fun add(token: String) { p.edit().putStringSet("bill_drawn", p.getStringSet("bill_drawn", emptySet())!! + token).commit() }
-        }
-        val s = PlayStore(app, { r, list -> main.launch { updated(app, r, list) } },
-            // the entry rides on the purchase (obfuscated profile id); the saved one covers a purchase without it
-            entryOf = { it.accountIdentifiers?.obfuscatedProfileId ?: p.getString("bill_entry", null) })
-        store = s
-        sheets = PaidSheets(s, drawn) { entry, token -> AiWork.buyPaid(app, entry, token) }
-        main.launch {
-            details = s.product()
-            price = details?.oneTimePurchaseOfferDetails?.formattedPrice?.let { it.replace("₩", "") + if (it.startsWith("₩")) "원" else "" }
-            restore(app)
-        }
+    /** SharedPreferences, every write a commit(): a crash right after a step still finds it (review C1). */
+    private class PrefsLedger(private val p: android.content.SharedPreferences) : Ledger {
+        private fun set(k: String) = p.getStringSet(k, emptySet())!!
+        private fun put(k: String, v: Set<String>) { p.edit().putStringSet(k, v).commit() }
+        // "token\tentry"; Play tokens have no tabs. ponytail: drawn/refused grow by one short line per purchase
+        override fun open() = set("bill_open").associate { it.substringBefore('\t') to it.substringAfter('\t') }
+        override fun remember(token: String, entry: String) = put("bill_open", set("bill_open").filterNot { it.startsWith("$token\t") }.toSet() + "$token\t$entry")
+        override fun forget(token: String) = put("bill_open", set("bill_open").filterNot { it.startsWith("$token\t") }.toSet())
+        override fun drawn(token: String) = token in set("bill_drawn")
+        override fun markDrawn(token: String) = put("bill_drawn", set("bill_drawn") + token)
+        override fun refused(token: String) = token in set("bill_refused")
+        override fun markRefused(token: String) = put("bill_refused", set("bill_refused") + token)
     }
 
-    private suspend fun restore(app: Context) {
-        for ((paid, out) in sheets.restore()) after(app, paid, out)
+    /** On start and every resume (review M1): connect once, then [refresh]. */
+    fun resume(ctx: Context) {
+        if (AiWork.dev) return
+        val app = ctx.applicationContext
+        if (store == null) {
+            val p = prefs(app)
+            ledger = PrefsLedger(p)
+            val s = PlayStore(app, { r, list -> main.launch { updated(app, r, list) } },
+                // the entry rides on the purchase (obfuscated profile id); the saved one covers a purchase without it
+                entryOf = { it.accountIdentifiers?.obfuscatedProfileId ?: p.getString("bill_entry", null) })
+            store = s
+            sheets = PaidSheets(s, ledger, ::refusedForGood) { entry, token -> AiWork.buyPaid(app, entry, token) }
+        }
+        main.launch { refresh(app) }
+    }
+
+    /** Asks Play for the price (until found) and finishes every purchase left over; drops stale kept / waiting marks. */
+    private suspend fun refresh(app: Context): List<Pair<Paid, PaidSheets.Outcome>> {
+        if (!refreshing.tryLock()) return emptyList()   // a resume while the last one still runs
+        try {
+            if (details == null) {
+                details = store?.product()
+                price = details?.oneTimePurchaseOfferDetails?.formattedPrice?.let { it.replace("₩", "") + if (it.startsWith("₩")) "원" else "" }
+            }
+            val res = sheets.restore()
+            for ((paid, out) in res) after(app, paid, out)
+            if (sheets.online) {   // Play's list is complete: a cancelled pending or a finished purchase leaves no mark behind
+                val live = { outs: Set<PaidSheets.Outcome> -> res.filter { it.second in outs }.mapNotNull { it.first.entry }.toSet() }
+                val k = live(setOf(PaidSheets.Outcome.FAILED, PaidSheets.Outcome.BUSY)); val w = live(setOf(PaidSheets.Outcome.PENDING, PaidSheets.Outcome.BUSY))
+                kept.keys.filter { it !in k }.forEach { kept.remove(it) }
+                waiting.keys.filter { it !in w }.forEach { waiting.remove(it) }
+            }
+            return res
+        } finally { refreshing.unlock() }
     }
 
     private suspend fun updated(app: Context, r: BillingResult, list: List<PlayPurchase>?) {
@@ -127,7 +154,12 @@ object Billing {
         when (r.responseCode) {
             BillingResponseCode.OK -> for (paid in list.orEmpty().mapNotNull { store?.paid(it) }) after(app, paid, sheets.handle(paid))
             BillingResponseCode.USER_CANCELED -> entry?.let { AiWork.message[it] = "결제가 취소됐어요" }
-            BillingResponseCode.ITEM_ALREADY_OWNED -> restore(app)   // an earlier purchase was never finished: finish it now
+            BillingResponseCode.ITEM_ALREADY_OWNED -> {   // an earlier purchase was never finished: say so here, finish it (review H2)
+                entry?.let { AiWork.message[it] = "이전 결제를 먼저 마무리하고 있어요. 잠시 뒤 다시 눌러 주세요" }
+                val res = refresh(app)
+                if (res.any { it.second == PaidSheets.Outcome.REFUSED || it.second == PaidSheets.Outcome.NO_ENTRY })
+                    entry?.let { AiWork.message[it] = "이전 결제가 자동 환불될 때까지(최대 3일) 새로 살 수 없어요" }
+            }
             else -> entry?.let { AiWork.message[it] = "결제를 하지 못했어요. 잠시 뒤 다시 눌러 주세요" }
         }
     }
@@ -139,9 +171,14 @@ object Billing {
             PaidSheets.Outcome.PENDING -> { waiting[e] = true; AiWork.message[e] = "결제를 확인하고 있어요. 끝나면 바로 만들어 줄게요" }
             PaidSheets.Outcome.FAILED -> { kept[e] = paid.token; waiting.remove(e)
                 AiWork.message[e] = "그림을 못 그렸어요. 결제는 그대로 있으니 다시 누르면 새로 결제하지 않고 그려요" }
+            PaidSheets.Outcome.REFUSED -> { kept.remove(e); waiting.remove(e)
+                AiWork.message[e] = "이 펫은 만들 수 없었어요. 결제는 3일 안에 자동 환불돼요" }
             PaidSheets.Outcome.BUSY, PaidSheets.Outcome.NO_ENTRY -> Log.w("Billing", "purchase $out")
         }
     }
+
+    /** A payment for [entry] is open (pending, paid but not drawn, or sent and not saved): the entry must not be deleted (review M3). */
+    fun holds(entry: String): Boolean = entry in kept || entry in waiting || (store != null && entry in ledger.open().values)
 
     /** The 700-won tap: retry a kept purchase, else open Play's payment sheet for [entry]. */
     fun buy(ctx: Context, entry: String) {
