@@ -78,10 +78,18 @@ class PhoneSource implements Source {
       // offline, the OS geocoder can wait long per call: a book without a place name beats a frozen screen
       final p = (await _geo.placemarkFromCoordinates(lat, lng).timeout(const Duration(seconds: 4))).firstOrNull;
       if (p == null) return null;
-      final s = [p.locality, p.subAdministrativeArea, p.name].firstWhere((x) => x != null && x.isNotEmpty, orElse: () => null);
-      return s;
+      return placeName([p.locality, p.subAdministrativeArea, p.name, p.administrativeArea]);
     } catch (_) {
       return null; // offline or no geocoder: the book just has no place name there
     }
   }
+}
+
+/// The name a Korean reader can use: abroad the geocoder answers in the local script with admin prefixes
+/// ("Kecamatan Denpasar Selatan"), so a Hangul name wins (Bali's province comes back as "발리"), else the first name
+/// without its admin prefix. [names] go from the finest (locality) to the broadest.
+String? placeName(List<String?> names) {
+  final prefix = RegExp(r'^(Kecamatan|Kabupaten|Kota|Kelurahan|Desa|Provinsi|Distrik|Amphoe|Tambon|Changwat|Quận|Huyện|Phường|Thành phố|Tỉnh)\s+', caseSensitive: false);
+  final ns = [for (final n in names) if (n != null && n.trim().isNotEmpty) n.trim().replaceFirst(prefix, '')];
+  return ns.where((n) => RegExp(r'[가-힣]').hasMatch(n)).firstOrNull ?? ns.firstOrNull;
 }

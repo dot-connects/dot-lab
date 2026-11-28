@@ -141,16 +141,28 @@ class OptLabel extends StatelessWidget {
       );
 }
 
-/// Rounded cover-fit photo.
+/// Rounded photo, cover-fit unless [fit] says otherwise. Without [w]/[h] it takes its box's size (LayoutBuilder),
+/// so the thumbnail is fetched sharp enough for it. A photo deleted from the phone shows an empty tile.
 class Photo extends StatelessWidget {
   final String path;
   final double? w, h;
   final double r;
-  const Photo(this.path, {super.key, this.w, this.h, this.r = 0});
+  final BoxFit fit;
+  const Photo(this.path, {super.key, this.w, this.h, this.r = 0, this.fit = BoxFit.cover});
   @override
   Widget build(BuildContext context) => ClipRRect(
         borderRadius: BorderRadius.circular(r),
-        child: Image(image: sizedImage(context, path, w, h), width: w, height: h, fit: BoxFit.cover, gaplessPlayback: true),
+        child: LayoutBuilder(builder: (context, c) {
+          final bw = w ?? (c.hasBoundedWidth ? c.maxWidth : null), bh = h ?? (c.hasBoundedHeight ? c.maxHeight : null);
+          return Image(
+            image: sizedImage(context, path, bw, bh),
+            width: w,
+            height: h,
+            fit: fit,
+            gaplessPlayback: true,
+            errorBuilder: (_, _, _) => SizedBox(width: w, height: h, child: const ColoredBox(color: C.line)),
+          );
+        }),
       );
 }
 
@@ -233,7 +245,7 @@ class NbScaffold extends StatelessWidget {
             ),
             Expanded(child: scroll ? SingleChildScrollView(child: content) : content),
           ]),
-          if (fade)
+          if (fade || foot.isNotEmpty) // a ghost button must not float over the scrolling photos
             Positioned(
               left: 0,
               right: 0,

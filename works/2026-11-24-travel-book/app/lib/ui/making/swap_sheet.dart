@@ -12,15 +12,16 @@ class SwapAlt {
   const SwapAlt(this.photo, this.label, this.time);
 }
 
-/// Sheet body; show it with showSheet(context, (_) => SwapSheet(...)).
-class SwapSheet extends StatelessWidget {
+/// Sheet body; show it with showSheet(context, (_) => SwapSheet(...)). [+N 더 보기] opens the rest of [alts] in a
+/// grid in place. No [onRemove]/[onCover] = those buttons are not offered (a laid-out book does that in 다듬기).
+class SwapSheet extends StatefulWidget {
   final PhotoRef photo;
   final String place, when; // "협재 해변", "6.12 금 13:20"
-  final List<SwapAlt> alts; // the first 3 are shown
+  final List<SwapAlt> alts; // the first 3 are shown, the rest behind [+N]
   final int samePlace; // "같은 곳 사진 14장"
   final bool isCover;
   final ValueChanged<SwapAlt> onSwap;
-  final VoidCallback onMore, onRemove, onCover;
+  final VoidCallback? onRemove, onCover;
   const SwapSheet({
     super.key,
     required this.photo,
@@ -30,15 +31,23 @@ class SwapSheet extends StatelessWidget {
     required this.samePlace,
     this.isCover = false,
     required this.onSwap,
-    required this.onMore,
-    required this.onRemove,
-    required this.onCover,
+    this.onRemove,
+    this.onCover,
   });
 
   @override
+  State<SwapSheet> createState() => _SwapSheetState();
+}
+
+class _SwapSheetState extends State<SwapSheet> {
+  bool _all = false;
+
+  @override
   Widget build(BuildContext context) {
-    final shown = alts.take(3).toList();
-    final more = samePlace - shown.length;
+    final w = widget, photo = w.photo, place = w.place, when = w.when, samePlace = w.samePlace, onSwap = w.onSwap;
+    final shown = w.alts.take(3).toList(), rest = w.alts.skip(3).toList();
+    final more = rest.isEmpty ? 0 : samePlace - shown.length;
+    void onMore() => setState(() => _all = true);
     Widget cell(Widget pic, String b, String t, VoidCallback f) => Expanded(
           child: GestureDetector(
             onTap: f,
@@ -76,7 +85,7 @@ class SwapSheet extends StatelessWidget {
           ],
           for (var i = shown.length; i < 3; i++) ...[const SizedBox(width: 6), const Expanded(child: SizedBox())],
           const SizedBox(width: 6),
-          more > 0
+          more > 0 && !_all
               ? cell(
                   Container(
                     alignment: Alignment.center,
@@ -88,13 +97,29 @@ class SwapSheet extends StatelessWidget {
                   onMore)
               : const Expanded(child: SizedBox()),
         ]),
+        if (_all)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .32),
+              child: GridView.count(
+                shrinkWrap: true,
+                crossAxisCount: 4,
+                mainAxisSpacing: 6,
+                crossAxisSpacing: 6,
+                children: [for (final a in rest) GestureDetector(onTap: () => onSwap(a), child: Photo(a.photo.path, r: 8))],
+              ),
+            ),
+          ),
       ],
-      const SizedBox(height: 14),
-      Row(children: [
-        Expanded(child: _btn('빼기', onRemove)),
-        const SizedBox(width: 8),
-        Expanded(child: _btn(isCover ? '표지예요' : '표지로 쓰기', isCover ? null : onCover)),
-      ]),
+      if (w.onRemove != null || w.onCover != null) ...[
+        const SizedBox(height: 14),
+        Row(children: [
+          if (w.onRemove != null) Expanded(child: _btn('빼기', w.onRemove)),
+          if (w.onRemove != null && w.onCover != null) const SizedBox(width: 8),
+          if (w.onCover != null) Expanded(child: _btn(w.isCover ? '표지예요' : '표지로 쓰기', w.isCover ? null : w.onCover)),
+        ]),
+      ],
     ]);
   }
 

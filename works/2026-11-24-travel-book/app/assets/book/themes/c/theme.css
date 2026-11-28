@@ -2,12 +2,12 @@
 /* theme c 「여행 수첩」 r11d: a passport-size travel notebook on 5 mm graph paper. 21 x 28 squares per page
    (1 square = 4.7619cqw). Photos are pasted on grid lines, text is written one line per square row.
    Two pens: blue-black ink for writing, vermilion for times and place numbers. Kraft cover with the elastic band. */
-.t-c{--paper:#F6F2E9;--grid:rgba(110,130,140,.16);--ink:#1F2A3C;--dim:#5F6470;--red:#B5402A;
+.t-c{--paper:#F6F2E9;--grid:rgba(96,122,138,.30);--ink:#1F2A3C;--dim:#5F6470;--red:#B5402A;
   --kraft:#B08A5E;--kink:#2A2017;--g:4.7619cqw;--f:"Pretendard",system-ui,sans-serif}
 .t-c .pg{container-type:inline-size;position:relative;overflow:hidden;color:var(--ink);font-family:var(--f);
   word-break:keep-all;background-color:var(--paper);
-  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
-  background-size:calc(100% / 21) calc(100% / 28);background-position:-.5px -.5px}
+  background-image:linear-gradient(var(--grid) max(.35px,2.2%),transparent 0),linear-gradient(90deg,var(--grid) max(.35px,2.2%),transparent 0);
+  background-size:calc(100% / 21) calc(100% / 28);background-position:0 0}
 .t-c .pg.kraft{background-color:var(--kraft);color:var(--kink);
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .25 0 0 0 0 .16 0 0 0 0 .07 0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
   background-size:auto}

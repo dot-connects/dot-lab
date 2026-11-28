@@ -254,7 +254,9 @@ class _EditScreenState extends State<EditScreen> {
               ]),
             ),
             ],
+            // keyed: the keyboard drops the bars around it, and an unkeyed Expanded would be rebuilt (WebView reload, focus lost)
             Expanded(
+              key: const ValueKey('page'),
               child: Container(
                 color: C.gridBg,
                 child: Column(children: [

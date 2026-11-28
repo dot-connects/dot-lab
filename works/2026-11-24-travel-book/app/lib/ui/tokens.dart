@@ -66,12 +66,16 @@ ThemeData appTheme() => ThemeData(
       splashFactory: NoSplash.splashFactory,
     );
 
-/// "assets/..." = bundled, `gallery:<id>` = a phone photo's thumbnail (via [galleryThumbs]), else a file.
-ImageProvider imageOf(String path) => path.startsWith('assets/')
+/// "assets/..." = bundled, `gallery:<id>` = a phone photo's thumbnail (via [galleryThumbs]) [long] px on its long
+/// side, else a file.
+ImageProvider imageOf(String path, {int long = 320}) => path.startsWith('assets/')
     ? AssetImage(path)
     : path.startsWith('gallery:')
-        ? GalleryImage(path.substring(8))
+        ? GalleryImage(path.substring(8), long: long)
         : FileImage(File(path));
+
+/// Gallery thumbnail sizes: few steps, so a photo drawn at nearby sizes shares one cached thumbnail.
+int thumbLong(int px) => px <= 320 ? 320 : px <= 640 ? 640 : px <= 1280 ? 1280 : 1600;
 
 /// Decode at about the size it is drawn, not at the stored 1600-4000 px (shelf covers, photo tiles: memory, CPU, heat).
 /// Fit in a square twice the box's long side, so a cover crop stays sharp for photos up to 2:1.
@@ -79,7 +83,8 @@ ImageProvider sizedImage(BuildContext context, String path, double? w, double? h
   final side = [w, h].whereType<double>().fold<double>(0, (a, b) => a > b ? a : b);
   if (side <= 0 || !side.isFinite) return imageOf(path);
   final px = (side * MediaQuery.devicePixelRatioOf(context) * 2).round();
-  return ResizeImage(imageOf(path), width: px, height: px, policy: ResizeImagePolicy.fit);
+  // the gallery thumbnail is asked at that size too (a fixed 320 px was stretched 3x on a big tile and looked blurry)
+  return ResizeImage(imageOf(path, long: thumbLong(px)), width: px, height: px, policy: ResizeImagePolicy.fit);
 }
 
 /// Thumbnail loader for `gallery:<id>` images; set once at start-up (main.dart) to the phone source.

@@ -39,12 +39,19 @@ class _PairsScreenState extends State<PairsScreen> {
   Widget build(BuildContext context) {
     final n = widget.pairs.length;
     final p = widget.pairs[_i.clamp(0, n - 1)];
+    // the whole photo at its own ratio (operator 11-29: a crop hid what differs between the two); the two share the
+    // height left under the title and above the note
+    final mq = MediaQuery.of(context);
+    final sideH = ((mq.size.height - mq.padding.vertical - 300) / 2).clamp(172.0, 460.0);
     Widget side(PhotoRef r, String t) => GestureDetector(
           onTap: () => _choose(r.id),
           child: SizedBox(
-            height: 172,
+            height: sideH,
             child: Stack(fit: StackFit.expand, children: [
-              Photo(r.path, r: 12),
+              DecoratedBox(
+                decoration: BoxDecoration(color: C.gridBg, borderRadius: BorderRadius.circular(12)),
+                child: Photo(r.path, r: 12, fit: BoxFit.contain),
+              ),
               Positioned(
                 left: 8,
                 bottom: 8,

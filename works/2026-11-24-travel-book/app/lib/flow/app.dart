@@ -28,7 +28,8 @@ Future<T> busy<T>(BuildContext context, Future<T> Function() work, {String? labe
     opaque: false,
     barrierDismissible: false,
     transitionDuration: const Duration(milliseconds: 150),
-    pageBuilder: (_, _, _) => ColoredBox(
+    // no back out of the spinner: its pop in finally would then close the page under it instead
+    pageBuilder: (_, _, _) => PopScope(canPop: false, child: ColoredBox(
       color: const Color(0x331E160E),
       child: Center(
         child: label == null
@@ -43,7 +44,7 @@ Future<T> busy<T>(BuildContext context, Future<T> Function() work, {String? labe
                 ]),
               ),
       ),
-    ),
+    )),
   ));
   try {
     return await work();

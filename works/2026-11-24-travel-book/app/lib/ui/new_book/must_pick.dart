@@ -15,8 +15,43 @@ class MustPickScreen extends StatefulWidget {
 }
 
 class _MustPickScreenState extends State<MustPickScreen> {
-  late final _keys = [for (final _ in widget.days) GlobalKey()];
+  final _scroll = ScrollController();
   int _cur = 0;
+  double _cell = 0; // grid tile side, from the last layout
+
+  static const _cols = 4, _gap = 4.0, _headH = 22.0, _headGap = 10.0;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_follow);
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// Where day [i]'s header starts in the scroll view. Laid out lazily (a 2,000-photo trip built every tile at once),
+  /// so the offsets are computed rather than read from the headers.
+  double _top(int i) {
+    var y = 0.0;
+    for (var k = 0; k < i; k++) {
+      final rows = (widget.days[k].$2.length + _cols - 1) ~/ _cols;
+      y += (k == 0 ? 0 : _headGap) + _headH + (rows == 0 ? 0 : rows * _cell + (rows - 1) * _gap);
+    }
+    return y + (i == 0 ? 0 : _headGap);
+  }
+
+  /// The chip follows the day being scrolled through.
+  void _follow() {
+    var i = 0;
+    while (i + 1 < widget.days.length && _top(i + 1) <= _scroll.offset + 1) {
+      i++;
+    }
+    if (i != _cur) setState(() => _cur = i);
+  }
 
   Set<String> get _sel => widget.draft.mustInclude;
   int _picked(List<PhotoRef> ps) => ps.where((p) => _sel.contains(p.id)).length;
@@ -32,7 +67,8 @@ class _MustPickScreenState extends State<MustPickScreen> {
 
   void _jump(int i) {
     setState(() => _cur = i);
-    Scrollable.ensureVisible(_keys[i].currentContext!, duration: const Duration(milliseconds: 250));
+    final to = _top(i).clamp(0.0, _scroll.position.maxScrollExtent);
+    _scroll.animateTo(to, duration: const Duration(milliseconds: 250), curve: Curves.easeOutCubic);
   }
 
   @override
@@ -44,30 +80,39 @@ class _MustPickScreenState extends State<MustPickScreen> {
       title: '꼭 넣을 사진',
       lead: '고른 사진은 빠지지 않아요. 나머지는 알아서 골라요.',
       fade: true,
-      body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        _chips(),
-        const SizedBox(height: 12),
-        for (final (i, (day, ps)) in widget.days.indexed) ...[
-          Container(
-            key: _keys[i],
-            height: 22,
-            margin: EdgeInsets.only(top: i == 0 ? 0 : 10),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-              Text('${day.month}월 ${day.day}일 ${weekdays[day.weekday - 1]}', style: ui(12.5, w: FontWeight.w600)),
-              const Spacer(),
-              Text('${ps.length}장 · ${_picked(ps)}장 고름', style: nm(11, color: C.ink2)),
-            ]),
+      scroll: false, // the photos scroll under pinned day chips, built only as they come into view
+      body: Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          _chips(),
+          const SizedBox(height: 12),
+          Expanded(
+            child: LayoutBuilder(builder: (context, c) {
+              _cell = (c.maxWidth - _gap * (_cols - 1)) / _cols;
+              return CustomScrollView(controller: _scroll, slivers: [
+                for (final (i, (day, ps)) in widget.days.indexed) ...[
+                  SliverToBoxAdapter(
+                    child: Container(
+                      height: _headH,
+                      margin: EdgeInsets.only(top: i == 0 ? 0 : _headGap),
+                      child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+                        Text('${day.month}월 ${day.day}일 ${weekdays[day.weekday - 1]}', style: ui(12.5, w: FontWeight.w600)),
+                        const Spacer(),
+                        Text('${ps.length}장 · ${_picked(ps)}장 고름', style: nm(11, color: C.ink2)),
+                      ]),
+                    ),
+                  ),
+                  SliverGrid.builder(
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: _cols, mainAxisSpacing: _gap, crossAxisSpacing: _gap),
+                    itemCount: ps.length,
+                    itemBuilder: (_, k) => _tile(ps[k]),
+                  ),
+                ],
+                const SliverToBoxAdapter(child: SizedBox(height: 40)),
+              ]);
+            }),
           ),
-          GridView.count(
-            crossAxisCount: 4,
-            mainAxisSpacing: 4,
-            crossAxisSpacing: 4,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            children: [for (final p in ps) _tile(p)],
-          ),
-        ],
-      ]),
+        ]),
+      ),
       foot: [Btn(n > 0 ? '$n장 꼭 넣기' : '돌아가기', onTap: widget.onDone)],
     );
   }

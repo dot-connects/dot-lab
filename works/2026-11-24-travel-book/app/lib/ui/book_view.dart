@@ -66,7 +66,8 @@ class BookView extends StatelessWidget {
     return Scaffold(
       backgroundColor: bookBg,
       body: SafeArea(
-        child: Stack(children: [
+        // clip: the hidden bar slides up by its own height, which would otherwise paint under the status bar
+        child: ClipRect(child: Stack(children: [
           Positioned.fill(child: page),
           // the bar floats over the book (like an e-reader) and slides away while reading
           Positioned(
@@ -173,7 +174,7 @@ class BookView extends StatelessWidget {
                     ]),
                   ),
                 ),
-        ]),
+        ])),
       ),
     );
   }
@@ -248,7 +249,7 @@ class PageSheet extends StatelessWidget {
           Text(when, style: nm(11, color: C.ink2)),
         ]),
       ),
-      opt(Icons.swap_horiz, '사진 바꾸기', '같은 곳·같은 날 사진 $samePlace장 중에서. 빼기도 여기서', onSwapPhoto),
+      opt(Icons.swap_horiz, '사진 바꾸기', '같은 곳·같은 날 사진 $samePlace장 중에서. 빼기·표지는 [다듬기]에서', onSwapPhoto),
       const SizedBox(height: 8),
       opt(Icons.edit_outlined, '글 다시 쓰기', spent ? '이 책은 다시 쓰기를 다 썼어요' : '이 쪽 글만 새로 받아요. 5초쯤 · 직접 고치려면 [다듬기]',
           spent ? null : onRewrite),

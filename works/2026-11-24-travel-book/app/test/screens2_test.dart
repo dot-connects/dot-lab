@@ -137,10 +137,9 @@ void main() {
             photo: samplePicks[0].$2[1],
             place: '협재 해변',
             when: '6.12 금 13:20',
-            alts: sampleAlts,
+            alts: [for (var i = 0; i < 5; i++) ...sampleAlts], // 15: three shown, the rest behind +11
             samePlace: 14,
             onSwap: (_) {},
-            onMore: no,
             onRemove: no,
             onCover: no));
     await t.pumpAndSettle();

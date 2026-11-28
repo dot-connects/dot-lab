@@ -38,7 +38,7 @@ class _BookScreenState extends State<BookScreen> {
   App get app => widget.app;
 
   Future<void> _retry() async {
-    final r = await busy(context, () => app.pipe.write(b, notes: widget.notes));
+    final r = await busy(context, () => app.pipe.write(b, notes: widget.notes), label: 'AI 편집자가 글을 다시 쓰는 중이에요 · 2~3분 걸려요');
     if (!mounted) return;
     setState(() {
       _failed = r == AiState.ok ? null : r;
@@ -87,20 +87,14 @@ class _BookScreenState extends State<BookScreen> {
         photo: PhotoRef(c.id, 'gallery:${c.id}'),
         place: c.place ?? '',
         when: whenOf(c.local),
-        alts: [for (final a in alts.take(3)) SwapAlt(PhotoRef(a.id, 'gallery:${a.id}'), '같은 곳', '${two(a.local.hour)}:${two(a.local.minute)}')],
+        alts: [for (final a in alts) SwapAlt(PhotoRef(a.id, 'gallery:${a.id}'), '같은 곳', '${two(a.local.hour)}:${two(a.local.minute)}')],
         samePlace: alts.length,
-        isCover: b.cover == c.id,
         onSwap: (a) async {
           Navigator.of(sc).pop();
           await busy(context, () => app.pipe.swapOnPage(b, page, a.photo.id));
           if (mounted) setState(() => _version++);
         },
-        onMore: () {}, // ponytail: the full same-day grid comes with 다듬기 (M2)
-        onRemove: () => Navigator.of(sc).pop(), // removing from a laid-out book is 다듬기's job
-        onCover: () async {
-          Navigator.of(sc).pop();
-          await app.pipe.setCover(b, c.id);
-        },
+        // no 빼기 / 표지로 here: a laid-out book changes those in 다듬기 (they did nothing visible on this sheet)
       ),
     );
   }

@@ -98,14 +98,23 @@ class _RootState extends State<_Root> {
   void _resumeJobs() {
     for (final b in _books.where((b) => b.job != null && !b.written && !app.making.contains(b.id))) {
       app.making.add(b.id);
-      unawaited(() async {
-        await makingStart(b.title);
-        final r = await app.pipe.write(b);
-        app.making.remove(b.id);
-        final away = WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed;
-        await (r == AiState.ok && away ? makingDone(b.title, b.id) : makingStop());
-        await _reload();
-      }());
+      // held in app.writes: opening this book now shows the making screen waiting on this same job, not the review
+      app.writes[b.id] = () async {
+        var r = AiState.failed;
+        try {
+          await makingStart(b.title);
+          r = await app.pipe.write(b);
+        } catch (e) {
+          debugPrint('resumed write failed: $e');
+        } finally {
+          app.making.remove(b.id);
+          app.writes.remove(b.id);
+          final away = WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed;
+          await (r == AiState.ok && away ? makingDone(b.title, b.id) : makingStop()).catchError((_) {});
+          await _reload();
+        }
+        return r;
+      }();
     }
   }
 

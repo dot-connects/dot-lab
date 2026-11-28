@@ -267,7 +267,7 @@ class _MakingFlowState extends State<MakingFlow> {
         photo: p,
         place: c.place ?? '',
         when: whenOf(c.local),
-        alts: [for (final a in alts.take(3)) SwapAlt(PhotoRef(a.id, 'gallery:${a.id}'), a.place == c.place ? '같은 곳' : '같은 날', hm(a.local))],
+        alts: [for (final a in alts) SwapAlt(PhotoRef(a.id, 'gallery:${a.id}'), a.place == c.place ? '같은 곳' : '같은 날', hm(a.local))],
         samePlace: alts.length,
         isCover: b.cover == p.id,
         onSwap: (a) async {
@@ -275,7 +275,6 @@ class _MakingFlowState extends State<MakingFlow> {
           await app.pipe.swap(b, p.id, a.photo.id);
           setState(() {});
         },
-        onMore: () {}, // ponytail: first 3 only; the full grid comes with 다듬기 (M2)
         onRemove: () async {
           Navigator.of(sc).pop();
           await app.pipe.remove(b, p.id);
@@ -359,12 +358,28 @@ class _MakingFlowState extends State<MakingFlow> {
     ));
   }
 
+  // The system back must never land on the step before (its [만들기] would start a second pick or write and pay twice):
+  // each phase routes it to the same way out as its own buttons.
   @override
   Widget build(BuildContext context) {
     final nav = Navigator.of(context);
+    void Function() out = nav.pop;
+    final screen = _screen(nav, (f) => out = f);
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (did, _) {
+        if (!did) out();
+      },
+      child: screen,
+    );
+  }
+
+  Widget _screen(NavigatorState nav, void Function(void Function()) onBackIs) {
     switch (_phase) {
       case _Phase.picking:
         final p = _p;
+        void close() => nav.popUntil((r) => r.isFirst); // the picking goes on (the shelf shows the book when done)
+        onBackIs(_leavePick);
         return PickingScreen(
           sample: [for (final id in p?.sample ?? const <String>[]) 'gallery:$id'],
           measured: p?.measured ?? 0,
@@ -379,12 +394,19 @@ class _MakingFlowState extends State<MakingFlow> {
           sent: [for (final id in p?.sentIds ?? const <String>[]) 'gallery:$id'],
           picked: p?.pickedIds == null ? null : {for (final id in p!.pickedIds!) 'gallery:$id'},
           must: p?.must ?? 0,
-          onClose: nav.pop,
+          onClose: close,
           onLeave: _leavePick,
         );
       case _Phase.review:
         final b = _book!;
         final days = app.pipe.picksByDay(b);
+        Future<void> back() async {
+          await _settlePairs(); // the pairs live only here: leaving settles them (higher score stays)
+          // to the shelf, not the new-book screens under this one (their [만들기] would pick and pay again);
+          // the book stays "picked" on the shelf and resumes here
+          if (mounted) nav.popUntil((r) => r.isFirst);
+        }
+        onBackIs(back);
         return PicksReviewScreen(
           days: [
             for (final (d, cs) in days) (d, [for (final c in cs) if (!c.shot.isVideo) PhotoRef(c.id, 'gallery:${c.id}')]),
@@ -401,10 +423,7 @@ class _MakingFlowState extends State<MakingFlow> {
             await app.pipe.addOne(b, day);
             setState(() {});
           },
-          onBack: () async {
-            await _settlePairs(); // the pairs live only here: leaving settles them (higher score stays)
-            nav.pop(); // the book stays "picked" on the shelf and resumes here
-          },
+          onBack: back,
           // a new book chose its theme and length before the picking (operator 11-27): straight on to making;
           // a book picked by an older version still asks here
           onMake: widget.draft == null ? _choose : _writeNew,
@@ -412,6 +431,7 @@ class _MakingFlowState extends State<MakingFlow> {
       case _Phase.writing:
         final b = _book!, cs = _photos, o = b.opts;
         void leave() => nav.popUntil((r) => r.isFirst); // the book keeps being made (app.writes)
+        onBackIs(leave);
         return WritingScreen(
           photos: [for (final c in cs) 'gallery:${c.id}'],
           cover: b.cover == null ? null : 'gallery:${b.cover}',
