@@ -30,7 +30,13 @@
 | D26 | Night by each visitor's local clock 19:00-06:00: tree lights, house lights, night sky. 12-25 all day lit + fireworks all day | round 2 Q8, operator | 2026-11-29 |
 | D27 | Dates: 12-05 village + 멍 + ornaments + creature booth; 12-12 real-tree photo planting; then one market game at a time | round 2 Q9, operator | 2026-11-29 |
 | D28 | Creature booth and tree photo run on the phone (MediaPipe DeepLab + pixel code), no per-use server cost | catch seg-worker.js / fluffify.js | 2026-11-29 |
+| D29 | Santa does both, alternating by time: walks round the plaza (tap = gift), then flies a sleigh (sitting looks up, parachute gift) | round 3 Q2, operator | 2026-11-29 |
+| D30 | No map and no fast travel; tap to walk only (a far tap runs, mockup r3) | round 3 Q4, operator "지도 필요 없어" | 2026-11-29 |
+| D31 | Tree height = log of the village's total 멍 hours, house height at 12-05, sky-high by 12-25, shown as "N m · N시간"; more room for ornaments as it grows | round 3 Q5 | 2026-11-29 |
+| D32 | Drawn-shape ornament item: 1 per invited friend; hidden after 3 reports | round 3 Q6 | 2026-11-29 |
+| D33 | 12-05 opens all districts' ground with 'under construction' signs, 썰떡 3D, sit-and-멍, live tree size, ornaments, creature booth, Santa day/night, ghost replay + "지금 N명"; 12-12 photo-tree forest; real-time multiplayer by 12-19; market games after | round 3 Q7 | 2026-11-29 |
+| D34 | Sit after 3 s without input (was 2.5 s) | operator 2026-11-29 | 2026-11-29 |
 
-Open: art style (r1), 썰떡 material + Santa form (r2-tteok-santa.html).
+Open: village look x 썰떡 material (operator leans C in the mockups), district layout (mockup r3-big-village.html).
 
 Open questions live in the grilling rounds; answers are added here.
