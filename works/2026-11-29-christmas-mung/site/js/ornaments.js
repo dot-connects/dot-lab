@@ -100,8 +100,8 @@ export function makeOrnaments(scene) {
 
 // ---------- the sheet: bag -> (draw a shape) -> paint -> phrase -> hang ----------
 const $sheet = () => document.getElementById("sheet");
-const el = (tag, props = {}, kids = []) => { const e = Object.assign(document.createElement(tag), props); for (const k of [].concat(kids)) e.append(k); return e; };
-function open(nodes) { const s = $sheet(); s.replaceChildren(...nodes); s.classList.add("on"); window.__uiOpen = true; }
+export const el = (tag, props = {}, kids = []) => { const e = Object.assign(document.createElement(tag), props); for (const k of [].concat(kids)) e.append(k); return e; };
+export function open(nodes) { const s = $sheet(); s.replaceChildren(...nodes); s.classList.add("on"); window.__uiOpen = true; }
 export function closeSheet() { $sheet().classList.remove("on"); window.__uiOpen = false; }
 const css = `
 #sheet h3{margin:0 0 10px;font-size:16px}#sheet .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}

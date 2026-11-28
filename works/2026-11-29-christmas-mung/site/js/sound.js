@@ -1,0 +1,43 @@
+// Sound off until the 🔈 tap (D14): a fire crackle that swells near a campfire + a music-box "Silent Night"
+// (Franz Gruber, 1818, public domain) synthesised on the spot. No audio files.
+let ctx = null, master = null, crackleGain = null, on = false, timer = 0;
+const SILENT_NIGHT = [["G4", 1.5], ["A4", .5], ["G4", 1], ["E4", 3], ["G4", 1.5], ["A4", .5], ["G4", 1], ["E4", 3], ["D5", 2], ["D5", 1], ["B4", 3],
+  ["C5", 2], ["C5", 1], ["G4", 3], ["A4", 2], ["A4", 1], ["C5", 1.5], ["B4", .5], ["A4", 1], ["G4", 1.5], ["A4", .5], ["G4", 1], ["E4", 3],
+  ["A4", 2], ["A4", 1], ["C5", 1.5], ["B4", .5], ["A4", 1], ["G4", 1.5], ["A4", .5], ["G4", 1], ["E4", 3], ["D5", 2], ["D5", 1], ["F5", 1.5], ["D5", .5], ["B4", 1],
+  ["C5", 3], ["E5", 3], ["C5", 1.5], ["G4", .5], ["E4", 1], ["G4", 1.5], ["F4", .5], ["D4", 1], ["C4", 6]];
+const freq = n => { const i = { C: -9, D: -7, E: -5, F: -4, G: -2, A: 0, B: 2 }[n[0]]; return 440 * 2 ** ((i + (+n[1] - 4) * 12) / 12); };
+function boot() {
+  ctx = new (window.AudioContext || window.webkitAudioContext)();
+  master = ctx.createGain(); master.gain.value = 0.55; master.connect(ctx.destination);
+  // crackle: sparse random pops in a looped noise buffer through a low-pass
+  const len = ctx.sampleRate * 4, buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * 0.02;
+  for (let k = 0; k < 90; k++) { const at = Math.floor(Math.random() * (len - 600)), a = 0.3 + Math.random() * 0.7; for (let j = 0; j < 400; j++) d[at + j] += (Math.random() * 2 - 1) * a * Math.exp(-j / 60); }
+  const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
+  const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 2400;
+  crackleGain = ctx.createGain(); crackleGain.gain.value = 0;
+  src.connect(lp).connect(crackleGain).connect(master); src.start();
+}
+function playTune() {
+  if (!on) return;
+  const beat = 0.42, t0 = ctx.currentTime + 0.1;
+  let t = t0;
+  for (const [n, b] of SILENT_NIGHT) {
+    const f = freq(n);
+    for (const [mul, vol] of [[1, 0.16], [2, 0.05], [3.01, 0.02]]) {   // a music-box comb tine: bright attack, long ring
+      const o = ctx.createOscillator(), g = ctx.createGain(); o.type = "sine"; o.frequency.value = f * mul;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.6);
+      o.connect(g).connect(master); o.start(t); o.stop(t + 1.7);
+    }
+    t += b * beat;
+  }
+  timer = setTimeout(playTune, (t - t0 + 6) * 1000);   // a pause, then again
+}
+export function toggle() {
+  if (!ctx) boot();
+  on = !on;
+  if (on) { ctx.resume(); playTune(); } else { clearTimeout(timer); ctx.suspend(); }
+  return on;
+}
+/** 0..1: how close the nearest fire is. */
+export function setFire(k) { if (crackleGain) crackleGain.gain.setTargetAtTime(0.05 + 0.6 * k, ctx.currentTime, 0.3); }

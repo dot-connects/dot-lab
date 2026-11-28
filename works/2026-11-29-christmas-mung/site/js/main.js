@@ -5,12 +5,24 @@ import { makeMe, makeStrangers, nearFire } from "./people.js";
 import { makeSanta } from "./santa.js";
 import { makeCreature, SPECS, setShells } from "./creatures.js";
 import { t, fmtHours, phrase } from "./i18n.js";
-import { makeOrnaments, openBag, showOrnament, uvOf, surface } from "./ornaments.js";
+import { makeOrnaments, openBag, showOrnament, uvOf, surface, el, open as openSheet, closeSheet } from "./ornaments.js";
 import { specFor } from "./fluffify.js";
 const creatureSpec = c => specFor(c.kind, c, { id: "real", name: "" });
 import * as net from "./net.js";
+import * as sound from "./sound.js";
 
 const Q = new URLSearchParams(location.search);
+// page text in the visitor's language + README touch rule 2 (never rest at scroll top; the stage keeps its gestures)
+document.title = t("title");
+for (const el of document.querySelectorAll("[data-t]")) el.textContent = t(el.dataset.t);
+document.getElementById("hint").textContent = t("hint");
+{
+  const nudge = () => { if (scrollY < 1) scrollTo(0, 1); };
+  addEventListener("load", nudge); addEventListener("scroll", nudge, { passive: true }); nudge();
+  const st = document.getElementById("stage");
+  for (const ev of ["touchstart", "touchmove"]) st.addEventListener(ev, e => e.preventDefault(), { passive: false });
+  st.addEventListener("touchstart", nudge, { passive: true });
+}
 // ---------- quality (review 13-15): start cheap, step up once if the phone is clearly fast ----------
 const quality = { hq: false, shadows: false, furN: 4, strangers: 12, shells: 8 };
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
@@ -42,7 +54,7 @@ export function addCreature(spec) {
   const c = makeCreature(spec), o = c.object3d, lg = o.userData.lights;
   if (lg) o.remove(lg.hemi, lg.key, lg.key.target);
   o.scale.setScalar(2.4); o.position.copy(FIELD).add(new THREE.Vector3((Math.random() - 0.5) * 8, 0, (Math.random() - 0.5) * 8));
-  scene.add(o); roam.push({ c, o, target: null, wait: Math.random() * 3 });
+  scene.add(o); roam.push({ c, o, spec, target: null, wait: Math.random() * 3 });
   if (roam.length > 8) { const old = roam.shift(); scene.remove(old.o); }
 }
 for (const id of ["monggeul", "ppiyak", "nyangsom", "meongsom", "kkulkkul", "gomsom"]) addCreature(SPECS.find(s => s.id === id));
@@ -124,6 +136,7 @@ renderer.domElement.addEventListener("pointerdown", e => {
     net.claimGift().then(r => r ? toast(t("gift", { name: t("orn." + r.shape) })) : toast(t("hint")));
     return;
   }
+  if (ray.intersectObject(W.machine, true).length) { openBooth(); return; }
   const o = orn.pick(ray);
   if (o) { showOrnament(o, new Set((S.mine || []).map(m => m.id))); return; }
   const h = ray.intersectObject(W.ground)[0];
@@ -142,12 +155,35 @@ $("inviteBtn").onclick = async () => {
   catch { try { await navigator.clipboard.writeText(link); toast(t("invited")); } catch { toast(link); } }
 };
 setTimeout(() => $("hint").style.opacity = 0, 9000);
+$("snd").onclick = () => { $("snd").textContent = sound.toggle() ? "🔊" : "🔈"; };
+// ---------- the fluff booth ----------
+let paused = false;
+const FLUFF = SPECS.filter(sp => sp.group === "fluff" || sp.group === "fluff2");
+function randomOne() { addCreature(FLUFF[Math.floor(Math.random() * FLUFF.length)]); toast(t("released")); }
+function openBooth() {
+  const input = el("input", { type: "file", accept: "image/*", style: "display:none" });
+  input.onchange = async () => {
+    const f = input.files[0]; if (!f) return;
+    closeSheet(); toast("⏳ " + t("booth")); paused = true;
+    try {
+      const { catchFrom } = await import("./booth.js");
+      const c = await catchFrom(f);
+      if (c) { addCreature(creatureSpec(c)); net.releaseCreature(c).catch(() => {}); toast(t("released")); } else randomOne();
+    } catch { randomOne(); } finally { paused = false; last = performance.now(); }
+  };
+  openSheet([el("h3", { textContent: "🧸 " + t("booth") }), el("p", { className: "muted", textContent: t("boothNote") }), input,
+    el("div", { className: "row" }, [
+      el("button", { className: "btn", textContent: "📷 " + t("boothGo"), onclick: () => input.click() }),
+      el("button", { className: "btn ghost", textContent: t("boothRandom"), onclick: () => { closeSheet(); randomOne(); } }),
+      el("button", { className: "btn ghost", textContent: t("cancel"), onclick: closeSheet })])]);
+}
 
 // ---------- loop ----------
 const camPos = new THREE.Vector3(0, 10, 24), camLook = new THREE.Vector3(0, 2, 4), tmp = new THREE.Vector3(), out = new THREE.Vector3();
 let last = performance.now(), T = 0, lookUp = 0, frames = 0, fpsT = 0, sitSent = 0;
 let treeShown = treeMetres(0);
 function frame(now) {
+  if (paused) { requestAnimationFrame(frame); return; }   // the booth is cutting a photo: give the phone to it
   const dt = Math.min(0.05, (now - last) / 1000); last = now; T += dt;
   const c = clock(); applyTime(c);
   me.update(dt, T); strangers.update(dt, T); santa.update(dt, T, me, S.canGift);
@@ -177,6 +213,7 @@ function frame(now) {
   mungPill.classList.toggle("on", me.sitting);
   if (me.sitting) { const s = Math.floor(T - me.sitStart); mungPill.textContent = t(nearFire(me.root.position) ? "mungFire" : "mungTree", { t: `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` }); }
   net.tick(T, me);
+  if ((frames & 15) === 0) { const f = nearFire(me.root.position, 99); sound.setFire(f ? Math.max(0, 1 - Math.hypot(me.root.position.x - f[0], me.root.position.z - f[1]) / 8) : 0); }
   // camera: follow me; sitting lifts the view a little (more while Santa flies)
   const sky = me.sitting && santa.st.phase === "fly";
   lookUp += ((me.sitting ? (sky ? 1 : 0.5) : 0) - lookUp) * dt * 0.6;
@@ -213,6 +250,6 @@ net.start();
 requestAnimationFrame(frame);
 document.documentElement.classList.add("ready");
 const toScreen = v => { v.project(camera); return [Math.round((v.x + 1) / 2 * innerWidth), Math.round((1 - v.y) / 2 * innerHeight)]; };
-window.__dbg = { me, S, T: () => T, santa, quality, orn, calls: () => renderer.info.render.calls, tris: () => renderer.info.render.triangles,
+window.__dbg = { me, S, T: () => T, santa, quality, orn, openBooth: () => openBooth(), roamSpecs: () => roam.map(r => r.spec?.id + ":" + r.spec?.color), calls: () => renderer.info.render.calls, tris: () => renderer.info.render.triangles,
   treePoint: () => { const [sx, sy] = orn.scale(), u = ((Math.atan2(camera.position.x, camera.position.z) / 6.283) + 1) % 1; return toScreen(surface(u, 0.35, sx, sy).p); },
   ornPoint: () => { if (!orn.mesh.count) return null; const m = new THREE.Matrix4(); orn.mesh.getMatrixAt(0, m); return toScreen(new THREE.Vector3().setFromMatrixPosition(m)); } };

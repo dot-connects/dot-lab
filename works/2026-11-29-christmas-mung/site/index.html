@@ -41,7 +41,7 @@
 <div id="stage"></div>
 <div id="splash"><b data-t="title">떡마을 크리스마스</b><span>❄</span></div>
 <div class="hud">
-  <a class="pill back" href="../../../">‹ 시켜본 것들</a>
+  <a class="pill back" href="../../../" data-t="back">‹ 시켜본 것들</a>
   <div class="pill" id="tree">🎄</div>
   <button class="pill" id="snd" style="pointer-events:auto;border:0;font:inherit;font-weight:700">🔈</button>
 </div>
@@ -53,18 +53,6 @@
   <button id="bagBtn">🎁 <span data-t="bag"></span> <span class="n" id="bagN">0</span></button>
 </div>
 <div id="sheet"></div>
-<script type="module">
-  import { t } from "./js/i18n.js";
-  document.title = t("title");
-  for (const el of document.querySelectorAll("[data-t]")) el.textContent = t(el.dataset.t);
-  document.getElementById("hint").textContent = t("hint");
-  // README rule 2: never rest at scroll top
-  const nudge = () => { if (scrollY < 1) scrollTo(0, 1); };
-  addEventListener("load", nudge); addEventListener("scroll", nudge, { passive: true });
-  const stage = document.getElementById("stage");
-  for (const ev of ["touchstart", "touchmove"]) stage.addEventListener(ev, e => e.preventDefault(), { passive: false });
-  stage.addEventListener("touchstart", nudge, { passive: true });
-</script>
-<script type="module" src="./js/main.js"></script>
+<script type="module" src="./js/dist/app.js?v=1795900514"></script>
 </body>
 </html>

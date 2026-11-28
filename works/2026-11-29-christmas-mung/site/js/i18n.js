@@ -1,7 +1,9 @@
 // Six languages from the browser (D25). Phrases are picked by index, so an ornament shows in each viewer's language.
 const L = {
   ko: {
-    title: "떡마을 크리스마스", tree: "🎄 {m}m · 다 같이 멍 {h} · 지금 {n}명", mungFire: "🔥 모닥불 멍 {t}", mungTree: "🎄 트리 멍 {t}",
+    back: "‹ 시켜본 것들",
+    boothNote: "사진 한 장(강아지·고양이·사람)으로 털뭉치를 만들어 마을에 풀어 줘요. 사진은 폰 밖으로 나가지 않고 색만 남아요.",
+    title: "떡마을 크리스마스", tree: "🎄 {m}m · 다 같이 멍 {h} · {n}명", mungFire: "🔥 모닥불 멍 {t}", mungTree: "🎄 트리 멍 {t}",
     hoursUnit: "시간", gift: "🎁 산타 선물: {name}", got: "🎁 장식을 받았어요: {name}", bag: "장식함", invite: "친구 초대",
     invited: "링크를 복사했어요. 친구가 처음 들어오면 장식 + 모양 그리기를 받아요", sound: "소리", hint: "땅을 탭하면 걸어가요. 3초 가만있으면 앉아서 멍때려요",
     paint: "손가락으로 무늬를 그려요", shape: "장식 모양을 그려요", phrasePick: "한마디 고르기", hang: "트리에 달기", dragHint: "트리 위로 끌어다 놓아요",
@@ -12,7 +14,9 @@ const L = {
     phrases: ["메리 크리스마스!", "행복한 연말 보내요", "올해도 수고했어요", "내년엔 다 잘 될 거예요", "건강하세요", "보고 싶어요", "눈 오는 날이 좋아요", "같이 멍때려요"],
   },
   en: {
-    title: "Tteok Village Christmas", tree: "🎄 {m}m · zoned out together {h} · {n} here now", mungFire: "🔥 fire gazing {t}", mungTree: "🎄 tree gazing {t}",
+    back: "‹ More",
+    boothNote: "Turn one photo (dog, cat or person) into a fluff and let it roam the village. The photo never leaves your phone; only its colours do.",
+    title: "Tteok Village Christmas", tree: "🎄 {m}m · {h} together · {n} here", mungFire: "🔥 fire gazing {t}", mungTree: "🎄 tree gazing {t}",
     hoursUnit: "h", gift: "🎁 From Santa: {name}", got: "🎁 New ornament: {name}", bag: "Ornaments", invite: "Invite",
     invited: "Link copied. When a friend first visits, you get an ornament + a draw-your-shape", sound: "Sound", hint: "Tap the ground to walk. Stay still 3 s to sit and zone out",
     paint: "Paint a pattern with your finger", shape: "Draw the ornament's shape", phrasePick: "Pick a line", hang: "Hang it", dragHint: "Drag it onto the tree",
@@ -23,7 +27,9 @@ const L = {
     phrases: ["Merry Christmas!", "Happy holidays", "You did great this year", "Next year will be good", "Stay healthy", "Miss you", "I love snowy days", "Let's zone out together"],
   },
   ja: {
-    title: "おもち村のクリスマス", tree: "🎄 {m}m · みんなでぼーっと {h} · いま{n}人", mungFire: "🔥 焚き火ぼーっと {t}", mungTree: "🎄 ツリーぼーっと {t}",
+    back: "‹ ほかの作品",
+    boothNote: "写真1枚(犬・猫・人)からもふもふを作って村に放します。写真はスマホの外に出ず、色だけが残ります。",
+    title: "おもち村のクリスマス", tree: "🎄 {m}m · みんなで{h} · {n}人", mungFire: "🔥 焚き火ぼーっと {t}", mungTree: "🎄 ツリーぼーっと {t}",
     hoursUnit: "時間", gift: "🎁 サンタから: {name}", got: "🎁 オーナメントをもらった: {name}", bag: "オーナメント", invite: "友だちを招待",
     invited: "リンクをコピーしました。友だちが初めて来ると、オーナメントと形づくりがもらえます", sound: "音", hint: "地面をタップで歩く。3秒じっとすると座ってぼーっと",
     paint: "指で模様を描こう", shape: "オーナメントの形を描こう", phrasePick: "ひとこと", hang: "ツリーに飾る", dragHint: "ツリーまでドラッグ",
@@ -34,7 +40,9 @@ const L = {
     phrases: ["メリークリスマス!", "よいお年を", "今年もおつかれさま", "来年はきっといい年", "元気でね", "会いたいな", "雪の日が好き", "いっしょにぼーっとしよう"],
   },
   zh: {
-    title: "年糕村的圣诞节", tree: "🎄 {m}米 · 大家一起发呆 {h} · 现在{n}人", mungFire: "🔥 看篝火发呆 {t}", mungTree: "🎄 看树发呆 {t}",
+    back: "‹ 更多",
+    boothNote: "用一张照片(狗、猫或人)做一个毛球放进村子。照片不会离开手机,只留下颜色。",
+    title: "年糕村的圣诞节", tree: "🎄 {m}米 · 一起发呆{h} · {n}人", mungFire: "🔥 看篝火发呆 {t}", mungTree: "🎄 看树发呆 {t}",
     hoursUnit: "小时", gift: "🎁 圣诞老人的礼物:{name}", got: "🎁 得到挂饰:{name}", bag: "挂饰", invite: "邀请朋友",
     invited: "链接已复制。朋友第一次来时,你会得到挂饰和自画形状", sound: "声音", hint: "点地面走路。静止3秒就坐下发呆",
     paint: "用手指画花纹", shape: "画出挂饰的形状", phrasePick: "选一句话", hang: "挂到树上", dragHint: "拖到树上",
@@ -45,7 +53,9 @@ const L = {
     phrases: ["圣诞快乐!", "节日快乐", "今年辛苦了", "明年一切顺利", "保重身体", "想你了", "喜欢下雪天", "一起发呆吧"],
   },
   es: {
-    title: "Navidad en el pueblo tteok", tree: "🎄 {m} m · en la luna juntos {h} · {n} ahora", mungFire: "🔥 mirando el fuego {t}", mungTree: "🎄 mirando el árbol {t}",
+    back: "‹ Más",
+    boothNote: "Convierte una foto (perro, gato o persona) en un peluche que pasea por el pueblo. La foto no sale de tu móvil; solo sus colores.",
+    title: "Navidad en el pueblo tteok", tree: "🎄 {m} m · {h} juntos · {n} aquí", mungFire: "🔥 mirando el fuego {t}", mungTree: "🎄 mirando el árbol {t}",
     hoursUnit: "h", gift: "🎁 De Papá Noel: {name}", got: "🎁 Nuevo adorno: {name}", bag: "Adornos", invite: "Invitar",
     invited: "Enlace copiado. Cuando un amigo entre por primera vez, recibes un adorno + una forma para dibujar", sound: "Sonido", hint: "Toca el suelo para caminar. Quédate quieto 3 s para sentarte",
     paint: "Pinta un dibujo con el dedo", shape: "Dibuja la forma del adorno", phrasePick: "Elige una frase", hang: "Colgar", dragHint: "Arrástralo al árbol",
@@ -56,7 +66,9 @@ const L = {
     phrases: ["¡Feliz Navidad!", "Felices fiestas", "Lo hiciste genial este año", "El próximo año irá bien", "Cuídate", "Te extraño", "Me encantan los días de nieve", "Vamos a estar en la luna juntos"],
   },
   pt: {
-    title: "Natal na vila tteok", tree: "🎄 {m} m · no mundo da lua juntos {h} · {n} agora", mungFire: "🔥 olhando a fogueira {t}", mungTree: "🎄 olhando a árvore {t}",
+    back: "‹ Mais",
+    boothNote: "Transforme uma foto (cachorro, gato ou pessoa) em uma pelúcia que passeia pela vila. A foto não sai do celular; só as cores.",
+    title: "Natal na vila tteok", tree: "🎄 {m} m · {h} juntos · {n} aqui", mungFire: "🔥 olhando a fogueira {t}", mungTree: "🎄 olhando a árvore {t}",
     hoursUnit: "h", gift: "🎁 Do Papai Noel: {name}", got: "🎁 Novo enfeite: {name}", bag: "Enfeites", invite: "Convidar",
     invited: "Link copiado. Quando um amigo entrar pela primeira vez, você ganha um enfeite + uma forma para desenhar", sound: "Som", hint: "Toque no chão para andar. Fique parado 3 s para sentar",
     paint: "Pinte um desenho com o dedo", shape: "Desenhe a forma do enfeite", phrasePick: "Escolha uma frase", hang: "Pendurar", dragHint: "Arraste até a árvore",

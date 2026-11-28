@@ -14,7 +14,7 @@ const cfg = env => ({
   mungOrnDay: num(env.MUNG_ORNAMENT_DAY, 6),   // tweak to D11 (review 3): ask the operator
   newIpDay: num(env.NEW_DEVICES_IP_DAY, 30), ornIpDay: num(env.ORNAMENTS_IP_DAY, 30), giftIpDay: num(env.GIFTS_IP_DAY, 10),
   creatureIpDay: num(env.CREATURES_IP_DAY, 10), creatureDevDay: num(env.CREATURES_DEVICE_DAY, 3), reportIpDay: num(env.REPORTS_IP_DAY, 20),
-  inviteDay: num(env.INVITES_DAY, 5), hideAt: num(env.HIDE_AT_REPORTS, 3), banAt: num(env.BAN_AT_HIDDEN, 2),
+  reportMung: num(env.REPORT_MUNG_S, 300), inviteDay: num(env.INVITES_DAY, 5), hideAt: num(env.HIDE_AT_REPORTS, 3), banAt: num(env.BAN_AT_HIDDEN, 2),
   paint: env.PAINT !== "0", creatures: env.CREATURES !== "0", open: env.OPEN !== "0",
 });
 
@@ -213,13 +213,13 @@ export async function handle(req, env, db, { now = Math.floor(Date.now() / 1000)
 
   if (path === "/report") {
     if (!Number.isInteger(b.ornament)) return json({ error: "bad request" }, 400, o);
-    if (now - dev.first_at < 600 || dev.credited < 60) return json({ ok: true, counted: false }, 200, o);   // fresh ids don't count (review 6)
+    if (now - dev.first_at < 600 || dev.credited < C.reportMung) return json({ ok: true, counted: false }, 200, o);   // fresh ids don't count (review 6)
     const ins = await one(db, "INSERT INTO reports (ornament, ipk) VALUES (?1, ?2) ON CONFLICT DO NOTHING RETURNING ornament", b.ornament, dev.ipk);
     if (!ins || !(await take(db, `${day}|rep|${dev.ipk}`, C.reportIpDay))) return json({ ok: true, counted: false }, 200, o);
     const r = await one(db, "UPDATE ornaments SET reports = reports + 1, hidden = CASE WHEN reports + 1 >= ?2 THEN 1 ELSE hidden END WHERE id = ?1 RETURNING hidden, reports, device", b.ornament, C.hideAt);
     if (r && r.hidden && r.reports === C.hideAt) {
-      const owner = await one(db, "UPDATE devices SET hidden_n = hidden_n + 1, banned = CASE WHEN hidden_n + 1 >= ?2 THEN 1 ELSE banned END WHERE id = ?1 RETURNING banned", r.device, C.banAt);
-      if (owner?.banned) await run(db, "UPDATE ornaments SET hidden = 1 WHERE device = ?1", r.device);
+      await one(db, "UPDATE devices SET hidden_n = hidden_n + 1, banned = CASE WHEN hidden_n + 1 >= ?2 THEN 1 ELSE banned END WHERE id = ?1 RETURNING banned", r.device, C.banAt);
+      // a banned device only loses new ornaments; its old ones stay (no automatic mass-hide: security review 11-29)
       memo.at = 0;
     }
     return json({ ok: true, counted: true }, 200, o);

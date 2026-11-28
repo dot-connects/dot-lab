@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/BufferGeometryUtils.js";
 import { canvasTex } from "./tteok3d.js";
+import { t } from "./i18n.js";
 
 export const R = 23;
 export const HILL = { x: 0, z: -15, r: 7.5, h: 2.6 };
@@ -113,8 +114,13 @@ export function buildWorld(scene, quality) {
       [x + Math.sin(k * 1.7) * 0.32 * s, y + (0.4 + k * 0.22) * s, z + Math.cos(k * 1.7) * 0.32 * s], { glow: true, cast: false, parent: fw[k % 2] });
   };
   const signs = [];
-  const sign = (x, z) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.6), new THREE.MeshBasicMaterial({ color: "#f4c64e" }));
+  const sign = (x, z, text) => {
+    const c = document.createElement("canvas"); c.width = 320; c.height = 120; const g = c.getContext("2d");
+    g.fillStyle = "#f4c64e"; g.fillRect(0, 0, 320, 120); g.fillStyle = "#3b3331"; for (let k = 0; k < 8; k++) g.fillRect(k * 44 - 10, 0, 22, 14);
+    let fs = 44; g.font = `bold ${fs}px sans-serif`; while (g.measureText(text).width > 296 && fs > 18) g.font = `bold ${--fs}px sans-serif`;
+    g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(text, 160, 70);
+    const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.6), new THREE.MeshBasicMaterial({ map: tx }));
     m.position.set(x, 1.1, z); m.lookAt(0, 1.1, 0); village.add(m); signs.push(m);
     add(new THREE.CylinderGeometry(0.05, 0.05, 1.1, 6), "#7a5a40", [x, 0.55, z]);
     return m;
@@ -124,7 +130,7 @@ export function buildWorld(scene, quality) {
     const a = 60 * Math.PI / 180, r = 11 + k * 1.9, side = k % 2 ? 1 : -1;
     booth(Math.sin(a) * r + Math.cos(a) * side * 1.6, Math.cos(a) * r - Math.sin(a) * side * 1.6, a + (side > 0 ? -Math.PI / 2 : Math.PI / 2), k);
   }
-  const marketSign = sign(...AT(60, 9.8));
+  const marketSign = sign(...AT(60, 9.8), t("soon"));
   // 털뭉치 들판: the capsule machine (the booth) + soft mounds
   const [bx, bz] = DISTRICTS[2].p;
   const machine = new THREE.Group(); machine.position.set(bx, 0, bz); village.add(machine);
@@ -134,7 +140,7 @@ export function buildWorld(scene, quality) {
   for (let k = 0; k < 10; k++) { const [px, pz] = AT(120 + (k - 5) * 7, 13 + (k % 3) * 3); add(new THREE.SphereGeometry(0.35, 10, 6), "#e9e3d3", [px, 0.02, pz], { scale: [1, 0.4, 1] }); }
   for (const a of [-0.5, 0, 0.5]) add(new THREE.BoxGeometry(1.2, 0.14, 0.4), "#8a6648", [HILL.x + Math.sin(a) * 2, HILL.h + 0.3, HILL.z + Math.cos(a) * 2], { rot: [0, a, 0] });
   for (let k = 0; k < 22; k++) { const [x, z] = AT(240 + (k % 7 - 3) * 8, 11.5 + Math.floor(k / 7) * 2.6 + (k % 2) * 0.6); pine(x, z, 0.8 + (k % 4) * 0.25, ["#3d7656", "#4a8a5a", "#5a7a4a", "#2f6a50"][k % 4], true); }
-  const forestSign = sign(...AT(240, 9.6));
+  const forestSign = sign(...AT(240, 9.6), t("opens"));
   { const [x, z] = DISTRICTS[5].p; add(new THREE.CircleGeometry(4.5, 48), "#cfe6f2", [x, 0.03, z], { rot: [-Math.PI / 2, 0, 0], cast: false }); }
   for (let k = 0; k < 40; k++) {
     const a = k / 40 * 360 + 4; if (Math.abs(((a - 240 + 540) % 360) - 180) < 16) continue;

@@ -146,8 +146,8 @@ test("ornament: patterns are 4096 digits 0-6; a shape item needs an outline; bad
   assert.equal(ok.status, 200); assert.deepEqual(ok.body.ornament.outline, [[0, 0], [63, 0], [32, 63]]);
 });
 
-test("report: fresh devices don't count; 3 networks hide it; a second hidden ornament bans the owner", async () => {
-  const mk = async (id, ip) => { await hello(id, {}, { ip }); await sitFor(id, 60, { ip }); };
+test("report: fresh devices don't count; 3 networks hide it; a second hidden ornament stops new ones", async () => {
+  const mk = async (id, ip) => { await hello(id, {}, { ip }); await sitFor(id, 300, { ip }); };
   const owner = ID(1); await mk(owner, "1.1.1.1");
   const place = async () => { const it = (await call("/gift", { id: owner, date: "2026-12-05" }, { ip: "1.1.1.1" })).body?.item
       || sqlite.prepare("INSERT INTO items (device, kind, shape, tier, src, at) VALUES (?, 'orn', 'ball', 0, 'mung', 0) RETURNING id, shape").get(owner);
@@ -164,7 +164,7 @@ test("report: fresh devices don't count; 3 networks hide it; a second hidden orn
   assert.equal(sqlite.prepare("SELECT reports FROM ornaments WHERE id = ?").get(o2).reports, 1);
   for (let i = 1; i < 3; i++) await call("/report", { id: ID(10 + i), ornament: o2 }, { ip: `10.0.0.${i}` });
   assert.equal(sqlite.prepare("SELECT banned FROM devices WHERE id = ?").get(owner).banned, 1);
-  assert.equal(sqlite.prepare("SELECT hidden FROM ornaments WHERE id = ?").get(o3).hidden, 1);
+  assert.equal(sqlite.prepare("SELECT hidden FROM ornaments WHERE id = ?").get(o3).hidden, 0);   // old ones stay
   const it = sqlite.prepare("INSERT INTO items (device, kind, shape, tier, src, at) VALUES (?, 'orn', 'ball', 0, 'mung', 0) RETURNING id").get(owner);
   assert.equal((await call("/ornament", { id: owner, item: it.id, u: 0.1, v: 0.1, phrase: 0 }, { ip: "1.1.1.1" })).status, 403);
 });
