@@ -14,9 +14,11 @@ android {
         applicationId = "kr.dot.catchpet"
         minSdk = 34 // specialUse foreground service
         targetSdk = 36
-        versionCode = 601
-        versionName = "0.6.1"
+        versionCode = 700
+        versionName = "0.7.0"
         ndk { abiFilters += "arm64-v8a" }
+        // the app speaks Korean only: drop the libraries' ~80 other locales from resources.arsc (size review 11-28)
+        resourceConfigurations += listOf("ko", "en")
         // Worker that draws the AI pictures (works/2026-11-09-catch/worker)
         buildConfigField("String", "DEBUG_PURCHASE", "\"\"")
         manifestPlaceholders["appLabel"] = "리얼뽑기"
@@ -38,6 +40,7 @@ android {
             signingConfig = signingConfigs.getByName("release")
             // minified like the debug build the operator tests, so the Play build runs the same code
             isMinifyEnabled = true
+            isShrinkResources = true   // size review 11-28: unused library resources out
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
         // R8 on the debug build too: unshrunk dex was 32 MB, and the APK goes to the phone through a 30 MB hand-off

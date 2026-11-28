@@ -101,9 +101,9 @@ class CameraXSource(private val ctx: Context, private val owner: LifecycleOwner)
 
     private fun onFrame(img: ImageProxy) {
         img.use {
-            // converts at most every 250 ms (segment loop is 300 ms): each conversion is two 720p copies (battery review 11-13)
+            // converts at most every ~220 ms (segment loop is 300 ms): each conversion is two 720p copies (battery review 11-13)
             val now = System.currentTimeMillis()
-            if (now - lastMs < 250) return
+            if (now - lastMs < 200) return   // below HOLD_MS: a held frame is never skipped
             lastMs = now
             val rot = it.imageInfo.rotationDegrees
             val crop = it.cropRect
@@ -114,6 +114,9 @@ class CameraXSource(private val ctx: Context, private val owner: LifecycleOwner)
             frame = Bitmap.createBitmap(full, r.left, r.top, r.width(), r.height(), m, true)
             buf = Triple(r.width(), r.height(), rot)
             if (frame !== full) full.recycle()
+            // heat review 11-28: CameraX converts every frame it hands us to RGBA (30 a second at 720p) even when we
+            // skip it; holding this one keeps the newer frames waiting unconverted, so ~4 a second are converted
+            Thread.sleep((HOLD_MS - (System.currentTimeMillis() - now)).coerceIn(0L, HOLD_MS))
         }
     }
 
@@ -123,5 +126,5 @@ class CameraXSource(private val ctx: Context, private val owner: LifecycleOwner)
         exec.shutdown()
     }
 
-    private companion object { const val TAG = "CameraXSource" }
+    private companion object { const val TAG = "CameraXSource"; const val HOLD_MS = 220L }
 }

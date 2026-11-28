@@ -204,6 +204,7 @@ private fun CatchView(
             if (prev != 0L && now - prev < (if (game.lively()) 15_000_000L else 32_000_000L)) return@withFrameNanos
             val dt = if (prev == 0L) 16f else ((now - prev) / 1e6f).coerceIn(0f, 48f)
             prev = now
+            seg.idle = game.bragCard != null || game.askPerson != null
             game.step(dt)
             tick = now
         }

@@ -57,13 +57,16 @@ class Segmenter(private val ctx: Context) {
     /** While the app is in the background the loop skips (review M3): no model runs on a stale frame. */
     @Volatile var paused = false
 
+    /** A card or a consent covers the screen: nothing to find until it closes (heat review 11-28). */
+    @Volatile var idle = false
+
     /** Segments [frames]() every 300 ms on the model thread. */
     fun start(frames: () -> Bitmap?) {
         lateinit var tick: Runnable
         tick = Runnable {
             if (closed) return@Runnable
             try {
-                val f = if (paused) null else frames()
+                val f = if (paused || idle) null else frames()
                 if (f != null) {
                     val n = pass++
                     val raw = run(f, full = n % 2 == 0, pets = n % 4 == 0)

@@ -126,7 +126,9 @@ class PetService : Service() {
                 if (!brainFits()) { onScreenChanged(); return }   // show() posted a fresh tick
             }
             val home = if (homeOnly || usageOk) launcherOnTop() else false
-            val hidden = homeOnly && !home
+            // heat review 11-28: the lock screen covers the overlay (screen on for a notification, before unlock):
+            // drawing it there is wasted, so it waits like a hidden pet until USER_PRESENT
+            val hidden = (homeOnly && !home) || keyguard.isKeyguardLocked
             // operator 11-15 plan A: away from home it stays high on a wall, clear of any keyboard;
             // only when usage access tells home from other apps: without it the pet keeps its floor (review 11-16 H1)
             brain?.upHigh(usageOk && !homeOnly && !home)
@@ -152,6 +154,7 @@ class PetService : Service() {
         }
     }
 
+    private val keyguard by lazy { getSystemService(android.app.KeyguardManager::class.java) }
     private var screenCheckedAt = 0L
     /** Usage access granted: we can tell home from other apps even in "always" mode. */
     private var usageOk = false
@@ -161,7 +164,10 @@ class PetService : Service() {
             when (i.action) {
                 Intent.ACTION_SCREEN_OFF -> { closeTalk(); pause() }
                 Intent.ACTION_SCREEN_ON -> resume()
-                Intent.ACTION_USER_PRESENT -> { wantTalkAt = SystemClock.uptimeMillis(); unlockAt = wantTalkAt }
+                Intent.ACTION_USER_PRESENT -> {
+                    wantTalkAt = SystemClock.uptimeMillis(); unlockAt = wantTalkAt
+                    if (running) { handler.removeCallbacks(tick); handler.post(tick) }   // out of the 1 s locked wait now
+                }
                 Intent.ACTION_POWER_CONNECTED -> { chargedAt = SystemClock.uptimeMillis(); wantTalkAt = chargedAt }
             }
         }
