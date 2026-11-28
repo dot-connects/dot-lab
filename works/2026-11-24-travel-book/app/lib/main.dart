@@ -15,6 +15,7 @@ import 'book/shelf_of.dart';
 import 'book/store.dart';
 import 'core/book.dart';
 import 'core/library.dart';
+import 'core/paginate.dart' show fixPeriods;
 import 'core/prefs.dart';
 import 'device/gallery.dart' as g;
 import 'device/making_channel.dart';
@@ -133,6 +134,10 @@ class _RootState extends State<_Root> {
   Future<void> _reload() async {
     if (app.prefs.onboarded) app.limited = await app.src.isLimited().catchError((_) => false);
     final bs = await app.store.all();
+    for (final b in bs) {
+      // books made before 11-29 carry the AI's "12월 19일부터 이레": fix once (the cover snapshot re-renders after)
+      if (!app.writes.containsKey(b.id) && fixPeriods(b.pages, b.from, b.to)) await app.store.save(b);
+    }
     if (mounted) setState(() => _books = bs);
     unawaited(_syncMade(bs));
     unawaited(_snapCovers(bs));

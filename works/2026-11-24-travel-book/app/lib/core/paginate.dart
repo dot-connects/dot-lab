@@ -27,11 +27,18 @@ String koPeriod(DateTime s, DateTime e) {
 /// The AI writes the cover's period; written in Korean it came out as "12월 19일부터 이레" (native day words, cut
 /// short on the cover; operator 11-29), so a Korean period is replaced by [koPeriod]. A numeric one is left as the
 /// theme designed it.
-void fixPeriods(List<PageSpec> pages, DateTime from, DateTime to) {
+/// True when a page changed (a book made before 11-29 gets its cover fixed once, on the shelf).
+bool fixPeriods(List<PageSpec> pages, DateTime from, DateTime to) {
+  var changed = false;
+  final want = koPeriod(from, to);
   for (final p in pages) {
     final t = p.text['period'];
-    if (t != null && RegExp('[가-힣]').hasMatch(t)) p.text['period'] = koPeriod(from, to);
+    if (t != null && t != want && RegExp('[가-힣]').hasMatch(t)) {
+      p.text['period'] = want;
+      changed = true;
+    }
   }
+  return changed;
 }
 
 String _md(DateTime t) => '${_2(t.month)}.${_2(t.day)}';

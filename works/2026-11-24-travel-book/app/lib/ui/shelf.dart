@@ -52,6 +52,7 @@ class _ShelfState extends State<Shelf> {
   (ShelfBook, Rect)? _menu;
   bool _confirm = false;
   int _page = 0; // 한 권씩: the book in front (index into [_ordered])
+  String? _front; // ...and its id: a book coming or going ("사진 고르는 중") must not swap the one in front
 
   void _longPress(ShelfBook b, BuildContext bookCtx) {
     if (b.busy != null) return; // nothing to rename, export or delete yet
@@ -76,6 +77,8 @@ class _ShelfState extends State<Shelf> {
     final photos = books.fold(0, (s, b) => s + b.photos);
     final view = widget.view;
     final ordered = _ordered;
+    final at = _front == null ? -1 : ordered.indexWhere((b) => b.id == _front);
+    if (at >= 0) _page = at;
     if (_page >= ordered.length) _page = math.max(0, ordered.length - 1);
     final ink2 = view == ShelfView.one && books.isNotEmpty ? const Color(0xFF48423A) : C.ink2; // grey on the tinted glow
     return Scaffold(
@@ -165,9 +168,13 @@ class _ShelfState extends State<Shelf> {
         ShelfView.display => _display(),
         ShelfView.year => _year(),
         ShelfView.one => _OneView(
+            key: ValueKey(ordered.map((b) => b.id).join('|')), // a new list starts again at [_page]
             books: ordered,
             initial: _page,
-            onPage: (i) => setState(() => _page = i),
+            onPage: (i) => setState(() {
+              _page = i;
+              _front = ordered[i].id;
+            }),
             book: (b, w, h) => _book(b, w: w, h: h),
           ),
       };
@@ -797,7 +804,7 @@ class _OneView extends StatefulWidget {
   final int initial;
   final ValueChanged<int> onPage;
   final Widget Function(ShelfBook b, double w, double h) book; // the tappable cover (opens, long press = menu)
-  const _OneView({required this.books, required this.initial, required this.onPage, required this.book});
+  const _OneView({super.key, required this.books, required this.initial, required this.onPage, required this.book});
   @override
   State<_OneView> createState() => _OneViewState();
 }
