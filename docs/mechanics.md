@@ -152,7 +152,7 @@ date; the page must be live and shared before it. Check overlap with 폰 멍때�
 
 | Work | Date | Mechanic | Payoff |
 |---|---|---|---|
-| 크리스마스 멍때리기 | 12-25 (ship by ~12-18) | leave the phone still in front of a Christmas scene (tree, fire, snow) -> seconds held; still = the scene grows | at 12-25 00:00 the scene "터진다" for everyone watching |
+| 크리스마스 멍때리기 — **picked 11-29, building as 「떡마을 크리스마스」 (works/2026-11-29-christmas-mung, opens 12-05)** | 12-25 (ship by ~12-18) | leave the phone still in front of a Christmas scene (tree, fire, snow) -> seconds held; still = the scene grows | at 12-25 00:00 the scene "터진다" for everyone watching |
 | 새해 카운트다운 멍 | 1-1 00:00 (ship by ~12-26) | 멍 while a shared countdown runs; staying still adds to the scene | at 00:00 KST it bursts (fireworks), held seconds on a keepsake card |
 
 Open: which date (or both with one engine), whether "everyone watching" needs a server count (모두의 버튼 note).
