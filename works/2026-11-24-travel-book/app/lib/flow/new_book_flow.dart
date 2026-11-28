@@ -269,21 +269,24 @@ class _ExtrasState extends State<_Extras> {
     final f = (await FilePicker.pickFiles()).firstOrNull;
     if (f?.path == null) return;
     Timeline? t;
+    if (!mounted) return;
+    final path = f!.path!;
     try {
-      t = parseTimeline(await File(f!.path!).readAsString());
+      // a Records.json can be hundreds of MB: read and parse off the UI thread, behind a labelled spinner
+      t = await busy(context, () => Isolate.run(() => parseTimeline(File(path).readAsStringSync())), label: '타임라인 읽는 중');
     } catch (_) {}
     final from = d.start!, to = d.end!.add(const Duration(days: 1));
     final hit = t?.visits.where((v) => v.end.isAfter(from) && v.start.isBefore(to)).isNotEmpty ?? false;
     if (hit) {
       _timeline = t;
-      d.timeline = f!.path;
+      d.timeline = path;
       nav.pop();
       return;
     }
     final noGps = widget.shots.where((s) => !s.isVideo && s.lat == null).length;
     nav.push(MaterialPageRoute<void>(
       builder: (_) => TimelineFailScreen(
-        file: f!.name,
+        file: f.name,
         range: rangeShort(d.start!, d.end!),
         noGps: noGps,
         onBack: nav.pop,

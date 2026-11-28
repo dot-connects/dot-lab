@@ -22,6 +22,7 @@ class WritingScreen extends StatefulWidget {
   final String line; // "여백의 책 · 보통 24쪽 · 2~3분"
   final int picked;
   final bool words; // false = 사진만
+  final DateTime? started; // when the write began (coming back shows the real elapsed time, not 0:00)
   final VoidCallback onLeave; // back to the shelf; the book keeps being made
   const WritingScreen({
     super.key,
@@ -35,6 +36,7 @@ class WritingScreen extends StatefulWidget {
     required this.line,
     required this.picked,
     this.words = true,
+    this.started,
     required this.onLeave,
   });
   @override
@@ -76,11 +78,16 @@ class _WritingScreenState extends State<WritingScreen> with SingleTickerProvider
     super.dispose();
   }
 
+  late final DateTime _t0 = widget.started ?? DateTime.now();
+  Duration get _elapsed => DateTime.now().difference(_t0);
+  static const _editorTypical = 150; // s: the editor's usual time; the bar fills toward it, a note after 3 min
+
   String _status((WriteStage, int, int)? s) {
-    final e = _clock.elapsed, mmss = '${e.inMinutes}:${two(e.inSeconds % 60)}';
+    final e = _elapsed, mmss = '${e.inMinutes}:${two(e.inSeconds % 60)}';
     return switch (s) {
       null => '고른 사진 ${fmtInt(widget.picked)}장을 책으로 옮길 준비 중',
       (WriteStage.previews, final d, final t) => 'AI 편집자에게 보낼 사진 정리 중 · $d / $t',
+      (WriteStage.editor, _, _) when e.inSeconds > 180 => '조금 더 걸리고 있어요 · $mmss · 나가 있어도 돼요',
       (WriteStage.editor, _, _) => '${widget.words ? 'AI 편집자가 쪽을 짜고 글을 쓰는 중' : 'AI 편집자가 쪽을 짜는 중'} · $mmss',
       (WriteStage.fixing, _, _) => '어색한 쪽을 한 번 더 다듬는 중 · $mmss',
       (WriteStage.files, _, final t) => '사진 $t장을 책에 붙이는 중',
@@ -129,7 +136,14 @@ class _WritingScreenState extends State<WritingScreen> with SingleTickerProvider
                   minHeight: 3,
                   color: C.ink,
                   backgroundColor: C.line,
-                  value: still ? .5 : (known ? s.$2 / s.$3 : null),
+                  // the editor gives no steps: fill by time toward its usual length, never quite full
+                  value: still
+                      ? .5
+                      : known
+                          ? s.$2 / s.$3
+                          : s?.$1 == WriteStage.editor
+                              ? (_elapsed.inSeconds / _editorTypical * .9).clamp(.03, .9)
+                              : null,
                 ),
               ),
             ]);

@@ -20,7 +20,7 @@ class _OnboardingState extends State<Onboarding> {
   static const _slides = [
     ('날짜만 고르면\n그 여행이 한 권의 책이 돼요', '표지부터 마지막 쪽까지, 날짜·장소별로 엮어 넘겨 보는 책. 사진·PDF로도 남겨요.'),
     ('흐린 사진·연사·스크린샷은\n알아서 빼요', '잘 나온 것만 남기고, 둘 다 좋은 사진은 한 번만 물어봐요. 귀찮으면 [다 맡기기].'),
-    ('사진은 폰을 떠나지 않아요', '고르고 글을 쓰기 위해 작게 줄인 미리보기만 잠깐 보내고, 어디에도 저장하지 않아요. 위치 정보를 쓰려면 사진 접근을 "모두 허용"으로 해 주세요.'),
+    ('원본 사진은 폰을 떠나지 않아요', '고르고 글을 쓰기 위해 작게 줄인 미리보기만 잠깐 보내고, 어디에도 저장하지 않아요. 위치 정보를 쓰려면 사진 접근을 "모두 허용"으로 해 주세요.'),
   ];
 
   void _go(int i) => _pc.animateToPage(i, duration: const Duration(milliseconds: 280), curve: Curves.easeOut);
@@ -49,7 +49,12 @@ class _OnboardingState extends State<Onboarding> {
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: () => _go(2), // skip to the permission slide: it is asked once, there
-                child: Padding(padding: const EdgeInsets.fromLTRB(14, 8, 14, 8), child: Text('건너뛰기', style: ui(11, w: FontWeight.w600))),
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 44, minWidth: 64),
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  child: Text('건너뛰기', style: ui(12.5, w: FontWeight.w600)),
+                ),
               ),
             ),
           Positioned(

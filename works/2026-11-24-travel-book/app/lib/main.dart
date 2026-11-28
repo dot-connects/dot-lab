@@ -105,6 +105,7 @@ class _RootState extends State<_Root> {
         try {
           await makingStart(b.title);
           final stage = app.stages.putIfAbsent(b.id, () => ValueNotifier(null));
+          app.started[b.id] = DateTime.now();
           r = await app.pipe.write(b, onStage: (s, d, t) => stage.value = (s, d, t));
         } catch (e) {
           debugPrint('resumed write failed: $e');
@@ -118,6 +119,7 @@ class _RootState extends State<_Root> {
           }
           app.making.remove(b.id);
           app.stages.remove(b.id);
+          app.started.remove(b.id);
           app.writes.remove(b.id);
           final away = WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed;
           await (r == AiState.ok && away ? makingDone(b.title, b.id) : makingStop()).catchError((_) {});
@@ -243,7 +245,6 @@ class _RootState extends State<_Root> {
             ..save()),
           onBack: Navigator.of(c).pop,
           onAccess: g.openSettings,
-          onTerms: () {},
           onLab: kLab ? _shareLab : null,
         ),
       ));

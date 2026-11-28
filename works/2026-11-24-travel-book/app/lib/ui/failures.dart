@@ -38,7 +38,8 @@ class FewPhotosScreen extends StatelessWidget {
             children: [for (final p in thumbs) Photo(p, r: 6)],
           ),
           const SizedBox(height: 14),
-          Text(kw('책 한 권은 5장부터 만들어요. 기간을 넓혀 볼까요?'), style: ui(12, color: C.body, h: 1.5)),
+          Text(kw(widerCount >= 5 ? '책 한 권은 5장부터 만들어요. 기간을 넓혀 볼까요?' : '책 한 권은 5장부터 만들어요. 앞뒤로 넓혀도 모자라서, 날짜를 다시 골라 주세요.'),
+              style: ui(12, color: C.body, h: 1.5)),
           const SizedBox(height: 12),
           Container(
             padding: const EdgeInsets.all(12),
@@ -53,7 +54,10 @@ class FewPhotosScreen extends StatelessWidget {
             ),
           ),
         ]),
-        foot: [Btn('$wider로 넓히기', onTap: onWiden), Btn('날짜 다시 고르기', ghost: true, onTap: onRedo)],
+        foot: [
+          if (widerCount >= 5) Btn('$wider로 넓히기', onTap: onWiden), // fewer: the button would only close this screen
+          Btn('날짜 다시 고르기', ghost: widerCount >= 5, onTap: onRedo),
+        ],
       );
 }
 

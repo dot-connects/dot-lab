@@ -172,6 +172,7 @@ class _MakingFlowState extends State<MakingFlow> {
     app.making.add(b.id);
     unawaited(makingStart(b.title)); // leaving the app keeps it going; "다 됐어요" if they are away at the end
     final stage = app.stages.putIfAbsent(b.id, () => ValueNotifier(null));
+    app.started[b.id] = DateTime.now();
     var r = AiState.failed;
     try {
       try {
@@ -190,6 +191,7 @@ class _MakingFlowState extends State<MakingFlow> {
       // always: an error above must not leave the "책 만드는 중" service and its notification running
       app.making.remove(b.id);
       app.stages.remove(b.id);
+      app.started.remove(b.id);
       // away = out of the app, or back on the shelf: either way they were told "다 되면 알려 드릴게요"
       final away = !mounted || WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed;
       unawaited(r == AiState.ok && away ? makingDone(b.title, b.id) : makingStop());
@@ -477,6 +479,7 @@ class _MakingFlowState extends State<MakingFlow> {
           period: rangeShort(b.from, b.to),
           lines: [for (final e in (b.pickLines.entries.toList()..sort((x, y) => x.key.compareTo(y.key)))) (DateTime.parse(e.key), e.value)],
           stage: app.stages.putIfAbsent(b.id, () => ValueNotifier(null)),
+          started: app.started[b.id],
           theme: b.theme,
           title: _place(cs),
           line: '${themeNames[b.theme] ?? ''} · ${lengthNames[o.length] ?? ''} ${lengthPages[o.length] ?? 24}쪽 · 2~3분',

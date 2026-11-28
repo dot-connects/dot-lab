@@ -62,7 +62,7 @@ void main() {
     expect(gotKind, ExportKind.pdf);
     step.complete();
     await t.pumpAndSettle();
-    expect(find.text('✓ PDF를 만들었어요'), findsOneWidget);
+    expect(find.text('✓ PDF를 만들었어요 · 저장할 곳을 골라 주세요'), findsOneWidget);
     await t.tap(find.text('이미지')); // a new choice makes the button ready again
     await t.pump();
     expect(find.text('4장 갤러리에 저장'), findsOneWidget);

@@ -66,7 +66,11 @@ class _PairsScreenState extends State<PairsScreen> {
         );
     return NbScaffold(
       onBack: () => _i == 0 ? widget.onBack() : setState(_kept.removeLast),
-      right: GestureDetector(onTap: widget.onLeaveToApp, child: topLabel('다 맡기기', bold: true)),
+      right: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onLeaveToApp,
+        child: Container(constraints: const BoxConstraints(minHeight: 44), alignment: Alignment.center, child: topLabel('다 맡기기', bold: true)),
+      ),
       title: '어느 쪽을 넣을까요?',
       body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         side(p.a, p.aTime),

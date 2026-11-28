@@ -33,7 +33,7 @@ void main() {
     await shot(t, 'd1-2');
     await t.tap(find.text('건너뛰기'));
     await t.pumpAndSettle();
-    expect(find.text('사진은 폰을 떠나지 않아요'), findsOneWidget);
+    expect(find.text('원본 사진은 폰을 떠나지 않아요'), findsOneWidget);
     expect(find.text('건너뛰기'), findsNothing);
     await shot(t, 'd1-3');
     await t.tap(find.text('사진 접근 허용하고 시작'));

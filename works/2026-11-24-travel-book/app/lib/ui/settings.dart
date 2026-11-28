@@ -14,7 +14,8 @@ class SettingsScreen extends StatelessWidget {
   final String version;
   final ValueChanged<ShelfView> onView;
   final ValueChanged<String> onQuality;
-  final VoidCallback onBack, onAccess, onTerms;
+  final VoidCallback onBack, onAccess;
+  final VoidCallback? onTerms; // null until the policy page is up: the row only informs
   final VoidCallback? onLab; // test builds only: share the last pick's previews and numbers
   const SettingsScreen({
     super.key,
@@ -28,7 +29,7 @@ class SettingsScreen extends StatelessWidget {
     required this.onQuality,
     required this.onBack,
     required this.onAccess,
-    required this.onTerms,
+    this.onTerms,
     this.onLab,
   });
 

@@ -66,7 +66,7 @@ class _ExportScreenState extends State<ExportScreen> {
   String get _label {
     final k = _on.length;
     if (_done != null) return _done == 0 ? '쪽 준비하는 중…' : '$_done / $k ${_kind == ExportKind.pdf ? '쪽 담는 중' : '저장 중'}';
-    if (_finished) return _kind == ExportKind.pdf ? '✓ PDF를 만들었어요' : "✓ 갤러리 '여행 한 권'에 저장했어요";
+    if (_finished) return _kind == ExportKind.pdf ? '✓ PDF를 만들었어요 · 저장할 곳을 골라 주세요' : "✓ 갤러리 '여행 한 권'에 저장했어요";
     if (k == 0) return '남길 쪽을 골라 주세요';
     return _kind == ExportKind.pdf ? '$k쪽 PDF 만들기' : '$k장 갤러리에 저장';
   }
