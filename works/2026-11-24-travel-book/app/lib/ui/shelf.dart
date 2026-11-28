@@ -605,53 +605,132 @@ class _ShelfState extends State<Shelf> {
 }
 
 
-/// The cover face: the cached cover render, else a plain card with the title.
+/// The cover face as a hardcover photobook (mockups/r31-shelf, no tilt): slightly rounded board corners, a hinge
+/// groove by the spine, spine-side shade, a faint linen grain, light from above, and layered soft shadows. All
+/// lengths scale with the width (u = w / 190), so a 78 px year-list book and a 190 px one read the same.
 class _Cover extends StatelessWidget {
   final ShelfBook b;
   final double w, h;
   final bool lifted, shelf;
   const _Cover(this.b, {required this.w, required this.h, this.lifted = false, this.shelf = false});
+
+  static const _sh = Color(0xFF281A0C); // shadow ink (rgb 40,26,12)
+
   @override
-  Widget build(BuildContext context) => Container(
-        width: w,
-        height: h,
-        decoration: BoxDecoration(
-          color: C.gridBg,
-          boxShadow: [
-            if (lifted)
-              const BoxShadow(color: Color(0x8028190A), blurRadius: 26, offset: Offset(10, 16))
-            else if (shelf) // the wall shadow is drawn behind the leaning book (_standing)
-              const BoxShadow(color: Color(0x33281A0C), blurRadius: 1, offset: Offset(0, 1))
-            else
-              BoxShadow(color: const Color(0x47462D14), blurRadius: w > 100 ? 14 : 10, offset: w > 100 ? const Offset(6, 8) : const Offset(3, 4)),
-          ],
-        ),
-        child: b.cover != null
-            ? Image(image: sizedImage(context, b.cover!, w, h), fit: BoxFit.cover)
-            : Padding(padding: const EdgeInsets.all(8), child: Text(b.title, style: ui(w > 100 ? 13 : 9, w: FontWeight.w700))),
-      );
+  Widget build(BuildContext context) {
+    final u = w / 190;
+    final radius = BorderRadius.horizontal(
+      left: Radius.circular(math.max(1, 1.5 * u)),
+      right: Radius.circular(math.max(1.5, 3.5 * u)),
+    );
+    final shadows = lifted
+        ? const [BoxShadow(color: Color(0x8028190A), blurRadius: 26, offset: Offset(10, 16))]
+        : shelf
+            ? [
+                BoxShadow(color: _sh.withValues(alpha: .34), blurRadius: 2, offset: const Offset(0, 1)),
+                BoxShadow(color: _sh.withValues(alpha: .30), blurRadius: 8, spreadRadius: -1, offset: const Offset(2, 4)),
+              ]
+            : [
+                BoxShadow(color: _sh.withValues(alpha: .16), spreadRadius: .5),
+                BoxShadow(color: const Color(0xFF231910).withValues(alpha: .42), offset: Offset(.8 * u, 1.2 * u)), // board edge
+                BoxShadow(color: _sh.withValues(alpha: .20), blurRadius: 3 * u, offset: Offset(0, 2 * u)),
+                BoxShadow(color: _sh.withValues(alpha: .30), blurRadius: 14 * u, spreadRadius: -3 * u, offset: Offset(3 * u, 8 * u)),
+                BoxShadow(color: _sh.withValues(alpha: .36), blurRadius: 36 * u, spreadRadius: -14 * u, offset: Offset(8 * u, 22 * u)),
+              ];
+    return Container(
+      width: w,
+      height: h,
+      decoration: BoxDecoration(color: C.gridBg, borderRadius: radius, boxShadow: shadows),
+      child: ClipRRect(
+        borderRadius: radius,
+        child: Stack(fit: StackFit.expand, children: [
+          if (b.cover != null)
+            Image(image: sizedImage(context, b.cover!, w, h), fit: BoxFit.cover)
+          else
+            Padding(
+              padding: const EdgeInsets.all(8),
+              child: Text(b.title, maxLines: 4, overflow: TextOverflow.ellipsis, style: ui(w > 100 ? 13 : 9, w: FontWeight.w700)),
+            ),
+          IgnorePointer(child: CustomPaint(painter: _Finish(u))),
+          if (w >= 60)
+            IgnorePointer(
+              child: Opacity(
+                opacity: .30,
+                child: Image.asset('assets/ui/linen.png', repeat: ImageRepeat.repeat, scale: 2, fit: BoxFit.none, alignment: Alignment.topLeft),
+              ),
+            ),
+        ]),
+      ),
+    );
+  }
 }
 
-/// Page-edge strip on the right of a face-out book; thickness follows the page count (24 pages ~ 9px).
+/// Light and board marks over the cover image (r31 recipe: hinge groove, spine shade, top light, hairlines).
+class _Finish extends CustomPainter {
+  final double u;
+  const _Finish(this.u);
+  @override
+  void paint(Canvas c, Size s) {
+    final r = Offset.zero & s;
+    const k = Color(0xFF000000), wh = Color(0xFFFFFFFF), ink = Color(0xFF140C06);
+    Shader across(List<Color> cs, List<double> st) => LinearGradient(colors: cs, stops: st).createShader(r);
+    // hinge groove a few % in from the spine
+    c.drawRect(
+        r,
+        Paint()
+          ..shader = across([
+            k.withValues(alpha: .20), k.withValues(alpha: .02), wh.withValues(alpha: .12), wh.withValues(alpha: .03),
+            k.withValues(alpha: .30), k.withValues(alpha: .12), wh.withValues(alpha: .20), wh.withValues(alpha: 0),
+          ], const [0, .012, .026, .038, .046, .053, .061, .085]));
+    // spine-side shade and the right edge
+    c.drawRect(
+        r,
+        Paint()
+          ..shader = across([ink.withValues(alpha: .12), ink.withValues(alpha: 0), ink.withValues(alpha: 0), ink.withValues(alpha: .14)],
+              const [0, .24, .965, 1]));
+    // light from above
+    c.drawRect(
+        r,
+        Paint()
+          ..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [
+            wh.withValues(alpha: .12), wh.withValues(alpha: 0), k.withValues(alpha: 0), k.withValues(alpha: .10),
+          ], stops: const [0, .3, .7, 1])
+              .createShader(r));
+    // hairlines: lit top, shaded bottom, lit right edge
+    final hair = Paint()..strokeWidth = .75;
+    c.drawLine(Offset(0, .4), Offset(s.width, .4), hair..color = wh.withValues(alpha: .55));
+    c.drawLine(Offset(0, s.height - .4), Offset(s.width, s.height - .4), hair..color = k.withValues(alpha: .40));
+    c.drawLine(Offset(s.width - .4, 0), Offset(s.width - .4, s.height), hair..color = wh.withValues(alpha: .30));
+  }
+
+  @override
+  bool shouldRepaint(_Finish old) => old.u != u;
+}
+
+/// The page block behind the cover's fore-edge, straight (the old skewed strip read as a rhombus): a few px of paper
+/// set in from the board, the back board's edge beyond it.
 class _Edged extends StatelessWidget {
   final ShelfBook b;
-  final Widget child;
+  final _Cover child;
   const _Edged(this.b, {required this.child});
   @override
   Widget build(BuildContext context) {
-    final th = (b.pages * .36).roundToDouble().clamp(3.0, 16.0);
+    final u = child.w / 190;
+    final t = math.max(2.0, 5 * u), inset = math.max(1.5, 4 * u), board = math.max(1.0, 1.4 * u);
     return Stack(clipBehavior: Clip.none, children: [
       Positioned(
-        right: -th,
-        top: 2,
-        bottom: 0,
-        width: th,
-        child: Transform(
-          alignment: Alignment.topLeft,
-          transform: Matrix4.skewY(-28 * math.pi / 180),
-          child: const CustomPaint(painter: _Pages()),
+        right: -(t - 3) - board,
+        top: 1,
+        bottom: 1,
+        width: board + 3,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: const Color(0x9E3E3228),
+            borderRadius: BorderRadius.horizontal(right: Radius.circular(math.max(1.0, 2 * u))),
+          ),
         ),
       ),
+      Positioned(right: -(t - 3), top: inset, bottom: inset, width: t, child: const CustomPaint(painter: _Pages())),
       child,
     ]);
   }
@@ -661,11 +740,23 @@ class _Pages extends CustomPainter {
   const _Pages();
   @override
   void paint(Canvas c, Size s) {
-    c.drawRect(Offset.zero & s, Paint()..color = const Color(0xFFF3EEE4));
-    final p = Paint()..color = const Color(0xFFDCD4C6);
-    for (var x = 1.0; x < s.width; x += 2) {
-      c.drawRect(Rect.fromLTWH(x, 0, 1, s.height), p);
+    final r = Offset.zero & s;
+    c.drawRect(r, Paint()..color = const Color(0xFFF6F1E7));
+    final p = Paint()..color = const Color(0xFFCFC5B2);
+    for (var x = .75; x < s.width; x += 1.5) {
+      c.drawRect(Rect.fromLTWH(x, 0, .75, s.height), p);
     }
+    // shade where the paper meets the cover, top light, bottom shade, overall dimming
+    c.drawRect(r, Paint()..shader = const LinearGradient(colors: [Color(0x61281A0C), Color(0x00281A0C)], stops: [0, .8]).createShader(r));
+    c.drawRect(
+        r,
+        Paint()
+          ..shader = const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0x80FFFFFF), Color(0x00FFFFFF), Color(0x00281A0C), Color(0x29281A0C)],
+              stops: [0, .18, .8, 1]).createShader(r));
+    c.drawRect(r, Paint()..color = const Color(0x14281A0C));
   }
 
   @override
