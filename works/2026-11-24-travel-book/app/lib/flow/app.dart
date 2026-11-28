@@ -24,7 +24,7 @@ class App {
 /// doing on a small card under the spinner.
 Future<T> busy<T>(BuildContext context, Future<T> Function() work, {String? label}) async {
   final nav = Navigator.of(context);
-  nav.push(PageRouteBuilder<void>(
+  final route = PageRouteBuilder<void>(
     opaque: false,
     barrierDismissible: false,
     transitionDuration: const Duration(milliseconds: 150),
@@ -45,11 +45,13 @@ Future<T> busy<T>(BuildContext context, Future<T> Function() work, {String? labe
               ),
       ),
     )),
-  ));
+  );
+  nav.push(route);
   try {
     return await work();
   } finally {
-    nav.pop();
+    // its own route only: a screen pushed over the spinner meanwhile (a notification tap) must stay
+    if (route.isActive) nav.removeRoute(route);
   }
 }
 

@@ -103,11 +103,20 @@ class _RootState extends State<_Root> {
         var r = AiState.failed;
         try {
           await makingStart(b.title);
-          r = await app.pipe.write(b);
+          final stage = app.stages.putIfAbsent(b.id, () => ValueNotifier(null));
+          r = await app.pipe.write(b, onStage: (s, d, t) => stage.value = (s, d, t));
         } catch (e) {
           debugPrint('resumed write failed: $e');
         } finally {
+          if (r != AiState.ok) {
+            try {
+              await app.pipe.finish(b); // pages without text and [다시 시도], as after the making screen's own run
+            } catch (e) {
+              debugPrint('finish failed: $e');
+            }
+          }
           app.making.remove(b.id);
+          app.stages.remove(b.id);
           app.writes.remove(b.id);
           final away = WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed;
           await (r == AiState.ok && away ? makingDone(b.title, b.id) : makingStop()).catchError((_) {});
@@ -165,7 +174,8 @@ class _RootState extends State<_Root> {
   void _open(ShelfBook s) {
     final b = _book(s);
     // a book still at "picked" with no pages resumes at the photo review; one with pages opens (text or not)
-    _go(b.pages.isEmpty ? MakingFlow(app: app, book: b, freeLeftBefore: _free) : BookScreen(app: app, book: b, failed: b.written ? null : AiState.failed));
+    // a write still running (resumed at start-up) shows the making screen waiting on it, not a failed book
+    _go(b.pages.isEmpty || app.writes.containsKey(b.id) ? MakingFlow(app: app, book: b, freeLeftBefore: _free) : BookScreen(app: app, book: b, failed: b.written ? null : AiState.failed));
   }
 
   Future<void> _rename(ShelfBook s) async {

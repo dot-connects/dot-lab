@@ -38,7 +38,9 @@ class _BookScreenState extends State<BookScreen> {
   App get app => widget.app;
 
   Future<void> _retry() async {
-    final r = await busy(context, () => app.pipe.write(b, notes: widget.notes), label: 'AI 편집자가 글을 다시 쓰는 중이에요 · 2~3분 걸려요');
+    // shared with a job resumed at start-up for this book: one write, not two (each one is a paid AI call)
+    Future<AiState> write() => app.writes[b.id] ??= app.pipe.write(b, notes: widget.notes).whenComplete(() => app.writes.remove(b.id));
+    final r = await busy(context, write, label: 'AI 편집자가 글을 다시 쓰는 중이에요 · 2~3분 걸려요');
     if (!mounted) return;
     setState(() {
       _failed = r == AiState.ok ? null : r;

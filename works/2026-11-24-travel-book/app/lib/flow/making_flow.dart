@@ -161,6 +161,9 @@ class _MakingFlowState extends State<MakingFlow> {
     unawaited(mc.keepScreenOn(true).catchError((_) {}));
     final r = await (app.writes[b.id] ??= _run(b, _notes));
     if (!mounted) return; // left for the shelf: _run reports to it
+    // the write filled the Book object it was started with; this screen may hold a newer copy from a shelf reload
+    _book = await app.store.load(b.id) ?? b;
+    if (!mounted) return;
     _open(failed: r == AiState.ok ? null : r);
   }
 

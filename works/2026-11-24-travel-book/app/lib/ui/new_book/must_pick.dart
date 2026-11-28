@@ -18,6 +18,7 @@ class _MustPickScreenState extends State<MustPickScreen> {
   final _scroll = ScrollController();
   int _cur = 0;
   double _cell = 0; // grid tile side, from the last layout
+  bool _jumping = false; // a chip tap scrolls: the chip it set stays (a short last day cannot reach the top)
 
   static const _cols = 4, _gap = 4.0, _headH = 22.0, _headGap = 10.0;
 
@@ -46,6 +47,7 @@ class _MustPickScreenState extends State<MustPickScreen> {
 
   /// The chip follows the day being scrolled through.
   void _follow() {
+    if (_jumping) return;
     var i = 0;
     while (i + 1 < widget.days.length && _top(i + 1) <= _scroll.offset + 1) {
       i++;
@@ -68,7 +70,8 @@ class _MustPickScreenState extends State<MustPickScreen> {
   void _jump(int i) {
     setState(() => _cur = i);
     final to = _top(i).clamp(0.0, _scroll.position.maxScrollExtent);
-    _scroll.animateTo(to, duration: const Duration(milliseconds: 250), curve: Curves.easeOutCubic);
+    _jumping = true;
+    _scroll.animateTo(to, duration: const Duration(milliseconds: 250), curve: Curves.easeOutCubic).whenComplete(() => _jumping = false);
   }
 
   @override
