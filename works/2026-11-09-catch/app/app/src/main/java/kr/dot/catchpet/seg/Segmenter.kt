@@ -65,6 +65,7 @@ class Segmenter(private val ctx: Context) {
 
     /** Segments [frames]() every 300 ms on the model thread. */
     fun start(frames: () -> Bitmap?) {
+        SmallPetModel.fetch(ctx)   // first open: fetch the small-pet model in the background
         lateinit var tick: Runnable
         tick = Runnable {
             if (closed) return@Runnable
@@ -157,6 +158,7 @@ class Segmenter(private val ctx: Context) {
 
     /** A small pet in one of the detector's boxes (any class), or null. */
     private fun smallPet(bmp: Bitmap, img: MPImage, dets: List<Detection>): Mask? {
+        val classifier = classifier() ?: return null
         val gw = ScreenMap.GRID_W; val gh = ScreenMap.GRID_H
         val cands = dets.filter { d ->
             val c = d.categories()[0]
@@ -170,7 +172,7 @@ class Segmenter(private val ctx: Context) {
             if (rr - l < 12 || bb - t < 12) continue
             val crop = Bitmap.createBitmap(bmp, l, t, rr - l, bb - t)
             val ci = BitmapImageBuilder(crop).build()
-            val res = classifier().classify(ci)
+            val res = classifier.classify(ci)
             ci.close(); crop.recycle()
             val scores = HashMap<String, Float>()
             for (c in res.classificationResult().classifications().firstOrNull()?.categories().orEmpty()) {
@@ -234,14 +236,22 @@ class Segmenter(private val ctx: Context) {
             .build(),
     ).also { det = it }
 
-    private fun classifier(): ImageClassifier = cls ?: ImageClassifier.createFromOptions(
-        ctx,
-        ImageClassifier.ImageClassifierOptions.builder()
-            .setBaseOptions(BaseOptions.builder().setModelAssetPath("models/efficientnet_lite0_int8.tflite").build())
-            .setRunningMode(RunningMode.IMAGE)
-            .setMaxResults(10)
-            .build(),
-    ).also { cls = it }
+    /** null until the downloaded model is here (operator 11-29: not in the APK, -5.4 MB). */
+    private fun classifier(): ImageClassifier? {
+        cls?.let { return it }
+        val f = SmallPetModel.file(ctx)
+        if (!f.isFile) { SmallPetModel.fetch(ctx); return null }
+        return runCatching {
+            ImageClassifier.createFromOptions(
+                ctx,
+                ImageClassifier.ImageClassifierOptions.builder()
+                    .setBaseOptions(BaseOptions.builder().setModelAssetPath(f.absolutePath).build())
+                    .setRunningMode(RunningMode.IMAGE)
+                    .setMaxResults(10)
+                    .build(),
+            )
+        }.onFailure { Log.w(TAG, "small-pet model", it); f.delete() }.getOrNull()?.also { cls = it }
+    }
 
     private fun touch(): InteractiveSegmenter = touch ?: InteractiveSegmenter.createFromOptions(
         ctx,
