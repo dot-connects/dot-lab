@@ -2,7 +2,9 @@
 // your own 멍 on top of the last total you saw.
 // The device id is a secret kept in localStorage; invites use the public `code` the Worker hands back (review 2).
 const Q = new URLSearchParams(location.search);
-export const API = Q.get("api") || "https://dot-lab-mung.dotconnects.workers.dev";
+// ?api= is for local tests only: on the public site a crafted link must not send the secret id elsewhere
+const LOCAL = /^(127\.0\.0\.1|localhost)$/.test(location.hostname);
+export const API = (LOCAL && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(Q.get("api") || "") && Q.get("api")) || "https://dot-lab-mung.dotconnects.workers.dev";
 const ID_KEY = "mung.id";
 export const id = localStorage.getItem(ID_KEY) || (() => {
   const v = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, "0")).join("");

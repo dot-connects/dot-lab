@@ -4,7 +4,10 @@ import { buildWorld, treeMetres, sizeTree, LIMITS, DISTRICTS } from "./world.js"
 import { makeMe, makeStrangers, nearFire } from "./people.js";
 import { makeSanta } from "./santa.js";
 import { makeCreature, SPECS, setShells } from "./creatures.js";
-import { t, fmtHours } from "./i18n.js";
+import { t, fmtHours, phrase } from "./i18n.js";
+import { makeOrnaments, openBag, showOrnament, uvOf, surface } from "./ornaments.js";
+import { specFor } from "./fluffify.js";
+const creatureSpec = c => specFor(c.kind, c, { id: "real", name: "" });
 import * as net from "./net.js";
 
 const Q = new URLSearchParams(location.search);
@@ -86,27 +89,59 @@ function applyTime(c) {
 }
 
 // ---------- state from the Worker ----------
-const S = { totalHours: 0, live: 1, canGift: false, items: [] };
+const S = { totalHours: 0, live: 1, canGift: false, items: [], mine: [], ornaments: [] };
+const orn = makeOrnaments(scene);
+let shownCreatures = 0;
 net.onState(st => {
+  const ornChanged = st.ornaments !== S.ornaments || st.mine !== S.mine;
   Object.assign(S, st);
   if (st.ghosts) strangers.setGhosts(st.ghosts);
+  if (ornChanged) orn.set(S.ornaments || [], S.mine || []);
+  $("bagN").textContent = S.items.length;
+  // people's released creatures join the field (newest few), built on the client from the small colour spec
+  if (st.creatures?.length && !shownCreatures) { st.creatures.slice(0, 4).forEach(c => { try { addCreature(creatureSpec(c)); } catch {} }); shownCreatures = 1; }
 });
+window.__onGrant = g => toast(t("got", { name: t("orn." + g[0].shape) }));
 
 // ---------- input ----------
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+let hanging = null;   // a finished draft waiting for a tap on the tree
 renderer.domElement.addEventListener("pointerdown", e => {
   if (window.__uiOpen) return;
   ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
-  if (santa.hits(ray)) { net.claimGift().then(r => r && toast(t("gift", { name: t("orn." + r.shape) }))); return; }
+  if (hanging) {
+    const h = ray.intersectObject(W.tree, true)[0];
+    if (!h) { toast(t("dragHint")); return; }
+    const [sx, sy] = orn.scale(), { u, v } = uvOf(h.point, sx, sy), d = hanging; hanging = null;
+    const body = { item: d.item, u, v, phrase: d.phrase };
+    if (/[1-6]/.test(d.pattern)) body.pattern = d.pattern;
+    if (d.outline) body.outline = d.outline;
+    net.placeOrnament(body).then(() => { localStorage.removeItem("mung.draft." + d.item); toast("🎄 " + phrase(d.phrase)); })
+      .catch(err => { toast(err.message === "busy" ? "⏳" : "⚠ " + err.message); });
+    return;
+  }
+  if (santa.hits(ray)) {
+    net.claimGift().then(r => r ? toast(t("gift", { name: t("orn." + r.shape) })) : toast(t("hint")));
+    return;
+  }
+  const o = orn.pick(ray);
+  if (o) { showOrnament(o, new Set((S.mine || []).map(m => m.id))); return; }
   const h = ray.intersectObject(W.ground)[0];
   if (h) me.goTo(h.point); else me.wake();
 });
 
 // ---------- HUD ----------
-const $ = id => document.getElementById(id);
+function $(id) { return document.getElementById(id); }
 const treePill = $("tree"), mungPill = $("mung"), toastEl = $("toast");
 function toast(msg) { toastEl.textContent = msg; toastEl.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => toastEl.classList.remove("on"), 2600); }
 window.__toast = toast;
+$("bagBtn").onclick = () => openBag(S.items || [], d => { hanging = d; toast(t("dragHint")); me.goTo(new THREE.Vector3(0, 0, 7.5)); });
+$("inviteBtn").onclick = async () => {
+  const link = net.inviteLink(); if (!link) { toast(t("offline")); return; }
+  try { if (navigator.share) await navigator.share({ title: t("title"), url: link }); else { await navigator.clipboard.writeText(link); toast(t("invited")); } }
+  catch { try { await navigator.clipboard.writeText(link); toast(t("invited")); } catch { toast(link); } }
+};
+setTimeout(() => $("hint").style.opacity = 0, 9000);
 
 // ---------- loop ----------
 const camPos = new THREE.Vector3(0, 10, 24), camLook = new THREE.Vector3(0, 2, 4), tmp = new THREE.Vector3(), out = new THREE.Vector3();
@@ -127,7 +162,7 @@ function frame(now) {
   // the tree eases toward the live height
   const want = treeMetres(S.totalHours + (me.sitting ? (T - me.sitStart) / 3600 : 0));
   treeShown += (want - treeShown) * Math.min(1, dt * 0.8);
-  LIMITS.treeR = sizeTree(W.tree, treeShown);
+  LIMITS.treeR = sizeTree(W.tree, treeShown); orn.resize(W.tree.scale.x, W.tree.scale.y);
   treePill.textContent = t("tree", { m: treeShown.toFixed(1), h: fmtHours(S.totalHours), n: S.live });
   // fire + lights
   W.flames.forEach((f, i) => { const s = 1 + 0.12 * Math.sin(T * (9 + i % 3 * 3) + i); f.scale.set(1 / Math.sqrt(s), s, 1 / Math.sqrt(s)); });
@@ -150,6 +185,7 @@ function frame(now) {
   camPos.lerp(tmp.set(p.x + out.x * dist * 0.75, p.y + dist * 0.7 - lookUp * 1.5, p.z + out.z * dist * 0.75), dt * 1.5);
   camLook.lerp(tmp.set(p.x - out.x * 3.5, p.y + 1 + lookUp * 3, p.z - out.z * 3.5), dt * 2);
   camera.position.copy(camPos); camera.lookAt(camLook);
+  if ((frames & 7) === 0) orn.face(camera);
   sun.position.copy(p).add(new THREE.Vector3(8, 18, 10)); sun.target.position.copy(p);
   snow.position.set(camLook.x, 0, camLook.z);
   for (let i = 0; i < SN; i++) { sp[i * 3 + 1] -= dt * (0.5 + (i % 7) * 0.08); if (sp[i * 3 + 1] < 0) sp[i * 3 + 1] = 14; }
@@ -176,4 +212,7 @@ if (Q.has("hq")) upgrade();
 net.start();
 requestAnimationFrame(frame);
 document.documentElement.classList.add("ready");
-window.__dbg = { me, S, T: () => T, santa, quality, calls: () => renderer.info.render.calls, tris: () => renderer.info.render.triangles };
+const toScreen = v => { v.project(camera); return [Math.round((v.x + 1) / 2 * innerWidth), Math.round((1 - v.y) / 2 * innerHeight)]; };
+window.__dbg = { me, S, T: () => T, santa, quality, orn, calls: () => renderer.info.render.calls, tris: () => renderer.info.render.triangles,
+  treePoint: () => { const [sx, sy] = orn.scale(), u = ((Math.atan2(camera.position.x, camera.position.z) / 6.283) + 1) % 1; return toScreen(surface(u, 0.35, sx, sy).p); },
+  ornPoint: () => { if (!orn.mesh.count) return null; const m = new THREE.Matrix4(); orn.mesh.getMatrixAt(0, m); return toScreen(new THREE.Vector3().setFromMatrixPosition(m)); } };

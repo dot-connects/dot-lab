@@ -1,0 +1,196 @@
+// The expensive-if-wrong rules (plan.md, review items 3, 6, 7, 10, 11): crediting, grants, spends, reports.
+import { test, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
+import { handle, resetMemo, cleanPath, goodDate } from "../src/app.js";
+
+let sqlite, db, now, env;
+const T0 = Date.parse("2026-12-05T03:00:00Z") / 1000;
+const ID = n => n.toString(16).padStart(32, "0");
+const SITE = "https://dot-connects.github.io";
+let seq = 0;
+const rand = () => ((seq = (seq * 9301 + 49297) % 233280) / 233280);
+
+beforeEach(() => {
+  sqlite = new DatabaseSync(":memory:");
+  sqlite.exec(readFileSync(new URL("../schema.sql", import.meta.url), "utf8"));
+  const stmt = (sql, a) => ({
+    first: async () => sqlite.prepare(sql).get(...a) ?? null,
+    run: async () => sqlite.prepare(sql).run(...a),
+    all: async () => ({ results: sqlite.prepare(sql).all(...a) }),
+  });
+  db = { prepare: sql => ({ bind: (...a) => stmt(sql, a.map(v => v === undefined ? null : v)) }) };
+  now = T0; env = { IP_SALT: "t" }; seq = 1; resetMemo();
+});
+
+async function call(path, body, { ip = "1.2.3.4", origin = SITE, method = "POST", country = "KR" } = {}) {
+  const h = { "content-type": "text/plain", "cf-connecting-ip": ip };
+  if (origin) h.origin = origin;
+  const req = new Request("https://w.test" + path, { method, headers: h, body: body ? JSON.stringify(body) : undefined });
+  if (country) Object.defineProperty(req, "cf", { value: { country } });
+  const res = await handle(req, env, db, { now, rand });
+  return { status: res.status, body: await res.json().catch(() => null) };
+}
+const hello = (id, extra = {}, opt) => call("/hello", { id, date: "2026-12-05", ...extra }, opt);
+const beat = (id, sat, extra = {}, opt) => call("/beat", { id, sat, ...extra }, opt);
+async function sitFor(id, seconds, opt) { for (let s = 0; s < seconds; s += 60) { now += 60; await beat(id, 60, {}, opt); } }
+const total = () => sqlite.prepare("SELECT n FROM totals WHERE k = 'mung'").get()?.n || 0;
+
+test("hello: a new device gets a public code; the same id keeps it; foreign origins are refused", async () => {
+  const a = await hello(ID(1));
+  assert.equal(a.status, 200); assert.match(a.body.code, /^[a-z2-9]{8}$/);
+  assert.equal((await hello(ID(1))).body.code, a.body.code);
+  assert.equal((await hello(ID(2), {}, { origin: "https://evil.example" })).status, 403);
+  assert.equal((await call("/beat", { id: ID(9), sat: 60 })).status, 409);   // no hello yet
+});
+
+test("hello: at most 30 new devices a day per network", async () => {
+  for (let i = 1; i <= 30; i++) assert.equal((await hello(ID(i))).status, 200);
+  assert.equal((await hello(ID(31))).status, 429);
+  assert.equal((await hello(ID(32), {}, { ip: "5.6.7.8" })).status, 200);
+});
+
+test("beat: credit = min(sat, gap, 70); beats under 5 s apart credit nothing", async () => {
+  await hello(ID(1));
+  now += 60; await beat(ID(1), 60);
+  assert.equal(total(), 60);
+  now += 2; await beat(ID(1), 60);            // too soon
+  assert.equal(total(), 60);
+  now += 30; await beat(ID(1), 60);           // gap 32 s caps the claim
+  assert.equal(total(), 92);
+  now += 600; await beat(ID(1), 9999);        // the 70 s cap
+  assert.equal(total(), 162);
+  now += 60; await beat(ID(1), 0);            // walking, not sitting
+  assert.equal(total(), 162);
+});
+
+test("beat: two beats at the same second credit the gap once", async () => {
+  await hello(ID(1)); now += 60;
+  await Promise.all([beat(ID(1), 60), beat(ID(1), 60)]);
+  assert.equal(total(), 60);
+});
+
+test("beat: one ornament per 30 min of credited 멍, at most 6 a day", async () => {
+  await hello(ID(1));
+  await sitFor(ID(1), 1800);
+  let items = sqlite.prepare("SELECT * FROM items WHERE device = ?").all(ID(1));
+  assert.equal(items.length, 1); assert.equal(items[0].src, "mung");
+  env.IP_MUNG_DAY_S = String(1e9);
+  await sitFor(ID(1), 1800 * 8);
+  items = sqlite.prepare("SELECT * FROM items WHERE device = ?").all(ID(1));
+  assert.equal(items.length, 6);
+});
+
+test("beat: per-network 멍 cap stops the shared total", async () => {
+  env.IP_MUNG_DAY_S = "100";
+  await hello(ID(1)); await sitFor(ID(1), 300);
+  assert.ok(total() <= 100);
+});
+
+test("invite: paid once the friend has sat a minute; not on the same network; once per friend", async () => {
+  const a = (await hello(ID(1))).body.code;
+  await hello(ID(2), { from: a }, { ip: "9.9.9.9" });
+  now += 30; await beat(ID(2), 30, {}, { ip: "9.9.9.9" });
+  assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM items WHERE device = ?").get(ID(1)).n, 0);
+  now += 60; await beat(ID(2), 60, {}, { ip: "9.9.9.9" });
+  const got = sqlite.prepare("SELECT kind FROM items WHERE device = ? ORDER BY id").all(ID(1)).map(r => r.kind);
+  assert.deepEqual(got, ["orn", "shape"]);
+  now += 60; await beat(ID(2), 60, {}, { ip: "9.9.9.9" });
+  assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM items WHERE device = ?").get(ID(1)).n, 2);
+  // same network: no grant
+  await hello(ID(3), { from: a });
+  await sitFor(ID(3), 120);
+  assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM items WHERE device = ?").get(ID(1)).n, 2);
+});
+
+test("gift: needs a minute of 멍, one per local day and 12 h apart, date near UTC", async () => {
+  await hello(ID(1));
+  assert.equal((await call("/gift", { id: ID(1), date: "2026-12-05" })).status, 409);   // mung first
+  await sitFor(ID(1), 60);
+  const g = await call("/gift", { id: ID(1), date: "2026-12-05" });
+  assert.equal(g.status, 200); assert.ok(g.body.item.id);
+  assert.equal((await call("/gift", { id: ID(1), date: "2026-12-05" })).status, 409);
+  now += 3600; assert.equal((await call("/gift", { id: ID(1), date: "2026-12-06" })).status, 409);   // < 12 h
+  now += 12 * 3600; assert.equal((await call("/gift", { id: ID(1), date: "2026-12-06" })).status, 200);
+  assert.equal((await call("/gift", { id: ID(1), date: "2026-12-20" })).status, 400);
+  assert.equal(goodDate("2026-12-06", T0), true); assert.equal(goodDate("2026-12-08", T0), false);
+});
+
+async function itemFor(id) { await hello(id); await sitFor(id, 60); return (await call("/gift", { id, date: "2026-12-05" })).body.item; }
+const PAT = "1".repeat(4096);
+
+test("ornament: spends its item once; a retry returns the same ornament; others can't spend it", async () => {
+  const it = await itemFor(ID(1));
+  const body = { id: ID(1), item: it.id, u: 0.3, v: 0.5, pattern: PAT, phrase: 2 };
+  const a = await call("/ornament", body);
+  assert.equal(a.status, 200); assert.equal(a.body.ornament.country, "KR"); assert.equal(a.body.ornament.device, undefined);
+  const b = await call("/ornament", body);
+  assert.equal(b.body.ornament.id, a.body.ornament.id);
+  assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM ornaments").get().n, 1);
+  await hello(ID(2), {}, { ip: "2.2.2.2" });
+  assert.equal((await call("/ornament", { ...body, id: ID(2) }, { ip: "2.2.2.2" })).status, 409);
+});
+
+test("ornament: patterns are 4096 digits 0-6; a shape item needs an outline; bad positions refused", async () => {
+  const it = await itemFor(ID(1));
+  const base = { id: ID(1), item: it.id, u: 0.3, v: 0.5, phrase: 0 };
+  assert.equal((await call("/ornament", { ...base, pattern: "7".repeat(4096) })).status, 400);
+  assert.equal((await call("/ornament", { ...base, pattern: "data:image/png;base64,AAAA" })).status, 400);
+  assert.equal((await call("/ornament", { ...base, u: 2 })).status, 400);
+  assert.equal((await call("/ornament", { ...base, phrase: 8 })).status, 400);
+  assert.equal(sqlite.prepare("SELECT used FROM items WHERE id = ?").get(it.id).used, 0);   // nothing spent on a refusal
+  const shape = sqlite.prepare("INSERT INTO items (device, kind, shape, tier, src, at) VALUES (?, 'shape', 'drawn', 2, 'invite', 0) RETURNING id").get(ID(1)).id;
+  assert.equal((await call("/ornament", { ...base, item: shape })).status, 400);
+  const ok = await call("/ornament", { ...base, item: shape, outline: [[0, 0], [63, 0], [32, 63]] });
+  assert.equal(ok.status, 200); assert.deepEqual(ok.body.ornament.outline, [[0, 0], [63, 0], [32, 63]]);
+});
+
+test("report: fresh devices don't count; 3 networks hide it; a second hidden ornament bans the owner", async () => {
+  const mk = async (id, ip) => { await hello(id, {}, { ip }); await sitFor(id, 60, { ip }); };
+  const owner = ID(1); await mk(owner, "1.1.1.1");
+  const place = async () => { const it = (await call("/gift", { id: owner, date: "2026-12-05" }, { ip: "1.1.1.1" })).body?.item
+      || sqlite.prepare("INSERT INTO items (device, kind, shape, tier, src, at) VALUES (?, 'orn', 'ball', 0, 'mung', 0) RETURNING id, shape").get(owner);
+    return (await call("/ornament", { id: owner, item: it.id, u: 0.1, v: 0.1, phrase: 0 }, { ip: "1.1.1.1" })).body.ornament.id; };
+  const o1 = await place(), o2 = await place(), o3 = await place();
+  const fresh = ID(50); await hello(fresh, {}, { ip: "50.0.0.1" });
+  assert.equal((await call("/report", { id: fresh, ornament: o1 }, { ip: "50.0.0.1" })).body.counted, false);
+  for (let i = 0; i < 3; i++) await mk(ID(10 + i), `10.0.0.${i}`);
+  now += 700;
+  for (let i = 0; i < 3; i++) await call("/report", { id: ID(10 + i), ornament: o1 }, { ip: `10.0.0.${i}` });
+  assert.equal(sqlite.prepare("SELECT hidden FROM ornaments WHERE id = ?").get(o1).hidden, 1);
+  // the same network twice counts once
+  await call("/report", { id: ID(10), ornament: o2 }, { ip: "10.0.0.0" }); await call("/report", { id: ID(10), ornament: o2 }, { ip: "10.0.0.0" });
+  assert.equal(sqlite.prepare("SELECT reports FROM ornaments WHERE id = ?").get(o2).reports, 1);
+  for (let i = 1; i < 3; i++) await call("/report", { id: ID(10 + i), ornament: o2 }, { ip: `10.0.0.${i}` });
+  assert.equal(sqlite.prepare("SELECT banned FROM devices WHERE id = ?").get(owner).banned, 1);
+  assert.equal(sqlite.prepare("SELECT hidden FROM ornaments WHERE id = ?").get(o3).hidden, 1);
+  const it = sqlite.prepare("INSERT INTO items (device, kind, shape, tier, src, at) VALUES (?, 'orn', 'ball', 0, 'mung', 0) RETURNING id").get(owner);
+  assert.equal((await call("/ornament", { id: owner, item: it.id, u: 0.1, v: 0.1, phrase: 0 }, { ip: "1.1.1.1" })).status, 403);
+});
+
+test("state: hidden ornaments out, at most 3 per device, no device ids", async () => {
+  await hello(ID(1));
+  for (let i = 0; i < 5; i++) {
+    const it = sqlite.prepare("INSERT INTO items (device, kind, shape, tier, src, at) VALUES (?, 'orn', 'ball', 0, 'mung', 0) RETURNING id").get(ID(1));
+    now += 1; await call("/ornament", { id: ID(1), item: it.id, u: 0.1, v: 0.1, phrase: 0 });
+  }
+  const s = await call("/state", null, { method: "GET" });
+  assert.equal(s.body.ornaments.length, 3);
+  assert.ok(s.body.ornaments.every(o => o.device === undefined));
+});
+
+test("creature: only the small colour spec; 3 a day per device", async () => {
+  await hello(ID(1));
+  const c = { id: ID(1), kind: "cat", main: "#aabbcc", second: "#112233", top: "#445566", bottom: "#778899", bald: false };
+  assert.equal((await call("/creature", { ...c, kind: "dragon" })).status, 400);
+  assert.equal((await call("/creature", { ...c, main: "red" })).status, 400);
+  for (let i = 0; i < 3; i++) assert.equal((await call("/creature", c)).status, 200);
+  assert.equal((await call("/creature", c)).status, 429);
+});
+
+test("cleanPath clamps to the island and rejects junk", () => {
+  assert.deepEqual(cleanPath([[1.4, -99, 0], [30, 2.6, 1]]), [[1, -23, 0], [23, 3, 1]]);
+  assert.equal(cleanPath([[1, 2]]), null);
+  assert.equal(cleanPath([[1, 2, 0], ["x", 2, 0]]), null);
+});

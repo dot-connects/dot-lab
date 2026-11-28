@@ -1,0 +1,238 @@
+// 떡마을 크리스마스 Worker logic (src/index.js is the entry; workerd treats every named export of the entry as a handler): shared 멍 total, live count, ornaments, Santa gifts, invites, released creatures, ghosts.
+// Rules from plan.md "Changes after the Fable review". handle(req, env, db, { now, rand }) is pure enough for node tests
+// (db = a D1-shaped object; tests use node:sqlite).
+
+export const ORIGINS = [/^https:\/\/dot-connects\.github\.io$/, /^https:\/\/www\.dotconnects\.kr$/, /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/];
+export const SHAPES = ["ball", "star", "bell", "cane", "tteok", "fluff"];
+export const BODY_MAX = 20000;
+const DAY_S = 86400;
+const num = (v, d) => (v === undefined || v === "" || isNaN(+v) ? d : +v);
+const cfg = env => ({
+  beatCap: num(env.BEAT_CAP_S, 70),            // seconds credited per beat at most
+  ipMungDay: num(env.IP_MUNG_DAY_S, 48 * 3600),
+  mungEvery: num(env.MUNG_ORNAMENT_S, 1800),
+  mungOrnDay: num(env.MUNG_ORNAMENT_DAY, 6),   // tweak to D11 (review 3): ask the operator
+  newIpDay: num(env.NEW_DEVICES_IP_DAY, 30), ornIpDay: num(env.ORNAMENTS_IP_DAY, 30), giftIpDay: num(env.GIFTS_IP_DAY, 10),
+  creatureIpDay: num(env.CREATURES_IP_DAY, 10), creatureDevDay: num(env.CREATURES_DEVICE_DAY, 3), reportIpDay: num(env.REPORTS_IP_DAY, 20),
+  inviteDay: num(env.INVITES_DAY, 5), hideAt: num(env.HIDE_AT_REPORTS, 3), banAt: num(env.BAN_AT_HIDDEN, 2),
+  paint: env.PAINT !== "0", creatures: env.CREATURES !== "0", open: env.OPEN !== "0",
+});
+
+const allowed = o => !!o && ORIGINS.some(r => r.test(o));
+const cors = o => ({ "access-control-allow-origin": o, "access-control-allow-methods": "GET, POST, OPTIONS", "access-control-allow-headers": "content-type", "access-control-max-age": "86400", vary: "origin" });
+const json = (body, status, origin, extra = {}) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8", ...(origin ? cors(origin) : {}), ...extra } });
+
+export const goodId = s => typeof s === "string" && /^[0-9a-f]{32}$/.test(s);
+export const goodCode = s => typeof s === "string" && /^[a-z2-9]{8}$/.test(s);
+const utcDay = now => new Date(now * 1000).toISOString().slice(0, 10);
+/** The client's local date, accepted within one day of the UTC date. */
+export function goodDate(s, now) {
+  if (typeof s !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const t = Date.parse(s + "T00:00:00Z") / 1000, u = Date.parse(utcDay(now) + "T00:00:00Z") / 1000;
+  return Math.abs(t - u) <= DAY_S;
+}
+
+// one IPv6 user holds a whole /64: count per network (copied from works/2026-11-09-catch/worker/src/index.js)
+export function ipKey(ip) {
+  if (!ip || typeof ip !== "string") return "?";
+  if (!ip.includes(":")) return /^\d{1,3}(\.\d{1,3}){3}$/.test(ip) ? ip : "?";
+  let t = ip.toLowerCase();
+  const v4 = t.match(/:(\d{1,3}(?:\.\d{1,3}){3})$/);
+  if (v4) t = t.slice(0, -v4[1].length) + "0:0";
+  const halves = t.split("::");
+  if (halves.length > 2) return "?";
+  const head = halves[0] ? halves[0].split(":") : [], tail = halves.length === 2 && halves[1] ? halves[1].split(":") : [];
+  const fill = 8 - head.length - tail.length;
+  if (halves.length === 1 ? fill !== 0 : fill < 1) return "?";
+  const g = [...head, ...Array(halves.length === 2 ? fill : 0).fill("0"), ...tail];
+  if (!g.every(x => /^[0-9a-f]{1,4}$/.test(x))) return "?";
+  return g.slice(0, 4).map(x => x.replace(/^0+(?=.)/, "")).join(":") + "::/64";
+}
+async function hmac(salt, s) {
+  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(salt || "dev-salt"), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const b = new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(s)));
+  return [...b.slice(0, 12)].map(x => x.toString(16).padStart(2, "0")).join("");
+}
+
+// ---------- validation ----------
+export const goodPattern = p => typeof p === "string" && /^[0-6]{4096}$/.test(p);
+export function cleanOutline(o) {
+  if (!Array.isArray(o) || o.length < 3 || o.length > 64) return null;
+  const pts = o.map(q => Array.isArray(q) && q.length === 2 && q.every(n => Number.isInteger(n) && n >= 0 && n <= 63) ? q : null);
+  return pts.every(Boolean) ? pts : null;
+}
+export function cleanPath(p) {
+  if (!Array.isArray(p) || p.length < 2 || p.length > 60) return null;
+  const out = [];
+  for (const q of p) {
+    if (!Array.isArray(q) || q.length !== 3 || !q.every(n => typeof n === "number" && isFinite(n))) return null;
+    const c = v => Math.max(-23, Math.min(23, Math.round(v)));
+    out.push([c(q[0]), c(q[1]), q[2] ? 1 : 0]);
+  }
+  return out;
+}
+const HEX = /^#[0-9a-f]{6}$/i;
+export const goodCreature = c => !!c && ["dog", "cat", "person"].includes(c.kind) && [c.main, c.second, c.top, c.bottom].every(h => typeof h === "string" && HEX.test(h)) && typeof c.bald === "boolean";
+
+// ---------- db helpers ----------
+const one = (db, sql, ...a) => db.prepare(sql).bind(...a).first();
+const run = (db, sql, ...a) => db.prepare(sql).bind(...a).run();
+const all = async (db, sql, ...a) => (await db.prepare(sql).bind(...a).all()).results || [];
+/** Day counter: +n if the new value stays <= limit; returns the new value or 0 (over). */
+async function take(db, k, limit, n = 1) {
+  if (limit <= 0 || n > limit) return 0;
+  const r = await one(db, "INSERT INTO counts (k, n) VALUES (?1, ?2) ON CONFLICT(k) DO UPDATE SET n = n + ?2 WHERE n + ?2 <= ?3 RETURNING n", k, n, limit);
+  return r ? r.n : 0;
+}
+const addTotal = (db, k, n) => run(db, "INSERT INTO totals (k, n) VALUES (?1, ?2) ON CONFLICT(k) DO UPDATE SET n = n + ?2", k, n);
+const getTotal = async (db, k) => (await one(db, "SELECT n FROM totals WHERE k = ?1", k))?.n || 0;
+
+function randomItem(rand) {
+  const shape = SHAPES[Math.floor(rand() * SHAPES.length)], r = rand();
+  return { shape, tier: r < 0.05 ? 2 : r < 0.3 ? 1 : 0 };
+}
+async function grant(db, device, kind, src, now, rand) {
+  const it = kind === "shape" ? { shape: "drawn", tier: 2 } : randomItem(rand);
+  const r = await one(db, "INSERT INTO items (device, kind, shape, tier, src, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6) RETURNING id", device, kind, it.shape, it.tier, src, now);
+  return { id: r.id, kind, shape: it.shape, tier: it.tier, src };
+}
+const myItems = (db, id) => all(db, "SELECT id, kind, shape, tier, src FROM items WHERE device = ?1 AND used = 0 ORDER BY id", id);
+const PUB = "id, country, shape, tier, u, v, pattern, outline, phrase";
+const pub = o => o && ({ ...o, outline: o.outline ? JSON.parse(o.outline) : null });
+const myOrnaments = async (db, id) => (await all(db, `SELECT ${PUB}, hidden FROM ornaments WHERE device = ?1 ORDER BY id DESC LIMIT 100`, id)).map(pub);
+async function live(db, now) { return (await one(db, "SELECT COUNT(*) AS n FROM devices WHERE last > ?1", now - 150))?.n || 0; }
+function canGift(d, date, now) { return !!d && d.gift_day !== date && now - d.gift_at >= 12 * 3600; }
+
+let memo = { at: 0, body: null };   // /state, per isolate (review 9)
+export const resetMemo = () => { memo = { at: 0, body: null }; };
+
+export async function handle(req, env, db, { now = Math.floor(Date.now() / 1000), rand = Math.random } = {}) {
+  const origin = req.headers.get("origin");
+  if (origin && !allowed(origin)) return json({ error: "origin" }, 403);
+  const o = origin || undefined;
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: o ? cors(o) : {} });
+  const C = cfg(env), url = new URL(req.url), path = url.pathname, day = utcDay(now);
+  if (!C.open) return json({ error: "closed" }, 503, o);
+  const ip = req.headers.get("cf-connecting-ip") || "", ipk = await hmac(env.IP_SALT, ipKey(ip));
+
+  if (req.method === "GET" && path === "/state") {
+    if (!memo.body || now - memo.at >= 15) {
+      const orns = await all(db, `SELECT ${PUB} FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY device ORDER BY at DESC) AS rn FROM ornaments WHERE hidden = 0 ORDER BY at DESC LIMIT 2000) WHERE rn <= 3 ORDER BY at DESC LIMIT 400`);
+      const creatures = C.creatures ? await all(db, "SELECT kind, main, second, top, bottom, bald FROM creatures ORDER BY id DESC LIMIT 40") : [];
+      const ghosts = (await all(db, "SELECT path FROM ghosts ORDER BY at DESC LIMIT 30")).map(g => JSON.parse(g.path));
+      memo = { at: now, body: { total: await getTotal(db, "mung"), live: await live(db, now), ornaments: orns.map(pub), creatures: creatures.map(c => ({ ...c, bald: !!c.bald })), ghosts } };
+    }
+    return json(memo.body, 200, o, { "cache-control": "public, max-age=15" });
+  }
+  if (req.method !== "POST") return json({ error: "not found" }, 404, o);
+  if (+(req.headers.get("content-length") || 0) > BODY_MAX) return json({ error: "too big" }, 413, o);
+  const text = await req.text();
+  if (text.length > BODY_MAX) return json({ error: "too big" }, 413, o);
+  let b; try { b = JSON.parse(text); } catch { return json({ error: "bad json" }, 400, o); }
+  if (!b || !goodId(b.id)) return json({ error: "bad id" }, 400, o);
+  const limiter = path === "/beat" ? env.BEATS : env.WRITES;
+  if (limiter && !(await limiter.limit({ key: ipk })).success) return json({ error: "slow down" }, 429, o);
+
+  if (path === "/hello") {
+    let d = await one(db, "SELECT * FROM devices WHERE id = ?1", b.id);
+    if (!d) {
+      if (!(await take(db, `${day}|new|${ipk}`, C.newIpDay))) return json({ error: "busy" }, 429, o);
+      const code = [...Array(8)].map(() => "abcdefghijkmnpqrstuvwxyz23456789"[Math.floor(rand() * 32)]).join("");
+      const from = goodCode(b.from) ? b.from : null;
+      await run(db, "INSERT INTO devices (id, code, ipk, first_at, from_code) VALUES (?1, ?2, ?3, ?4, ?5)", b.id, code, ipk, now, from);
+      d = await one(db, "SELECT * FROM devices WHERE id = ?1", b.id);
+    }
+    await run(db, "UPDATE devices SET last = ?2 WHERE id = ?1 AND ?2 - last >= 5", b.id, now);   // counted as here now
+    const date = goodDate(b.date, now) ? b.date : day;
+    return json({ code: d.code, items: await myItems(db, b.id), mine: await myOrnaments(db, b.id), canGift: canGift(d, date, now),
+                  total: await getTotal(db, "mung"), live: await live(db, now) }, 200, o);
+  }
+  const dev = await one(db, "SELECT * FROM devices WHERE id = ?1", b.id);
+  if (!dev) return json({ error: "hello first" }, 409, o);
+
+  if (path === "/beat") {
+    const sat = Math.max(0, Math.min(C.beatCap, Math.floor(+b.sat || 0)));
+    // one atomic statement: concurrent beats cannot credit the same gap twice (review 7)
+    const r = await one(db, `UPDATE devices SET last_delta = max(0, min(?2, ?3 - last)), credited = credited + max(0, min(?2, ?3 - last)), last = ?3
+      WHERE id = ?1 AND ?3 - last >= 5 RETURNING last_delta, credited, granted_mung, from_code, invite_paid`, b.id, sat, now);
+    const granted = [];
+    if (r && r.last_delta > 0 && (await take(db, `${day}|mung|${dev.ipk}`, C.ipMungDay, r.last_delta))) {
+      await addTotal(db, "mung", r.last_delta);
+      // one ornament per mungEvery credited seconds, at most mungOrnDay a day
+      if (Math.floor(r.credited / C.mungEvery) > r.granted_mung) {
+        const g = await one(db, "UPDATE devices SET granted_mung = granted_mung + 1 WHERE id = ?1 AND granted_mung = ?2 RETURNING granted_mung", b.id, r.granted_mung);
+        if (g && (await take(db, `${day}|mungorn|${b.id}`, C.mungOrnDay))) granted.push(await grant(db, b.id, "orn", "mung", now, rand));
+      }
+      // the friend who invited me is paid once I have really sat a minute (review 11)
+      if (r.from_code && !r.invite_paid && r.credited >= 60) {
+        const inv = await one(db, "SELECT id, ipk FROM devices WHERE code = ?1", r.from_code);
+        const paid = inv && inv.id !== b.id && inv.ipk !== dev.ipk && await one(db, "UPDATE devices SET invite_paid = 1 WHERE id = ?1 AND invite_paid = 0 RETURNING id", b.id);
+        if (paid && (await take(db, `${day}|inv|${inv.id}`, C.inviteDay))) { await grant(db, inv.id, "orn", "invite", now, rand); await grant(db, inv.id, "shape", "invite", now, rand); }
+      }
+    }
+    const path_ = b.path !== undefined ? cleanPath(b.path) : null;
+    if (path_) {
+      const slot = (await one(db, "INSERT INTO totals (k, n) VALUES ('ghost', 1) ON CONFLICT(k) DO UPDATE SET n = n + 1 RETURNING n")).n % 30;
+      await run(db, "INSERT INTO ghosts (slot, path, at) VALUES (?1, ?2, ?3) ON CONFLICT(slot) DO UPDATE SET path = ?2, at = ?3", slot, JSON.stringify(path_), now);
+    }
+    const out = { total: await getTotal(db, "mung"), live: await live(db, now), granted };
+    out.items = await myItems(db, b.id);   // invite grants arrive on the inviter's next beat
+    return json(out, 200, o);
+  }
+
+  if (path === "/gift") {
+    if (!goodDate(b.date, now)) return json({ error: "bad date" }, 400, o);
+    if (dev.credited < 60) return json({ error: "mung first" }, 409, o);
+    const r = await one(db, "UPDATE devices SET gift_day = ?2, gift_at = ?3 WHERE id = ?1 AND (gift_day IS NULL OR gift_day <> ?2) AND ?3 - gift_at >= 43200 RETURNING id", b.id, b.date, now);
+    if (!r) return json({ error: "already" }, 409, o);
+    if (!(await take(db, `${day}|gift|${dev.ipk}`, C.giftIpDay))) return json({ error: "busy" }, 429, o);
+    const item = await grant(db, b.id, "orn", "santa", now, rand);
+    return json({ item, items: await myItems(db, b.id), canGift: false }, 200, o);
+  }
+
+  if (path === "/ornament") {
+    if (dev.banned) return json({ error: "off" }, 403, o);
+    const u = +b.u, v = +b.v, phrase = b.phrase;
+    if (!(u >= 0 && u <= 1 && v >= 0 && v <= 1) || !Number.isInteger(phrase) || phrase < 0 || phrase > 7 || !Number.isInteger(b.item)) return json({ error: "bad request" }, 400, o);
+    const pattern = b.pattern == null ? null : goodPattern(b.pattern) && C.paint ? b.pattern : false;
+    if (pattern === false) return json({ error: "bad pattern" }, 400, o);
+    const done = await one(db, `SELECT ${PUB} FROM ornaments WHERE item = ?1 AND device = ?2`, b.item, b.id);
+    if (done) return json({ ornament: pub(done), items: await myItems(db, b.id) }, 200, o);   // a retry after a lost answer
+    const it = await one(db, "SELECT kind FROM items WHERE id = ?1 AND device = ?2 AND used = 0", b.item, b.id);
+    if (!it) return json({ error: "no item" }, 409, o);
+    const outline = it.kind === "shape" ? cleanOutline(b.outline) : null;
+    if (it.kind === "shape" && (!outline || !C.paint)) return json({ error: "bad outline" }, 400, o);
+    if (!(await take(db, `${day}|orn|${dev.ipk}`, C.ornIpDay))) return json({ error: "busy" }, 429, o);
+    const sp = await one(db, "UPDATE items SET used = 1 WHERE id = ?1 AND device = ?2 AND used = 0 RETURNING shape, tier", b.item, b.id);
+    if (!sp) return json({ error: "no item" }, 409, o);
+    const country = (req.cf && typeof req.cf.country === "string" && /^[A-Z]{2}$/.test(req.cf.country)) ? req.cf.country : null;
+    const orn = await one(db, `INSERT INTO ornaments (item, device, country, shape, tier, u, v, pattern, outline, phrase, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11) RETURNING ${PUB}`,
+      b.item, b.id, country, sp.shape, sp.tier, u, v, pattern, outline ? JSON.stringify(outline) : null, phrase, now);
+    return json({ ornament: pub(orn), items: await myItems(db, b.id), mine: await myOrnaments(db, b.id) }, 200, o);
+  }
+
+  if (path === "/report") {
+    if (!Number.isInteger(b.ornament)) return json({ error: "bad request" }, 400, o);
+    if (now - dev.first_at < 600 || dev.credited < 60) return json({ ok: true, counted: false }, 200, o);   // fresh ids don't count (review 6)
+    const ins = await one(db, "INSERT INTO reports (ornament, ipk) VALUES (?1, ?2) ON CONFLICT DO NOTHING RETURNING ornament", b.ornament, dev.ipk);
+    if (!ins || !(await take(db, `${day}|rep|${dev.ipk}`, C.reportIpDay))) return json({ ok: true, counted: false }, 200, o);
+    const r = await one(db, "UPDATE ornaments SET reports = reports + 1, hidden = CASE WHEN reports + 1 >= ?2 THEN 1 ELSE hidden END WHERE id = ?1 RETURNING hidden, reports, device", b.ornament, C.hideAt);
+    if (r && r.hidden && r.reports === C.hideAt) {
+      const owner = await one(db, "UPDATE devices SET hidden_n = hidden_n + 1, banned = CASE WHEN hidden_n + 1 >= ?2 THEN 1 ELSE banned END WHERE id = ?1 RETURNING banned", r.device, C.banAt);
+      if (owner?.banned) await run(db, "UPDATE ornaments SET hidden = 1 WHERE device = ?1", r.device);
+      memo.at = 0;
+    }
+    return json({ ok: true, counted: true }, 200, o);
+  }
+
+  if (path === "/creature") {
+    if (!C.creatures) return json({ error: "off" }, 503, o);
+    if (!goodCreature(b)) return json({ error: "bad creature" }, 400, o);
+    if (!(await take(db, `${day}|cr|${b.id}`, C.creatureDevDay)) || !(await take(db, `${day}|crip|${dev.ipk}`, C.creatureIpDay))) return json({ error: "busy" }, 429, o);
+    await run(db, "INSERT INTO creatures (kind, main, second, top, bottom, bald, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)", b.kind, b.main, b.second, b.top, b.bottom, b.bald ? 1 : 0, now);
+    memo.at = 0;
+    return json({ ok: true }, 200, o);
+  }
+  return json({ error: "not found" }, 404, o);
+}
+

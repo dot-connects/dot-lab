@@ -76,5 +76,6 @@ export const LANG = pick();
 export const S = L[LANG];
 export function t(key, vars = {}) { return String(S[key] ?? L.en[key] ?? key).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? ""); }
 export const phrase = i => S.phrases[i] ?? "";
+export const tierName = i => S.tier[i] ?? "";
 export function fmtHours(h) { return (h < 10 ? h.toFixed(1) : Math.round(h).toLocaleString(LANG)) + S.hoursUnit; }
 export function flag(cc) { return /^[A-Z]{2}$/.test(cc || "") ? String.fromCodePoint(...[...cc].map(c => 0x1f1a5 + c.charCodeAt(0))) : "🏳️"; }

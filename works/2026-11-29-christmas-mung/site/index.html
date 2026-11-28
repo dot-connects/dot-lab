@@ -14,7 +14,7 @@
 <style>
   html,body{margin:0;background:#1b2440;overscroll-behavior:none;font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Hiragino Sans","PingFang SC",sans-serif;color:#3b3331;-webkit-tap-highlight-color:transparent}
   /* README touch rule: the body scrolls 2 px so Threads' pull-down never wins; the stage is fixed */
-  body{min-height:calc(100% + 2px)}
+  html{height:100%}body{min-height:calc(100% + 2px)}
   #stage{position:fixed;inset:0;touch-action:none}
   #stage canvas{display:block;opacity:0;transition:opacity .8s}
   .ready #stage canvas{opacity:1}

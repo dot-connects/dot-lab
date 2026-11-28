@@ -1,0 +1,42 @@
+name = "dot-lab-mung"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+preview_urls = false
+
+# 떡마을 크리스마스 (plan.md). Secret: IP_SALT (HMAC key for network ids; set once with `npx wrangler@4 secret put IP_SALT`).
+# Off-switches: "0" = off. OPEN closes every route; PAINT refuses painted patterns and drawn shapes; CREATURES the booth.
+[vars]
+OPEN = "1"
+PAINT = "1"
+CREATURES = "1"
+# limits (review 3, 6, 7, 11): seconds, counts a UTC day
+BEAT_CAP_S = "70"
+IP_MUNG_DAY_S = "172800"
+MUNG_ORNAMENT_S = "1800"
+MUNG_ORNAMENT_DAY = "6"
+NEW_DEVICES_IP_DAY = "30"
+ORNAMENTS_IP_DAY = "30"
+GIFTS_IP_DAY = "10"
+CREATURES_IP_DAY = "10"
+CREATURES_DEVICE_DAY = "3"
+REPORTS_IP_DAY = "20"
+INVITES_DAY = "5"
+HIDE_AT_REPORTS = "3"
+BAN_AT_HIDDEN = "2"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "dot-lab-mung"
+database_id = "0b07345c-f1a8-4375-822c-29f49d45fe99"
+
+# flood guards only; the real limits are the day counters above (review 5). Own namespaces, not catch's.
+[[ratelimits]]
+name = "BEATS"
+namespace_id = "2911"
+simple = { limit = 60, period = 60 }
+
+[[ratelimits]]
+name = "WRITES"
+namespace_id = "2912"
+simple = { limit = 20, period = 60 }
