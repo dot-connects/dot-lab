@@ -127,6 +127,11 @@ void main() {
     expect(find.text('첫 책 만들기'), findsOneWidget);
   });
 
+  testWidgets('shelf empty, one view', (t) async {
+    await pump(t, shelf(const [], ShelfView.one), 'd2-3-empty-one');
+    expect(find.text('첫 책이\n여기 놓여요'), findsOneWidget);
+  });
+
   testWidgets('shelf empty, year view', (t) async {
     await pump(t, shelf(const [], ShelfView.year), 'd2-3-empty-year');
     expect(find.text('첫 여행이 여기 놓여요'), findsOneWidget);

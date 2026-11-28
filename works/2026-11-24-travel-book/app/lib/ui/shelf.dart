@@ -20,7 +20,7 @@ enum ShelfView {
   ShelfView get next => values[(index + 1) % values.length];
 }
 
-const _wall2 = Color(0xFFE5DACA);
+const _wall2 = Color(0xFFE6DCCB);
 const _ease = Cubic(.2, .8, .2, 1);
 
 class Shelf extends StatefulWidget {
@@ -86,7 +86,7 @@ class _ShelfState extends State<Shelf> {
             // r28: a warm plaster wall -- light from above and a fine grain
             child: const DecoratedBox(
               decoration: BoxDecoration(
-                gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFF1EADF), _wall2]),
+                gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFF2EBE0), _wall2]),
               ),
               child: DecoratedBox(
                 decoration: BoxDecoration(
@@ -159,7 +159,7 @@ class _ShelfState extends State<Shelf> {
   }
 
   Widget _body(ShelfView v, List<ShelfBook> ordered) => switch (v) {
-        _ when widget.books.isEmpty => v == ShelfView.year ? _emptyTimeline() : _empty(),
+        _ when widget.books.isEmpty => switch (v) { ShelfView.year => _emptyTimeline(), ShelfView.one => _emptyOne(), _ => _empty() },
         ShelfView.display => _display(),
         ShelfView.year => _year(),
         ShelfView.one => _OneView(
@@ -254,138 +254,140 @@ class _ShelfState extends State<Shelf> {
     return d.year == now.year ? md : '${two(d.year % 100)}.$md';
   }
 
-  Widget _book(ShelfBook b, {double w = 112, double h = 150, bool shelf = false}) => Builder(
+  Widget _book(ShelfBook b, {double w = 112, double h = 150}) => Builder(
         builder: (ctx) => GestureDetector(
           onTap: () => widget.onOpen(b),
           onLongPress: () => _longPress(b, ctx),
-          child: _Edged(b, child: _Cover(b, w: w, h: h, shelf: shelf)),
+          child: _Edged(b, child: _Cover(b, w: w, h: h)),
         ),
       );
 
   // ----- 진열 -----
-  /// Two columns per shelf, as in the mockup grid (left 30, gap 30, right 36); the book fills most of its column.
-  ({double col, double w, double h}) _cell(double width) { // the first Android frame can be 0 wide
-    final col = math.max(0.0, (width - 30 - 30 - 36) / 2);
-    final w = math.max(0.0, math.min(136.0, col - 10)).roundToDouble();
-    return (col: col, w: w, h: (w * 4 / 3).roundToDouble());
-  }
+  /// The book's width in a niche (mockups/r32-niche: 130 on a 412 screen, two to a row, 38 apart).
+  static double _nicheBook(double width) => math.max(0.0, math.min(140.0, (width - 152) / 2)).roundToDouble();
 
-  /// One shelf (mockups/r28-shelf): the books stand on the board's top face, leaning back against the wall; the
-  /// light under the board washes the wall below it (the labels and the next shelf's books).
-  Widget _shelfRow(double h, List<Widget> books) => Padding(
-        padding: const EdgeInsets.only(top: 34),
-        child: SizedBox(
-          height: h + 20,
-          child: Stack(clipBehavior: Clip.none, children: [
-            Positioned(
-              left: 0,
-              right: 0,
-              top: h + 20,
-              height: 300,
-              child: const IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: RadialGradient(
-                      center: Alignment.topCenter,
-                      radius: .95,
-                      colors: [Color(0xCCFFEAC6), Color(0x00FFF0D7)],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            const Positioned(left: 12, right: 12, bottom: 0, height: 34, child: _Plank()),
-            Positioned(
-              left: 30,
-              right: 36,
-              bottom: 20,
-              child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                for (final j in [0, 1]) ...[
-                  if (j > 0) const SizedBox(width: 30),
-                  Expanded(child: Align(alignment: Alignment.bottomLeft, child: j < books.length ? books[j] : null)),
-                ],
+  /// One niche per row of two (mockups/r32-niche B, palette 1 warm plaster, operator 11-29): an arched recess cut into
+  /// the wall, lit from behind its top lip, books standing straight on a stone floor, a stone sill below, then the
+  /// date · pages under each book.
+  Widget _niche(double w, List<Widget?> cells, List<String> caps) {
+    final h = (w * 4 / 3).roundToDouble();
+    const r = BorderRadius.vertical(top: Radius.circular(40), bottom: Radius.circular(3));
+    Widget row(List<Widget?> xs) => Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
+          for (final (j, x) in xs.indexed) ...[
+            if (j > 0) const SizedBox(width: 38),
+            SizedBox(width: w, child: x),
+          ],
+        ]);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Container(
+        margin: const EdgeInsets.fromLTRB(18, 22, 18, 0),
+        decoration: const BoxDecoration(
+          borderRadius: r,
+          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [_n1, _n2]),
+          boxShadow: [BoxShadow(color: Color(0x54FFFFFF), spreadRadius: 1)], // the cut edge catching the room light
+        ),
+        child: ClipRRect(
+          borderRadius: r,
+          child: Stack(children: [
+            const Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _NicheLight()))),
+            const Positioned(left: 0, right: 0, bottom: 0, height: 20, child: IgnorePointer(child: CustomPaint(painter: _Floor()))),
+            Padding(
+              padding: const EdgeInsets.only(top: 46, bottom: 10),
+              child: row([
+                for (final x in cells)
+                  x == null
+                      ? null
+                      : Stack(clipBehavior: Clip.none, children: [
+                          Positioned(
+                            left: -w * .03,
+                            right: -w * .05,
+                            bottom: -4,
+                            height: 8,
+                            child: const IgnorePointer(child: CustomPaint(painter: _Contact())),
+                          ),
+                          SizedBox(height: h, child: x),
+                        ]),
               ]),
             ),
           ]),
         ),
-      );
-
-  /// A book leaning back against the wall: its shadow is tight and dark where the top touches the wall and widens,
-  /// softer, down to the board; a dark line where it sits on the board.
-  Widget _standing(ShelfBook b, double w, double h) => Stack(clipBehavior: Clip.none, children: [
-        Positioned(
-          left: -w * .03,
-          right: -w * .15,
-          top: 5,
-          bottom: 4,
-          child: const IgnorePointer(child: CustomPaint(painter: _LeanShadow())),
+      ),
+      Container(
+        height: 10,
+        margin: const EdgeInsets.symmetric(horizontal: 29),
+        decoration: const BoxDecoration(
+          borderRadius: BorderRadius.vertical(bottom: Radius.circular(2)),
+          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [_st1, _st2, _st3], stops: [0, .55, 1]),
+          boxShadow: [
+            BoxShadow(color: Color(0x59341E0C), offset: Offset(0, 1)),
+            // a spread below -h/2 inverts the rect and paints a solid block, so the soft shadows stay shallow
+            BoxShadow(color: Color(0x66341E0C), blurRadius: 10, spreadRadius: -4, offset: Offset(0, 7)),
+            BoxShadow(color: Color(0x4D341E0C), blurRadius: 22, spreadRadius: -4, offset: Offset(0, 16)),
+          ],
         ),
-        Transform(
-          alignment: Alignment.bottomCenter,
-          transform: Matrix4.identity()
-            ..setEntry(3, 2, 1 / 760)
-            ..rotateX(-9 * math.pi / 180),
-          child: _book(b, w: w, h: h, shelf: true),
-        ),
-        Positioned(
-          left: w * .01,
-          right: -w * .03,
-          bottom: -3,
-          height: 8,
-          child: const IgnorePointer(child: CustomPaint(painter: _Contact())),
-        ),
-      ]);
+        alignment: Alignment.topCenter,
+        child: const ColoredBox(color: Color(0x99FFFFFF), child: SizedBox(height: .75, width: double.infinity)), // lit front edge
+      ),
+      const SizedBox(height: 20),
+      row([
+        for (final c in caps)
+          Text(c, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: nm(12.5, color: _cap, ls: .25)),
+      ]),
+    ]);
+  }
 
   Widget _display() => LayoutBuilder(builder: (context, c) {
-        final (:col, :w, :h) = _cell(c.maxWidth);
+        final w = _nicheBook(c.maxWidth), h = (w * 4 / 3).roundToDouble();
         final b = widget.books;
-        return ListView(padding: const EdgeInsets.fromLTRB(0, 6, 0, 130), children: [
-          for (var i = 0; i < b.length; i += 2) ...[
-            _shelfRow(h, [for (final x in b.skip(i).take(2)) _standing(x, w, h)]),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(30, 20, 36, 0),
-              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                for (final j in [0, 1]) ...[
-                  if (j > 0) const SizedBox(width: 30),
-                  SizedBox(
-                    width: col,
-                    child: i + j >= b.length
-                        ? null
-                        : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            // the title is on the cover itself once it is the rendered page (operator 11-29)
-                            if (!b[i + j].coverIsPage) Text(b[i + j].title,
-                                style: ui(14.5, w: FontWeight.w700).copyWith(letterSpacing: -.3), maxLines: 1, overflow: TextOverflow.ellipsis),
-                            const SizedBox(height: 3),
-                            Text('${_short(b[i + j].start)} · ${b[i + j].pages}쪽', style: nm(12.5, color: C.ink2)),
-                          ]),
-                  ),
-                ],
-              ]),
+        return ListView(padding: const EdgeInsets.only(bottom: 130), children: [
+          for (var i = 0; i < b.length; i += 2)
+            _niche(
+              w,
+              [for (var j = i; j < i + 2; j++) j < b.length ? _book(b[j], w: w, h: h) : null],
+              // date · pages only: the title is on the cover, the rendered first page (operator 11-29)
+              [for (var j = i; j < i + 2 && j < b.length; j++) '${_short(b[j].start)} · ${b[j].pages}쪽'],
             ),
-          ],
         ]);
       });
 
-  Widget _empty() => LayoutBuilder(builder: (context, c) {
-        final (col: _, :w, :h) = _cell(c.maxWidth);
-        return ListView(padding: const EdgeInsets.fromLTRB(0, 6, 0, 130), children: [
-          _shelfRow(h, [
-            SizedBox(
-              width: w,
-              height: h,
-              child: CustomPaint(
-                painter: _Dashed(),
-                child: Center(
-                  child: Text('첫 책이\n여기 놓여요', textAlign: TextAlign.center, style: ui(12.5, color: C.ink2, h: 1.5)),
-                ),
+  /// The dashed place of the first book; a tap starts it.
+  Widget _placeholder(double w, double h, {double fs = 13}) => Semantics(
+        button: true,
+        label: '첫 책 만들기',
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onNew,
+          child: SizedBox(
+            width: w,
+            height: h,
+            child: CustomPaint(
+              painter: _Dashed(),
+              child: Center(
+                child: Text('첫 책이\n여기 놓여요', textAlign: TextAlign.center, style: ui(fs, color: C.ink.withValues(alpha: .8), h: 1.5)),
               ),
             ),
-          ]),
-          _shelfRow(h, const []),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(30, 26, 30, 0),
-            child: Text('최근 여행 날짜를 골라 보세요.\n처음 2권은 무료예요.', style: ui(13.5, color: C.body, h: 1.6)),
           ),
+        ),
+      );
+
+  static Widget _hint({TextAlign align = TextAlign.start}) =>
+      Text('최근 여행 날짜를 골라 보세요.\n처음 2권은 무료예요.', textAlign: align, style: ui(13.5, color: C.body, h: 1.6));
+
+  Widget _empty() => LayoutBuilder(builder: (context, c) {
+        final w = _nicheBook(c.maxWidth);
+        return ListView(padding: const EdgeInsets.only(bottom: 130), children: [
+          _niche(w, [_placeholder(w, (w * 4 / 3).roundToDouble()), null], const []),
+          Padding(padding: const EdgeInsets.fromLTRB(30, 26, 30, 0), child: _hint()),
+        ]);
+      });
+
+  /// 한 권씩 with no books: the front book's place, dashed, where the first cover will stand.
+  Widget _emptyOne() => LayoutBuilder(builder: (context, c) {
+        final w = math.min(210.0, (c.maxWidth * .54).roundToDouble()), h = (w * 4 / 3).roundToDouble();
+        return ListView(padding: const EdgeInsets.only(top: 30, bottom: 130), children: [
+          Center(child: _placeholder(w, h, fs: 15)),
+          const SizedBox(height: 40),
+          Center(child: _hint(align: TextAlign.center)),
         ]);
       });
 
@@ -611,8 +613,8 @@ class _ShelfState extends State<Shelf> {
 class _Cover extends StatelessWidget {
   final ShelfBook b;
   final double w, h;
-  final bool lifted, shelf;
-  const _Cover(this.b, {required this.w, required this.h, this.lifted = false, this.shelf = false});
+  final bool lifted;
+  const _Cover(this.b, {required this.w, required this.h, this.lifted = false});
 
   static const _sh = Color(0xFF281A0C); // shadow ink (rgb 40,26,12)
 
@@ -625,12 +627,7 @@ class _Cover extends StatelessWidget {
     );
     final shadows = lifted
         ? const [BoxShadow(color: Color(0x8028190A), blurRadius: 26, offset: Offset(10, 16))]
-        : shelf
-            ? [
-                BoxShadow(color: _sh.withValues(alpha: .34), blurRadius: 2, offset: const Offset(0, 1)),
-                BoxShadow(color: _sh.withValues(alpha: .30), blurRadius: 8, spreadRadius: -1, offset: const Offset(2, 4)),
-              ]
-            : [
+        : [
                 BoxShadow(color: _sh.withValues(alpha: .16), spreadRadius: .5),
                 BoxShadow(color: const Color(0xFF231910).withValues(alpha: .42), offset: Offset(.8 * u, 1.2 * u)), // board edge
                 BoxShadow(color: _sh.withValues(alpha: .20), blurRadius: 3 * u, offset: Offset(0, 2 * u)),
@@ -1001,114 +998,94 @@ class _ModeIcon extends CustomPainter {
   bool shouldRepaint(_ModeIcon old) => old.v != v;
 }
 
-/// A thick light-oak floating shelf (mockups/r28-shelf): the top face seen from above (darker where it meets the
-/// wall), a lit rounded front edge, a grained front with darker ends, and a deep soft shadow on the wall below.
-class _Plank extends StatelessWidget {
-  const _Plank();
-  @override
-  Widget build(BuildContext context) => Container(
-        decoration: const BoxDecoration(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(3), bottom: Radius.circular(4)),
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Color(0xFFC9AE88), Color(0xFFDCC5A3), Color(0xFFEBDBC2), Color(0xFFFBF3E6), Color(0xFFF0DFC5), //
-              Color(0xFFDDC39F), Color(0xFFD1B189), Color(0xFFBD9566), Color(0xFFA9814F),
-            ],
-            stops: [0, 4 / 34, 13 / 34, 15 / 34, 16.5 / 34, 19 / 34, .45, .8, 1],
-          ),
-          boxShadow: [
-            BoxShadow(color: Color(0x59462810), blurRadius: 1, offset: Offset(0, 1)),
-            BoxShadow(color: Color(0x59462810), blurRadius: 6, spreadRadius: -2, offset: Offset(0, 3)),
-            BoxShadow(color: Color(0x99462810), blurRadius: 34, spreadRadius: -20, offset: Offset(0, 34)),
-          ],
-        ),
-        foregroundDecoration: const BoxDecoration(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(3), bottom: Radius.circular(4)),
-          gradient: LinearGradient(
-            colors: [Color(0x2E462810), Color(0x00462810), Color(0x00462810), Color(0x33462810)],
-            stops: [0, .07, .93, 1],
-          ),
-        ),
-        child: const Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          SizedBox(height: 15),
-          ColoredBox(color: Color(0xD9FFFFFF), child: SizedBox(height: 1)), // the lit rounded front edge
-          Expanded(child: CustomPaint(painter: _Grain())),
-        ]),
-      );
-}
+// 진열 niche, palette 1 warm plaster (mockups/r32-niche .p1)
+const _n1 = Color(0xFFDDD0BB), _n2 = Color(0xFFBCAB90); // niche interior, top and floor
+const _st1 = Color(0xFFF3ECDF), _st2 = Color(0xFFDDD1BD), _st3 = Color(0xFFC0B198); // stone
+const _cap = Color(0xFF6A6053);
+const _nsh = Color(0xFF341E0C); // shadow tint (52,30,12)
 
-/// Fine long wood grain on the board's front: thin wavy lines, fixed seed so it never shimmers between frames.
-class _Grain extends CustomPainter {
-  const _Grain();
+Shader _down(Rect r, List<Color> cs, List<double> st) =>
+    LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: cs, stops: st).createShader(r);
+
+/// Inside the niche: a warm light from a strip hidden behind the top lip, the lip's shadow over it, the side walls
+/// in shade, and the floor end a little darker (CSS inset shadows drawn as gradients).
+class _NicheLight extends CustomPainter {
+  const _NicheLight();
   @override
   void paint(Canvas c, Size s) {
-    final r = math.Random(7);
-    final p = Paint()
-      ..style = PaintingStyle.stroke
-      ..blendMode = BlendMode.multiply;
-    for (var i = 0; i < 16; i++) {
-      final y0 = r.nextDouble() * s.height, amp = .4 + r.nextDouble() * 1.4, k = 2 + r.nextDouble() * 5, ph = r.nextDouble() * 6;
-      p
-        ..color = Color.fromARGB(10 + r.nextInt(18), 110, 70, 34)
-        ..strokeWidth = .3 + r.nextDouble() * .5;
-      final path = Path()..moveTo(0, y0);
-      for (var x = 0.0; x <= s.width; x += 6) {
-        path.lineTo(x, y0 + amp * math.sin(ph + x / s.width * k * math.pi));
-      }
-      c.drawPath(path, p);
+    final r = Offset.zero & s;
+    c.drawRect(r, Paint()..shader = _down(r, [_nsh.withValues(alpha: 0), _nsh.withValues(alpha: .20)], const [.38, 1]));
+    // the glow: an ellipse 70% wide, 62% tall, centred 4% down
+    const glow = Color(0xFFFFF0D4);
+    c.save();
+    c.translate(s.width / 2, s.height * .04);
+    c.scale(1, (s.height * .62) / (s.width * .70));
+    final g = Rect.fromCircle(center: Offset.zero, radius: s.width * .70);
+    c.drawRect(
+        g,
+        Paint()
+          ..shader = RadialGradient(colors: [glow.withValues(alpha: .9), glow.withValues(alpha: .45), glow.withValues(alpha: 0)], stops: const [0, .42, 1])
+              .createShader(g));
+    c.restore();
+    // top lip
+    final top = Rect.fromLTWH(0, 0, s.width, 26);
+    c.drawRect(top, Paint()..shader = _down(top, [_nsh.withValues(alpha: .62), _nsh.withValues(alpha: .24), _nsh.withValues(alpha: 0)], const [0, .3, 1]));
+    c.drawRect(Rect.fromLTWH(0, 0, s.width, 2), Paint()..color = _nsh.withValues(alpha: .40));
+    // side walls
+    Shader across(Rect r, double a, bool left) => LinearGradient(
+          begin: left ? Alignment.centerLeft : Alignment.centerRight,
+          end: left ? Alignment.centerRight : Alignment.centerLeft,
+          colors: [_nsh.withValues(alpha: a), _nsh.withValues(alpha: a * .35), _nsh.withValues(alpha: 0)],
+          stops: const [0, .22, 1],
+        ).createShader(r);
+    final l = Rect.fromLTWH(0, 0, 20, s.height), rt = Rect.fromLTWH(s.width - 20, 0, 20, s.height);
+    c.drawRect(l, Paint()..shader = across(l, .40, true));
+    c.drawRect(rt, Paint()..shader = across(rt, .32, false));
+  }
+
+  @override
+  bool shouldRepaint(_NicheLight old) => false;
+}
+
+/// The niche's stone floor: lit at the front, shaded where it meets the back wall and the sides.
+class _Floor extends CustomPainter {
+  const _Floor();
+  @override
+  void paint(Canvas c, Size s) {
+    final r = Offset.zero & s;
+    c.drawRect(r, Paint()..shader = _down(r, const [_st3, _st2, _st1], const [0, .35, 1]));
+    c.drawRect(Rect.fromLTWH(0, 0, s.width, 1.5), Paint()..color = _nsh.withValues(alpha: .30));
+    for (final left in [true, false]) {
+      final e = left ? Rect.fromLTWH(0, 0, 16, s.height) : Rect.fromLTWH(s.width - 16, 0, 16, s.height);
+      c.drawRect(
+          e,
+          Paint()
+            ..shader = LinearGradient(
+              begin: left ? Alignment.centerLeft : Alignment.centerRight,
+              end: left ? Alignment.centerRight : Alignment.centerLeft,
+              colors: [_nsh.withValues(alpha: left ? .34 : .28), _nsh.withValues(alpha: 0)],
+            ).createShader(e));
     }
   }
 
   @override
-  bool shouldRepaint(_Grain old) => false;
+  bool shouldRepaint(_Floor old) => false;
 }
 
-/// Where the book sits on the board: a thin dark soft line.
+/// Where the book stands on the floor: a thin dark soft line.
 class _Contact extends CustomPainter {
   const _Contact();
   @override
   void paint(Canvas c, Size s) => c.drawOval(
         Offset.zero & s,
         Paint()
-          ..color = const Color(0x80281608)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5),
+          ..color = _nsh.withValues(alpha: .55)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
       );
 
   @override
   bool shouldRepaint(_Contact old) => false;
 }
-
-/// A leaning book's shadow on the wall: narrow at the top where the book touches, wider at the board; darkest at
-/// the top edge, a little darker again near the board.
-class _LeanShadow extends CustomPainter {
-  const _LeanShadow();
-  @override
-  void paint(Canvas c, Size s) {
-    final path = Path()
-      ..moveTo(s.width * .07, 0)
-      ..lineTo(s.width * .93, 0)
-      ..lineTo(s.width, s.height)
-      ..lineTo(0, s.height)
-      ..close();
-    c.drawPath(
-      path,
-      Paint()
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5)
-        ..shader = const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xA6341E0C), Color(0x73341E0C), Color(0x55341E0C), Color(0x73341E0C)],
-          stops: [0, .07, .6, 1],
-        ).createShader(Offset.zero & s),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_LeanShadow old) => false;
-}
-
 
 class _Dashed extends CustomPainter {
   @override
