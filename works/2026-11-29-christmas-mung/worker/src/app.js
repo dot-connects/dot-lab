@@ -164,8 +164,9 @@ export async function handle(req, env, db, { now = Math.floor(Date.now() / 1000)
     const r = await one(db, `UPDATE devices SET last_delta = max(0, min(?2, ?3 - last)), credited = credited + max(0, min(?2, ?3 - last)), last = ?3
       WHERE id = ?1 AND ?3 - last >= 5 RETURNING last_delta, credited, granted_mung, from_code, invite_paid`, b.id, sat, now);
     const granted = [];
-    if (r && r.last_delta > 0 && (await take(db, `${day}|mung|${dev.ipk}`, C.ipMungDay, r.last_delta)) && (await take(db, `${day}|mung|all`, C.allMungDay, r.last_delta))) {
-      await addTotal(db, "mung", r.last_delta);
+    if (r && r.last_delta > 0 && (await take(db, `${day}|mung|${dev.ipk}`, C.ipMungDay, r.last_delta))) {
+      // the global ceiling only caps the shared tree; my own ornaments and invite pay stay per device / network (security review)
+      if (await take(db, `${day}|mung|all`, C.allMungDay, r.last_delta)) await addTotal(db, "mung", r.last_delta);
       // one ornament per mungEvery credited seconds, at most mungOrnDay a day
       if (Math.floor(r.credited / C.mungEvery) > r.granted_mung) {
         const g = await one(db, "UPDATE devices SET granted_mung = granted_mung + 1 WHERE id = ?1 AND granted_mung = ?2 RETURNING granted_mung", b.id, r.granted_mung);

@@ -213,4 +213,7 @@ test("review 2: a global day ceiling on the shared total", async () => {
   await hello(ID(1)); await hello(ID(2), {}, { ip: "8.8.8.8" });
   await sitFor(ID(1), 120); await sitFor(ID(2), 120, { ip: "8.8.8.8" });
   assert.ok(total() <= 100);
+  env.MUNG_ORNAMENT_S = "60";   // past the ceiling, my own ornaments still come
+  await sitFor(ID(1), 180);
+  assert.ok(sqlite.prepare("SELECT COUNT(*) n FROM items WHERE device = ?").get(ID(1)).n >= 1);
 });
