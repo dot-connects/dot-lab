@@ -48,10 +48,13 @@ worker:
                           absent → Google purchases.products.get(pkg, product, token)
                                    purchaseState == 0 (purchased) and not consumed? else 402 "purchase"
   3. mark drawing → OpenAI → store the sheet in R2 under the token → mark done
-  4. Google purchases.products.consume (also acknowledges) → 200 sheet
+  4. Google purchases.products.acknowledge (no 3-day refund; NOT consume) → 200 sheet
   on OpenAI failure: mark failed, do NOT consume → the app shows "돈은 나가지 않았어요" and may retry with the same token;
   an unconsumed purchase is refunded by Google after 3 days if never acknowledged.
-app: on start, queryPurchasesAsync → any PURCHASED but unconsumed token is re-sent (recovers a crash mid-draw).
+app: writes token + entry down (commit) before the first send; consumes only after the sheets are saved.
+app: on start and every resume, queryPurchasesAsync ∪ written-down tokens are re-sent; a done token answers from R2
+     (recovers a crash or a lost answer). A 'done' token whose R2 part expired draws it again while unconsumed, else 402.
+     Another device's token (obfuscatedExternalAccountId / ledger device) → 402 (review 11-29).
 ```
 
 - Test-period free sheets: Worker var `FREE_SHEETS` (closed test = "3", production = "0").

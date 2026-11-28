@@ -124,7 +124,7 @@ object AiWork {
      * only then). No fallback to single sheets: the purchase belongs to style "both".
      */
     suspend fun buyPaid(ctx: Context, entryId: String, purchase: String): Result<Unit> {
-        val e = Dex.get(ctx, entryId) ?: return Result.failure(IllegalStateException("no entry"))
+        val e = Dex.get(ctx, entryId) ?: return Result.failure(AiClient.Fail("noentry", 0))   // deleted meanwhile: final (review H2)
         val done = kotlinx.coroutines.CompletableDeferred<Result<Unit>>()
         val started = run(ctx, e, "sheet-both", { r -> done.complete(r.map { }) }) { app ->
             val looks = STYLES.mapNotNull { s -> look(app, e, s)?.let { s to it } }.toMap()

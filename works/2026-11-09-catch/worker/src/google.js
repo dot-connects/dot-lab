@@ -1,5 +1,5 @@
 // Google calls for 리얼뽑기 on Play: one service account (Worker secret GOOGLE_SA = its JSON key) signs an OAuth JWT
-// (RS256, WebCrypto) for the Play Developer API (purchase check + consume) and Play Integrity (token decode).
+// (RS256, WebCrypto) for the Play Developer API (purchase check + acknowledge) and Play Integrity (token decode).
 // Errors carry only an HTTP status: never a purchase token, an integrity token or the key (lesson 11-12: a logged
 // header leaked a key).
 import { secret } from "./secret.js";
@@ -62,9 +62,13 @@ export async function getPurchase(env, product, token, fetchFn = fetch) {
   return (await call(env, fetchFn, productUrl(env, product, token))).json();
 }
 
-/** Consume (and so acknowledge) a purchase; true when Google accepted it. */
-export async function consumePurchase(env, product, token, fetchFn = fetch) {
-  await call(env, fetchFn, productUrl(env, product, token) + ":consume", { method: "POST" });
+/**
+ * Acknowledge a purchase (no 3-day refund) without consuming it: only the app consumes, after it saved the sheets, so
+ * a lost answer can be fetched again with the same token (review 11-29 C1). true when Google accepted it.
+ */
+export async function acknowledgePurchase(env, product, token, fetchFn = fetch) {
+  await call(env, fetchFn, productUrl(env, product, token) + ":acknowledge",
+    { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
   return true;
 }
 

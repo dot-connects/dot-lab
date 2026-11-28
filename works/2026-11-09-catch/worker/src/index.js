@@ -11,7 +11,7 @@
 // Set ALL_DAY = "0" to stop previews, MONTH_CENTS = "0" to stop every AI call at once.
 
 import { secret } from "./secret.js";
-import { decodeIntegrity, getPurchase, consumePurchase } from "./google.js";
+import { decodeIntegrity, getPurchase, acknowledgePurchase } from "./google.js";
 import { purchaseVerdict, integrityVerdict, certHex, requestHash, PRODUCT_STYLE } from "./verdicts.js";
 import { Ledger } from "./ledger.js";
 export { secret };
@@ -358,7 +358,7 @@ const layoutOf = b => (String(b.layout) === "12" ? "12" : "6");
 
 // ---------- Play: integrity, purchases, free test sheets (spec-release.md §2-§4) ----------
 
-const google = env => env.google || { decodeIntegrity, getPurchase, consumePurchase };
+const google = env => env.google || { decodeIntegrity, getPurchase, acknowledgePurchase };
 const bytesB64 = u8 => { let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(s); };
 const sha256hex = async t => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t))), x => x.toString(16).padStart(2, "0")).join("");
 
@@ -426,21 +426,28 @@ async function sheet(b, req, env, counts, day, dev, ledger, text) {
 
   if (token.length > 512 || PRODUCT_STYLE[b.product] !== style) return json({ error: "bad request" }, 400);
   const g = google(env);
-  const consume = async () => {
-    try { if (await g.consumePurchase(env, b.product, token)) await ledger.markConsumed(token); }
-    catch (e) { console.log("consume", e?.status); }   // the app consumes too; Google refunds only unacknowledged buys
+  // acknowledge, never consume: the app consumes once the sheets are saved on the phone (review 11-29 C1)
+  const ack = async () => {
+    try { if (await g.acknowledgePurchase(env, b.product, token)) await ledger.markConsumed(token); }
+    catch (e) { console.log("acknowledge", e?.status); }   // the next fetch of the stored sheet tries again
   };
   const fromR2 = async o => ({ mime: o.httpMetadata?.contentType || "image/webp", data: bytesB64(new Uint8Array(await o.arrayBuffer())) });
   // both: one R2 object per style, "<key>.fluff" and "<key>.figure"
   const partKey = (key, s) => (both ? `${key}.${s}` : key);
-  const c = await ledger.claim(token, b.product, b.device, Date.now());
+  let c = await ledger.claim(token, b.product, b.device, Date.now());
   if (c.go === "mismatch") return json({ error: "bad request" }, 400);
   if (c.go === "busy") return json({ error: "busy" }, 409);
   if (c.go === "cached") {
+    if (c.device && c.device !== b.device) return json({ error: "purchase" }, 402);   // another phone's token (review M2)
     const parts = await Promise.all(styles.map(s => env.SHEETS.get(partKey(c.key, s))));
-    if (parts.some(o => !o)) { await ledger.fail(token); return json({ error: "busy" }, 409); }   // expired from R2: the next try draws again
-    if (!c.consumed) await consume();
-    return json({ ...out(await Promise.all(parts.map(fromR2))), layout: c.layout });
+    if (!parts.some(o => !o)) {
+      if (!c.consumed) await ack();
+      return json({ ...out(await Promise.all(parts.map(fromR2))), layout: c.layout });
+    }
+    // a part expired from R2: draw it again below if Google still holds the purchase unconsumed, else 402 (review H3)
+    await ledger.redo(token);
+    c = await ledger.claim(token, b.product, b.device, Date.now());
+    if (c.go !== "draw") return json({ error: "busy" }, 409);
   }
   // "new" and "draw" (a failed or dead earlier try) both ask Google first: a refund in between draws nothing (review M1)
   const drop = async () => (c.go === "new" ? ledger.forget(token) : ledger.fail(token));
@@ -455,6 +462,8 @@ async function sheet(b, req, env, counts, day, dev, ledger, text) {
   }
   const v = purchaseVerdict(p);
   if (v !== "ok") { await drop(); return json({ error: v === "pending" ? "pending" : "purchase" }, 402); }
+  // the app puts its device id on the purchase (obfuscatedAccountId): another phone's token draws nothing (review M2)
+  if (p.obfuscatedExternalAccountId && p.obfuscatedExternalAccountId !== b.device) { await drop(); return json({ error: "purchase" }, 402); }
   const key = `sheet/${await sha256hex(token)}`;
   // both: a half stored by an earlier try that failed on its other half is not drawn (or paid) again
   const have = both ? await Promise.all(styles.map(s => env.SHEETS.get(partKey(key, s)).catch(() => null))) : [null];
@@ -464,13 +473,13 @@ async function sheet(b, req, env, counts, day, dev, ledger, text) {
   try {
     await Promise.all(todo.map((s, i) => fresh[i]?.img && env.SHEETS.put(partKey(key, s), b64bytes(fresh[i].img.data), { httpMetadata: { contentType: fresh[i].img.mime } })));
     if (!failed(rs)) await ledger.finish(token, key, layoutOf(b));
-  } catch (e) {   // the sheet is drawn and paid for: hand it over anyway (review M4); a later retry would draw again
+  } catch (e) {   // the sheet is drawn and paid for: hand it over anyway (review M4); unconsumed, a retry draws again
     console.log("store failed", e?.message);
     if (!failed(rs)) await ledger.fail(token).catch(() => {});
   }
   if (failed(rs)) { await ledger.fail(token); return failure(rs); }
   const imgs = await Promise.all(styles.map((s, i) => (have[i] ? fromR2(have[i]) : fresh[todo.indexOf(s)].img)));
-  await consume();
+  await ack();
   return json({ ...out(imgs), layout: layoutOf(b) });
 }
 
