@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../new_book/draft.dart';
 import '../tokens.dart';
 import '../widgets.dart';
+import 'video_sheet.dart';
 
 const maxInBook = 48; // photos + videos, so /write never gets more
 
@@ -38,7 +39,8 @@ class PicksReviewScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final n = days.fold(0, (s, d) => s + d.$2.length);
+    // the days hold the picked videos too (▶ tiles); the title counts photos
+    final n = days.fold(0, (s, d) => s + d.$2.where((p) => p.videoMs == null).length);
     final full = n + videos >= maxInBook;
     void add(DateTime d) {
       if (full) {
@@ -86,7 +88,7 @@ class PicksReviewScreen extends StatelessWidget {
             child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
               Text('${day.month}월 ${day.day}일 ${weekdays[day.weekday - 1]}', style: ui(12.5, w: FontWeight.w600)),
               const Spacer(),
-              Text('${ps.length}장', style: nm(11, color: C.ink2)),
+              Text(_count(ps), style: nm(11, color: C.ink2)),
             ]),
           ),
           GridView.count(
@@ -118,6 +120,11 @@ class PicksReviewScreen extends StatelessWidget {
     );
   }
 
+  static String _count(List<PhotoRef> ps) {
+    final v = ps.where((p) => p.videoMs != null).length;
+    return v == 0 ? '${ps.length}장' : '${ps.length - v}장 · 영상 $v';
+  }
+
   Widget _tile(PhotoRef p) {
     Widget badge(String t, {required bool cover}) => Container(
           padding: cover ? const EdgeInsets.fromLTRB(5, 3, 5, 4) : null,
@@ -136,7 +143,7 @@ class PicksReviewScreen extends StatelessWidget {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(6),
         child: Stack(fit: StackFit.expand, children: [
-          Container(color: C.gridBg, child: Photo(p.path)),
+          Container(color: C.gridBg, child: p.videoMs != null ? VideoTile(p) : Photo(p.path)),
           if (must.contains(p.id)) Positioned(right: 3, top: 3, child: badge('꼭', cover: false)),
           if (p.id == coverId) Positioned(left: 0, bottom: 0, child: badge('표지', cover: true)),
         ]),

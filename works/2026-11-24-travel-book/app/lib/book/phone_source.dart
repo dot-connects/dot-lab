@@ -73,6 +73,9 @@ class PhoneSource implements Source {
   }
 
   @override
+  Future<String?> videoFile(String id) async => (await (await _asset(id))?.file)?.path;
+
+  @override
   Future<String?> placeOf(double lat, double lng) async {
     try {
       // offline, the OS geocoder can wait long per call: a book without a place name beats a frozen screen

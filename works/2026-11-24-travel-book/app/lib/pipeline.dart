@@ -38,6 +38,8 @@ abstract class Source {
   Future<List<Uint8List>> videoFrames(String id);
   Future<String?> trim(String id, int startMs, int endMs, String out);
   Future<String?> placeOf(double lat, double lng);
+  /// The video's own file, for playing it on the review (null when the phone will not give it).
+  Future<String?> videoFile(String id);
 }
 
 /// Test builds for tuning the picker (--dart-define=LAB=true): each pick keeps its previews and numbers in
@@ -565,7 +567,10 @@ class Pipeline {
     if (c == null) return [];
     final picked = {for (final p in b.picks) p.id};
     final day = tripDay(c.local);
-    final xs = b.pool.where((x) => !picked.contains(x.id) && !x.shot.isVideo && !isBad(x) && !isScreenshot(x.shot) && tripDay(x.local) == day).toList();
+    // a photo is swapped for a photo, a video for a video
+    final xs = b.pool
+        .where((x) => !picked.contains(x.id) && x.shot.isVideo == c.shot.isVideo && !isBad(x) && !isScreenshot(x.shot) && tripDay(x.local) == day)
+        .toList();
     int rank(Candidate x) => (x.place != null && x.place == c.place) ? 0 : 1;
     xs.sort((a, x) {
       final r = rank(a) - rank(x);
@@ -576,6 +581,14 @@ class Pipeline {
 
   Future<void> swap(Book b, String oldId, String newId) async {
     b.picks = [for (final p in b.picks) p.id == oldId ? Pick(newId, '', p.score) : p];
+    // a video swapped for another keeps a clip: its opening seconds until the person picks a scene
+    final old = b.clips.where((c) => c.id == oldId).firstOrNull, nv = _pool(b)[newId];
+    if (old != null) {
+      b.clips = [
+        for (final c in b.clips) if (c.id != oldId) c,
+        if (nv != null && nv.shot.isVideo) Clip(newId, 0, clipEnd(0, old.endMs - old.startMs, nv.shot.durationMs)),
+      ];
+    }
     if (b.cover == oldId) b.cover = newId;
     b.mustInclude.remove(oldId);
     await store.save(b);
@@ -588,6 +601,27 @@ class Pipeline {
     if (b.cover == id) b.cover = _bestPhoto(b.picks, _pool(b));
     await store.save(b);
   }
+
+  /// The person chose where a video's clip starts (one of its four scenes); the clip keeps its length.
+  Future<void> setClipStart(Book b, String id, int startMs) async {
+    final c = b.clips.where((x) => x.id == id).firstOrNull, v = _pool(b)[id];
+    if (v == null || !v.shot.isVideo) return;
+    final len = c == null ? 4000 : c.endMs - c.startMs, dur = v.shot.durationMs;
+    final s = startMs.clamp(0, dur - len < 0 ? 0 : dur - len);
+    b.clips = [for (final x in b.clips) if (x.id != id) x, Clip(id, s, clipEnd(s, len, dur))];
+    await store.save(b);
+  }
+
+  Future<String?> videoFile(String id) async {
+    try {
+      return await src.videoFile(id);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// A video's four scenes (15/40/65/90 % of its length).
+  Future<List<Uint8List>> frames(String id) => _frames(id);
 
   Future<void> setCover(Book b, String id) async {
     b.cover = id;
@@ -1011,4 +1045,10 @@ Map<String, Object?> bookJs(Book b, {String base = '/books'}) {
         },
     },
   };
+}
+
+/// A clip's end: [len] after [start] (at most 6 s, as /pick allows), never past the video's end.
+int clipEnd(int start, int len, int dur) {
+  final e = start + len.clamp(1000, 6000);
+  return e > dur ? dur : e;
 }

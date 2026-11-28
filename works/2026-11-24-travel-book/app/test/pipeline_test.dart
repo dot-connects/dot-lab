@@ -67,6 +67,9 @@ class FakeSource implements Source {
   Future<String?> placeOf(double lat, double lng) async => '협재';
 
   @override
+  Future<String?> videoFile(String id) async => null;
+
+  @override
   Future<Map<DateTime, (int, int)>> monthCounts(DateTime month) async => {};
 
   @override

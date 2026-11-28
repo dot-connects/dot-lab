@@ -7,6 +7,7 @@ import 'package:tripbook/ui/making/pairs.dart';
 import 'package:tripbook/ui/making/picking.dart';
 import 'package:tripbook/ui/making/picks_review.dart';
 import 'package:tripbook/ui/making/swap_sheet.dart';
+import 'package:tripbook/ui/making/video_sheet.dart';
 import 'package:tripbook/ui/new_book/dates.dart';
 import 'package:tripbook/ui/new_book/draft.dart';
 import 'package:tripbook/ui/new_book/extras.dart';
@@ -94,7 +95,11 @@ void main() {
   Widget review({int extra = 0, void Function(DateTime)? onAdd}) => PicksReviewScreen(
         days: [
           for (final (i, (d, ps)) in samplePicks.indexed)
-            (d, [...ps, if (i == 2) for (var k = 0; k < extra; k++) PhotoRef('e$k', ps[k % ps.length].path)]),
+            (d, [
+              ...ps,
+              if (i == 2) for (var k = 0; k < extra; k++) PhotoRef('e$k', ps[k % ps.length].path),
+              if (i == 0) for (var k = 0; k < 2; k++) PhotoRef('v$k', ps[k + 2].path, videoMs: 12000 + k * 41000), // the 2 videos
+            ]),
         ],
         must: sampleMustPicks,
         coverId: sampleCoverId,
@@ -298,5 +303,29 @@ void main() {
     await t.tap(find.text('한 권씩'));
     expect(v, ShelfView.one);
   });
-}
 
+  testWidgets('video sheet', (t) async {
+    await pump(t, review());
+    expect(find.text('0:12'), findsOneWidget); // the ▶ tile shows the length
+    final ctx = t.element(find.byType(PicksReviewScreen));
+    final v = samplePicks[0].$2[2];
+    showSheet<void>(
+        ctx,
+        (_) => VideoSheet(
+            video: PhotoRef('v0', v.path, videoMs: 12000),
+            place: '협재 해변',
+            when: '6.12 금 13:20',
+            durationMs: 12000,
+            clip: (4800, 8800),
+            file: () async => null,
+            scenes: () async => const [],
+            alts: [for (final p in samplePicks[0].$2.take(3)) PhotoRef(p.id, p.path, videoMs: 30000)],
+            onStart: (ms) async => (ms, ms + 4000),
+            onSwap: (_) {},
+            onRemove: no));
+    await t.pumpAndSettle();
+    await shot(t, 'd4-5-video');
+    expect(find.text('어디부터 넣을까요?'), findsOneWidget);
+    expect(find.text('0:04~0:08 넣어요 · 전체 0:12'), findsOneWidget);
+  });
+}

@@ -18,6 +18,7 @@ import '../ui/making/picking.dart';
 import '../ui/making/choose_theme.dart';
 import '../ui/making/picks_review.dart';
 import '../ui/making/swap_sheet.dart';
+import '../ui/making/video_sheet.dart';
 import '../ui/making/writing.dart';
 import '../ui/new_book/book_shape.dart';
 import '../ui/new_book/dates.dart' show rangeShort;
@@ -254,11 +255,45 @@ class _MakingFlowState extends State<MakingFlow> {
     _ask = [];
   }
 
+  void _tapVideo(Book b, Candidate c, PhotoRef p) {
+    final clip = b.clips.where((x) => x.id == c.id).firstOrNull;
+    final dur = c.shot.durationMs;
+    showSheet<void>(
+      context,
+      (sc) => VideoSheet(
+        video: p,
+        place: c.place ?? '',
+        when: whenOf(c.local),
+        durationMs: dur,
+        clip: clip == null ? (0, clipEnd(0, 4000, dur)) : (clip.startMs, clip.endMs),
+        file: () => app.pipe.videoFile(c.id),
+        scenes: () => app.pipe.frames(c.id),
+        alts: [for (final a in app.pipe.alternatives(b, c.id)) PhotoRef(a.id, 'gallery:${a.id}', videoMs: a.shot.durationMs)],
+        onStart: (ms) async {
+          await app.pipe.setClipStart(b, c.id, ms);
+          final x = b.clips.firstWhere((x) => x.id == c.id);
+          return (x.startMs, x.endMs);
+        },
+        onSwap: (a) async {
+          Navigator.of(sc).pop();
+          await app.pipe.swap(b, c.id, a.id);
+          if (mounted) setState(() {});
+        },
+        onRemove: () async {
+          Navigator.of(sc).pop();
+          await app.pipe.remove(b, c.id);
+          if (mounted) setState(() {});
+        },
+      ),
+    );
+  }
+
   Candidate? _cand(String id) => _book!.pool.where((c) => c.id == id).firstOrNull;
 
   void _tapPhoto(PhotoRef p) {
     final b = _book!, c = _cand(p.id);
     if (c == null) return;
+    if (c.shot.isVideo) return _tapVideo(b, c, p);
     final alts = app.pipe.alternatives(b, p.id);
     String hm(DateTime t) => '${two(t.hour)}:${two(t.minute)}';
     showSheet<void>(
@@ -409,7 +444,8 @@ class _MakingFlowState extends State<MakingFlow> {
         onBackIs(back);
         return PicksReviewScreen(
           days: [
-            for (final (d, cs) in days) (d, [for (final c in cs) if (!c.shot.isVideo) PhotoRef(c.id, 'gallery:${c.id}')]),
+            for (final (d, cs) in days)
+              (d, [for (final c in cs) PhotoRef(c.id, 'gallery:${c.id}', videoMs: c.shot.isVideo ? c.shot.durationMs : null)]),
           ],
           must: b.mustInclude,
           coverId: b.cover,

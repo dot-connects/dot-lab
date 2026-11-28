@@ -11,7 +11,8 @@ class Album {
 
 class PhotoRef {
   final String id, path;
-  const PhotoRef(this.id, this.path);
+  final int? videoMs; // a video's length; null for a photo
+  const PhotoRef(this.id, this.path, {this.videoMs});
 }
 
 class NoteItem {
