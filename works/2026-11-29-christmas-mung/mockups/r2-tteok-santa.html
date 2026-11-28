@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>떡마을 크리스마스 · 썰떡 3D + 산타 시안</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#1d2333;font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;color:#1f1b1a}
+  canvas{display:block;touch-action:none}
+  .top{position:fixed;left:0;right:0;top:0;padding:12px 16px 22px;background:linear-gradient(#141a28e0,#141a2800);color:#f6f2ea;pointer-events:none}
+  .top h1{margin:0;font-size:17px;font-weight:700}
+  .top p{margin:4px 0 0;font-size:13px;line-height:1.45;color:#ddd8cf}
+  .seg{position:fixed;top:78px;left:50%;transform:translateX(-50%);display:flex;background:#fffaf2;border-radius:999px;padding:3px;box-shadow:0 2px 10px #0004}
+  .seg button{border:0;background:none;font:inherit;font-size:14px;font-weight:700;color:#6d625c;padding:7px 16px;border-radius:999px}
+  .seg button.on{background:#c2463b;color:#fff}
+  .gift{position:fixed;left:50%;top:132px;transform:translateX(-50%);background:#fffaf0;color:#3b3331;border-radius:12px;padding:8px 14px;font-size:14px;font-weight:700;box-shadow:0 2px 10px #0004;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap}
+  .gift.on{opacity:1}
+  .panel{position:fixed;left:0;right:0;bottom:0;padding:12px 12px calc(14px + env(safe-area-inset-bottom));background:#fffaf2;border-radius:18px 18px 0 0;box-shadow:0 -4px 20px #0003}
+  .row{display:flex;gap:8px;margin-bottom:8px}
+  .row button{flex:1;border:2px solid #e3dccf;background:#fff;border-radius:12px;padding:8px 4px;font:inherit;font-size:14px;font-weight:700;color:#3b3331}
+  .row button small{display:block;font-size:11px;font-weight:500;color:#6d625c;margin-top:1px}
+  .row button.on{border-color:#c2463b;background:#fdeeea}
+  .desc{margin:4px 2px 0;font-size:13px;line-height:1.5;color:#3b3331;min-height:40px}
+  .desc b{color:#a8372d}
+  .hide{display:none!important}
+</style>
+</head>
+<body>
+<div class="top">
+  <h1 id="title">썰떡 3D 시안</h1>
+  <p id="sub">썰떡 그림 그대로: 통통한 몸, 짧은 팔, 뭉툭한 발, 선 하나 눈. 화면을 끌면 돌아가요.</p>
+</div>
+<div class="seg"><button data-v="tteok" class="on">썰떡 3D</button><button data-v="santa">산타</button></div>
+<div class="gift" id="gift">🎁 산타 선물: 금색 별 장식</div>
+<div class="panel">
+  <div id="pTteok">
+    <div class="row" id="mats">
+      <button data-m="toon" class="on">A 그림 그대로<small>무광 + 펜 선</small></button>
+      <button data-m="felt">B 펠트 결<small>선 + 양모 결</small></button>
+      <button data-m="fur">C 보송<small>짧은 털</small></button>
+    </div>
+    <div class="row" id="poses">
+      <button data-p="stand" class="on">서기</button><button data-p="walk">걷기</button><button data-p="sit">앉아서 멍</button>
+    </div>
+    <div class="desc" id="dT"></div>
+  </div>
+  <div id="pSanta" class="hide">
+    <div class="row" id="santas">
+      <button data-s="walk" class="on">① 걷는 산타<small>마을을 돌며 선물</small></button>
+      <button data-s="sky">② 하늘 썰매<small>앉으면 하늘이 보임</small></button>
+    </div>
+    <div class="row" id="times">
+      <button data-t="day">낮</button><button data-t="night" class="on">밤 (19시~6시)</button>
+    </div>
+    <div class="desc" id="dS"></div>
+  </div>
+</div>
+<script type="module">
+import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js";
+
+const INK = new THREE.Color(0x3b3331);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.05, 200);
+addEventListener("resize", () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+const hemi = new THREE.HemisphereLight(0xeef2ff, 0x9a8e82, 1.6), sun = new THREE.DirectionalLight(0xfff3e2, 1.7);
+sun.position.set(3, 8, 5); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
+Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 0.5, far: 30 }); sun.shadow.bias = -0.001;
+scene.add(hemi, sun);
+
+// ---------- materials ----------
+function canvasTex(draw, n = 256) { const c = document.createElement("canvas"); c.width = c.height = n; draw(c.getContext("2d"), n); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }
+const fibre = canvasTex((g, n) => { g.fillStyle = "#c8c8c8"; g.fillRect(0, 0, n, n);
+  for (let i = 0; i < 5000; i++) { const x = Math.random() * n, y = Math.random() * n, a = Math.random() * Math.PI, l = 3 + Math.random() * 7, v = 150 + Math.random() * 105;
+    g.strokeStyle = `rgba(${v},${v},${v},.55)`; g.lineWidth = 0.6 + Math.random() * 0.8; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); } });
+fibre.repeat.set(3, 3);
+const ramp = new THREE.DataTexture(new Uint8Array([218, 218, 218, 255, 242, 242, 242, 255, 255, 255, 255, 255]), 3, 1);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
+const outlineMat = w => new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: { w: { value: w } },
+  vertexShader: "uniform float w; void main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4(position + normal * w, 1.0); }",
+  fragmentShader: "void main(){ gl_FragColor = vec4(0.231, 0.2, 0.192, 1.0); }" });
+const noiseTex = canvasTex((g, n) => { const d = g.createImageData(n, n); for (let i = 0; i < n * n; i++) { const v = Math.random() * 255; d.data.set([v, v, v, 255], i * 4); } g.putImageData(d, 0, 0); }, 128);
+noiseTex.magFilter = THREE.NearestFilter;
+function furShell(i, N, color) {      // one shell of short fur: hairs thin out toward the tips
+  return new THREE.ShaderMaterial({ transparent: false, uniforms: { tex: { value: noiseTex }, k: { value: i / N }, len: { value: 0.035 }, col: { value: new THREE.Color(color) } },
+    vertexShader: "uniform float k, len; varying vec2 vUv; varying vec3 vN; void main(){ vUv = uv; vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position + normal * len * k, 1.0); }",
+    fragmentShader: "uniform sampler2D tex; uniform float k; uniform vec3 col; varying vec2 vUv; varying vec3 vN; void main(){ float h = texture2D(tex, vUv * vec2(9.0, 6.0)).r; if (k > 0.0 && h < k) discard; float l = 0.62 + 0.38 * max(dot(vN, normalize(vec3(0.4, 1.0, 0.7))), 0.0); gl_FragColor = vec4(col * l * (0.82 + 0.18 * k), 1.0); }" });
+}
+function skin(kind, color) {
+  if (kind === "felt") return new THREE.MeshPhysicalMaterial({ color, map: fibre, bumpMap: fibre, bumpScale: 1.6, roughness: 1, sheen: 1, sheenRoughness: 0.5, sheenColor: new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.6) });
+  return new THREE.MeshToonMaterial({ color, gradientMap: ramp });
+}
+
+// ---------- the 썰떡 body: a lathe of the sheet's outline ----------
+// profile read off cast-a-sheet.png: flat feet line, wide hips, a soft waist, a round head the same width
+function profile(belly = 1, head = 1) {
+  const P = [[0, 0], [0.3, 0.005], [0.4, 0.05], [0.445, 0.16], [0.45, 0.3], [0.42, 0.44], [0.385, 0.54], [0.39, 0.64], [0.37, 0.76], [0.31, 0.88], [0.2, 0.96], [0.08, 0.995], [0, 1]];
+  return P.map(([r, y]) => new THREE.Vector2(r * (y < 0.5 ? belly : head), y));
+}
+const DEPTH = 0.84;
+function radiusAt(pr, y) { for (let i = 1; i < pr.length; i++) if (pr[i].y >= y) { const a = pr[i - 1], b = pr[i], t = (y - a.y) / (b.y - a.y); return a.x + (b.x - a.x) * t; } return 0; }
+
+function makeTteok({ color = "#fbf9f4", acc = [], belly = 1, head = 1, look = "toon", h = 1 }) {
+  const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+  const pr = profile(belly, head);
+  const geo = new THREE.LatheGeometry(pr, 48).scale(1, 1, DEPTH); geo.computeVertexNormals();
+  const parts = { root, body, arms: [], feet: [], look };
+  const lineW = look === "felt" ? 0.012 : 0.016;
+  const addMesh = (g, col, parent, opts = {}) => {
+    const m = new THREE.Mesh(g, opts.mat || skin(look === "fur" ? "toon" : look, col)); m.castShadow = true; parent.add(m);
+    if (look !== "fur" && opts.line !== false) m.add(new THREE.Mesh(g, outlineMat(opts.lw ?? lineW)));
+    return m;
+  };
+  if (look === "fur") {
+    const N = 16; for (let i = 0; i <= N; i++) { const m = new THREE.Mesh(geo, furShell(i, N, color)); m.castShadow = i === 0; body.add(m); }
+  } else addMesh(geo, color, body);
+  // arms: short stubs hanging at the hips, a little apart from the body
+  for (const s of [-1, 1]) {
+    const pivot = new THREE.Group(); pivot.position.set(s * 0.41 * belly, 0.5, 0.03); body.add(pivot);
+    const arm = new THREE.CapsuleGeometry(0.058, 0.12, 6, 12); arm.translate(0, -0.1, 0);
+    const m = look === "fur" ? addFur(arm, color, pivot) : addMesh(arm, color, pivot);
+    pivot.rotation.z = s * 0.34; parts.arms.push(pivot);
+  }
+  // feet: two flat nubs peeking out under the front
+  for (const s of [-1, 1]) {
+    const f = new THREE.Group(); f.position.set(s * 0.17, 0.035, 0.2); root.add(f);
+    const g = new THREE.SphereGeometry(1, 16, 10).scale(0.11, 0.06, 0.13);
+    look === "fur" ? addFur(g, color, f) : addMesh(g, color, f);
+    parts.feet.push(f);
+  }
+  function addFur(g, col, parent) { const N = 10; for (let i = 0; i <= N; i++) parent.add(new THREE.Mesh(g, furShell(i, N, col))); }
+  // face: thin dash eyes on the front of the head
+  const ey = 0.7, ez = radiusAt(pr, ey) * DEPTH;
+  const inkMat = new THREE.MeshBasicMaterial({ color: INK });
+  const face = new THREE.Group(); face.position.set(0, ey, ez - 0.012); body.add(face);
+  for (const s of [-1, 1]) {
+    const e = new THREE.Mesh(new THREE.CapsuleGeometry(0.009, 0.05, 4, 8), inkMat); e.rotation.z = Math.PI / 2; e.position.set(s * 0.11, 0, 0.015 + (look === "fur" ? 0.03 : 0)); face.add(e);
+  }
+  parts.face = face;
+  for (const a of acc) ACC[a](parts, inkMat, addMesh, pr);
+  root.scale.setScalar(h);
+  return parts;
+}
+const tube = (pts, r, mat) => new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), 20, r, 6), mat);
+const ACC = {
+  ribbon(P, ink, addMesh) {       // the wife: two sprout hairs and a yellow bow on top
+    const top = new THREE.Group(); top.position.set(0, 0.985, 0.03); P.body.add(top);
+    for (const s of [-1, 1]) top.add(tube([[0, 0, 0], [s * 0.02, 0.09, 0], [s * 0.07, 0.15, 0], [s * 0.1, 0.14, 0]], 0.006, ink));
+    for (const s of [-1, 1]) { const b = addMesh(new THREE.ConeGeometry(0.045, 0.08, 12), "#e8cf5e", top, { lw: 0.008 }); b.rotation.z = s * Math.PI / 2; b.position.set(s * 0.045, 0.03, 0.02); b.scale.z = 0.5; }
+    addMesh(new THREE.SphereGeometry(0.02, 10, 8), "#e8cf5e", top, { lw: 0.006 }).position.set(0, 0.03, 0.03);
+  },
+  glasses(P, ink) {               // the husband: small round glasses
+    for (const s of [-1, 1]) { const g = new THREE.Mesh(new THREE.TorusGeometry(0.058, 0.007, 6, 24), ink); g.position.set(s * 0.11, 0, 0.03); P.face.add(g); }
+    const br = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.06, 6), ink); br.rotation.z = Math.PI / 2; br.position.set(0, 0.01, 0.035); P.face.add(br);
+  },
+  scarf(P, ink, addMesh, pr) {    // me: a red knitted scarf so I stand out in a crowd
+    const r = radiusAt(pr, 0.55);
+    const s = addMesh(new THREE.TorusGeometry(r * 0.98, 0.045, 10, 40), "#c2463b", P.body, { lw: 0.008 }); s.rotation.x = Math.PI / 2; s.scale.y = DEPTH; s.position.y = 0.56;
+    const tail = addMesh(new THREE.BoxGeometry(0.08, 0.2, 0.03), "#c2463b", P.body, { lw: 0.008 }); tail.position.set(0.14, 0.45, r * DEPTH + 0.02); tail.rotation.z = 0.15;
+  },
+  hat(P, ink, addMesh) {          // a santa hat, flopped to one side
+    const g = new THREE.Group(); g.position.set(0, 0.93, 0); g.rotation.z = -0.25; P.body.add(g);
+    addMesh(new THREE.ConeGeometry(0.24, 0.36, 24), "#c2463b", g, { lw: 0.01 }).position.y = 0.17;
+    const band = addMesh(new THREE.TorusGeometry(0.235, 0.045, 10, 32), "#fbf9f4", g, { lw: 0.008 }); band.rotation.x = Math.PI / 2;
+    addMesh(new THREE.SphereGeometry(0.06, 14, 10), "#fbf9f4", g, { lw: 0.008 }).position.set(0.02, 0.37, 0);
+  },
+  beard(P, ink, addMesh, pr) {    // santa: a big white beard blob over the belly
+    const b = addMesh(new THREE.SphereGeometry(1, 24, 16).scale(0.3, 0.26, 0.12), "#fbf9f4", P.body, { lw: 0.01 }); b.position.set(0, 0.5, radiusAt(pr, 0.5) * DEPTH - 0.02);
+    P.face.position.y += 0.04;
+  },
+  antlers(P, ink) {
+    const m = new THREE.MeshToonMaterial({ color: "#8a6648", gradientMap: ramp });
+    for (const s of [-1, 1]) { P.body.add(tube([[s * 0.12, 0.92, 0], [s * 0.2, 1.08, 0], [s * 0.3, 1.18, 0.02]], 0.02, m)); P.body.add(tube([[s * 0.2, 1.06, 0], [s * 0.12, 1.16, 0.02]], 0.016, m)); }
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 8), new THREE.MeshBasicMaterial({ color: "#ff4a3d" })); nose.position.set(0, 0.62, 0.36); P.body.add(nose);
+  },
+};
+
+// ---------- poses ----------
+function animate(P, pose, t, ph = 0) {
+  const w = t * 7 + ph, b = P.body;
+  b.position.set(0, 0, 0); b.rotation.set(0, 0, 0); b.scale.set(1, 1, 1);
+  P.feet.forEach((f, i) => { f.position.y = 0.035; f.position.z = 0.2; });
+  P.arms.forEach((a, i) => { a.rotation.x = 0; });
+  if (pose === "stand") { const br = Math.sin(t * 2.2 + ph); b.scale.set(1 - 0.012 * br, 1 + 0.02 * br, 1 - 0.012 * br); }
+  if (pose === "walk") {
+    b.rotation.z = 0.09 * Math.sin(w); b.position.y = 0.035 * Math.abs(Math.sin(w));
+    P.feet.forEach((f, i) => { const s = Math.sin(w + i * Math.PI); f.position.z = 0.2 + 0.07 * s; f.position.y = 0.035 + 0.04 * Math.max(0, s); });
+    P.arms.forEach((a, i) => { a.rotation.x = 0.45 * Math.sin(w + i * Math.PI); });
+  }
+  if (pose === "sit") {      // plop down like the profile picture: feet out front, a slow sway
+    const br = Math.sin(t * 1.6 + ph);
+    b.scale.set(1.04, 0.9 + 0.012 * br, 1.04); b.position.y = 0.0;
+    P.feet.forEach(f => { f.position.z = 0.36; f.position.y = 0.06; });
+    P.arms.forEach(a => { a.rotation.x = -0.35; });
+    b.rotation.z = 0.03 * Math.sin(t * 0.7 + ph);
+  }
+}
+
+// ---------- scene 1: the 썰떡 lineup ----------
+const lineup = new THREE.Group(); scene.add(lineup);
+const snowMat = new THREE.MeshToonMaterial({ color: "#f6f3ee", gradientMap: ramp });
+const ground1 = new THREE.Mesh(new THREE.CircleGeometry(4, 64), snowMat); ground1.rotation.x = -Math.PI / 2; ground1.receiveShadow = true; lineup.add(ground1);
+const CAST = [
+  { label: "나 (연회색 + 목도리)", color: "#cfcac3", acc: ["scarf"], pos: [0, 0, 1.0], belly: 1.0, h: 1 },
+  { label: "흰 떡 · 리본", color: "#fbf9f4", acc: ["ribbon"], pos: [-0.9, 0, -0.2], belly: 1.08, head: 0.88, h: 0.86 },
+  { label: "흰 떡 · 안경", color: "#fbf9f4", acc: ["glasses"], pos: [0.9, 0, -0.2], belly: 1.04, head: 1.0, h: 1.05 },
+  { label: "흰 떡 · 산타 모자", color: "#fbf9f4", acc: ["hat"], pos: [-0.5, 0, -1.6], h: 0.95 },
+  { label: "흰 떡", color: "#fbf9f4", acc: [], pos: [0.65, 0, -1.7], belly: 1.12, h: 0.8 },
+];
+let tteoks = [], pose = "stand", look = "toon";
+function buildLineup() {
+  tteoks.forEach(p => lineup.remove(p.root)); tteoks = [];
+  CAST.forEach((c, i) => { const p = makeTteok({ ...c, look }); p.root.position.set(...c.pos); p.root.rotation.y = -c.pos[0] * 0.25; p.ph = i * 1.3; lineup.add(p.root); tteoks.push(p); });
+}
+let spin = 0, drag = null;
+renderer.domElement.addEventListener("pointerdown", e => { drag = { x: e.clientX, s: spin }; onTap(e); });
+addEventListener("pointermove", e => { if (drag) spin = drag.s + (e.clientX - drag.x) * 0.01; });
+addEventListener("pointerup", () => drag = null);
+
+// ---------- scene 2: santa ----------
+const village = new THREE.Group(); scene.add(village); village.visible = false;
+const vg = new THREE.Mesh(new THREE.CircleGeometry(30, 80), snowMat); vg.rotation.x = -Math.PI / 2; vg.receiveShadow = true; village.add(vg);
+const toon = c => new THREE.MeshToonMaterial({ color: c, gradientMap: ramp });
+const tree = new THREE.Group(); tree.position.set(0, 0, -10); village.add(tree);
+const tw = [];
+[[3.2, 2.6, 2.0], [2.6, 2.3, 3.6], [1.9, 2.0, 5.0], [1.2, 1.7, 6.2]].forEach(([r, h, y]) => {
+  const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 28), toon("#3d7656")); m.position.y = y; m.castShadow = true; m.add(new THREE.Mesh(m.geometry, outlineMat(0.03))); tree.add(m);
+  for (let k = 0; k < r * 9; k++) { const a = k / (r * 9) * 6.283 + y, s = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshBasicMaterial({ color: ["#ffe28a", "#ff8a7a", "#bfe3ff"][k % 3] })); s.position.set(Math.sin(a) * r * 0.7, y - h * 0.2 + (k % 3) * 0.3, Math.cos(a) * r * 0.7); tree.add(s); tw.push(s); }
+});
+const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.5, 1.4, 14), toon("#7a5a40")); trunk.position.y = 0.7; tree.add(trunk);
+const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.45), new THREE.MeshBasicMaterial({ color: "#f4c64e" })); star.position.y = 7.4; tree.add(star);
+const houses = [];
+for (let i = 0; i < 9; i++) {
+  const a = -1.2 + i * 0.3, r = 12 + (i % 2) * 3, g = new THREE.Group(); g.position.set(Math.sin(a) * r, 0, -Math.cos(a) * r + 2); g.rotation.y = -a; village.add(g);
+  const box = new THREE.Mesh(new THREE.BoxGeometry(2, 1.6, 1.8), toon(["#f3e6d2", "#f6d9d4", "#dbe9e0"][i % 3])); box.position.y = 0.8; box.castShadow = true; box.add(new THREE.Mesh(box.geometry, outlineMat(0.03))); g.add(box);
+  const roof = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.35, 2.2, 3), toon(["#c2463b", "#7a5a40", "#5b7aa8"][i % 3])); roof.rotation.z = Math.PI / 2; roof.position.y = 2.1; roof.castShadow = true; g.add(roof);
+  const win = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.55), new THREE.MeshBasicMaterial({ color: "#ffd77a" })); win.position.set(0.45, 0.85, 0.91); g.add(win); houses.push(win);
+}
+// the sky at night: stars + a moon
+const starsGeo = new THREE.BufferGeometry(), sv = [];
+for (let i = 0; i < 700; i++) { const a = Math.random() * 6.283, e = 0.15 + Math.random() * 1.3, R = 80; sv.push(Math.cos(e) * Math.sin(a) * R, Math.sin(e) * R, -Math.cos(e) * Math.cos(a) * R); }
+starsGeo.setAttribute("position", new THREE.Float32BufferAttribute(sv, 3));
+const stars = new THREE.Points(starsGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.5, sizeAttenuation: true })); village.add(stars);
+const moon = new THREE.Mesh(new THREE.SphereGeometry(2.4, 24, 16), new THREE.MeshBasicMaterial({ color: "#fff3cf" })); moon.position.set(-18, 34, -50); village.add(moon);
+
+// santa ① walks: a big 썰떡 in red with a beard, hat and a sack
+const santa = makeTteok({ color: "#c2463b", acc: ["hat", "beard"], belly: 1.1, h: 1.7 });
+const sack = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 12).scale(1, 1.15, 1), toon("#a8793f")); sack.position.set(-0.55, 0.75, -0.35); sack.add(new THREE.Mesh(sack.geometry, outlineMat(0.02))); santa.body.add(sack);
+village.add(santa.root);
+// santa ② flies: sleigh + two reindeer 썰떡
+const sleigh = new THREE.Group(); village.add(sleigh);
+const sl = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.6, 0.9), toon("#c2463b")); sl.add(new THREE.Mesh(sl.geometry, outlineMat(0.03))); sleigh.add(sl);
+const sSanta = makeTteok({ color: "#c2463b", acc: ["hat", "beard"], h: 0.9 }); sSanta.root.position.set(-0.2, 0.2, 0); sSanta.root.rotation.y = Math.PI / 2; sleigh.add(sSanta.root);
+const deer = [0, 1].map(i => { const d = makeTteok({ color: "#9a7350", acc: ["antlers"], h: 0.85 }); d.root.position.set(1.6 + i * 1.3, -0.1, 0); d.root.rotation.y = Math.PI / 2; sleigh.add(d.root); return d; });
+// the parachute gift
+const gift = new THREE.Group(); village.add(gift); gift.visible = false;
+const box = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), toon("#5b84c4")); box.add(new THREE.Mesh(box.geometry, outlineMat(0.02))); gift.add(box);
+const rib = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.52, 0.1), toon("#f4c64e")); gift.add(rib);
+const chute = new THREE.Mesh(new THREE.SphereGeometry(0.8, 16, 8, 0, 6.283, 0, 1.4), toon("#fbf9f4")); chute.position.y = 1.3; gift.add(chute);
+// me, sitting in front of the tree
+const me2 = makeTteok({ color: "#cfcac3", acc: ["scarf"] }); me2.root.position.set(1.2, 0, 3); me2.root.rotation.y = Math.PI; village.add(me2.root);
+
+let view = "tteok", santaMode = "walk", time = "night", lookUp = 0, giftT = -1;
+const giftEl = document.getElementById("gift");
+function setTime(tm) {
+  time = tm; const night = tm === "night";
+  scene.background = new THREE.Color(night ? "#1b2440" : "#a9c1e6");
+  hemi.intensity = night ? 0.55 : 1.6; sun.intensity = night ? 0.35 : 1.7; sun.color.set(night ? "#9fb4ff" : "#fff3e2");
+  stars.visible = moon.visible = night;
+  houses.forEach(h => h.material.color.set(night ? "#ffd77a" : "#cfd8e0"));
+}
+function onTap(e) {
+  if (view !== "santa") return;
+  if (santaMode === "walk") {   // tap santa -> a gift
+    const r = new THREE.Raycaster(); r.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1), camera);
+    if (r.intersectObject(santa.root, true).length) showGift();
+  } else if (gift.visible && gift.position.y < 1.5) { gift.visible = false; showGift(); }
+}
+function showGift() { giftEl.classList.add("on"); clearTimeout(showGift.t); showGift.t = setTimeout(() => giftEl.classList.remove("on"), 2200); }
+
+const DT = {
+  toon: "<b>A 그림 그대로.</b> 썰떡 시트의 선과 흰 면을 그대로 옮겼어요. 캐릭터가 가장 또렷하고 가벼워요.",
+  felt: "<b>B 펠트 결.</b> 같은 선에 양모 결만 얹었어요. 털뭉치·펠트 마을과 가장 잘 섞여요.",
+  fur: "<b>C 보송.</b> 짧은 털을 입혔어요(선 없음). 털뭉치와 같은 계열이라 떡보다 인형처럼 보여요.",
+};
+const DS = {
+  walk: "<b>① 걷는 산타.</b> 큰 빨간 썰떡 산타가 선물 자루를 메고 마을을 돌아요. <b>산타를 탭하면</b> 하루 한 번 선물. 마을이 넓어도 만나러 가는 재미가 생겨요.",
+  sky: "<b>② 하늘 썰매.</b> 앉아서 멍때리면 카메라가 천천히 하늘을 올려다봐요. 썰매가 지나가며 낙하산 선물을 떨어뜨리고, <b>내려오면 탭</b>해서 받아요.",
+};
+function setView(v) {
+  view = v; lineup.visible = v === "tteok"; village.visible = v === "santa";
+  document.getElementById("pTteok").classList.toggle("hide", v !== "tteok");
+  document.getElementById("pSanta").classList.toggle("hide", v !== "santa");
+  document.getElementById("title").textContent = v === "tteok" ? "썰떡 3D 시안" : "산타 시안";
+  document.getElementById("sub").textContent = v === "tteok" ? "썰떡 그림 그대로: 통통한 몸, 짧은 팔, 뭉툭한 발, 선 하나 눈. 화면을 끌면 돌아가요." : "마을 끝에서 본 거대 트리. 회색 떡(나)이 앉아 멍때리는 중이에요.";
+  if (v === "tteok") { scene.background = new THREE.Color("#b9c8e2"); hemi.intensity = 1.6; sun.intensity = 1.7; sun.color.set("#fff3e2"); }
+  else setTime(time);
+  document.querySelectorAll(".seg button").forEach(b => b.classList.toggle("on", b.dataset.v === v));
+}
+const group = (id, attr, fn) => document.getElementById(id).addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  document.querySelectorAll(`#${id} button`).forEach(x => x.classList.toggle("on", x === b)); fn(b.dataset[attr]);
+});
+group("mats", "m", m => { look = m; buildLineup(); document.getElementById("dT").innerHTML = DT[m]; });
+group("poses", "p", p => pose = p);
+group("santas", "s", s => { santaMode = s; document.getElementById("dS").innerHTML = DS[s]; giftT = -1; gift.visible = false; });
+group("times", "t", setTime);
+document.querySelector(".seg").addEventListener("click", e => { const b = e.target.closest("button"); if (b) setView(b.dataset.v); });
+
+let last = performance.now(), T = 0;
+const v3 = new THREE.Vector3();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; T += dt;
+  if (view === "tteok") {
+    tteoks.forEach(p => animate(p, pose, T, p.ph));
+    lineup.rotation.y = spin + (drag ? 0 : 0);
+    camera.position.set(0, 2.1, 7.4); camera.lookAt(0, 0.45, -0.5);
+  } else {
+    animate(me2, "sit", T);
+    tw.forEach((s, i) => s.visible = time === "day" ? i % 4 === 0 : Math.sin(T * 2 + i * 1.7) > -0.4);
+    santa.root.visible = santaMode === "walk"; sleigh.visible = santaMode === "sky";
+    if (santaMode === "walk") {   // a slow loop around the tree, passing in front of me
+      const a = T * 0.22, R = 5.8; santa.root.position.set(Math.sin(a) * R, 0, -10 + Math.cos(a) * R * 1.4);
+      santa.root.rotation.y = a + Math.PI / 2; animate(santa, "walk", T * 0.7);
+      lookUp += (0 - lookUp) * dt * 2;
+    } else {
+      lookUp += ((giftT < 0 && gift.visible ? 0.15 : 1) - lookUp) * dt * 0.8;   // sitting = the camera drifts up to the sky, back down when the gift lands
+      const c = (T % 14) / 14; sleigh.position.set(-16 + c * 32, 12 + Math.sin(c * Math.PI) * 2, -12);
+      sleigh.rotation.y = 0; deer.forEach((d, i) => animate(d, "walk", T * 1.4, i));
+      if (c > 0.45 && c < 0.47 && giftT < 0) { giftT = 0; gift.visible = true; gift.position.set(sleigh.position.x, sleigh.position.y - 1, -10); }
+      if (giftT >= 0) {
+        giftT += dt; gift.position.lerp(v3.set(2.3, 0.3, 3.4), dt * 0.35); gift.rotation.z = 0.15 * Math.sin(T * 2);
+        if (gift.position.y < 0.45) { giftT = -1; setTimeout(() => { gift.visible = false; }, 4000); }
+      }
+    }
+    camera.position.set(0.6, 4.2, 17);
+    camera.lookAt(0, 2.2 + lookUp * 9, -8);
+  }
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+setView("tteok"); buildLineup(); document.getElementById("dT").innerHTML = DT.toon; document.getElementById("dS").innerHTML = DS.walk;
+requestAnimationFrame(frame);
+window.__time = v => { T = v; lookUp = 1; };
+window.__set = (v, a, b) => { setView(v); if (a) { if (v === "tteok") { look = a; buildLineup(); } else { santaMode = a; } } if (b) { if (v === "tteok") pose = b; else setTime(b); } };
+</script>
+</body>
+</html>

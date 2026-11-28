@@ -20,7 +20,17 @@
 | D16 | Name: 「떡마을 크리스마스」 | round 1 Q12, recommended | 2026-11-29 |
 | D17 | A market booth where you catch a real creature (리얼뽑기 photo -> fur creature) and release it; it roams the village, it does not follow you | round 1 Q13/Q14, operator; catch already has seg.js + fluffify.js | 2026-11-29 |
 | D18 | Idea under study: photograph a real tree, it becomes a decorated tree you plant in the village | operator 2026-11-29; feasibility in round 2 | 2026-11-29 |
+| D19 | No names; grey = me; an ornament shows a country flag + a preset phrase | round 2 Q2, recommended | 2026-11-29 |
+| D20 | Ornaments: random shape + tier, hand-drawn pattern + one phrase; plus a special item that turns a shape I draw into the ornament's own shape | round 2 Q3, operator added the drawn-shape item | 2026-11-29 |
+| D21 | No 썰떡 cast NPCs; players are the 썰떡 cast body (lathe of cast-a-sheet.png: stubby arms, feet, dash eyes) in 3D, not fur blobs; me light grey | round 2 Q4, operator; material pick in mockup r2 | 2026-11-29 |
+| D22 | Village ~10x bigger than mockup r1, because people come from everywhere | operator 2026-11-29 | 2026-11-29 |
+| D23 | The giant tree grows in real time with the village's total 멍 time | operator 2026-11-29 | 2026-11-29 |
+| D24 | Caught creatures are only colour/shape values on the server, never photos; everyone's caught creatures roam as NPCs | round 2 Q6, operator simplified | 2026-11-29 |
+| D25 | Languages: browser language, ko/en/ja/zh-Hans/es/pt; preset phrases translate for free | round 2 Q7, recommended | 2026-11-29 |
+| D26 | Night by each visitor's local clock 19:00-06:00: tree lights, house lights, night sky. 12-25 all day lit + fireworks all day | round 2 Q8, operator | 2026-11-29 |
+| D27 | Dates: 12-05 village + 멍 + ornaments + creature booth; 12-12 real-tree photo planting; then one market game at a time | round 2 Q9, operator | 2026-11-29 |
+| D28 | Creature booth and tree photo run on the phone (MediaPipe DeepLab + pixel code), no per-use server cost | catch seg-worker.js / fluffify.js | 2026-11-29 |
 
-Open: ornament types + something personal (Q6), names (Q7), art style (Q15, mockup r1-art-style.html).
+Open: art style (r1), 썰떡 material + Santa form (r2-tteok-santa.html).
 
 Open questions live in the grilling rounds; answers are added here.
