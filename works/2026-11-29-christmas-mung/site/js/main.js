@@ -71,10 +71,11 @@ const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffff
 const moon = new THREE.Mesh(new THREE.SphereGeometry(4, 20, 14), new THREE.MeshBasicMaterial({ color: "#fff3cf" })); moon.position.set(-40, 70, -110); scene.add(moon);
 const FW = 400, fwGeo = new THREE.BufferGeometry(), fwP = new Float32Array(FW * 3), fwV = new Float32Array(FW * 3), fwC = new Float32Array(FW * 3);
 fwGeo.setAttribute("position", new THREE.BufferAttribute(fwP, 3)); fwGeo.setAttribute("color", new THREE.BufferAttribute(fwC, 3));
-const fireworks = new THREE.Points(fwGeo, new THREE.PointsMaterial({ size: 0.5, vertexColors: true, transparent: true, depthWrite: false })); scene.add(fireworks);
+fwP.fill(-500);   // parked out of sight until a burst; additive, so faded (black) sparks vanish
+const fireworks = new THREE.Points(fwGeo, new THREE.PointsMaterial({ size: 0.5, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); scene.add(fireworks);
 let fwNext = 0, fwSlot = 0;
 function burst() {
-  const c = new THREE.Color().setHSL(Math.random(), 0.8, 0.65), o = new THREE.Vector3((Math.random() - 0.5) * 30, 18 + Math.random() * 8, -10 + (Math.random() - 0.5) * 20);
+  const c = new THREE.Color().setHSL(Math.random(), 0.8, 0.65), o = new THREE.Vector3((Math.random() - 0.5) * 24, 10 + Math.random() * 5, (Math.random() - 0.5) * 24);   // over the plaza, inside the usual view
   for (let k = 0; k < 80; k++, fwSlot = (fwSlot + 1) % FW) {
     const d = new THREE.Vector3().randomDirection().multiplyScalar(5 + Math.random() * 3);
     fwP.set([o.x, o.y, o.z], fwSlot * 3); fwV.set([d.x, d.y, d.z], fwSlot * 3); fwC.set([c.r, c.g, c.b], fwSlot * 3);
@@ -206,8 +207,8 @@ function frame(now) {
   if (c.night || c.xmas) { const on = Math.floor(T * 1.3) % 2; W.twinkles.forEach((g, i) => g.visible = (i % 2) === on); }
   if (c.xmas) {
     if (T > fwNext) { burst(); fwNext = T + 0.8 + Math.random() * 1.5; }
-    for (let i = 0; i < FW; i++) { fwV[i * 3 + 1] -= 4 * dt; fwP[i * 3] += fwV[i * 3] * dt; fwP[i * 3 + 1] += fwV[i * 3 + 1] * dt; fwP[i * 3 + 2] += fwV[i * 3 + 2] * dt; fwV[i * 3] *= 0.98; fwV[i * 3 + 2] *= 0.98; }
-    fwGeo.attributes.position.needsUpdate = true;
+    for (let i = 0; i < FW; i++) { fwV[i * 3 + 1] -= 4 * dt; fwP[i * 3] += fwV[i * 3] * dt; fwP[i * 3 + 1] += fwV[i * 3 + 1] * dt; fwP[i * 3 + 2] += fwV[i * 3 + 2] * dt; fwV[i * 3] *= 0.98; fwV[i * 3 + 2] *= 0.98; fwC[i * 3] *= 0.985; fwC[i * 3 + 1] *= 0.985; fwC[i * 3 + 2] *= 0.985; }
+    fwGeo.attributes.position.needsUpdate = true; fwGeo.attributes.color.needsUpdate = true;
   }
   // 멍 pill + the Worker beat
   mungPill.classList.toggle("on", me.sitting);
