@@ -1,0 +1,101 @@
+// Me and the strangers. Strangers replay recent visitors' walks (ghost paths from the Worker) and otherwise wander,
+// often to a campfire to sit. Each stranger has a fur body and a cheap toon body; only the nearest few wear fur.
+import * as THREE from "three";
+import { makeTteok, animate } from "./tteok3d.js";
+import { R, groundY, FIRES, LIMITS, START } from "./world.js";
+
+const ACCS = [[], ["ribbon"], ["glasses"], ["hat"], [], ["glasses"], ["ribbon"], ["hat"], [], [], ["glasses"], ["ribbon"], [], ["hat"]];
+export const SIT_AFTER = 3;          // seconds without input (D34)
+const v = new THREE.Vector3();
+
+export function randomSpot(nearPlaza = true) {
+  const a = Math.random() * 6.283, r = nearPlaza && Math.random() < 0.6 ? 6 + Math.random() * 5 : 6 + Math.random() * (R - 9);
+  return new THREE.Vector3(Math.sin(a) * r, 0, Math.cos(a) * r);
+}
+export const nearFire = (p, within = 9) => {
+  let best = null, bd = within;
+  for (const [x, z] of FIRES) { const d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; best = [x, z]; } }
+  return best;
+};
+function faceTo(o, x, z, dt, k = 6) {
+  const want = Math.atan2(x - o.position.x, z - o.position.z);
+  let d = want - o.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); o.rotation.y += d * Math.min(1, dt * k);
+}
+/** Step `o` toward a.target; returns true on arrival. */
+function walk(o, a, dt, speed) {
+  v.copy(a.target).sub(o.position); v.y = 0; const d = v.length();
+  if (d < 0.1) { a.target = null; return true; }
+  v.normalize().multiplyScalar(Math.min(d, speed * dt)); o.position.add(v);
+  const r = Math.hypot(o.position.x, o.position.z);
+  if (r < LIMITS.treeR) { o.position.x *= LIMITS.treeR / r; o.position.z *= LIMITS.treeR / r; }
+  if (r > R - 1.5) { o.position.x *= (R - 1.5) / r; o.position.z *= (R - 1.5) / r; }
+  o.position.y = groundY(o.position.x, o.position.z);
+  faceTo(o, a.target.x, a.target.z, dt);
+  return false;
+}
+export const clampTarget = p => { const r = Math.hypot(p.x, p.z), k = Math.min(R - 2, Math.max(LIMITS.treeR, r)) / (r || 1); return new THREE.Vector3(p.x * k, 0, p.z * k); };
+
+export function makeMe(scene, shells) {
+  const fur = makeTteok({ color: "#cfcac3", acc: ["scarf"], look: "fur", shells });
+  fur.root.position.set(START[0], 0, START[1]); fur.root.rotation.y = Math.PI;
+  scene.add(fur.root);
+  const me = { P: fur, root: fur.root, target: null, still: 0, sitting: false, pose: "stand", sitStart: 0, path: [], lastRec: 0 };
+  me.goTo = p => { me.target = clampTarget(p); me.still = 0; me.sitting = false; };
+  me.wake = () => { me.still = 0; me.sitting = false; };
+  me.update = (dt, T) => {
+    if (me.target) {
+      const d = me.root.position.distanceTo(me.target);
+      me.pose = "walk"; if (walk(me.root, me, dt, d > 8 ? 4.8 : 2.4)) me.pose = "stand";   // a far tap: I run
+    } else {
+      me.still += dt;
+      if (me.still > SIT_AFTER) {
+        if (!me.sitting) { me.sitting = true; me.sitStart = T; }
+        me.pose = "sit"; const f = nearFire(me.root.position) || [0, 0]; faceTo(me.root, f[0], f[1], dt, 2);
+      }
+    }
+    animate(me.P, me.pose, T, 0);
+    // my walk, sampled every 0.5 s, becomes a ghost path for others (<= 60 points)
+    if (T - me.lastRec > 0.5) { me.lastRec = T; const p = me.root.position; me.path.push([+p.x.toFixed(1), +p.z.toFixed(1), me.sitting ? 1 : 0]); if (me.path.length > 60) me.path.shift(); }
+  };
+  return me;
+}
+
+/** n strangers; fur on the `furN` nearest to `me`. ghosts: array of paths [[x, z, sit], ...] (may grow later). */
+export function makeStrangers(scene, n, furN, me, shells) {
+  const list = [];
+  for (let i = 0; i < n; i++) {
+    const cfg = { color: "#fbf9f4", acc: ACCS[i % ACCS.length], belly: 0.95 + (i % 4) * 0.06, head: 0.9 + (i % 3) * 0.06, h: 0.8 + (i % 5) * 0.07 };
+    const fur = makeTteok({ ...cfg, look: "fur", shells }), toon = makeTteok({ ...cfg, look: "toon" });
+    const root = new THREE.Group(); root.add(fur.root, toon.root); scene.add(root);
+    root.position.copy(randomSpot());
+    list.push({ root, fur, toon, target: null, wait: Math.random() * 4, pose: "stand", ph: i * 1.3, speed: 0.9 + Math.random() * 0.5, path: null, pi: 0 });
+  }
+  let ghosts = [];
+  const api = {
+    list,
+    setGhosts(paths) { ghosts = (paths || []).filter(p => Array.isArray(p) && p.length > 1); },
+    update(dt, T) {
+      for (const s of list) {
+        if (s.target) {
+          s.pose = "walk";
+          if (walk(s.root, s, dt, s.speed)) {
+            if (s.path && s.pi < s.path.length) { const q = s.path[s.pi++]; s.target = clampTarget(new THREE.Vector3(q[0], 0, q[1])); if (q[2]) { s.target = null; s.wait = 6 + Math.random() * 10; s.pose = "sit"; s.path = null; } }
+            else { s.path = null; s.wait = 3 + Math.random() * 6; s.pose = s.toFire ? "sit" : "stand"; if (s.toFire) faceTo(s.root, s.toFire[0], s.toFire[1], 1, 1); }
+          }
+        } else if ((s.wait -= dt) < 0) {
+          if (ghosts.length && Math.random() < 0.6) {   // replay someone's walk, starting where it starts
+            s.path = ghosts[Math.floor(Math.random() * ghosts.length)]; s.pi = 1; s.toFire = null;
+            s.target = clampTarget(new THREE.Vector3(s.path[0][0], 0, s.path[0][1]));
+          } else {
+            s.toFire = Math.random() < 0.35 ? FIRES[Math.floor(Math.random() * FIRES.length)] : null;
+            s.target = s.toFire ? new THREE.Vector3(s.toFire[0] + (Math.random() - 0.5) * 3, 0, s.toFire[1] + (Math.random() - 0.5) * 3) : randomSpot();
+          }
+        }
+      }
+      // fur on the nearest few, toon on the rest
+      const near = [...list].sort((a, b) => a.root.position.distanceToSquared(me.root.position) - b.root.position.distanceToSquared(me.root.position));
+      near.forEach((s, i) => { const f = i < furN; s.fur.root.visible = f; s.toon.root.visible = !f; animate(f ? s.fur : s.toon, s.pose, T, s.ph); });
+    },
+  };
+  return api;
+}

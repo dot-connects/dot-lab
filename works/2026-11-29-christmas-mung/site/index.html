@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>떡마을 크리스마스</title>
+<meta name="description" content="떡이 되어 크리스마스 마을을 걷고, 모닥불 앞에 앉아 멍때리면 다 같이 키우는 트리가 자라요.">
+<meta property="og:title" content="떡마을 크리스마스">
+<meta property="og:description" content="떡이 되어 마을을 걷고, 앉아서 멍때리면 거대 트리가 자라요. 장식은 직접 그려서 달아요.">
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js" } }</script>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js" crossorigin>
+<style>
+  html,body{margin:0;background:#1b2440;overscroll-behavior:none;font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Hiragino Sans","PingFang SC",sans-serif;color:#3b3331;-webkit-tap-highlight-color:transparent}
+  /* README touch rule: the body scrolls 2 px so Threads' pull-down never wins; the stage is fixed */
+  body{min-height:calc(100% + 2px)}
+  #stage{position:fixed;inset:0;touch-action:none}
+  #stage canvas{display:block;opacity:0;transition:opacity .8s}
+  .ready #stage canvas{opacity:1}
+  #splash{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#f6f2ea;background:linear-gradient(#1b2440,#2b3a5e);transition:opacity .8s;pointer-events:none}
+  .ready #splash{opacity:0}
+  #splash b{font-size:26px;letter-spacing:-.5px}#splash span{font-size:13px;opacity:.8}
+  .hud{position:fixed;left:10px;right:10px;top:calc(10px + env(safe-area-inset-top));display:flex;gap:6px;align-items:center;pointer-events:none}
+  .pill{background:#fffaf0;color:#3b3331;border-radius:999px;padding:6px 11px;font-size:12.5px;font-weight:700;box-shadow:0 2px 8px #0004;white-space:nowrap}
+  .back{pointer-events:auto;text-decoration:none;font-size:12px;padding:6px 10px;background:#fffaf0d9}
+  #tree{flex:1;overflow:hidden;text-overflow:ellipsis;text-align:center}
+  #mung{position:fixed;left:50%;top:calc(52px + env(safe-area-inset-top));transform:translateX(-50%);opacity:0;transition:opacity .4s;pointer-events:none}
+  #mung.on{opacity:1}
+  #toast{position:fixed;left:50%;top:calc(92px + env(safe-area-inset-top));transform:translateX(-50%);max-width:86vw;white-space:normal;text-align:center;opacity:0;transition:opacity .3s;pointer-events:none}
+  #toast.on{opacity:1}
+  .dock{position:fixed;right:10px;bottom:calc(14px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+  .dock button{border:0;background:#fffaf0;color:#3b3331;border-radius:999px;padding:10px 14px;font:inherit;font-size:13.5px;font-weight:700;box-shadow:0 2px 10px #0005;display:flex;gap:6px;align-items:center}
+  .dock button .n{background:#c2463b;color:#fff;border-radius:999px;padding:0 7px;font-size:12px;min-width:10px;text-align:center}
+  #hint{position:fixed;left:12px;right:84px;bottom:calc(16px + env(safe-area-inset-bottom));font-size:12.5px;line-height:1.4;color:#fffaf0;text-shadow:0 1px 3px #000a;pointer-events:none;transition:opacity 1s}
+  #sheet{position:fixed;left:0;right:0;bottom:0;max-height:78vh;overflow:auto;background:#fffaf2;border-radius:18px 18px 0 0;box-shadow:0 -4px 20px #0005;padding:14px 14px calc(16px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .3s;touch-action:pan-y}
+  #sheet.on{transform:none}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="splash"><b data-t="title">떡마을 크리스마스</b><span>❄</span></div>
+<div class="hud">
+  <a class="pill back" href="../../../">‹ 시켜본 것들</a>
+  <div class="pill" id="tree">🎄</div>
+  <button class="pill" id="snd" style="pointer-events:auto;border:0;font:inherit;font-weight:700">🔈</button>
+</div>
+<div class="pill" id="mung"></div>
+<div class="pill" id="toast"></div>
+<div id="hint"></div>
+<div class="dock">
+  <button id="inviteBtn">💌 <span data-t="invite"></span></button>
+  <button id="bagBtn">🎁 <span data-t="bag"></span> <span class="n" id="bagN">0</span></button>
+</div>
+<div id="sheet"></div>
+<script type="module">
+  import { t } from "./js/i18n.js";
+  document.title = t("title");
+  for (const el of document.querySelectorAll("[data-t]")) el.textContent = t(el.dataset.t);
+  document.getElementById("hint").textContent = t("hint");
+  // README rule 2: never rest at scroll top
+  const nudge = () => { if (scrollY < 1) scrollTo(0, 1); };
+  addEventListener("load", nudge); addEventListener("scroll", nudge, { passive: true });
+  const stage = document.getElementById("stage");
+  for (const ev of ["touchstart", "touchmove"]) stage.addEventListener(ev, e => e.preventDefault(), { passive: false });
+  stage.addEventListener("touchstart", nudge, { passive: true });
+</script>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>

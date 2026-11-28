@@ -30,7 +30,7 @@
 <body>
 <div class="top">
   <h1>떡마을 크리스마스 · 넓은 마을 시안</h1>
-  <p>지난 시안보다 10배 넓은 마을, 동네 6곳. 탭하면 회색 떡이 걷고, 3초 가만두면 앉아서 멍때려요.</p>
+  <p>마을 A 펠트 + 썰떡 C 보송(얇은 테두리). 10배 넓은 마을, 동네 6곳. 탭하면 회색 떡이 걷고, 3초 가만두면 앉아서 멍때려요.</p>
 </div>
 <div class="hud">
   <div class="pill" id="santaPill">🎅 산타: 걷는 중</div>
@@ -40,7 +40,7 @@
 <div class="me" id="meTag">나</div>
 <div id="labels"></div>
 <div class="panel">
-  <div class="row" id="vil"><span class="k">마을</span><button data-v="felt">A 펠트</button><button data-v="clay">B 말랑</button><button data-v="paper" class="on">C 종이</button></div>
+  <div class="row" id="vil"><span class="k">마을</span><button data-v="felt" class="on">A 펠트</button><button data-v="clay">B 말랑</button><button data-v="paper">C 종이</button></div>
   <div class="row" id="tt"><span class="k">썰떡</span><button data-v="toon">A 그림</button><button data-v="felt">B 펠트 결</button><button data-v="fur" class="on">C 보송</button></div>
   <div class="row" id="tm"><span class="k">시간</span><button data-v="day">낮</button><button data-v="night" class="on">밤 19~6시</button><button data-v="all">전체 보기</button></div>
   <div class="row"><span class="k">트리</span><input id="hours" type="range" min="0" max="100" value="35"><output id="hOut"></output></div>
@@ -59,7 +59,9 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.1, 400);
-addEventListener("resize", () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+// the bottom panel covers ~200 px: shift the view centre up so the scene centres in the part you can see
+function fit() { renderer.setSize(innerWidth, innerHeight); const P = document.querySelector('.panel')?.offsetHeight || 0; camera.aspect = innerWidth / innerHeight; camera.setViewOffset(innerWidth, innerHeight + P, 0, P, innerWidth, innerHeight); camera.updateProjectionMatrix(); }
+addEventListener("resize", fit);
 const hemi = new THREE.HemisphereLight(0xe4ecff, 0x8a7d70, 1.5), sun = new THREE.DirectionalLight(0xfff1de, 1.6);
 sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 60 }); sun.shadow.bias = -0.0015;
@@ -84,7 +86,7 @@ const LOOKS = {
   clay: { seg: 1, line: true, mat: (c, o) => o.glow ? new THREE.MeshBasicMaterial({ color: c }) : new THREE.MeshToonMaterial({ color: c, gradientMap: ramp }) },
   paper: { seg: 0.35, mat: (c, o) => o.glow ? new THREE.MeshBasicMaterial({ color: c }) : new THREE.MeshLambertMaterial({ color: c, map: paperT, flatShading: true }) },
 };
-let village = null, tree = null, flames = [], fireLights = [], windows = [], twinkles = [], groundMesh = null, vLook = "paper";
+let village = null, tree = null, flames = [], fireLights = [], windows = [], twinkles = [], groundMesh = null, vLook = "felt";
 function buildVillage(name) {
   vLook = name; const L = LOOKS[name];
   if (village) scene.remove(village);
@@ -331,13 +333,13 @@ function frame(now) {
   twinkles.forEach((t, i) => t.visible = time === "night" ? Math.sin(T * 2.2 + i * 1.7) > -0.3 : i % 4 === 0);
   // camera: follow me; sitting zooms in, and at night while santa flies it looks up at the sky
   const sky = a.sitting && phase === "fly";
-  lookUp += ((sky ? 1 : 0) - lookUp) * dt * 0.8;
+  lookUp += ((a.sitting ? (sky ? 1 : 0.5) : 0) - lookUp) * dt * 0.6;   // sitting: a gentle lift toward the sky, not a stare straight up
   if (overview) { camPos.lerp(tmp.set(0, 118, 46), dt * 3); camLook.lerp(tmp.set(0, 0, 3), dt * 3); }
   else {
-    const p = me.root.position, dist = a.sitting ? 11 : 14, out = tmp2.set(p.x, 0, p.z).normalize();
+    const p = me.root.position, dist = a.sitting ? 12.5 : 14, out = tmp2.set(p.x, 0, p.z).normalize();
     if (!isFinite(out.x)) out.set(0, 0, 1);
-    camPos.lerp(tmp.set(p.x + out.x * dist * 0.75, p.y + dist * 0.7 - lookUp * 4, p.z + out.z * dist * 0.75), dt * 1.5);
-    camLook.lerp(tmp.set(p.x - out.x * 3.5, p.y + 1 + lookUp * 13, p.z - out.z * 3.5), dt * 2);
+    camPos.lerp(tmp.set(p.x + out.x * dist * 0.75, p.y + dist * 0.7 - lookUp * 1.5, p.z + out.z * dist * 0.75), dt * 1.5);
+    camLook.lerp(tmp.set(p.x - out.x * 3.5, p.y + 1 + lookUp * 3, p.z - out.z * 3.5), dt * 2);
   }
   camera.position.copy(camPos); camera.lookAt(camLook);
   if (scene.fog) scene.fog.far = overview ? 400 : 120;
@@ -352,7 +354,7 @@ function frame(now) {
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
-buildVillage("paper"); buildPeople(); setTime("night");
+fit(); buildVillage("felt"); buildPeople(); setTime("night");
 requestAnimationFrame(frame);
 window.__dbg = { set: (o) => { if (o.vil) { buildVillage(o.vil); setTime(time); } if (o.tt) { tLook = o.tt; buildPeople(); } if (o.time) setTime(o.time); if (o.over != null) overview = o.over; if (o.T != null) T = o.T; if (o.sit) { me.a.still = 10; } } };
 </script>

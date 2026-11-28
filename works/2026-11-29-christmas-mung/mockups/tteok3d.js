@@ -48,6 +48,7 @@ export function makeTteok({ color = "#fbf9f4", acc = [], belly = 1, head = 1, lo
   };
   if (look === "fur") {
     const N = 16; for (let i = 0; i <= N; i++) { const m = new THREE.Mesh(geo, furShell(i, N, color)); m.castShadow = i === 0; body.add(m); }
+    body.add(new THREE.Mesh(geo, outlineMat(0.041)));   // a hair-thin line just outside the fur tips
   } else addMesh(geo, color, body);
   // arms: short stubs hanging at the hips, a little apart from the body
   for (const s of [-1, 1]) {
@@ -63,7 +64,7 @@ export function makeTteok({ color = "#fbf9f4", acc = [], belly = 1, head = 1, lo
     look === "fur" ? addFur(g, color, f) : addMesh(g, color, f);
     parts.feet.push(f);
   }
-  function addFur(g, col, parent) { const N = 10; for (let i = 0; i <= N; i++) parent.add(new THREE.Mesh(g, furShell(i, N, col))); }
+  function addFur(g, col, parent) { const N = 10; for (let i = 0; i <= N; i++) parent.add(new THREE.Mesh(g, furShell(i, N, col))); parent.add(new THREE.Mesh(g, outlineMat(0.04))); }
   // face: thin dash eyes on the front of the head
   const ey = 0.7, ez = radiusAt(pr, ey) * DEPTH;
   const inkMat = new THREE.MeshBasicMaterial({ color: INK });
