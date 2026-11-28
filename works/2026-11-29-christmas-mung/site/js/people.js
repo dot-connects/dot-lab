@@ -27,7 +27,13 @@ function walk(o, a, dt, speed) {
   if (d < 0.1) { a.target = null; return true; }
   v.normalize().multiplyScalar(Math.min(d, speed * dt)); o.position.add(v);
   const r = Math.hypot(o.position.x, o.position.z);
-  if (r < LIMITS.treeR) { o.position.x *= LIMITS.treeR / r; o.position.z *= LIMITS.treeR / r; }
+  if (r < LIMITS.treeR) {   // pushed out by the tree: slide round it toward the target instead of grinding (review 2 #12)
+    o.position.x *= LIMITS.treeR / r; o.position.z *= LIMITS.treeR / r;
+    const ang = Math.atan2(o.position.x, o.position.z), want = Math.atan2(a.target.x, a.target.z);
+    let d = want - ang; d = Math.atan2(Math.sin(d), Math.cos(d));
+    const na = ang + Math.sign(d || 1) * Math.min(Math.abs(d), speed * dt / LIMITS.treeR);
+    o.position.x = Math.sin(na) * LIMITS.treeR; o.position.z = Math.cos(na) * LIMITS.treeR;
+  }
   if (r > R - 1.5) { o.position.x *= (R - 1.5) / r; o.position.z *= (R - 1.5) / r; }
   o.position.y = groundY(o.position.x, o.position.z);
   faceTo(o, a.target.x, a.target.z, dt);

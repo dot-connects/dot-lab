@@ -19,7 +19,7 @@ function boot() {
   src.connect(lp).connect(crackleGain).connect(master); src.start();
 }
 function playTune() {
-  if (!on) return;
+  if (!on || !ctx) return;
   const beat = 0.42, t0 = ctx.currentTime + 0.1;
   let t = t0;
   for (const [n, b] of SILENT_NIGHT) {
@@ -34,10 +34,11 @@ function playTune() {
   timer = setTimeout(playTune, (t - t0 + 6) * 1000);   // a pause, then again
 }
 export function toggle() {
-  if (!ctx) boot();
   on = !on;
-  if (on) { ctx.resume(); playTune(); } else { clearTimeout(timer); ctx.suspend(); }
+  if (on) { boot(); playTune(); }
+  else { clearTimeout(timer); ctx?.close(); ctx = null; crackleGain = null; }   // close drops the scheduled notes (review 2 #19)
   return on;
 }
+document.addEventListener("visibilitychange", () => { if (!ctx) return; document.hidden ? ctx.suspend() : ctx.resume(); });
 /** 0..1: how close the nearest fire is. */
 export function setFire(k) { if (crackleGain) crackleGain.gain.setTargetAtTime(0.05 + 0.6 * k, ctx.currentTime, 0.3); }

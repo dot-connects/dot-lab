@@ -176,6 +176,7 @@ test("state: hidden ornaments out, at most 3 per device, no device ids", async (
     now += 1; await call("/ornament", { id: ID(1), item: it.id, u: 0.1, v: 0.1, phrase: 0 });
   }
   const s = await call("/state", null, { method: "GET" });
+  assert.equal((await handle(new Request("https://w.test/state", { headers: { "if-none-match": JSON.stringify("x") } }), env, db, { now, rand })).status, 200);
   assert.equal(s.body.ornaments.length, 3);
   assert.ok(s.body.ornaments.every(o => o.device === undefined));
 });
@@ -193,4 +194,23 @@ test("cleanPath clamps to the island and rejects junk", () => {
   assert.deepEqual(cleanPath([[1.4, -99, 0], [30, 2.6, 1]]), [[1, -23, 0], [23, 3, 1]]);
   assert.equal(cleanPath([[1, 2]]), null);
   assert.equal(cleanPath([[1, 2, 0], ["x", 2, 0]]), null);
+});
+
+test("review 2: canGift waits for a minute of 멍; an earlier date can't win a second gift; refused beats store no ghost", async () => {
+  assert.equal((await hello(ID(1))).body.canGift, false);
+  now += 60; const b1 = await beat(ID(1), 60, { date: "2026-12-05", path: [[1, 2, 0], [3, 4, 0]] });
+  assert.equal(b1.body.canGift, true);
+  assert.equal((await call("/gift", { id: ID(1), date: "2026-12-05" })).status, 200);
+  now += 13 * 3600;
+  assert.equal((await call("/gift", { id: ID(1), date: "2026-12-04" })).status, 409);   // going back a day
+  const ghosts = () => sqlite.prepare("SELECT COUNT(*) n FROM ghosts").get().n;
+  await beat(ID(1), 0); const g0 = ghosts(); now += 1; await beat(ID(1), 0, { path: [[1, 2, 0], [3, 4, 0]] });   // < 5 s after the last: refused
+  assert.equal(ghosts(), g0);
+});
+
+test("review 2: a global day ceiling on the shared total", async () => {
+  env.ALL_MUNG_DAY_S = "100";
+  await hello(ID(1)); await hello(ID(2), {}, { ip: "8.8.8.8" });
+  await sitFor(ID(1), 120); await sitFor(ID(2), 120, { ip: "8.8.8.8" });
+  assert.ok(total() <= 100);
 });

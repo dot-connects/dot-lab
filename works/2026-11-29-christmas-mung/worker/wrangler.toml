@@ -13,6 +13,7 @@ CREATURES = "1"
 # limits (review 3, 6, 7, 11): seconds, counts a UTC day
 BEAT_CAP_S = "70"
 IP_MUNG_DAY_S = "172800"
+ALL_MUNG_DAY_S = "7200000"
 MUNG_ORNAMENT_S = "1800"
 MUNG_ORNAMENT_DAY = "6"
 NEW_DEVICES_IP_DAY = "30"

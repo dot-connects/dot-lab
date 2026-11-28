@@ -9,7 +9,7 @@ const DAY_S = 86400;
 const num = (v, d) => (v === undefined || v === "" || isNaN(+v) ? d : +v);
 const cfg = env => ({
   beatCap: num(env.BEAT_CAP_S, 70),            // seconds credited per beat at most
-  ipMungDay: num(env.IP_MUNG_DAY_S, 48 * 3600),
+  ipMungDay: num(env.IP_MUNG_DAY_S, 48 * 3600), allMungDay: num(env.ALL_MUNG_DAY_S, 2000 * 3600),   // a global ceiling too (review 2 #16)
   mungEvery: num(env.MUNG_ORNAMENT_S, 1800),
   mungOrnDay: num(env.MUNG_ORNAMENT_DAY, 6),   // tweak to D11 (review 3): ask the operator
   newIpDay: num(env.NEW_DEVICES_IP_DAY, 30), ornIpDay: num(env.ORNAMENTS_IP_DAY, 30), giftIpDay: num(env.GIFTS_IP_DAY, 10),
@@ -100,11 +100,13 @@ const myItems = (db, id) => all(db, "SELECT id, kind, shape, tier, src FROM item
 const PUB = "id, country, shape, tier, u, v, pattern, outline, phrase";
 const pub = o => o && ({ ...o, outline: o.outline ? JSON.parse(o.outline) : null });
 const myOrnaments = async (db, id) => (await all(db, `SELECT ${PUB}, hidden FROM ornaments WHERE device = ?1 ORDER BY id DESC LIMIT 100`, id)).map(pub);
-async function live(db, now) { return (await one(db, "SELECT COUNT(*) AS n FROM devices WHERE last > ?1", now - 150))?.n || 0; }
-function canGift(d, date, now) { return !!d && d.gift_day !== date && now - d.gift_at >= 12 * 3600; }
+let liveMemo = { at: 0, n: 0 };   // counted at most every 15 s per isolate (review 2: reads grow with live users squared)
+async function live(db, now) { if (now - liveMemo.at >= 15) liveMemo = { at: now, n: (await one(db, "SELECT COUNT(*) AS n FROM devices WHERE last > ?1", now - 150))?.n || 0 }; return liveMemo.n; }
+// a gift is claimable after a minute of credited 멍, once per local day, 12 h apart (same rule as /gift)
+function canGift(d, date, now) { return !!d && d.credited >= 60 && (!d.gift_day || d.gift_day < date) && now - d.gift_at >= 12 * 3600; }
 
-let memo = { at: 0, body: null };   // /state, per isolate (review 9)
-export const resetMemo = () => { memo = { at: 0, body: null }; };
+let memo = { at: 0, text: null, etag: "" };   // /state as a ready JSON string + ETag, per isolate (review 9, review 2 #3)
+export const resetMemo = () => { memo = { at: 0, text: null, etag: "" }; liveMemo = { at: 0, n: 0 }; };
 
 export async function handle(req, env, db, { now = Math.floor(Date.now() / 1000), rand = Math.random } = {}) {
   const origin = req.headers.get("origin");
@@ -113,16 +115,22 @@ export async function handle(req, env, db, { now = Math.floor(Date.now() / 1000)
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: o ? cors(o) : {} });
   const C = cfg(env), url = new URL(req.url), path = url.pathname, day = utcDay(now);
   if (!C.open) return json({ error: "closed" }, 503, o);
+  if (!env.IP_SALT) return json({ error: "not configured" }, 503, o);   // fail closed: never hash networks with a known key
   const ip = req.headers.get("cf-connecting-ip") || "", ipk = await hmac(env.IP_SALT, ipKey(ip));
 
   if (req.method === "GET" && path === "/state") {
-    if (!memo.body || now - memo.at >= 15) {
-      const orns = await all(db, `SELECT ${PUB} FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY device ORDER BY at DESC) AS rn FROM ornaments WHERE hidden = 0 ORDER BY at DESC LIMIT 2000) WHERE rn <= 3 ORDER BY at DESC LIMIT 400`);
+    if (!memo.text || now - memo.at >= 15) {
+      // ids first over the newest 2000 (narrow rows), then the full rows of <= 400: bounded however big the table gets
+      const orns = await all(db, `SELECT ${PUB} FROM ornaments WHERE id IN (SELECT id FROM (SELECT id, at, ROW_NUMBER() OVER (PARTITION BY device ORDER BY at DESC) AS rn
+        FROM (SELECT id, device, at FROM ornaments WHERE hidden = 0 ORDER BY at DESC LIMIT 2000)) WHERE rn <= 3 ORDER BY at DESC LIMIT 400) ORDER BY at DESC`);
       const creatures = C.creatures ? await all(db, "SELECT kind, main, second, top, bottom, bald FROM creatures ORDER BY id DESC LIMIT 40") : [];
       const ghosts = (await all(db, "SELECT path FROM ghosts ORDER BY at DESC LIMIT 30")).map(g => JSON.parse(g.path));
-      memo = { at: now, body: { total: await getTotal(db, "mung"), live: await live(db, now), ornaments: orns.map(pub), creatures: creatures.map(c => ({ ...c, bald: !!c.bald })), ghosts } };
+      const text = JSON.stringify({ total: await getTotal(db, "mung"), live: await live(db, now), ornaments: orns.map(pub), creatures: creatures.map(c => ({ ...c, bald: !!c.bald })), ghosts });
+      memo = { at: now, text, etag: `"${now}-${text.length}"` };
     }
-    return json(memo.body, 200, o, { "cache-control": "public, max-age=15" });
+    const h = { "cache-control": "public, max-age=15", etag: memo.etag, ...(o ? cors(o) : {}) };
+    if (req.headers.get("if-none-match") === memo.etag) return new Response(null, { status: 304, headers: h });
+    return new Response(memo.text, { status: 200, headers: { "content-type": "application/json; charset=utf-8", ...h } });
   }
   if (req.method !== "POST") return json({ error: "not found" }, 404, o);
   if (+(req.headers.get("content-length") || 0) > BODY_MAX) return json({ error: "too big" }, 413, o);
@@ -139,7 +147,7 @@ export async function handle(req, env, db, { now = Math.floor(Date.now() / 1000)
       if (!(await take(db, `${day}|new|${ipk}`, C.newIpDay))) return json({ error: "busy" }, 429, o);
       const code = [...Array(8)].map(() => "abcdefghijkmnpqrstuvwxyz23456789"[Math.floor(rand() * 32)]).join("");
       const from = goodCode(b.from) ? b.from : null;
-      await run(db, "INSERT INTO devices (id, code, ipk, first_at, from_code) VALUES (?1, ?2, ?3, ?4, ?5)", b.id, code, ipk, now, from);
+      await run(db, "INSERT INTO devices (id, code, ipk, first_at, from_code) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT(id) DO NOTHING", b.id, code, ipk, now, from);
       d = await one(db, "SELECT * FROM devices WHERE id = ?1", b.id);
     }
     await run(db, "UPDATE devices SET last = ?2 WHERE id = ?1 AND ?2 - last >= 5", b.id, now);   // counted as here now
@@ -156,7 +164,7 @@ export async function handle(req, env, db, { now = Math.floor(Date.now() / 1000)
     const r = await one(db, `UPDATE devices SET last_delta = max(0, min(?2, ?3 - last)), credited = credited + max(0, min(?2, ?3 - last)), last = ?3
       WHERE id = ?1 AND ?3 - last >= 5 RETURNING last_delta, credited, granted_mung, from_code, invite_paid`, b.id, sat, now);
     const granted = [];
-    if (r && r.last_delta > 0 && (await take(db, `${day}|mung|${dev.ipk}`, C.ipMungDay, r.last_delta))) {
+    if (r && r.last_delta > 0 && (await take(db, `${day}|mung|${dev.ipk}`, C.ipMungDay, r.last_delta)) && (await take(db, `${day}|mung|all`, C.allMungDay, r.last_delta))) {
       await addTotal(db, "mung", r.last_delta);
       // one ornament per mungEvery credited seconds, at most mungOrnDay a day
       if (Math.floor(r.credited / C.mungEvery) > r.granted_mung) {
@@ -170,12 +178,13 @@ export async function handle(req, env, db, { now = Math.floor(Date.now() / 1000)
         if (paid && (await take(db, `${day}|inv|${inv.id}`, C.inviteDay))) { await grant(db, inv.id, "orn", "invite", now, rand); await grant(db, inv.id, "shape", "invite", now, rand); }
       }
     }
-    const path_ = b.path !== undefined ? cleanPath(b.path) : null;
+    const path_ = r && b.path !== undefined ? cleanPath(b.path) : null;   // only on an accepted beat (review 2 #9)
     if (path_) {
       const slot = (await one(db, "INSERT INTO totals (k, n) VALUES ('ghost', 1) ON CONFLICT(k) DO UPDATE SET n = n + 1 RETURNING n")).n % 30;
       await run(db, "INSERT INTO ghosts (slot, path, at) VALUES (?1, ?2, ?3) ON CONFLICT(slot) DO UPDATE SET path = ?2, at = ?3", slot, JSON.stringify(path_), now);
     }
-    const out = { total: await getTotal(db, "mung"), live: await live(db, now), granted };
+    const fresh = await one(db, "SELECT * FROM devices WHERE id = ?1", b.id);
+    const out = { total: await getTotal(db, "mung"), live: await live(db, now), granted, canGift: canGift(fresh, goodDate(b.date, now) ? b.date : day, now) };
     out.items = await myItems(db, b.id);   // invite grants arrive on the inviter's next beat
     return json(out, 200, o);
   }
@@ -183,7 +192,7 @@ export async function handle(req, env, db, { now = Math.floor(Date.now() / 1000)
   if (path === "/gift") {
     if (!goodDate(b.date, now)) return json({ error: "bad date" }, 400, o);
     if (dev.credited < 60) return json({ error: "mung first" }, 409, o);
-    const r = await one(db, "UPDATE devices SET gift_day = ?2, gift_at = ?3 WHERE id = ?1 AND (gift_day IS NULL OR gift_day <> ?2) AND ?3 - gift_at >= 43200 RETURNING id", b.id, b.date, now);
+    const r = await one(db, "UPDATE devices SET gift_day = ?2, gift_at = ?3 WHERE id = ?1 AND (gift_day IS NULL OR gift_day < ?2) AND ?3 - gift_at >= 43200 RETURNING id", b.id, b.date, now);
     if (!r) return json({ error: "already" }, 409, o);
     if (!(await take(db, `${day}|gift|${dev.ipk}`, C.giftIpDay))) return json({ error: "busy" }, 429, o);
     const item = await grant(db, b.id, "orn", "santa", now, rand);
@@ -197,7 +206,7 @@ export async function handle(req, env, db, { now = Math.floor(Date.now() / 1000)
     const pattern = b.pattern == null ? null : goodPattern(b.pattern) && C.paint ? b.pattern : false;
     if (pattern === false) return json({ error: "bad pattern" }, 400, o);
     const done = await one(db, `SELECT ${PUB} FROM ornaments WHERE item = ?1 AND device = ?2`, b.item, b.id);
-    if (done) return json({ ornament: pub(done), items: await myItems(db, b.id) }, 200, o);   // a retry after a lost answer
+    if (done) return json({ ornament: pub(done), items: await myItems(db, b.id), mine: await myOrnaments(db, b.id) }, 200, o);   // a retry after a lost answer
     const it = await one(db, "SELECT kind FROM items WHERE id = ?1 AND device = ?2 AND used = 0", b.item, b.id);
     if (!it) return json({ error: "no item" }, 409, o);
     const outline = it.kind === "shape" ? cleanOutline(b.outline) : null;
@@ -214,13 +223,16 @@ export async function handle(req, env, db, { now = Math.floor(Date.now() / 1000)
   if (path === "/report") {
     if (!Number.isInteger(b.ornament)) return json({ error: "bad request" }, 400, o);
     if (now - dev.first_at < 600 || dev.credited < C.reportMung) return json({ ok: true, counted: false }, 200, o);   // fresh ids don't count (review 6)
+    if (!(await one(db, "SELECT id FROM ornaments WHERE id = ?1", b.ornament))) return json({ ok: true, counted: false }, 200, o);
+    if (await one(db, "SELECT 1 AS x FROM reports WHERE ornament = ?1 AND ipk = ?2", b.ornament, dev.ipk)) return json({ ok: true, counted: false }, 200, o);
+    if (!(await take(db, `${day}|rep|${dev.ipk}`, C.reportIpDay))) return json({ ok: true, counted: false }, 200, o);
     const ins = await one(db, "INSERT INTO reports (ornament, ipk) VALUES (?1, ?2) ON CONFLICT DO NOTHING RETURNING ornament", b.ornament, dev.ipk);
-    if (!ins || !(await take(db, `${day}|rep|${dev.ipk}`, C.reportIpDay))) return json({ ok: true, counted: false }, 200, o);
+    if (!ins) return json({ ok: true, counted: false }, 200, o);
     const r = await one(db, "UPDATE ornaments SET reports = reports + 1, hidden = CASE WHEN reports + 1 >= ?2 THEN 1 ELSE hidden END WHERE id = ?1 RETURNING hidden, reports, device", b.ornament, C.hideAt);
     if (r && r.hidden && r.reports === C.hideAt) {
       await one(db, "UPDATE devices SET hidden_n = hidden_n + 1, banned = CASE WHEN hidden_n + 1 >= ?2 THEN 1 ELSE banned END WHERE id = ?1 RETURNING banned", r.device, C.banAt);
       // a banned device only loses new ornaments; its old ones stay (no automatic mass-hide: security review 11-29)
-      memo.at = 0;
+      memo.at = 0; memo.text = null;
     }
     return json({ ok: true, counted: true }, 200, o);
   }
@@ -230,7 +242,7 @@ export async function handle(req, env, db, { now = Math.floor(Date.now() / 1000)
     if (!goodCreature(b)) return json({ error: "bad creature" }, 400, o);
     if (!(await take(db, `${day}|cr|${b.id}`, C.creatureDevDay)) || !(await take(db, `${day}|crip|${dev.ipk}`, C.creatureIpDay))) return json({ error: "busy" }, 429, o);
     await run(db, "INSERT INTO creatures (kind, main, second, top, bottom, bald, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)", b.kind, b.main, b.second, b.top, b.bottom, b.bald ? 1 : 0, now);
-    memo.at = 0;
+    memo.at = 0; memo.text = null;
     return json({ ok: true }, 200, o);
   }
   return json({ error: "not found" }, 404, o);

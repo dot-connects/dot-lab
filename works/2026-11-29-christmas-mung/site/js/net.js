@@ -5,18 +5,24 @@ const Q = new URLSearchParams(location.search);
 // ?api= is for local tests only: on the public site a crafted link must not send the secret id elsewhere
 const LOCAL = /^(127\.0\.0\.1|localhost)$/.test(location.hostname);
 export const API = (LOCAL && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(Q.get("api") || "") && Q.get("api")) || "https://dot-lab-mung.dotconnects.workers.dev";
+// storage can be blocked (some in-app browsers) or full: never let that stop the village (review 2 #17)
+export const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+  del(k) { try { localStorage.removeItem(k); } catch {} },
+};
 const ID_KEY = "mung.id";
-export const id = localStorage.getItem(ID_KEY) || (() => {
+export const id = store.get(ID_KEY) || (() => {
   const v = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, "0")).join("");
-  localStorage.setItem(ID_KEY, v); return v;
+  store.set(ID_KEY, v); return v;
 })();
 export const localDate = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
 const subs = [];
-export const state = { total: Number(localStorage.getItem("mung.total") || 0), live: 1, code: null, items: [], mine: [], ornaments: [], creatures: [], ghosts: null, canGift: false, offline: false };
+export const state = { total: Number(store.get("mung.total") || 0), live: 1, code: null, items: [], mine: [], ornaments: [], creatures: [], ghosts: null, canGift: false, offline: false };
 export function onState(cb) { subs.push(cb); cb(view()); }
 const view = () => ({ totalHours: state.total / 3600, live: state.live, canGift: state.canGift, items: state.items, mine: state.mine, ornaments: state.ornaments, creatures: state.creatures, ghosts: state.ghosts, code: state.code, offline: state.offline });
-const emit = () => { localStorage.setItem("mung.total", String(state.total)); const v = view(); subs.forEach(f => f(v)); };
+const emit = () => { store.set("mung.total", String(state.total)); const v = view(); subs.forEach(f => f(v)); };
 
 let backoff = 0;
 // text/plain body: a "simple" request, so no CORS preflight (review 1)
@@ -46,28 +52,40 @@ function absorb(j) {
   emit();
 }
 
+async function hello() { try { absorb(await call("/hello", { id, from: Q.get("from") || undefined, date: localDate() })); } catch {} }
 export async function start() {
-  try { absorb(await call("/hello", { id, from: Q.get("from") || undefined, date: localDate() })); } catch {}
+  await hello();
   pollState();
   setInterval(pollState, 60000);
 }
-async function pollState() { if (document.hidden) return; try { absorb(await call("/state")); } catch {} }
+// a failed /hello is retried with each poll: without it a new device gets no credit, code or gift (review 2 #6)
+async function pollState() { if (document.hidden) return; if (!state.code) await hello(); try { absorb(await call("/state")); } catch {} }
 
-// a beat every 60 s while visible: my sat seconds since the last beat + my last walk for ghosts
-let lastBeat = 0, satSince = 0, wasSitting = false, lastT = 0;
-export function tick(T, me) {
-  if (me.sitting) satSince += T - lastT;
-  lastT = T;
-  if (T - lastBeat < 60 || document.hidden) return;
-  lastBeat = T;
-  const body = { id, sat: Math.round(satSince), path: me.path.length > 4 ? me.path.slice(-60) : undefined, date: localDate() };
-  satSince = 0;
-  call("/beat", body).then(j => { const before = state.items.length; absorb(j); if (j.granted?.length) window.__onGrant?.(j.granted); }).catch(() => {});
+// a beat every 60 s while visible: my sat seconds since the last beat + my walk for ghosts (only if I moved).
+// Wall clock, not the game clock: a slow phone's clamped frames must not stretch the minute (review 2 #11).
+let lastBeat = performance.now(), satSince = 0, lastT = performance.now(), lastSent = "";
+/** Seconds sat that the Worker has not counted yet (the tree adds these on top of the total, review 2 #10). */
+export const pending = () => satSince;
+export function tick(_T, me) {
+  const now = performance.now();
+  if (me.sitting && !document.hidden) satSince += Math.min(1, (now - lastT) / 1000);
+  lastT = now;
+  if (now - lastBeat < 60000 || document.hidden) return;
+  lastBeat = now;
+  const p = me.path.slice(-60), key = JSON.stringify(p[0]) + JSON.stringify(p[p.length - 1]);
+  const moved = p.length > 4 && key !== lastSent && Math.hypot(p[0][0] - p[p.length - 1][0], p[0][1] - p[p.length - 1][1]) > 2;
+  const sent = Math.min(70, Math.round(satSince));
+  const body = { id, sat: sent, path: moved ? p : undefined, date: localDate() };
+  call("/beat", body).then(j => { satSince = Math.max(0, satSince - sent); if (moved) lastSent = key; absorb(j); if (j.granted?.length) window.__onGrant?.(j.granted); })
+    .catch(() => {});   // kept for the next beat (the Worker caps a beat at 70 s anyway)
 }
-document.addEventListener("visibilitychange", () => { if (document.hidden) satSince = 0; });
+document.addEventListener("visibilitychange", () => { lastT = performance.now(); });
 
 export async function claimGift() {
-  try { const j = await call("/gift", { id, date: localDate() }); absorb(j); return j.item; } catch { return null; }
+  // no repeat drops while the answer is out; a refusal keeps it off, only a network failure restores it (review 2 #4)
+  const was = state.canGift; state.canGift = false; emit();
+  try { const j = await call("/gift", { id, date: localDate() }); absorb(j); return j.item; }
+  catch (e) { if (!e.status) { state.canGift = was; emit(); } return null; }
 }
 export async function placeOrnament(o) { const j = await call("/ornament", { id, ...o }); absorb(j); return j.ornament; }
 export async function report(ornament) { return call("/report", { id, ornament }); }

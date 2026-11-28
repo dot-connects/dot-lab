@@ -55,7 +55,7 @@ export function addCreature(spec) {
   if (lg) o.remove(lg.hemi, lg.key, lg.key.target);
   o.scale.setScalar(2.4); o.position.copy(FIELD).add(new THREE.Vector3((Math.random() - 0.5) * 8, 0, (Math.random() - 0.5) * 8));
   scene.add(o); roam.push({ c, o, spec, target: null, wait: Math.random() * 3 });
-  if (roam.length > 8) { const old = roam.shift(); scene.remove(old.o); }
+  if (roam.length > 8) { const old = roam.shift(); scene.remove(old.o); old.o.traverse(m => { m.geometry?.dispose(); }); }   // free the fur (review 2 #13)
 }
 for (const id of ["monggeul", "ppiyak", "nyangsom", "meongsom", "kkulkkul", "gomsom"]) addCreature(SPECS.find(s => s.id === id));
 
@@ -124,12 +124,12 @@ renderer.domElement.addEventListener("pointerdown", e => {
   ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
   if (hanging) {
     const h = ray.intersectObject(W.tree, true)[0];
-    if (!h) { toast(t("dragHint")); return; }
+    if (!h) { const g = ray.intersectObject(W.ground)[0]; if (g) me.goTo(g.point); toast(t("dragHint")); return; }   // a ground tap still walks (review 2 #8)
     const [sx, sy] = orn.scale(), { u, v } = uvOf(h.point, sx, sy), d = hanging; hanging = null;
     const body = { item: d.item, u, v, phrase: d.phrase };
     if (/[1-6]/.test(d.pattern)) body.pattern = d.pattern;
     if (d.outline) body.outline = d.outline;
-    net.placeOrnament(body).then(() => { localStorage.removeItem("mung.draft." + d.item); toast("🎄 " + phrase(d.phrase)); })
+    net.placeOrnament(body).then(() => { net.store.del("mung.draft." + d.item); toast("🎄 " + phrase(d.phrase)); })
       .catch(err => { toast(err.message === "busy" ? "⏳" : "⚠ " + err.message); });
     return;
   }
@@ -147,7 +147,7 @@ renderer.domElement.addEventListener("pointerdown", e => {
 // ---------- HUD ----------
 function $(id) { return document.getElementById(id); }
 const treePill = $("tree"), mungPill = $("mung"), toastEl = $("toast");
-function toast(msg) { toastEl.textContent = msg; toastEl.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => toastEl.classList.remove("on"), 2600); }
+function toast(msg, ms = 2600) { toastEl.textContent = msg; toastEl.classList.add("on"); clearTimeout(toast.t); if (ms) toast.t = setTimeout(() => toastEl.classList.remove("on"), ms); }
 window.__toast = toast;
 $("bagBtn").onclick = () => openBag(S.items || [], d => { hanging = d; toast(t("dragHint")); me.goTo(new THREE.Vector3(0, 0, 7.5)); });
 $("inviteBtn").onclick = async () => {
@@ -165,7 +165,7 @@ function openBooth() {
   const input = el("input", { type: "file", accept: "image/*", style: "display:none" });
   input.onchange = async () => {
     const f = input.files[0]; if (!f) return;
-    closeSheet(); toast("⏳ " + t("booth")); paused = true;
+    closeSheet(); toast("⏳ " + t("booth"), 0); paused = true;   // stays until the cut is done (review 2 #18)
     try {
       const { catchFrom } = await import("./booth.js");
       const c = await catchFrom(f);
@@ -182,7 +182,7 @@ function openBooth() {
 // ---------- loop ----------
 const camPos = new THREE.Vector3(0, 10, 24), camLook = new THREE.Vector3(0, 2, 4), tmp = new THREE.Vector3(), out = new THREE.Vector3();
 let last = performance.now(), T = 0, lookUp = 0, frames = 0, fpsT = 0, sitSent = 0;
-let treeShown = treeMetres(0);
+let treeShown = treeMetres(0), best = Number(net.store.get("mung.best") || 0);
 function frame(now) {
   if (paused) { requestAnimationFrame(frame); return; }   // the booth is cutting a photo: give the phone to it
   const dt = Math.min(0.05, (now - last) / 1000); last = now; T += dt;
@@ -197,7 +197,7 @@ function frame(now) {
     r.c.update(dt);
   }
   // the tree eases toward the live height
-  const want = treeMetres(S.totalHours + (me.sitting ? (T - me.sitStart) / 3600 : 0));
+  const want = treeMetres(S.totalHours + net.pending() / 3600);   // + my seconds the Worker has not counted yet
   treeShown += (want - treeShown) * Math.min(1, dt * 0.8);
   LIMITS.treeR = sizeTree(W.tree, treeShown); orn.resize(W.tree.scale.x, W.tree.scale.y);
   treePill.textContent = t("tree", { m: treeShown.toFixed(1), h: fmtHours(S.totalHours), n: S.live });
@@ -212,16 +212,21 @@ function frame(now) {
   }
   // 멍 pill + the Worker beat
   mungPill.classList.toggle("on", me.sitting);
-  if (me.sitting) { const s = Math.floor(T - me.sitStart); mungPill.textContent = t(nearFire(me.root.position) ? "mungFire" : "mungTree", { t: `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` }); }
+  if (me.sitting) {
+    const s = Math.floor(T - me.sitStart), mmss = x => `${Math.floor(x / 60)}:${String(x % 60).padStart(2, "0")}`;
+    if (s > best) { best = s; if (s % 5 === 0) net.store.set("mung.best", String(best)); }   // my best sit stays on this phone
+    mungPill.textContent = t(nearFire(me.root.position) ? "mungFire" : "mungTree", { t: mmss(s) }) + (best > 30 ? `  ·  ${t("best")} ${mmss(best)}` : "");
+  }
   net.tick(T, me);
   if ((frames & 15) === 0) { const f = nearFire(me.root.position, 99); sound.setFire(f ? Math.max(0, 1 - Math.hypot(me.root.position.x - f[0], me.root.position.z - f[1]) / 8) : 0); }
   // camera: follow me; sitting lifts the view a little (more while Santa flies)
   const sky = me.sitting && santa.st.phase === "fly";
   lookUp += ((me.sitting ? (sky ? 1 : 0.5) : 0) - lookUp) * dt * 0.6;
-  const p = me.root.position, dist = me.sitting ? 12.5 : 14;
+  // a grown tree: lift the view and step back so its top stays in sight (review 2 #5)
+  const lift = Math.max(0, treeShown - 6), p = me.root.position, dist = (me.sitting ? 12.5 : 14) + lift * 0.6;
   out.set(p.x, 0, p.z); if (out.lengthSq() < 1e-4) out.set(0, 0, 1); out.normalize();
   camPos.lerp(tmp.set(p.x + out.x * dist * 0.75, p.y + dist * 0.7 - lookUp * 1.5, p.z + out.z * dist * 0.75), dt * 1.5);
-  camLook.lerp(tmp.set(p.x - out.x * 3.5, p.y + 1 + lookUp * 3, p.z - out.z * 3.5), dt * 2);
+  camLook.lerp(tmp.set(p.x - out.x * 3.5, p.y + 1 + lookUp * 3 + lift * 0.45, p.z - out.z * 3.5), dt * 2);
   camera.position.copy(camPos); camera.lookAt(camLook);
   if ((frames & 7) === 0) orn.face(camera);
   sun.position.copy(p).add(new THREE.Vector3(8, 18, 10)); sun.target.position.copy(p);
@@ -234,7 +239,7 @@ function frame(now) {
     (quality.ft ||= []).push(dt * 1000);
     if (quality.ft.length >= 90) {
       quality.checked = true; const ft = [...quality.ft].sort((a, b) => a - b)[45];
-      if (ft < 20 && !Q.has("lq")) upgrade();
+      if (ft < 20 && !Q.has("lq") && !matchMedia("(pointer: coarse)").matches) upgrade();   // phones stay on the cheap tier (review 2 #7)
     }
   }
   requestAnimationFrame(frame);

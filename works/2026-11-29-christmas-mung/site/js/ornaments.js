@@ -22,13 +22,21 @@ export function maskPath(g, shape, outline) {
   else if (shape === "tteok") { g.moveTo(10, 58); g.bezierCurveTo(4, 30, 14, 6, c, 6); g.bezierCurveTo(50, 6, 60, 30, 54, 58); g.closePath(); }
   else { for (let k = 0; k <= 24; k++) { const a = k / 24 * 6.283, r = 24 + (k % 2 ? 3 : 0); g[k ? "lineTo" : "moveTo"](c + Math.sin(a) * r, 36 - Math.cos(a) * r); } g.closePath(); g.moveTo(14, 18); g.arc(16, 16, 6, 0, 6.283); g.moveTo(54, 18); g.arc(48, 16, 6, 0, 6.283); }
 }
+const RGB = FELT.map(h => h && [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)));
+let PAT = null, PATX = null, PATD = null;
+function patternCanvas(pattern) {
+  if (!PAT) { PAT = document.createElement("canvas"); PAT.width = PAT.height = N; PATX = PAT.getContext("2d"); PATD = PATX.createImageData(N, N); }
+  const d = PATD.data;
+  for (let i = 0; i < 4096; i++) { const c = RGB[pattern.charCodeAt(i) - 48]; if (c) { d[i * 4] = c[0]; d[i * 4 + 1] = c[1]; d[i * 4 + 2] = c[2]; d[i * 4 + 3] = 255; } else d[i * 4 + 3] = 0; }
+  PATX.putImageData(PATD, 0, 0);
+}
 /** Paint one ornament into a 64 x 64 context (transparent outside the mask). */
 export function paintTile(g, o) {
   g.clearRect(0, 0, N, N);
   g.save(); maskPath(g, o.shape, o.outline); g.clip();
   g.fillStyle = BASE[o.shape] || "#f6d9d4"; g.fillRect(0, 0, N, N);
   if (o.shape === "cane" && !o.pattern) { g.fillStyle = FELT[1]; for (let k = -64; k < 64; k += 10) { g.beginPath(); g.moveTo(k, 64); g.lineTo(k + 5, 64); g.lineTo(k + 69, 0); g.lineTo(k + 64, 0); g.fill(); } }
-  if (o.pattern) for (let i = 0; i < 4096; i++) { const d = o.pattern.charCodeAt(i) - 48; if (d > 0) { g.fillStyle = FELT[d]; g.fillRect(i % N, (i / N) | 0, 1, 1); } }
+  if (o.pattern && /[1-6]/.test(o.pattern)) { patternCanvas(o.pattern); g.drawImage(PAT, 0, 0); }   // one ImageData + one drawImage (review 2 #2)
   if (o.shape === "tteok" || o.shape === "fluff") { g.fillStyle = "#3b3331"; g.fillRect(23, 32, 6, 2); g.fillRect(35, 32, 6, 2); }
   g.restore();
   g.save(); maskPath(g, o.shape, o.outline); g.lineWidth = o.tier ? 3 : 1.5; g.strokeStyle = RIM[o.tier] || "#3b3331"; g.stroke(); g.restore();
@@ -61,8 +69,10 @@ export function makeOrnaments(scene) {
   const geo = new THREE.PlaneGeometry(0.62, 0.62).translate(0, -0.2, 0);
   const tiles = new THREE.InstancedBufferAttribute(new Float32Array((MAX + 1) * 2), 2); geo.setAttribute("aTile", tiles);
   const mesh = new THREE.InstancedMesh(geo, mat, MAX + 1); mesh.count = 0; mesh.frustumCulled = false; scene.add(mesh);
-  let list = [], sx = 1, sy = 1;
-  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s1 = new THREE.Vector3(1, 1, 1), Y = new THREE.Vector3(0, 1, 0);
+  let list = [], sx = 1, sy = 1, sig = "";
+  const slotOf = new Map(), free = [];   // ornament id -> atlas tile: paint each ornament once (review 2 #2)
+  let nextSlot = 0;
+  const P0 = new THREE.Vector3(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s1 = new THREE.Vector3(1, 1, 1), Y = new THREE.Vector3(0, 1, 0);
   function place(i, o) {
     const { p, a } = surface(o.u, o.v, sx, sy);
     p.x += Math.sin(a) * 0.18; p.z += Math.cos(a) * 0.18;
@@ -72,27 +82,36 @@ export function makeOrnaments(scene) {
     mesh,
     /** Show these ornaments (shared page + mine, mine first so a hidden one still shows to its owner). */
     set(shared, mine = []) {
-      const seen = new Set(); list = [];
-      for (const o of [...mine, ...shared]) if (!seen.has(o.id) && list.length <= MAX) { seen.add(o.id); list.push(o); }
+      const seen = new Set(), next = [];
+      for (const o of [...mine, ...shared]) if (!seen.has(o.id) && next.length <= MAX) { seen.add(o.id); next.push(o); }
+      const s2 = next.map(o => o.id).join(","); if (s2 === sig) return; sig = s2;
+      for (const [id, slot] of slotOf) if (!seen.has(id)) { slotOf.delete(id); free.push(slot); }
+      let painted = false;
+      list = next;
       list.forEach((o, i) => {
-        paintTile(tg, o); const cx = (i % PER) * N, cy = Math.floor(i / PER) * N;
-        atlas.clearRect(cx, cy, N, N); atlas.drawImage(tile, cx, cy);
+        let slot = slotOf.get(o.id);
+        if (slot === undefined) {
+          slot = free.pop() ?? nextSlot++; slotOf.set(o.id, slot); painted = true;
+          paintTile(tg, o); const cx = (slot % PER) * N, cy = Math.floor(slot / PER) * N;
+          atlas.clearRect(cx, cy, N, N); atlas.drawImage(tile, cx, cy);
+        }
         // canvas y runs down, texture v runs up
-        tiles.setXY(i, (i % PER) / PER, 1 - (Math.floor(i / PER) + 1) / PER); place(i, o);
+        tiles.setXY(i, (slot % PER) / PER, 1 - (Math.floor(slot / PER) + 1) / PER); place(i, o);
       });
-      mesh.count = list.length; tiles.needsUpdate = true; mesh.instanceMatrix.needsUpdate = true; tex.needsUpdate = true;
+      mesh.count = list.length; tiles.needsUpdate = true; mesh.instanceMatrix.needsUpdate = true; if (painted) tex.needsUpdate = true;
+      mesh.boundingSphere = null;   // InstancedMesh caches it; a stale (empty) sphere makes every pick miss (review 2 #1)
     },
     /** The tree's current scale (width, height): re-seat every ornament. */
-    resize(w, h) { if (Math.abs(w - sx) < 0.003 && Math.abs(h - sy) < 0.003) return; sx = w; sy = h; list.forEach((o, i) => place(i, o)); mesh.instanceMatrix.needsUpdate = true; },
+    resize(w, h) { if (Math.abs(w - sx) < 0.003 && Math.abs(h - sy) < 0.003) return; sx = w; sy = h; list.forEach((o, i) => place(i, o)); mesh.instanceMatrix.needsUpdate = true; mesh.boundingSphere = null; },
     pick(ray) { const h = ray.intersectObject(mesh)[0]; return h ? list[h.instanceId] : null; },
     scale: () => [sx, sy],
     /** Turn every ornament to face the camera around the vertical (felt badges read best face-on). */
     face(cam) {
       for (let i = 0; i < list.length; i++) {
-        mesh.getMatrixAt(i, m4); const p = new THREE.Vector3().setFromMatrixPosition(m4);
+        mesh.getMatrixAt(i, m4); const p = P0.setFromMatrixPosition(m4);
         q.setFromAxisAngle(Y, Math.atan2(cam.position.x - p.x, cam.position.z - p.z)); m4.compose(p, q, s1); mesh.setMatrixAt(i, m4);
       }
-      mesh.instanceMatrix.needsUpdate = true;
+      mesh.instanceMatrix.needsUpdate = true; mesh.boundingSphere = null;
     },
   };
   return api;
@@ -129,8 +148,8 @@ export function openBag(items, onHang) {
 
 /** Pad that draws in 64 x 64 cells; mode "shape" collects a closed outline, "paint" sets pattern digits. */
 function edit(it, onHang) {
-  const draft = JSON.parse(localStorage.getItem("mung.draft." + it.id) || "null") || { item: it.id, shape: it.shape, tier: it.tier, pattern: "0".repeat(4096), outline: null, phrase: 0 };
-  const save = () => localStorage.setItem("mung.draft." + it.id, JSON.stringify(draft));
+  const draft = JSON.parse(net.store.get("mung.draft." + it.id) || "null") || { item: it.id, shape: it.shape, tier: it.tier, pattern: "0".repeat(4096), outline: null, phrase: 0 };
+  const save = () => net.store.set("mung.draft." + it.id, JSON.stringify(draft));
   const needShape = it.kind === "shape" && !draft.outline;
   let mode = needShape ? "shape" : "paint", color = 1, size = 2;
   const pad = el("canvas", { className: "pad", width: N, height: N }), g = pad.getContext("2d");
