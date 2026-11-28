@@ -1,0 +1,270 @@
+<title>멍때리기 레퍼런스 7</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600&family=Space+Grotesk:wght@400;600&display=swap">
+<style>
+/* layout: a row of phone frames on a night ground, each frame a live mini version of one reference */
+:root{
+  --night:#0d1220; --panel:#151b2e; --line:#283152; --ink:#e9ecf5; --dim:#9aa3c0;
+  --warm:#ffb36b; --snow:#dfe8ff; --fail:#ff7a7a;
+  --f-body:"IBM Plex Sans KR",system-ui,sans-serif; --f-num:"Space Grotesk","IBM Plex Sans KR",sans-serif;
+  color-scheme:dark;
+}
+html,body{background:var(--night);color:var(--ink)}
+body{font-family:var(--f-body);line-height:1.55;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:28px 60px}
+header{max-width:1100px;margin:0 auto 24px}
+h1{font-size:1.5rem;margin:0 0 6px;text-wrap:balance}
+header p{margin:0;color:var(--dim);max-width:62ch}
+.grid{max-width:1100px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:28px 20px}
+.card{display:flex;flex-direction:column;gap:10px;min-width:0}
+.phone{position:relative;width:100%;max-width:300px;aspect-ratio:9/17.5;border-radius:34px;border:6px solid #262d45;overflow:hidden;background:#000;margin:0 auto;touch-action:none;user-select:none}
+.phone canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.layer{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;gap:8px}
+.cap h2{font-size:1rem;margin:0}
+.cap .src{font-size:.8rem;color:var(--dim)}
+.cap p{margin:4px 0 0;font-size:.88rem}
+.cap .take{color:var(--warm)}
+.big{font-family:var(--f-num);font-weight:600;font-size:3.4rem;letter-spacing:.02em;font-variant-numeric:tabular-nums;line-height:1}
+.small{font-size:.85rem;color:var(--dim)}
+button.pill{font:inherit;font-size:.9rem;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--ink);padding:8px 16px;border-radius:999px;cursor:pointer}
+button.pill:focus-visible,.chips button:focus-visible,input:focus-visible{outline:2px solid var(--warm);outline-offset:2px}
+.chips{position:absolute;left:0;right:0;bottom:18px;display:flex;justify-content:center;gap:6px}
+.chips button{font:inherit;font-size:.8rem;border:0;border-radius:999px;padding:6px 10px;background:rgba(255,255,255,.1);color:var(--ink);cursor:pointer}
+.chips button[aria-pressed="true"]{background:var(--ink);color:#111}
+.top{position:absolute;top:22px;left:0;right:0;text-align:center;font-size:.8rem;color:var(--dim)}
+input.thought{font:inherit;width:100%;max-width:210px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:rgba(0,0,0,.4);color:var(--ink);text-align:center}
+.fail{color:var(--fail)}
+.rules{list-style:none;margin:0;padding:0;font-size:.82rem;text-align:left;display:grid;gap:5px}
+.rules li::before{content:"✕ ";color:var(--fail)}
+.rank{font-size:.8rem;text-align:left;width:100%;max-width:200px;display:grid;gap:3px;font-variant-numeric:tabular-nums}
+.rank div{display:flex;justify-content:space-between;border-bottom:1px solid #ffffff14;padding-bottom:2px}
+.meter{width:180px;height:8px;border-radius:4px;background:#ffffff1a;overflow:hidden}
+.meter i{display:block;height:100%;width:10%;background:linear-gradient(90deg,#7cf0b1,var(--warm),var(--fail))}
+section.sum{max-width:1100px;margin:40px auto 0;border-top:1px solid var(--line);padding-top:20px}
+section.sum h2{font-size:1.1rem;margin:0 0 10px}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;font-size:.88rem;min-width:520px}
+td,th{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{color:var(--dim);font-weight:600}
+@media (prefers-reduced-motion:reduce){.meter i{transition:none}}
+</style>
+
+<header>
+  <h1>멍때리기 레퍼런스 7개, 폰 화면으로</h1>
+  <p>검색으로 찾은 사이트 7곳을 각각 한 화면으로 다시 만들었습니다. 1·2·3·4·7번은 실제로 움직여요. 5번 카메라 판정은 그림입니다(이 페이지에선 카메라를 못 써요). 원본 화면을 베낀 게 아니라 "어떤 경험인지"를 재현한 것입니다.</p>
+</header>
+
+<div class="grid">
+
+  <!-- 1 Calm: Do Nothing for 2 Minutes -->
+  <div class="card">
+    <div class="phone" id="p1" style="background:linear-gradient(#2a3d6b,#d98e74)">
+      <canvas id="c1"></canvas>
+      <div class="layer" id="l1">
+        <div class="small" id="s1">아무것도 하지 마세요</div>
+        <div class="big" id="t1">2:00</div>
+        <button class="pill" id="b1">시작</button>
+      </div>
+    </div>
+    <div class="cap"><h2>1. 2분 동안 아무것도 안 하기</h2><div class="src">Calm · Do Nothing for 2 Minutes</div>
+      <p>노을 화면에 2분 카운트다운. 화면을 건드리거나 마우스를 움직이면 바로 실패, 버틴 시간이 뜹니다.</p>
+      <p class="take">가져올 것: "건드리면 탈락" 규칙 하나, 실패 이유가 바로 보임.</p></div>
+  </div>
+
+  <!-- 2 meong: 7 scenes -->
+  <div class="card">
+    <div class="phone" id="p2">
+      <canvas id="c2"></canvas>
+      <div class="top">오늘 12분 · 목표 20분 <span style="opacity:.6">(예시)</span></div>
+      <div class="layer" style="justify-content:flex-end;padding-bottom:70px">
+        <input class="thought" id="i2" value="지금 떠오른 생각 한 줄" aria-label="생각 한 줄">
+        <div class="small">멍 광장 · 지금 31명이 같이 멍 <span style="opacity:.6">(예시)</span></div>
+      </div>
+      <div class="chips" id="ch2">
+        <button aria-pressed="true" data-m="fire">불</button><button aria-pressed="false" data-m="water">물</button><button aria-pressed="false" data-m="snow">눈</button><button aria-pressed="false" data-m="star">별</button><button aria-pressed="false" data-m="rain">비</button>
+      </div>
+    </div>
+    <div class="cap"><h2>2. 장면 골라 멍</h2><div class="src">meong (국내 GitHub 프로젝트)</div>
+      <p>불·물·눈·별·비 같은 장면을 고르고, 하루 목표 시간과 생각 한 줄을 남깁니다. 남의 생각은 이름 없이 '멍 광장'에 모여요.</p>
+      <p class="take">가져올 것: 장면 바꾸기, 익명으로 "같이 있는" 숫자.</p></div>
+  </div>
+
+  <!-- 3 불멍닷컴 -->
+  <div class="card">
+    <div class="phone" id="p3">
+      <canvas id="c3"></canvas>
+      <div class="top" style="top:auto;bottom:16px;opacity:.5">탭하면 전체 화면</div>
+    </div>
+    <div class="cap"><h2>3. 불만 띄워 두기</h2><div class="src">불멍닷컴 · 드리미 사운드 벽난로 영상</div>
+      <p>규칙도 점수도 없이 모닥불·벽난로 영상을 전체 화면으로 켜 둡니다. 소리가 반입니다.</p>
+      <p class="take">가져올 것: 크리스마스 장면의 톤(따뜻한 불빛, 장작 소리).</p></div>
+  </div>
+
+  <!-- 4 Pixel Thoughts -->
+  <div class="card">
+    <div class="phone" id="p4">
+      <canvas id="c4"></canvas>
+      <div class="layer" id="l4">
+        <div class="small">걱정 하나를 별에 적어요</div>
+        <input class="thought" id="i4" value="연말 마감이 걱정돼" aria-label="걱정 한 줄">
+        <button class="pill" id="b4">놓아 주기</button>
+      </div>
+      <div class="top" id="m4" style="top:auto;bottom:40px;font-size:.9rem;color:var(--ink)"></div>
+    </div>
+    <div class="cap"><h2>4. 걱정을 별에 적어 날리기</h2><div class="src">Pixel Thoughts · 60초 명상</div>
+      <p>적은 문장이 별 안에 들어가 60초 동안 작아지다 사라집니다. 사이사이 짧은 문장이 지나가요. 시안은 15초로 줄였습니다.</p>
+      <p class="take">가져올 것: 끝이 분명한 짧은 의식, 내 문장이 장면에 들어감.</p></div>
+  </div>
+
+  <!-- 5 STILL camera -->
+  <div class="card">
+    <div class="phone" id="p5" style="background:#0a0f14">
+      <svg viewBox="0 0 100 190" style="position:absolute;inset:0;width:100%;height:100%" aria-hidden="true">
+        <defs><pattern id="g" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M10 0H0V10" fill="none" stroke="#1d2a33" stroke-width=".4"/></pattern></defs>
+        <rect width="100" height="190" fill="url(#g)"/>
+        <g id="sk" stroke="#7cf0b1" stroke-width="1.4" fill="none" stroke-linecap="round">
+          <circle cx="50" cy="52" r="9" fill="none"/>
+          <path d="M50 61V105M50 70L33 92L30 112M50 70L67 92L70 112M50 105L40 140L38 168M50 105L60 140L62 168"/>
+        </g>
+        <g fill="#7cf0b1"><circle cx="50" cy="61" r="1.6"/><circle cx="33" cy="92" r="1.6"/><circle cx="67" cy="92" r="1.6"/><circle cx="50" cy="105" r="1.6"/><circle cx="40" cy="140" r="1.6"/><circle cx="60" cy="140" r="1.6"/></g>
+      </svg>
+      <div class="layer" style="justify-content:flex-start;padding-top:22px">
+        <div class="small">카메라 심판 · 60초 동안 움직이지 마세요</div>
+        <div class="big" id="t5" style="font-size:2.4rem">47.3</div>
+        <div class="meter"><i id="m5"></i></div>
+        <div class="small" id="q5">"방금 눈썹 움직였죠?"</div>
+      </div>
+      <div class="layer" style="justify-content:flex-end;padding-bottom:22px">
+        <div class="rank"><div><span>1. 돌부처</span><span>60.0</span></div><div><span>2. 나무늘보</span><span>58.1</span></div><div><span>3. 나</span><span>47.3</span></div></div>
+      </div>
+    </div>
+    <div class="cap"><h2>5. 카메라가 심판</h2><div class="src">STILL (GitHub, Hacktoberfest)</div>
+      <p>웹캠으로 몸 뼈대를 잡고 60초 동안 흔들림을 잽니다. 움직이면 AI 심판이 놀리고, 가장 가만히 있던 사람이 순위표에 올라가요. 그림 시안입니다.</p>
+      <p class="take">가져올 것: 폰을 내려놓는 대신 "얼굴로 판정"하는 변형(무겁다).</p></div>
+  </div>
+
+  <!-- 6 멍때리기 대회 -->
+  <div class="card">
+    <div class="phone" id="p6" style="background:#11161a">
+      <canvas id="c6"></canvas>
+      <div class="layer" style="justify-content:flex-start;padding-top:26px;gap:12px">
+        <div class="small">한강 멍때리기 대회 · 90분</div>
+        <div class="big" style="font-size:2.2rem"><span id="hr6">62</span> <span style="font-size:1rem;color:var(--dim)">bpm</span></div>
+        <div class="small">심박이 가장 안정된 사람 + 시민 투표</div>
+      </div>
+      <div class="layer" style="justify-content:flex-end;padding-bottom:28px">
+        <ul class="rules"><li>휴대전화 확인</li><li>졸거나 잠들기</li><li>웃거나 잡담</li><li>노래·춤</li><li>제공 음료 외 먹기</li></ul>
+      </div>
+    </div>
+    <div class="cap"><h2>6. 진짜 대회 규칙</h2><div class="src">한강·광화문 멍때리기 대회 (2014~, 2026-04)</div>
+      <p>오프라인 대회. 탈락 규칙이 분명하고, 심박수 측정과 시민 현장 투표로 우승자를 정합니다.</p>
+      <p class="take">가져올 것: "대회" 말투와 웃긴 탈락 사유 목록.</p></div>
+  </div>
+
+  <!-- 7 Snowfall Clock -->
+  <div class="card">
+    <div class="phone" id="p7" style="background:linear-gradient(#0b1426,#1b2a44)">
+      <canvas id="c7"></canvas>
+      <div class="layer"><div class="big" id="t7" style="font-weight:400;font-size:3rem">--:--</div><div class="small">눈 오는 시계</div></div>
+    </div>
+    <div class="cap"><h2>7. 눈만 내리는 시계</h2><div class="src">Snowfall Clock (onlineclock.net)</div>
+      <p>조명도 카운트다운도 없이 눈과 시계만. 소리는 따로 틀라고 안내합니다.</p>
+      <p class="take">가져올 것: 조용함. 12-25 00:00까지 남은 시간을 시계 자리에.</p></div>
+  </div>
+
+</div>
+
+<section class="sum">
+  <h2>정리하면, 멍 사이트는 세 갈래입니다</h2>
+  <div class="tbl"><table>
+    <tr><th>갈래</th><th>레퍼런스</th><th>손으로 하는 것</th><th>남는 것</th></tr>
+    <tr><td>버티기 (규칙 있음)</td><td>1 Calm, 5 STILL, 6 대회</td><td>건드리지 않기 · 안 움직이기</td><td>버틴 시간, 순위</td></tr>
+    <tr><td>틀어 두기 (규칙 없음)</td><td>2 meong, 3 불멍, 7 눈 시계</td><td>장면 고르기</td><td>없음 · 하루 누적 시간</td></tr>
+    <tr><td>의식 (끝이 있음)</td><td>4 Pixel Thoughts</td><td>문장 하나 적기</td><td>사라지는 장면</td></tr>
+  </table></div>
+  <p class="small" style="margin-top:12px">다음 라운드 시안 3개는 이 갈래를 하나씩 크리스마스 장면에 입혀서, 블로그 페이지 한 장(B안) 크기로 보여 드리겠습니다.</p>
+</section>
+
+<script>
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function fit(c){const r=c.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);if(c.width!==Math.round(r.width*d)){c.width=Math.round(r.width*d);c.height=Math.round(r.height*d);}return c.getContext('2d');}
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+
+/* 1: do nothing */
+const p1=document.getElementById('p1'),t1=document.getElementById('t1'),s1=document.getElementById('s1'),b1=document.getElementById('b1');
+let run1=false,start1=0;
+b1.onclick=e=>{e.stopPropagation();run1=true;start1=performance.now();b1.hidden=true;s1.textContent='아무것도 하지 마세요';s1.className='small';};
+function fail1(){if(!run1)return;if(performance.now()-start1<300)return;run1=false;const held=(performance.now()-start1)/1000;s1.textContent=fmt(held)+' 버텼어요. 움직였어요';s1.className='small fail';t1.textContent='2:00';b1.textContent='다시 하기';b1.hidden=false;}
+['pointermove','pointerdown','wheel','keydown'].forEach(ev=>p1.addEventListener(ev,fail1));
+document.addEventListener('keydown',fail1);
+
+/* particles */
+function mk(n,f){return Array.from({length:n},f);}
+let mode2='fire';
+document.getElementById('ch2').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;mode2=b.dataset.m;[...e.currentTarget.children].forEach(x=>x.setAttribute('aria-pressed',x===b));});
+const snow=mk(70,()=>({x:Math.random(),y:Math.random(),r:rnd(.6,2.2),v:rnd(.02,.06)}));
+const snow7=mk(90,()=>({x:Math.random(),y:Math.random(),r:rnd(.5,2.4),v:rnd(.015,.05)}));
+const stars=mk(80,()=>({x:Math.random(),y:Math.random(),r:rnd(.3,1.3),p:Math.random()*6}));
+const rain=mk(60,()=>({x:Math.random(),y:Math.random(),v:rnd(.5,.9)}));
+const fireP=[];const fire3=[];
+function fire(ctx,w,h,arr,scale){
+  for(let i=0;i<3*scale;i++)arr.push({x:w/2+rnd(-30,30)*scale,y:h*.78,vx:rnd(-.3,.3),vy:rnd(-1.6,-.7)*scale,l:1,s:rnd(10,22)*scale});
+  ctx.globalCompositeOperation='lighter';
+  for(let i=arr.length-1;i>=0;i--){const p=arr[i];p.x+=p.vx;p.y+=p.vy;p.l-=.012;p.s*=.985;if(p.l<=0){arr.splice(i,1);continue;}
+    const g=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,p.s);g.addColorStop(0,`rgba(255,${180*p.l|0},80,${.5*p.l})`);g.addColorStop(1,'rgba(255,60,0,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(p.x,p.y,p.s,0,7);ctx.fill();}
+  ctx.globalCompositeOperation='source-over';
+  ctx.fillStyle='#3a2414';ctx.fillRect(w/2-50*scale,h*.79,100*scale,8*scale);ctx.fillRect(w/2-40*scale,h*.81,80*scale,8*scale);
+}
+function drawSnow(ctx,w,h,arr,dt){ctx.fillStyle='#dfe8ff';for(const f of arr){f.y+=f.v*dt;f.x+=Math.sin(f.y*8)*.0006;if(f.y>1.02){f.y=-.02;f.x=Math.random();}ctx.globalAlpha=.85;ctx.beginPath();ctx.arc(f.x*w,f.y*h,f.r*(w/300)*1.6,0,7);ctx.fill();}ctx.globalAlpha=1;}
+
+/* 4: pixel thoughts */
+let run4=false,start4=0;const D4=15000;const msgs=['숨을 천천히 쉬어요','이 걱정도 작은 별 하나예요','점점 멀어져요','이제 놓아 줘요'];
+document.getElementById('b4').onclick=()=>{run4=true;start4=performance.now();document.getElementById('l4').hidden=true;};
+const m4=document.getElementById('m4');
+
+/* 5: still meter */
+const m5=document.getElementById('m5'),t5=document.getElementById('t5'),q5=document.getElementById('q5');let v5=47.3;
+setInterval(()=>{v5+=.1;if(v5>60)v5=40;t5.textContent=v5.toFixed(1);m5.style.width=(8+Math.random()*14+(Math.random()<.08?50:0))+'%';},100);
+const quips=['"방금 눈썹 움직였죠?"','"숨 쉬는 건 봐 줄게요"','"손가락… 봤어요"'];setInterval(()=>q5.textContent=quips[Math.random()*3|0],2600);
+
+/* 6: heart */
+const hr6=document.getElementById('hr6');setInterval(()=>hr6.textContent=60+(Math.random()*4|0),1200);
+
+/* 7: clock */
+const t7=document.getElementById('t7');function tick7(){const d=new Date();t7.textContent=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');}tick7();setInterval(tick7,5000);
+
+let last=performance.now();
+function frame(now){
+  const dt=Math.min((now-last)/1000,.05);last=now;
+  /* 1 */
+  {const c=document.getElementById('c1'),x=fit(c);x.clearRect(0,0,c.width,c.height);
+   x.fillStyle='rgba(255,240,220,.5)';x.beginPath();x.arc(c.width/2,c.height*.82,c.width*.22,0,7);x.fill();
+   if(run1){const left=Math.max(0,120-(now-start1)/1000);t1.textContent=fmt(Math.ceil(left));if(left<=0){run1=false;s1.textContent='2분 성공. 아무것도 안 했어요';b1.textContent='다시 하기';b1.hidden=false;}}}
+  /* 2 */
+  {const c=document.getElementById('c2'),x=fit(c),w=c.width,h=c.height;
+   const bg={fire:'#160b06',water:'#06202b',snow:'#0e1a2e',star:'#05060f',rain:'#141a22'}[mode2];x.fillStyle=bg;x.fillRect(0,0,w,h);
+   if(mode2==='fire')fire(x,w,h,fireP,w/300);
+   else if(mode2==='snow')drawSnow(x,w,h,snow,dt);
+   else if(mode2==='star'){for(const s of stars){x.globalAlpha=.4+.6*Math.abs(Math.sin(now/900+s.p));x.fillStyle='#fff';x.beginPath();x.arc(s.x*w,s.y*h*.8,s.r*w/200,0,7);x.fill();}x.globalAlpha=1;}
+   else if(mode2==='rain'){x.strokeStyle='rgba(170,200,255,.45)';x.lineWidth=w/300;for(const r of rain){r.y+=r.v*dt;if(r.y>1){r.y=0;r.x=Math.random();}x.beginPath();x.moveTo(r.x*w,r.y*h);x.lineTo(r.x*w-2,r.y*h+14*w/300);x.stroke();}}
+   else{for(let i=0;i<6;i++){x.strokeStyle=`rgba(120,210,230,${.15+i*.04})`;x.lineWidth=2*w/300;x.beginPath();for(let k=0;k<=w;k+=6){const y=h*(.45+i*.07)+Math.sin(k/40+now/800+i)*8*w/300;k?x.lineTo(k,y):x.moveTo(k,y);}x.stroke();}}}
+  /* 3 */
+  {const c=document.getElementById('c3'),x=fit(c),w=c.width,h=c.height;x.fillStyle='#0b0503';x.fillRect(0,0,w,h);
+   const g=x.createRadialGradient(w/2,h*.75,0,w/2,h*.75,w*.9);g.addColorStop(0,'rgba(255,120,40,.18)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,w,h);fire(x,w,h,fire3,w/220);}
+  /* 4 */
+  {const c=document.getElementById('c4'),x=fit(c),w=c.width,h=c.height;x.fillStyle='#03040b';x.fillRect(0,0,w,h);
+   for(const s of stars){x.globalAlpha=.3+.4*Math.abs(Math.sin(now/1300+s.p));x.fillStyle='#fff';x.fillRect(s.x*w,s.y*h,1.5,1.5);}x.globalAlpha=1;
+   if(run4){const k=Math.min(1,(now-start4)/D4),R=w*.28*(1-k)+2;
+     const g=x.createRadialGradient(w/2,h/2,0,w/2,h/2,R*1.6);g.addColorStop(0,'rgba(255,255,240,.95)');g.addColorStop(.5,'rgba(255,220,160,.35)');g.addColorStop(1,'rgba(255,200,120,0)');x.fillStyle=g;x.beginPath();x.arc(w/2,h/2,R*1.6,0,7);x.fill();
+     if(k<.8){x.fillStyle=`rgba(30,20,10,${1-k})`;x.font=`600 ${Math.max(6,R*.18)}px "IBM Plex Sans KR",sans-serif`;x.textAlign='center';x.fillText(document.getElementById('i4').value,w/2,h/2+R*.06);}
+     m4.textContent=k<1?msgs[Math.min(3,k*4|0)]:'사라졌어요';
+     if(k>=1&&now-start4>D4+2500){run4=false;document.getElementById('l4').hidden=false;m4.textContent='';}}}
+  /* 6 */
+  {const c=document.getElementById('c6'),x=fit(c),w=c.width,h=c.height;x.clearRect(0,0,w,h);x.strokeStyle='#7cf0b1';x.lineWidth=2*w/300;x.beginPath();
+   const y0=h*.42;for(let k=0;k<=w;k+=2){const ph=((k+now/6)%(w*.45))/(w*.45);let y=y0;if(ph>.48&&ph<.5)y-=h*.07;else if(ph>.5&&ph<.52)y+=h*.03;k?x.lineTo(k,y):x.moveTo(k,y);}x.stroke();}
+  /* 7 */
+  {const c=document.getElementById('c7'),x=fit(c);x.clearRect(0,0,c.width,c.height);drawSnow(x,c.width,c.height,snow7,dt);}
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
