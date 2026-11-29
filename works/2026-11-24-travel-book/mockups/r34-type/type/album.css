@@ -1,0 +1,12 @@
+/* ===== r34 type pass (2026-11-29): printed words stay SUIT, every pen note is written by hand =====
+   --f2 = the pen (Nanum Pen Script, already bundled; index.html gives it size-adjust 128%).
+   Not touched by the font choice in 다듬기 (book.js sets --f only). */
+.t-album{--f2:"Nanum Pen Script",var(--f);--fn:"Inter Tight",var(--f)}
+.t-album .pg{line-break:strict}
+.t-album .memo{font:400 4.1cqw/1.18 var(--f2);letter-spacing:0;word-spacing:-.07em;text-wrap:balance}
+.t-album .body{font:400 4.5cqw/1.29 var(--f2);letter-spacing:0;word-spacing:-.06em;text-wrap:pretty}
+.t-album .day{font-weight:800;font-size:4.4cqw;letter-spacing:-.03em}
+.t-album .ttl{letter-spacing:-.055em}
+.t-album .per{font:500 3.5cqw/1.2 var(--fn);letter-spacing:.08em;font-variant-numeric:tabular-nums}
+.t-album .stp{font-family:var(--fn);font-variant-numeric:tabular-nums}
+.t-album .col{font-size:2.8cqw;line-height:1.7;letter-spacing:.01em}

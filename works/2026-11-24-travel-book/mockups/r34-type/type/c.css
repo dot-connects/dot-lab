@@ -1,0 +1,25 @@
+/* ===== r34 type pass (2026-11-29): the notebook is written by hand =====
+   --f2 = the pencil (Gaegu, already bundled; index.html gives it size-adjust 112%): notes, captions, lists, place names.
+   Times and the date line stay printed figures (Inter Tight, tabular) like a date stamp. One line per square row as before.
+   --f2 / --fn are not touched by the font choice in 다듬기 (book.js sets --f only). */
+.t-c{--f2:"Gaegu",var(--f);--fn:"Inter Tight",var(--f)}
+.t-c .pg{line-break:strict}
+.t-c .hd{font:500 2.7cqw/var(--g) var(--fn);letter-spacing:.05em;font-variant-numeric:tabular-nums}
+.t-c .tm,.t-c .tms{font-family:var(--fn);letter-spacing:.02em}
+.t-c .no{font-family:var(--fn)}
+.t-c :is(.nt,.cp,.stp,.eats,.lst,.ar,.rt,.pl,.dl,.col){word-spacing:-.04em}
+.t-c .nt{font:400 3.75cqw/var(--g) var(--f2);letter-spacing:-.16em}
+.t-c .nt.n{font-size:3.5cqw}
+.t-c .cp{font:400 3.4cqw/var(--g) var(--f2);letter-spacing:-.16em}
+.t-c .cp.lg{font-size:3.65cqw}
+.t-c .stp,.t-c .eats,.t-c .lst{font:400 3.75cqw/var(--g) var(--f2);letter-spacing:-.16em}
+.t-c .ar,.t-c .rt{font:400 3.4cqw/var(--g) var(--f2);letter-spacing:-.15em}
+/* place name: written large, underlined with the red pen */
+.t-c .pl{font:400 5.4cqw/calc(1.5*var(--g)) var(--f2);letter-spacing:-.15em;
+  text-decoration:underline;text-decoration-color:var(--red);text-decoration-thickness:.28cqw;text-underline-offset:.9cqw}
+.t-c .pl.n{font-size:4.5cqw;line-height:var(--g);text-decoration:none}
+.t-c .pl.sm{font-size:4.3cqw}
+.t-c .pl.rt2{font-size:5.4cqw}
+.t-c .dl{font:400 5.6cqw/calc(2*var(--g)) var(--f2);letter-spacing:-.15em}
+.t-c .per{font:600 3.2cqw/var(--g) var(--fn);letter-spacing:.08em;font-variant-numeric:tabular-nums}
+.t-c .col{font:400 3.4cqw/var(--g) var(--f2);letter-spacing:-.16em}

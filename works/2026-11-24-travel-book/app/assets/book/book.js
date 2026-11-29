@@ -286,6 +286,9 @@
   function fill(pg, spec, book, n) {
     pg.style.setProperty("--ratio", RATIO[book.format] || RATIO.phone);
     pg.dataset.page = n;
+    // diary/mag running heads print the book title from here (r34 type pass)
+    const c0 = book.pages[0] && book.pages[0].text;
+    pg.dataset.title = (c0 && c0.title) || "";
     const route = pg.querySelector("svg[data-route]");
     if (route) drawMap(route, book, route.dataset.route || "a");
     for (const img of pg.querySelectorAll("img[data-slot]")) {

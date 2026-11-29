@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>여행 한 권 r34 · 책 속 글 디자인</title>
+<style>
+/*@FONTS*/
+/* the book renderer's base (app/assets/book/index.html) */
+.pg{position:relative;overflow:hidden;width:100%;aspect-ratio:1/var(--ratio,1.3333)}
+.pg img{display:block;width:100%;height:100%;object-fit:cover}
+.pg [data-text]:empty{visibility:hidden}
+/*@BEFORE*/
+/*@AFTER*/
+
+/* ---------- this page (every class is k-…, nothing leaks into the book pages) ---------- */
+:root{--k-bg:#E9E4DA;--k-ink:#26221D;--k-sub:#5E564B;--k-line:#BDB4A5;--k-card:#F6F2EA;--k-acc:#8A4B22}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--k-bg);color:var(--k-ink);font-family:Pretendard,"Apple SD Gothic Neo",sans-serif;word-break:keep-all}
+.k-wrap{max-width:1500px;margin:0 auto;padding:0 16px 80px}
+.k-head{padding:28px 0 4px;max-width:760px}
+.k-head h1{font-size:24px;line-height:1.3;letter-spacing:-.02em;margin:0 0 10px}
+.k-head p{font-size:15px;line-height:1.7;color:var(--k-sub);margin:0 0 8px}
+.k-nav{position:sticky;top:0;z-index:5;display:flex;gap:6px;overflow-x:auto;padding:10px 16px;margin:8px -16px 0;background:rgba(233,228,218,.95);scrollbar-width:none}
+.k-nav a{flex:none;height:36px;padding:0 14px;border-radius:18px;border:1.5px solid var(--k-ink);color:var(--k-ink);font-size:14.5px;font-weight:700;line-height:33px;text-decoration:none}
+.k-sec{margin-top:36px;padding-top:16px;border-top:2px solid var(--k-ink);scroll-margin-top:60px}
+.k-sec h2{font-size:21px;letter-spacing:-.02em;margin:0 0 2px}
+.k-sec h2 small{font-size:14px;font-weight:500;color:var(--k-sub);margin-left:8px}
+.k-note{font-size:15px;line-height:1.7;margin:6px 0 14px;max-width:760px}
+.k-note b{color:var(--k-acc)}
+.k-rows{display:grid;grid-template-columns:repeat(auto-fill,minmax(600px,1fr));gap:26px 28px}
+.k-row h3{font-size:14px;margin:0 0 6px;color:var(--k-sub);font-weight:600}
+.k-pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.k-cell{min-width:0}
+.k-cell>b{display:inline-block;font-size:12.5px;font-weight:700;margin-bottom:5px;padding:2px 9px;border-radius:10px;border:1.5px solid var(--k-line);color:var(--k-sub)}
+.k-cell.k-new>b{background:var(--k-ink);border-color:var(--k-ink);color:#fff}
+.k-pv{box-shadow:0 1px 2px rgba(60,45,25,.2),0 8px 22px rgba(60,45,25,.14)}
+.k-hint{display:none;font-size:13px;color:var(--k-sub);margin:0 0 10px}
+.k-long{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px}
+.k-long figure{margin:0}
+.k-long figcaption{font-size:13px;color:var(--k-sub);margin-top:6px}
+.k-foot{font-size:14px;line-height:1.7;color:var(--k-sub);max-width:760px;margin-top:14px}
+@media (max-width:660px){
+  .k-rows{grid-template-columns:1fr}
+  /* phone: one page almost as wide as the screen, 전 → 후 by swiping sideways */
+  .k-pair{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -16px;padding:0 16px 18px;scrollbar-width:none}
+  .k-pair::-webkit-scrollbar{display:none}
+  .k-cell{flex:0 0 86%;scroll-snap-align:center}
+  .k-hint{display:block}
+  .k-long{grid-template-columns:1fr 1fr;gap:12px}
+}
+</style>
+</head>
+<body>
+<div hidden id="k-tpl"><!--@LAYOUTS--></div>
+<div class="k-wrap" id="k-app">
+  <div class="k-head">
+    <h1>책 속 글 디자인 · 전과 후</h1>
+    <p>일곱 테마의 글을 인쇄한 사진책처럼 다시 짰습니다. 사진 자리와 틀은 그대로 두고 글꼴 짝, 크기 단계, 줄 간격, 날짜·쪽 번호·작은 선만 바꿨습니다. 아직 앱에는 넣지 않은 시안입니다.</p>
+    <p>새 글꼴은 받지 않았습니다. 앱에 이미 들어 있는 글꼴(함렛, 개구, 나눔손글씨 펜, 인터 타이트)을 꺼내 썼습니다. 예시 글도 실제 여행 일기처럼 다시 썼고, 전과 후에 같은 글을 넣었습니다.</p>
+  </div>
+  <nav class="k-nav" id="k-nav"></nav>
+  <div id="k-secs"></div>
+  <section class="k-sec" id="k-longsec">
+    <h2>긴 제목을 넣었을 때 <small>바뀐 표지 · 제목 15자</small></h2>
+    <p class="k-note">「느리게 걸은 제주 사흘 여행」처럼 긴 제목을 직접 써 넣어도 앱이 글자를 줄여 쪽 안에 넣습니다. 바뀐 표지 일곱 개에서 확인한 모습입니다.</p>
+    <div class="k-long" id="k-long"></div>
+  </section>
+  <p class="k-foot">잡지 쪽 번호 옆의 책 제목, 일기에서 글만 있는 쪽 위의 책 제목은 앱이 쪽마다 책 제목을 넘겨줘야 보입니다. 지금 앱에 CSS만 넣으면 그 줄만 빠지고 나머지는 그대로 나옵니다.</p>
+</div>
+<script>
+/*@PHOTOS*/
+/*@LIMITS*/
+const WARN=[],warn=(...a)=>{WARN.push(a.join(' '));console.warn(...a)};
+const $=(s,e=document)=>e.querySelector(s), $$=(s,e=document)=>[...e.querySelectorAll(s)];
+const el=html=>{const t=document.createElement('template');t.innerHTML=html.trim();return t.content.firstElementChild};
+
+// ===================== sample words: one Jeju trip, written like a diary; every text is inside its layouts.json limit =====================
+const P1='2026년 6월 12일 – 14일', P2='2026. 6. 12 – 6. 14', BOOK='제주, 사흘';
+const T={
+a:{name:'여백의 책',note:'캡션과 짧은 글을 고딕에서 <b>명조(함렛)</b>로 바꿔 굵은 고딕 제목과 짝을 맞췄습니다. 하루를 여는 제목은 키우고 그 아래 짧은 선을 그었습니다.<br>글 위 장소 이름은 작은 고딕 꼬리표로 내리고, 쪽 번호와 기간은 숫자 전용 글꼴로 넣었습니다.',pg:[
+  ['a/c-bleed',['seongsan'],{title:'제주',period:P1},'표지'],
+  ['a/op-bleed',['udo'],{dayline:'둘째 날',day:'6월 13일 토요일, 우도 가는 첫 배'},'하루를 여는 쪽'],
+  ['a/square',['field'],{cap:'하도리 밭담길. 지도는 십오 분이라는데 돌담마다 서느라 한 시간 걸렸다.'},'사진 한 장과 캡션'],
+  ['a/plate-text',['haenyeo'],{cap:'성산 해녀의 집, 오후 네 시',body:'물질을 마친 삼촌들이 평상에서 망사리를 풀고 있었다. 오늘은 소라가 많이 났다고, 묻지도 않았는데 먼저 웃으셨다. 우리는 전복죽 두 그릇을 시켜 놓고 창밖 일출봉만 한참 봤다.'},'캡션과 짧은 글']]},
+photo:{name:'사진만',note:'글이 표지와 날짜 줄뿐이라 그 둘만 손봤습니다. 제목은 더 굵고 촘촘하게, 기간은 <b>숫자 전용 글꼴</b>로 간격을 벌렸습니다.<br>날짜 줄은 조금 키우고 앞에 짧은 선을 그어 사진 아래 여백에서 눈에 들어오게 했습니다.',pg:[
+  ['photo/c1',['hyeopjae'],{title:'제주',period:'2026. 6. 12 – 14'},'표지'],
+  ['photo/c2',['seongsan'],{title:'제주',period:'2026. 6. 12 – 14'},'다른 표지'],
+  ['photo/op',['udo'],{day:'둘째 날, 6월 13일 토요일'},'하루를 여는 쪽'],
+  ['photo/opp',['coast','s_d9'],{day:'셋째 날, 6월 14일 일요일'},'하루를 여는 쪽 (두 장)']]},
+album:{name:'앨범',note:'빈 곳에 적는 메모를 고딕에서 <b>손글씨(나눔손글씨 펜)</b>로 바꿔 진짜 펜으로 적은 앨범처럼 만들었습니다.<br>제목과 날 이름은 더 굵게, 기간과 날짜 도장은 숫자 폭을 맞춰 인쇄 글자와 손글씨가 또렷이 나뉩니다.',pg:[
+  ['album/cover-board',['hyeopjae'],{title:'제주',period:P2,memo:'셋이서, 렌터카 한 대로'},'표지'],
+  ['album/day-road',['udo','s_d4'],{dayline:'둘째 날 · 우도',stamp:"'26 6 13",memo:'첫 배 탔다! 갈매기는 새우깡을 안다'},'하루를 여는 쪽'],
+  ['album/satellite',['haenyeo','s_haenyeo','s_d6'],{memo:'소라 한 접시. 귤은 삼촌이 덤으로'},'석 장과 메모'],
+  ['album/note',['s_d1'],{dayline:'둘째 날 밤',body:'우도에서 나오는 마지막 배를 놓칠 뻔했다. 땅콩 아이스크림 줄이 그렇게 길 줄이야. 셋이 슬리퍼를 끌고 뛰어서 겨우 탔고, 갑판에서 숨이 넘어가게 웃었다.\n\n숙소 앞 카페 창가에 앉아 오늘 찍은 사진을 같이 넘겨 봤다. 지수가 찍은 건 전부 흔들렸다.'},'길게 쓴 메모']]},
+b:{name:'기록 카드',note:'장소 번호·시각·쪽 번호를 <b>숫자 전용 글꼴</b>로 바꾸고 번호를 키워 카드의 첫 줄로 세웠습니다.<br>시간표는 줄마다 가는 선을 그어 표처럼 읽히고, 장소 이름은 더 굵게, 메모는 줄 간격을 넓혔습니다.',pg:[
+  ['b/c-window',['seongsan'],{title:'제주',period:P1,count:'사흘 동안 아홉 곳, 스물네 쪽'},'표지'],
+  ['b/op-times',['udo'],{dayline:'둘째 날',day:'6월 13일 토요일 · 맑음',times:'08:30  성산항\n09:10  우도 하우목동항\n11:00  검멀레 해변\n13:20  하고수동\n16:40  성산 해녀의 집'},'하루를 여는 쪽'],
+  ['b/e-two',['haenyeo','s_haenyeo'],{no:'05',place:'성산 해녀의 집',meta:'6월 13일 토 · 16:40 · 성산읍',memo:'전복죽 두 그릇에 소라 한 접시. 옆 평상에서 삼촌들이 망사리를 풀었고, 우리는 말없이 그릇을 비웠다.'},'장소 한 곳, 두 장'],
+  ['b/e-essay',['hyeopjae'],{no:'01',place:'협재 해변',meta:'6월 12일 금 · 14:20 · 한림읍',memo:'공항에서 곧장 왔다. 짐도 안 풀고 신발부터 벗었다. 물이 빠진 모래밭은 발목까지만 차가웠고, 비양도는 걸어서 닿을 것처럼 가까웠다. 민아가 조개껍데기를 주워 주머니에 넣었다. 돌아가는 날까지 차 안에서 바다 냄새가 났다.'},'이야기가 있는 곳']]},
+c:{name:'여행 수첩',note:'모눈 위에 적는 글을 전부 <b>손글씨(개구)</b>로 바꿔 직접 쓴 수첩처럼 만들었습니다. 시각은 빨간 펜 색 그대로 숫자 폭을 맞췄습니다.<br>장소 이름에는 빨간 밑줄을 긋고, 맨 위 날짜는 날짜 도장처럼 작게 띄워 찍었습니다.',pg:[
+  ['c/cover-kraft',[],{title:'제주',period:P2},'표지'],
+  ['c/day-route',['coast'],{date:'2026. 6. 13 토',dayline:'둘째 날 · 우도',times:'08:30\n09:10\n11:00\n13:20\n16:40',stops:'성산항에서 첫 배\n우도 하우목동항, 자전거 빌림\n검멀레 해변\n하고수동, 땅콩 아이스크림\n성산 해녀의 집'},'하루를 여는 쪽'],
+  ['c/entry-scene',['hyeopjae'],{date:'2026. 6. 12 금',time:'14:20',no:'1',place:'협재 해변',area:'한림읍 협재리',note:'공항에서 곧장 왔다. 짐도 안 풀고 신발부터 벗었다.\n물이 빠져서 한참을 걸어 나갔는데도 발목까지만 찼다.\n비양도가 손에 잡힐 듯. 민아는 조개껍데기를 주웠다.'},'장소 한 곳'],
+  ['c/eat',['haenyeo','s_haenyeo'],{date:'2026. 6. 13 토',time:'16:40',no:'5',place:'성산 해녀의 집',area:'성산읍 성산리',eats:'전복죽  12,000\n소라 한 접시  20,000\n성게 미역국  13,000\n한라산 한 병  5,000\n\n귤은 삼촌이 그냥 주심'},'먹은 것']]},
+diary:{name:'일기',note:'본문과 날짜 제목을 고딕에서 <b>명조(함렛)</b>로 바꿔 글이 주인공인 산문집처럼 읽히게 했습니다. 날짜 제목 위에는 짧고 굵은 선을 올렸습니다.<br>장소·캡션·쪽 번호 같은 작은 글은 고딕으로 남겨 본문과 나뉘고, 「낮」「저녁」 옆으로 가는 선이 이어집니다.',pg:[
+  ['diary/c-window',['hyeopjae'],{title:'제주 일기',period:P1},'표지'],
+  ['diary/op-photo',['udo'],{date:'6월 13일 토요일',place:'성산항에서 우도로',body:'첫 배를 타려고 여섯 시에 일어났다. 갑판에 서 있으니 갈매기들이 배를 따라왔다. 누가 새우깡을 꺼내자 하늘이 금세 하얘졌다. 민아는 무섭다면서도 끝까지 손을 내밀고 있었다.'},'하루를 여는 쪽'],
+  ['diary/text-photo',['field'],{body:'우도에서 나와 하도리 쪽으로 천천히 걸었다. 지도에는 십오 분이라고 나왔는데 한 시간이 걸렸다. 돌담마다 멈춰 서서 사진을 찍었기 때문이다.\n\n밭에서 일하던 할머니가 어디서 왔느냐고 물으셨다. 서울이라고 하니 멀리서도 왔다며 당근 두 개를 쥐여 주셨다. 흙도 안 턴 당근을 들고 걷는 내내 웃음이 났다.'},'글이 이끄는 쪽'],
+  ['diary/notes',['haenyeo'],{w1:'낮',b1:'해녀의 집에서 전복죽을 먹었다. 물질을 마친 삼촌들이 옆 평상에서 망사리를 풀었다. 오늘은 소라가 많이 났다고 했다.',w2:'저녁',b2:'숙소로 돌아오는 길에 해가 졌다. 차를 세우고 풍차가 도는 것을 한참 보았다. 아무도 이제 가자는 말을 먼저 꺼내지 않았다.'},'짧은 일기 둘']]},
+mag:{name:'잡지',note:'기사 본문·머리글·뽑아 쓴 문장을 <b>명조(함렛)</b>로 바꿔 영문 제호의 세리프와 한 벌이 되게 했습니다. 기사 첫 글자는 두 줄 높이로 키웠습니다.<br>사진 설명과 날짜는 작은 고딕으로 자간을 벌려 본문과 나뉘고, 쪽 번호 옆에 책 제목이 붙습니다.',pg:[
+  ['mag/c-mast',['seongsan'],{mast:'JEJU',period:'2026 여름\n6. 12 – 6. 14',title:'제주, 사흘',lines:'우도 가는 첫 배\n해녀의 점심\n밭담길에서 받은 당근'},'표지'],
+  ['mag/op-spread',['coast'],{kicker:'The First Ferry',title:'우도 첫 배',deck:'여섯 시에 일어난 사람만 보는 바다가 있다',credit:'6월 13일 토요일 · 성산항'},'꼭지를 여는 쪽'],
+  ['mag/wide-text',['haenyeo'],{cap:'성산 해녀의 집 앞, 물질을 마친 오후',body:'물질을 마친 해녀 삼촌들이 평상에서 망사리를 풀고 있었다. 오늘은 소라가 많이 났다고, 묻지도 않았는데 먼저 웃으며 말해 주셨다. 우리는 전복죽 두 그릇과 소라 한 접시를 시켰다.\n바다에서 막 올라온 것들은 양념이 필요 없었다. 창밖으로는 일출봉이 보였고, 바람이 불 때마다 처마 끝의 테왁이 흔들렸다. 사흘 중 가장 오래 앉아 있던 식탁이었다. 계산을 하는데 귤 한 봉지가 따라 나왔다.'},'기사 본문'],
+  ['mag/quote',['hyeopjae'],{quote:'물이 빠지면 비양도까지 걸어갈 수 있을 것 같았다',who:'6월 12일, 협재에서'},'뽑아 쓴 한 문장']]},
+};
+const ORDER=['a','photo','album','b','c','diary','mag'];
+const LONG={a:['a/c-plate',['field']],photo:['photo/c1',['hyeopjae']],album:['album/cover-board',['hyeopjae']],b:['b/c-window',['seongsan']],c:['c/cover-kraft',[]],diary:['diary/c-window',['hyeopjae']],mag:['mag/c-window',['coast']]};
+const LONGT='느리게 걸은 제주 사흘 여행';
+
+// ===================== the app's own text fitting (book.js sizeText + fitBig, copied) =====================
+function sizeText(pg,k){const w=pg.clientWidth;if(!k||k===1||!w)return;
+  for(const e of pg.querySelectorAll('[data-text]')){const fs=parseFloat(getComputedStyle(e).fontSize);if(fs<w*0.06)e.style.fontSize=(fs*k/w*100).toFixed(3)+'cqw'}}
+function fitBig(pg){
+  for(const e of pg.querySelectorAll('.big')){let fs=parseFloat(getComputedStyle(e).fontSize);const max=pg.clientWidth*0.94;
+    while((e.scrollWidth>max||e.scrollWidth>e.clientWidth+1)&&fs>10){fs*=0.92;e.style.fontSize=fs+'px'}}
+  for(const e of pg.querySelectorAll('[data-text="title"]')){
+    if(!pg.clientWidth||e.classList.contains('big'))continue;
+    if(e.dataset.fs0===undefined)e.dataset.fs0=e.style.fontSize;
+    e.style.fontSize=e.dataset.fs0;
+    let fs=parseFloat(getComputedStyle(e).fontSize);
+    const pr=pg.getBoundingClientRect(),pad=pr.width*0.03,cs=getComputedStyle(e),nowrap=cs.whiteSpace==='nowrap'||cs.textWrapMode==='nowrap';
+    const out=()=>{const r=e.getBoundingClientRect();if(e.scrollWidth>e.clientWidth+1)return true;
+      return nowrap?r.left<pr.left+pad*0.5-1||r.right>pr.right-pad:r.height>fs*2.7};
+    while(out()&&fs>8){fs*=0.94;e.style.fontSize=(fs/pg.clientWidth*100)+'cqw'}
+  }
+}
+
+/** One real page: the theme's template filled the way book.js fills it. v = 't' (app CSS) or 'n' (r34 CSS). */
+function page(id,ph,tx,v,o={}){
+  const theme=id.split('/')[0],tpl=document.getElementById(id),w=el(`<div class="${v}-${theme} k-pv"></div>`);
+  if(!tpl){warn('no template',id);return w}
+  const pg=tpl.content.firstElementChild.cloneNode(true),keys=new Set();
+  if(o.ratio)pg.style.setProperty('--ratio',o.ratio);
+  for(const im of $$('img[data-slot]',pg)){const n=ph[+im.dataset.slot];if(!o.blank&&!PH[n])warn('no photo',id,im.dataset.slot,n);im.src=PH[n]||'data:image/gif;base64,R0lGODlhAQABAIAAAMLCwgAAACH5BAAAAAAALAAAAAABAAEAAAICRAEAOw=='}
+  for(const e of $$('[data-text]',pg)){const k=e.dataset.text;keys.add(k);e.textContent=tx[k]||''}
+  for(const k in tx)if(!keys.has(k))warn('unused text',id,k);
+  const lim=LIM[id]?.texts||{};
+  if(!o.blank)for(const k in tx)if(lim[k]&&[...tx[k]].length>lim[k])warn('over limit',id,k,[...tx[k]].length,'>',lim[k]);
+  pg.dataset.page=o.n||12;
+  if(v==='n'&&LIM[id]?.kind!=='cover')pg.dataset.title=BOOK; // what the app would pass for the running head (see the foot note)
+  w.append(pg);w._pg=pg;w._k=o.k||1;return w;
+}
+const fit=w=>{if(!w._pg)return;sizeText(w._pg,w._k);fitBig(w._pg)};
+
+// ===================== check mode: every template, texts at their limit, before vs after =====================
+const PROSE='물질을 마친 삼촌들이 평상에서 망사리를 풀고 있었다. 오늘은 소라가 많이 났다고, 묻지도 않았는데 먼저 웃으셨다. 우리는 전복죽 두 그릇을 시켜 놓고 창밖 일출봉만 한참 봤다. 우도에서 나와 하도리 쪽으로 천천히 걸었다. 지도에는 십오 분이라고 나왔는데 한 시간이 걸렸다. 돌담마다 멈춰 서서 사진을 찍었기 때문이다. 밭에서 일하던 할머니가 어디서 왔느냐고 물으셨다. 서울이라고 하니 멀리서도 왔다며 당근 두 개를 쥐여 주셨다. 숙소로 돌아오는 길에 해가 졌다. 차를 세우고 풍차가 도는 것을 한참 보았다. 아무도 이제 가자는 말을 먼저 꺼내지 않았다. 첫 배를 타려고 여섯 시에 일어났다. 갑판에 서 있으니 갈매기들이 배를 따라왔다. 누가 새우깡을 꺼내자 하늘이 금세 하얘졌다. ';
+const lines=(arr,n)=>{let s='';for(let i=0;;i++){const l=arr[i%arr.length];if([...(s+(s?'\n':'')+l)].length>n)break;s+=(s?'\n':'')+l}return s||arr[0].slice(0,n)};
+function filler(theme,k,n){
+  const cut=s=>[...s].slice(0,n).join('').trim();
+  if(/^time\d?$/.test(k))return '14:20';
+  if(/^no\d?$/.test(k))return cut('12');
+  if(/^pg\d$/.test(k))return cut('128');
+  if(k==='stamp')return cut("'26 6 13");
+  if(k==='mast')return cut('JEJUDOSEOM');
+  if(k==='kicker')return cut('The Very First Ferry Out');
+  if(k==='period')return cut('2026년 6월 12일 – 6월 14일까지');
+  if(k==='date')return cut(theme==='c'?'2026. 6. 13 토요일 맑음':'6월 13일 토요일 맑음');
+  if(k==='times')return theme==='c'?lines(['08:30','09:10','11:00','13:20','16:40'],n):lines(['08:30  성산항 여객터미널','09:10  우도 하우목동항','11:00  검멀레 해변 동굴','13:20  하고수동 해수욕장','16:40  성산 해녀의 집'],n);
+  if(k==='stops'||k==='places'||k==='toc'||k==='lines'||k==='caps')return lines(['성산항에서 첫 배를 탔다','우도 하우목동항, 자전거 빌림','검멀레 해변 동굴 앞','하고수동, 땅콩 아이스크림','성산 해녀의 집 전복죽','숙소 앞 카페 창가 자리'],n);
+  if(k==='eats')return lines(['전복죽  12,000','소라 한 접시  20,000','성게 미역국  13,000','한라산 한 병  5,000','귤은 그냥 주심'],n);
+  if(k==='colophon')return lines(['2026년 6월 12일부터 14일까지','제주 동쪽에서 찍고 썼다','사진 148장 가운데 62장','여행 한 권으로 엮음'],n);
+  if(k==='title')return cut('제주도동쪽바다여행기록장');
+  if(k==='index')return '';
+  return cut(PROSE);
+}
+function rectOf(e){const r=document.createRange();r.selectNodeContents(e);const b=r.getBoundingClientRect();return b.width&&b.height?b:null}
+const hit=(a,b,t=2)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>t&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>t;
+function issues(pg){
+  const out=[],pr=pg.getBoundingClientRect(),ts=$$('[data-text]',pg).map(e=>[e.dataset.text,rectOf(e)]).filter(x=>x[1]);
+  const phs=$$('img[data-slot]',pg).map(i=>i.parentElement===pg?i.getBoundingClientRect():i.parentElement.getBoundingClientRect());
+  let fo=null;const fs=getComputedStyle(pg,'::after');
+  if(fs.content&&fs.content!=='none'&&fs.content!=='""'){const f=parseFloat(fs.fontSize),rt=parseFloat(fs.right)||0,bt=parseFloat(fs.bottom)||0,l=parseFloat(fs.left);
+    const wd=parseFloat(fs.width)||f*1.4;fo=isNaN(l)||fs.left==='auto'?{left:pr.right-rt-wd,right:pr.right-rt,top:pr.bottom-bt-f,bottom:pr.bottom-bt}:null}
+  ts.forEach(([k,r],i)=>{
+    if(r.left<pr.left-1||r.right>pr.right+1||r.top<pr.top-1||r.bottom>pr.bottom+1)out.push(k+':clip');
+    ts.slice(i+1).forEach(([k2,r2])=>{if(hit(r,r2))out.push(k+'+'+k2+':text')});
+    phs.forEach((p,j)=>{if(hit(r,p))out.push(k+':photo'+j)});
+    if(fo&&hit(r,fo,1))out.push(k+':folio');
+  });
+  return out;
+}
+async function check(){
+  const host=el('<div style="position:absolute;left:0;top:0;width:400px"></div>');document.body.append(host);
+  const res={},R={phone:4/3,a5:1.4142,square:1};
+  for(const id in LIM){const theme=id.split('/')[0],d=LIM[id],passes=[['lim',null]];
+    if(d.kind==='cover')passes.push(['t14',LONGT]);
+    for(const [pn,title] of passes)for(const fmt in R)for(const k of [1,1.15]){
+      const tx={};for(const key in d.texts)tx[key]=filler(theme,key,d.texts[key]);if(title)tx.title=title;
+      const got={};
+      for(const v of ['t','n']){const w=page(id,[],tx,v,{blank:1,k:d.kind==='cover'?1:k,ratio:R[fmt]});host.replaceChildren(w);fit(w);got[v]=issues(w._pg)}
+      const worse=got.n.filter(x=>!got.t.includes(x)),better=got.t.filter(x=>!got.n.includes(x));
+      if(worse.length||better.length||got.t.length)res[`${id} ${pn} ${fmt} x${k}`]={worse,better,before:got.t};
+    }}
+  host.remove();return res;
+}
+
+// ===================== the page =====================
+function build(){
+  for(const t of ORDER){const d=T[t];
+    $('#k-nav').append(el(`<a href="#k-${t}">${d.name}</a>`));
+    const sec=el(`<section class="k-sec" id="k-${t}"><h2>${d.name}</h2><p class="k-note">${d.note}</p><p class="k-hint">쪽을 옆으로 밀면 바뀐 모습이 나옵니다.</p><div class="k-rows"></div></section>`);
+    for(const [id,ph,tx,label] of d.pg){
+      const row=el(`<div class="k-row"><h3>${label}</h3><div class="k-pair"><div class="k-cell"><b>전</b></div><div class="k-cell k-new"><b>후</b></div></div></div>`);
+      const a=page(id,ph,tx,'t'),b=page(id,ph,tx,'n');
+      $$('.k-cell',row)[0].append(a);$$('.k-cell',row)[1].append(b);$('.k-rows',sec).append(row);
+    }
+    $('#k-secs').append(sec);
+  }
+  $('#k-nav').append(el('<a href="#k-longsec">긴 제목</a>'));
+  for(const t of ORDER){const [id,ph]=LONG[t],tx={};for(const k in LIM[id].texts)tx[k]=k==='title'?LONGT:k==='period'?(t==='mag'?'2026 여름':P2):k==='mast'?'JEJU':k==='memo'?'셋이서, 렌터카 한 대로':k==='count'?'사흘 동안 아홉 곳, 스물네 쪽':'';
+    const f=el(`<figure><figcaption>${T[t].name}</figcaption></figure>`);f.prepend(page(id,ph,tx,'n',{blank:1}));$('#k-long').append(f)}
+}
+const refit=()=>$$('.k-pv').forEach(w=>fit(w));
+const Q=new URLSearchParams(location.search);
+if(Q.has('check')){$('#k-app').hidden=true;document.fonts.ready.then(async()=>{await Promise.all([...document.fonts].map(f=>f.load().catch(()=>0)));window.CHECK=await check();document.title='checked'})}
+else{build();document.fonts.ready.then(async()=>{await Promise.all([...document.fonts].map(f=>f.load().catch(()=>0)));refit();window.WARN=WARN;document.title+=' ';});addEventListener('resize',refit)}
+</script>
+</body>
+</html>

@@ -60,3 +60,15 @@
 .t-photo .seq-lines .g{inset:0 25cqw 0 0;grid-template:repeat(3,1fr)/1fr}
 .t-photo .seq-flip .g{inset:0 0 0 25cqw;grid-template:repeat(3,1fr)/1fr}
 .t-photo .seq-pick .g{grid-template:repeat(3,1fr)/2.2fr 1fr}.t-photo .seq-pick .g>div:first-child{grid-row:1/4}
+
+/* ===== r34 type pass (2026-11-29): the only words are the cover and the day line; both get a proper setting =====
+   Title heavier and tighter, period in spaced tabular Inter Tight under a hairline; the day line a size up, led by a short rule. */
+.t-photo{--fn:"Inter Tight",var(--f)}
+.t-photo .ttl{font-weight:800;letter-spacing:-.05em}
+.t-photo .sub{font-family:var(--fn);font-weight:500;font-size:3.1cqw;letter-spacing:.12em;font-variant-numeric:tabular-nums}
+.t-photo .pg .sub::before{content:"";display:block;width:7cqw;margin-bottom:2.4cqw;border-top:.3cqw solid currentColor}
+.t-photo .c3 .sub{font-size:3.1cqw}
+/* c1: the title sits right above the period (and may take two lines), no room for the rule */
+.t-photo .c1 .sub::before{display:none}
+.t-photo .day{font-weight:500;font-size:3.5cqw;letter-spacing:-.005em;font-variant-numeric:tabular-nums}
+.t-photo .day::before{content:"";display:inline-block;width:5cqw;margin-right:2.2cqw;border-top:.22cqw solid currentColor;vertical-align:.32em}

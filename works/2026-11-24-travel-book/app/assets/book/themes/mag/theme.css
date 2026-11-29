@@ -196,3 +196,23 @@
 .t-mag .seq-pick .n0{left:var(--M);top:95cqw}.t-mag .seq-pick .n1{left:65.667cqw;top:32.78cqw}
 .t-mag .seq-pick .n2{left:65.667cqw;top:63.89cqw}.t-mag .seq-pick .n3{left:65.667cqw;top:95cqw}
 .t-mag .seq-pick .cp{left:var(--M);width:70cqw;top:104cqw}
+
+/* ===== r34 type pass (2026-11-29): article copy in myeongjo, to go with the serif masthead =====
+   --f2 = Hahmlet for what is read (body, deck, pull quote, letter); Pretendard stays for headings and the small print,
+   Instrument Serif (--s) for Latin and figures. --f2 is not touched by the font choice in 다듬기 (book.js sets --f only). */
+.t-mag{--f2:"Hahmlet",var(--f)}
+.t-mag .pg{line-break:strict;hanging-punctuation:first allow-end}
+.t-mag .bd{font:400 3.2cqw/1.78 var(--f2);letter-spacing:-.045em;column-gap:3cqw}
+.t-mag .dk{font:450 3.4cqw/1.65 var(--f2);letter-spacing:-.045em;text-wrap:balance}
+.t-mag .cp{font:500 2.6cqw/1.55 var(--f);letter-spacing:.03em}
+/* article pages: the first letter two lines tall */
+.t-mag :is(.wide-text,.text-photo,.pair-text,.text2,.letter) .bd::first-letter{float:left;font:600 7.2cqw/1 var(--f2);letter-spacing:0;margin:.9cqw .9cqw 0 0}
+.t-mag .wide-text .bd{top:72.2cqw;font-size:3.1cqw;line-height:1.7}
+.t-mag .letter .bd{font-size:3.4cqw;line-height:1.88}
+/* pull quotes in the reading face */
+.t-mag .quote .q{font:500 5.6cqw/1.5 var(--f2);letter-spacing:-.05em;text-wrap:balance}
+.t-mag .quote-side .q{font:500 4.45cqw/1.6 var(--f2);letter-spacing:-.05em}
+.t-mag .sl{font-family:var(--f2);font-weight:400;letter-spacing:-.03em}
+/* folio: serif figure; the book's title beside it if the app passes it on data-title (book.js fill) */
+.t-mag .pg.fo::before{content:attr(data-title);position:absolute;right:calc(var(--M) + 6.4cqw);bottom:5.5cqw;font:500 2.3cqw/1 var(--f);letter-spacing:.1em;color:var(--soft)}
+.t-mag .colophon .cl{font-size:2.8cqw;letter-spacing:.01em}

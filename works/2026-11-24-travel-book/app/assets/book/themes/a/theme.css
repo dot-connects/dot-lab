@@ -143,3 +143,32 @@
 .t-a .seq-pick .n0{left:var(--M);top:100.8cqw}.t-a .seq-pick .n1{left:65.6cqw;top:36.2cqw}
 .t-a .seq-pick .n2{left:65.6cqw;top:68.6cqw}.t-a .seq-pick .n3{left:65.6cqw;top:100.8cqw}
 .t-a .seq-pick .cp{left:var(--M);right:var(--M);top:108.4cqw}
+
+/* ===== r34 type pass (2026-11-29): words set like a printed photo essay =====
+   Pairing: Pretendard 800 for the few big words (cover, day heading), Hahmlet (myeongjo, weight 450) for everything that is read:
+   captions, the day line, short essays. Numerals (folio, period) in Inter Tight, tabular.
+   --f2 / --fn are not touched by the font choice in 다듬기 (book.js sets --f only). */
+.t-a{--f2:"Hahmlet",var(--f);--fn:"Inter Tight",var(--f)}
+.t-a .pg{line-break:strict;hanging-punctuation:first allow-end}
+/* caption: myeongjo, a touch larger, lines balanced so a second line never runs out to the folio */
+.t-a .cp{font:450 3.2cqw/1.5 var(--f2);letter-spacing:-.04em;text-wrap:balance}
+.t-a .bd{font:450 3.6cqw/1.7 var(--f2);letter-spacing:-.045em;text-wrap:pretty}
+.t-a .pg.fo::after{font:500 2.5cqw/1 var(--fn);letter-spacing:.06em;font-variant-numeric:tabular-nums}
+/* covers: the period in spaced tabular figures */
+.t-a .pg .sub{font-family:var(--fn);font-weight:500;line-height:1.5;letter-spacing:.045em;font-variant-numeric:tabular-nums}
+/* day openers: heading, a short rule, then the day line in myeongjo (one line) */
+.t-a :is(.op-bleed,.op-title) .hd::after{content:"";display:block;width:6cqw;margin:2.5cqw 0 0 .05em;border-top:.3cqw solid currentColor}
+.t-a :is(.op-bleed,.op-title) .cp{font-size:3.2cqw;color:var(--ink)}
+.t-a .op-bleed .hd{top:104.6cqw;font-size:11cqw;letter-spacing:-.055em}
+.t-a .op-bleed .cp{top:121.4cqw}
+.t-a .op-title .cp{top:24.4cqw}
+/* short essay under a plate: its caption becomes a small sans label over the paragraph */
+.t-a .plate-text .cp{font:600 2.7cqw/1.5 var(--f);letter-spacing:.04em}
+.t-a .plate-text .bd{width:70cqw;top:77.4cqw}
+.t-a .text .cp{font:600 2.7cqw/1.5 var(--f);letter-spacing:.04em}
+.t-a .text .bd{font-size:4cqw;line-height:1.8}
+.t-a .seq-row .bd{width:70cqw}
+/* the end: the last line reads as a closing sentence, the colophon as small print */
+.t-a :is(.end,.end-photo) .last{font-size:4.1cqw;line-height:1.65}
+.t-a :is(.end,.end-photo) .col{font:400 2.7cqw/1.7 var(--f);letter-spacing:.01em}
+.t-a .sn{font-family:var(--fn)}

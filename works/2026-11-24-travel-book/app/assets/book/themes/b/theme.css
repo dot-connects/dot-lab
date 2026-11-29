@@ -175,3 +175,29 @@
 .t-b .seq-pick .n0{left:0;top:104.8cqw}.t-b .seq-pick .n1{left:64.2cqw;top:31.07cqw}
 .t-b .seq-pick .n2{left:64.2cqw;top:67.94cqw}.t-b .seq-pick .n3{left:64.2cqw;top:104.8cqw}
 .t-b .seq-pick .cp{left:var(--M);width:72cqw;top:115.4cqw}
+
+/* ===== r34 type pass (2026-11-29): a catalogue entry is led by its number =====
+   Figures (entry number, meta line, times, folio) in Inter Tight, tabular. Place names heavier, memo with more leading,
+   the day's timetable ruled line by line. */
+.t-b{--fn:"Inter Tight",var(--f)}
+.t-b .pg{line-break:strict;hanging-punctuation:first allow-end}
+.t-b :is(.no,.mt,.tm,.sub,.toc,.ix){font-variant-numeric:tabular-nums}
+.t-b .no{font:600 3.6cqw/1 var(--fn);letter-spacing:.03em;margin-bottom:1.4cqw}
+.t-b .nm{font-weight:800;letter-spacing:-.05em}
+.t-b .nm.s{font-weight:800;letter-spacing:-.04em}
+.t-b .mt{font:500 2.8cqw/1.45 var(--fn);letter-spacing:.005em;margin-top:1.8cqw}
+.t-b .mm{font:400 3.4cqw/1.62 var(--f);letter-spacing:-.018em;text-wrap:pretty}
+.t-b .cp{line-height:1.58;text-wrap:pretty}
+.t-b .dh{font-weight:800;letter-spacing:-.05em}
+.t-b .pg.fo::after{font:500 2.5cqw/1 var(--fn);letter-spacing:.06em;font-variant-numeric:tabular-nums}
+/* timetable: one hairline under every row */
+.t-b .tm{font:500 3cqw/2 var(--fn);--row:6cqw;
+  background:repeating-linear-gradient(to bottom,transparent 0 calc(var(--row) - .16cqw),rgba(27,26,23,.2) calc(var(--row) - .16cqw) var(--row))}
+.t-b .op-times .tm{top:76cqw;height:auto}
+/* covers */
+.t-b .pg .sub{font-family:var(--fn);letter-spacing:.04em}
+.t-b .c-index .toc{font-family:var(--fn)}
+.t-b .text .bd{text-wrap:pretty}
+.t-b .e-quote .qt .q{font-size:4.3cqw;line-height:1.6}
+.t-b .index .ix{font-family:var(--fn)}
+.t-b .sn{font-family:var(--fn)}
