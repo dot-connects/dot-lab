@@ -6,9 +6,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:photo_manager/photo_manager.dart' show PhotoManager;
 
+import '../book/theme_preview.dart' show themeRenderer;
 import '../core/book.dart';
 import '../core/library.dart' show freeBooks;
 import '../core/models.dart';
+import '../core/selection.dart' show lengthTarget;
 import '../core/timeline.dart';
 import '../device/making_channel.dart';
 import '../device/media_channel.dart' as mc;
@@ -418,6 +420,7 @@ class _MakingFlowState extends State<MakingFlow> {
 
     nav.push(MaterialPageRoute<void>(
       builder: (_) => ChooseThemeScreen(
+        render: themeRenderer(app.booksDir),
         draft: d,
         recommended: b.theme,
         photos: [for (final c in cs) 'gallery:${c.id}'],
@@ -482,6 +485,7 @@ class _MakingFlowState extends State<MakingFlow> {
           sent: [for (final id in p?.sentIds ?? const <String>[]) 'gallery:$id'],
           picked: p?.pickedIds == null ? null : {for (final id in p!.pickedIds!) 'gallery:$id'},
           must: p?.must ?? 0,
+          target: lengthTarget[widget.draft?.opts.length] ?? 32,
           onClose: close,
           onLeave: _leavePick,
           started: _started,

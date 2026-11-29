@@ -1,10 +1,13 @@
-// 어떤 책으로 만들까요? (mockup r12 A1): before the picking (operator 11-27: length sets the photo count). A fan of three pages of one theme made from
-// the picked photos; 7 theme chips, ‹ › and swipe to change it; length and text amount below.
+// 어떤 책으로 만들까요? (mockup r33 1A, operator 11-29): before the picking (length sets the photo count). One large page
+// of the chosen theme, rendered by the real book runtime from the person's photos (a stand-in until it is ready); it
+// turns by itself every 2.8 s until touched, a swipe or a tap turns it; 7 theme chips change the theme; length and text below.
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../book/theme_preview.dart' show ThemeRender, samplePages;
 import '../../core/models.dart' show BookOptions;
 import '../new_book/draft.dart';
 import '../tokens.dart';
@@ -27,20 +30,16 @@ typedef PickStats = ({int photos, int portrait, int days, bool notes});
 String recLength(int photos) => photos <= 20 ? 'short' : (photos <= 40 ? 'normal' : 'long');
 String recText(String theme, bool notes) => theme == 'photo' ? 'photos' : (notes ? 'caption_essay' : 'caption');
 
-/// One short line on why this theme fits these photos.
-String themeReason(String t, PickStats s) {
-  final tall = s.photos > 0 && s.portrait * 2 > s.photos, wide = s.photos > 0 && s.portrait * 3 < s.photos;
-  return switch (t) {
-    'a' => wide ? '가로 사진이 많아 크게 펼쳐요' : '사진을 크고 넓게',
-    'photo' => '글 없이 사진으로만',
-    'album' => s.photos >= 40 ? '사진이 많아 앨범처럼 촘촘히' : '인화해서 붙인 앨범처럼',
-    'b' => s.days >= 3 ? '${dayWord(s.days)} 동안 들른 곳마다 한 장씩' : '들른 곳마다 한 장씩',
-    'c' => '모눈 수첩에 적은 듯',
-    'diary' => s.notes ? '메모를 넣어서 날마다 글이 주인공' : '날마다 쓴 글이 주인공',
-    'mag' => tall ? '세로 사진이 많아 화보처럼' : '여행 기사 한 호',
-    _ => '',
-  };
-}
+/// What kind of trip each theme suits, and three words for how it looks (mockup r33).
+const themeFit = {
+  'a': ('풍경이 좋았던 여행', '큰 사진 · 넓은 여백 · 한 줄 캡션'),
+  'photo': ('말이 필요 없는 여행', '글 없음 · 꽉 채운 사진 · 밤은 검은 쪽'),
+  'album': ('여럿이 가서 사진이 많은 여행', '인화한 사진 · 날짜 도장 · 손메모'),
+  'b': ('여러 곳을 들른 여행', '장소마다 번호 · 시각과 동네 · 짧은 메모'),
+  'c': ('일정과 먹은 것을 남기고 싶은 여행', '모눈종이 · 빨간 펜 시각 · 크라프트 표지'),
+  'diary': ('글로 남기고 싶은 여행', '글이 주인공 · 날짜가 제목 · 책 같은 본문'),
+  'mag': ('화보 같은 사진이 있는 여행', '영문 제호 · 2단 기사 · 뽑아 쓴 한 문장'),
+};
 
 const pageShadow = [BoxShadow(color: Color(0x40281A0A), blurRadius: 18, offset: Offset(0, 6))];
 
@@ -130,7 +129,9 @@ class ChooseThemeScreen extends StatefulWidget {
   final String? lead, action; // before the picking: what the previews are made from, and what the button starts
   final VoidCallback onBack, onMake;
   final Future<void> Function()? onMore; // the other options (tone, format, …) on the old book-shape screen
+  final ThemeRender? render; // real page images (theme_preview.dart); null = the stand-ins only (tests)
   const ChooseThemeScreen({
+    this.render,
     super.key,
     required this.draft,
     required this.recommended,
@@ -151,19 +152,25 @@ class ChooseThemeScreen extends StatefulWidget {
 class _ChooseThemeScreenState extends State<ChooseThemeScreen> {
   late final _order = [widget.recommended, ...themeNames.keys.where((t) => t != widget.recommended)];
   late final _chipKeys = [for (final _ in _order) GlobalKey()];
-  late PageController _pc;
   late int _i;
-  bool _hint = true, _touched = false; // touched: the person moved it already, no nudge
-  final _timers = <Timer>[];
+  int _pg = 0, _dir = 1; // the page shown (0 = cover), and the way it last turned
+  double _dx = 0; // the swipe so far
+  Timer? _auto; // turns the page until the person touches it
+  final _shots = <String, List<String>>{}; // theme -> rendered page images ([] = failed: the stand-ins stay)
   BookOptions get o => widget.draft.opts;
+  String get _t => _order[_i];
 
   @override
   void initState() {
     super.initState();
     _preselect();
     _i = math.max(0, _order.indexOf(o.theme ?? widget.recommended));
-    _pc = PageController(initialPage: _i);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _nudge());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !MediaQuery.disableAnimationsOf(context)) {
+        _auto = Timer.periodic(const Duration(milliseconds: 2800), (_) => mounted ? _turn(1) : null);
+      }
+    });
+    _renderAll();
   }
 
   /// First visit (or after "추천으로 되돌리기" on the more screen): everything at the recommendation.
@@ -175,33 +182,46 @@ class _ChooseThemeScreenState extends State<ChooseThemeScreen> {
       ..textAmount = recText(widget.recommended, widget.stats.notes);
   }
 
-  /// Once: slide 40 px toward the next theme and back, with a hint that fades after 3 s.
-  void _nudge() {
-    if (!mounted) return;
-    _timers.add(Timer(const Duration(seconds: 3), () => mounted ? setState(() => _hint = false) : null));
-    if (MediaQuery.disableAnimationsOf(context)) return;
-    _timers.add(Timer(const Duration(milliseconds: 700), () async {
-      if (!mounted || !_pc.hasClients || _touched) return;
-      final x = _pc.offset;
-      await _pc.animateTo(x + 40, duration: const Duration(milliseconds: 380), curve: Curves.easeOut);
-      if (mounted && _pc.hasClients) await _pc.animateTo(x, duration: const Duration(milliseconds: 420), curve: Curves.easeInOut);
-    }));
+  /// The chosen theme first, then the others in the background, one at a time (each is a headless WebView).
+  Future<void> _renderAll() async {
+    final r = widget.render;
+    if (r == null) return;
+    while (mounted) {
+      final t = [_t, ..._order].where((x) => !_shots.containsKey(x)).firstOrNull;
+      if (t == null) return;
+      List<String> got;
+      try {
+        got = await r(t, widget.photos, widget.title);
+      } catch (e) {
+        debugPrint('theme preview $t failed: $e');
+        got = const [];
+      }
+      if (mounted) setState(() => _shots[t] = got);
+    }
   }
 
   @override
   void dispose() {
-    for (final t in _timers) {
-      t.cancel();
-    }
-    _pc.dispose();
+    _auto?.cancel();
     super.dispose();
   }
+
+  void _stopAuto() {
+    _auto?.cancel();
+    _auto = null;
+  }
+
+  void _turn(int d) => setState(() {
+        _dir = d;
+        _pg = (_pg + d) % samplePages[_t]!.length; // past the last page: back to the cover
+      });
 
   void _select(int i) {
     final was = o.theme;
     setState(() {
-      _touched = true;
       _i = i;
+      _pg = 0;
+      _dir = 1;
       o.theme = _order[i];
       if (o.theme == 'photo') {
         o.textAmount = 'photos';
@@ -213,19 +233,11 @@ class _ChooseThemeScreenState extends State<ChooseThemeScreen> {
     if (c != null) Scrollable.ensureVisible(c, alignment: .5, duration: const Duration(milliseconds: 250));
   }
 
-  void _go(int i) {
-    if (i < 0 || i >= _order.length) return;
-    _touched = true;
-    MediaQuery.disableAnimationsOf(context)
-        ? _pc.jumpToPage(i)
-        : _pc.animateToPage(i, duration: const Duration(milliseconds: 380), curve: Curves.easeOutCubic);
-  }
-
   Widget _chip(int i) {
     final t = _order[i], on = i == _i;
     return GestureDetector(
       key: _chipKeys[i],
-      onTap: () => _go(i),
+      onTap: () => _select(i),
       child: Container(
         margin: const EdgeInsets.only(right: 6),
         padding: const EdgeInsets.symmetric(horizontal: 11),
@@ -245,46 +257,37 @@ class _ChooseThemeScreenState extends State<ChooseThemeScreen> {
     );
   }
 
-  Widget _fan(int ti, double h) {
-    // pages .8 of the height from the top: the lowered, tilted side pages and their shadows stay inside the PageView
-    final t = _order[ti], w = h * .8 * .75;
-    Widget page(int kind) => Container(
-          decoration: const BoxDecoration(boxShadow: pageShadow),
-          child: PagePreview(theme: t, title: widget.title, kind: kind, photos: previewPhotos(widget.photos, t, ti, kind), w: w),
-        );
-    Widget side(int kind, double dir) =>
-        Transform.translate(offset: Offset(dir * w * .5, h * .07), child: Transform.rotate(angle: dir * .105, child: page(kind)));
-    return Padding(
-      padding: EdgeInsets.only(top: h * .03),
-      child: Stack(alignment: Alignment.topCenter, children: [side(1, -1), side(2, 1), page(0)]),
-    );
-  }
-
-  Widget _arrow(bool next) {
-    final on = next ? _i < _order.length - 1 : _i > 0;
-    return GestureDetector(
-      onTap: on ? () => _go(_i + (next ? 1 : -1)) : null,
-      child: Opacity(
-        opacity: on ? 1 : .3,
-        child: Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            color: const Color(0xEEFBF8F3),
-            shape: BoxShape.circle,
-            boxShadow: const [BoxShadow(color: Color(0x2E281A0A), blurRadius: 8, offset: Offset(0, 2))],
-          ),
-          child: Icon(next ? Icons.chevron_right : Icons.chevron_left, size: 22, color: C.ink),
-        ),
-      ),
+  /// Page [k] of theme [t]: the rendered image once it is there, the light stand-in until then.
+  Widget _page(String t, int k, double w) {
+    final shot = _shots[t], kind = k == 0 ? 0 : 2 - k % 2;
+    Widget stand() => PagePreview(theme: t, title: widget.title, kind: kind, photos: previewPhotos(widget.photos, t, _order.indexOf(t), kind), w: w);
+    return Container(
+      key: ValueKey('$t/$k'), // the same key for both: the image replaces the stand-in without a turn
+      decoration: const BoxDecoration(boxShadow: pageShadow),
+      child: shot != null && k < shot.length
+          ? ClipRRect(
+              borderRadius: BorderRadius.circular(3),
+              child: Image(
+                image: ResizeImage(FileImage(File(shot[k])), width: (w * MediaQuery.devicePixelRatioOf(context)).round()),
+                width: w,
+                height: w * 4 / 3,
+                fit: BoxFit.cover,
+                gaplessPlayback: true,
+                errorBuilder: (_, e, _) {
+                  debugPrint('theme preview image failed: $e');
+                  return stand();
+                },
+              ),
+            )
+          : stand(),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final s = widget.stats, t = _order[_i], rec = t == widget.recommended;
-    final mq = MediaQuery.of(context);
-    final fanH = (mq.size.height - mq.padding.vertical - 470).clamp(160.0, 360.0);
+    final s = widget.stats, t = _t, rec = t == widget.recommended, pages = samplePages[t]!;
+    final mq = MediaQuery.of(context), still = MediaQuery.disableAnimationsOf(context);
+    final pageH = (mq.size.height - mq.padding.vertical - 500).clamp(200.0, 400.0), w = pageH * .75;
     final lenRec = recLength(s.photos), textRec = recText(t, s.notes), noWords = t == 'photo';
     return NbScaffold(
       onBack: widget.onBack,
@@ -300,38 +303,63 @@ class _ChooseThemeScreenState extends State<ChooseThemeScreen> {
             child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (var i = 0; i < _order.length; i++) _chip(i)]),
           ),
         ),
-        const SizedBox(height: 6),
-        SizedBox(
-          height: fanH,
-          child: Stack(clipBehavior: Clip.none, children: [
-            Positioned.fill(
-              left: -20,
-              right: -20,
-              child: PageView.builder(controller: _pc, itemCount: _order.length, onPageChanged: _select, itemBuilder: (_, i) => _fan(i, fanH)),
-            ),
-            Positioned(left: -6, top: 0, bottom: 0, child: Center(child: _arrow(false))),
-            Positioned(right: -6, top: 0, bottom: 0, child: Center(child: _arrow(true))),
-            Positioned(
-              left: 0,
-              right: 0,
-              top: -4, // over the top edge of the pages, not the cover title
-              child: IgnorePointer(
-                child: AnimatedOpacity(
-                  opacity: _hint ? 1 : 0,
-                  duration: const Duration(milliseconds: 600),
-                  child: Center(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                      decoration: BoxDecoration(color: const Color(0xD92B2621), borderRadius: BorderRadius.circular(999)),
-                      child: Text('옆으로 넘겨 다른 테마 보기', style: ui(11.5, w: FontWeight.w600, color: C.paper)),
-                    ),
-                  ),
-                ),
+        const SizedBox(height: 12),
+        // a tap or a swipe to the left turns to the next page, to the right back; any touch stops the turning by itself
+        GestureDetector(
+          key: const ValueKey('theme-page'),
+          behavior: HitTestBehavior.opaque,
+          onTap: () {
+            _stopAuto();
+            _turn(1);
+          },
+          onHorizontalDragStart: (_) {
+            _stopAuto();
+            _dx = 0;
+          },
+          onHorizontalDragUpdate: (e) => _dx += e.delta.dx,
+          onHorizontalDragEnd: (e) {
+            final v = e.primaryVelocity ?? 0;
+            if (_dx.abs() > 36 || v.abs() > 300) _turn((_dx.abs() > 36 ? _dx : v) < 0 ? 1 : -1);
+          },
+          child: SizedBox(
+            height: pageH,
+            child: ClipRect(
+              child: AnimatedSwitcher(
+                duration: Duration(milliseconds: still ? 0 : 380),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                transitionBuilder: (child, a) {
+                  // the new page comes in from the side it was turned from, the old one leaves the other way
+                  final dx = (child.key == ValueKey('$t/$_pg') ? _dir : -_dir) * .45;
+                  return FadeTransition(
+                    opacity: a,
+                    child: SlideTransition(position: Tween(begin: Offset(dx, 0), end: Offset.zero).animate(a), child: child),
+                  );
+                },
+                child: _page(t, _pg, w),
               ),
             ),
-          ]),
+          ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 11),
+        Center(
+          child: SizedBox(
+            width: w,
+            child: Row(children: [
+              for (var k = 0; k < pages.length; k++)
+                Expanded(
+                  child: Container(
+                    height: 3,
+                    margin: EdgeInsets.only(right: k < pages.length - 1 ? 4 : 0),
+                    decoration: BoxDecoration(color: k <= _pg ? C.ink : C.line, borderRadius: BorderRadius.circular(2)),
+                  ),
+                ),
+            ]),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text('${_pg + 1} / ${pages.length} · ${pages[_pg].$4}', textAlign: TextAlign.center, style: ui(11, color: C.ink2)),
+        const SizedBox(height: 6),
         Row(mainAxisAlignment: MainAxisAlignment.center, children: [
           Text(themeNames[t]!, style: ui(17, w: FontWeight.w700, h: 1.3)),
           if (rec)
@@ -342,7 +370,12 @@ class _ChooseThemeScreenState extends State<ChooseThemeScreen> {
               child: Text('추천', style: ui(10.5, w: FontWeight.w700, color: C.paper)),
             ),
         ]),
-        Text(themeReason(t, s), textAlign: TextAlign.center, style: ui(12, color: C.ink2, h: 1.4)),
+        Text.rich(
+          TextSpan(children: [TextSpan(text: themeFit[t]!.$1, style: ui(12.5, w: FontWeight.w700, color: C.ink)), const TextSpan(text: '에 어울려요')]),
+          textAlign: TextAlign.center,
+          style: ui(12.5, color: C.body, h: 1.45),
+        ),
+        Text(themeFit[t]!.$2, textAlign: TextAlign.center, style: ui(11.5, color: C.ink2, h: 1.4)),
         OptLabel('길이', note: '사진 ${fmtInt(s.photos)}장 · ${dayWord(s.days)}', top: 10),
         Sg([for (final l in lengthNames.keys) SgItem(l, lengthNames[l]!, sub: '${lengthPages[l]}쪽', rec: l == lenRec)], o.length,
             (v) => setState(() => o.length = v)),
@@ -364,9 +397,14 @@ class _ChooseThemeScreenState extends State<ChooseThemeScreen> {
               onTap: () async {
                 await widget.onMore!();
                 if (!mounted) return;
-                setState(_preselect);
-                final i = _order.indexOf(o.theme ?? widget.recommended);
-                if (i >= 0 && i != _i) _pc.jumpToPage(i);
+                setState(() {
+                  _preselect();
+                  final i = _order.indexOf(o.theme ?? widget.recommended);
+                  if (i >= 0 && i != _i) {
+                    _i = i;
+                    _pg = 0;
+                  }
+                });
               },
               child: Padding(padding: const EdgeInsets.fromLTRB(8, 10, 2, 2), child: Text('말투·판형·영상 더 보기 ›', style: ui(12, w: FontWeight.w600, color: C.ink2))),
             ),

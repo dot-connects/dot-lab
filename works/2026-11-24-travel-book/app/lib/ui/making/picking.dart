@@ -1,6 +1,7 @@
-// D4 1/2 사진을 고르고 있어요 — mockup r21 C "모자이크" (operator 11-27). Everything on it is real: the trip's own photos fill
-// a mosaic as the phone looks at them (measured / toMeasure), the ones sent to the AI then gather into a grid under a
-// light sweep while it chooses, and the picked ones stay, outlined. No timer steps ahead of the numbers.
+// D4 1/2 사진을 고르고 있어요 — mockup r33 2A "거꾸로 세기" (operator 11-29). The big number counts DOWN the funnel: the trip's
+// photos -> what the phone kept -> the AI's candidates -> the picks, on a funnel line with the current stage marked. The
+// trip's own photos fill a mosaic as the phone looks at them; the candidates gather into a grid and, during the long
+// AI wait, fade one by one while a ring hops between them. The count during that wait is time-based and says so (어림).
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -8,6 +9,24 @@ import 'package:material_ui/material_ui.dart';
 
 import '../tokens.dart';
 import '../widgets.dart';
+
+/// About how long the picking takes for [photos] sent to the AI: 45 s + 0.33 s a photo, as "a~b분".
+(int, int) pickMinutes(int photos) {
+  final s = 45 + .33 * photos, a = math.max(1, s ~/ 60);
+  return (a, math.max(a + 1, (s * 1.3 / 60).ceil()));
+}
+
+/// The time line under the title; past the upper bound it says so, and that leaving is fine.
+String pickTimeLine(int photos, Duration e) {
+  final (a, b) = pickMinutes(photos);
+  final t = '${e.inMinutes}:${two(e.inSeconds % 60)}';
+  return pickOverdue(photos, e) ? '예상보다 길어지고 있어요 · $t · 나가 있어도 계속 골라요' : '사진 ${fmtInt(photos)}장 · $a~$b분쯤 걸려요 · $t';
+}
+
+bool pickOverdue(int photos, Duration e) => e.inSeconds > pickMinutes(photos).$2 * 60;
+
+/// What the final look weighs, shown in turn while it runs.
+const _looksAt = ['같은 자리에서 찍은 것 중 가장 좋은 한 장', '여행한 날들이 고르게 담기도록', '표지로 쓸 만한 한 장', '사람이 잘 나온 사진 먼저', '먹은 것만 너무 많지 않게'];
 
 class PickingScreen extends StatefulWidget {
   final List<String> sample; // photo paths spread over the trip, time order (the mosaic)
@@ -19,6 +38,7 @@ class PickingScreen extends StatefulWidget {
   final List<String> sent; // paths sent to the AI, time order; empty until the phone has filtered
   final Set<String>? picked; // null while the AI has not answered
   final int must;
+  final int target; // about how many photos the book takes (selection.dart lengthTarget)
   final VoidCallback onClose;
   final VoidCallback? onLeave; // back to the shelf, the picking goes on
   final DateTime? started; // when the picking began: the time line under the title (operator 11-29)
@@ -39,6 +59,7 @@ class PickingScreen extends StatefulWidget {
     this.sent = const [],
     this.picked,
     this.must = 0,
+    this.target = 32,
     required this.onClose,
   });
   @override
@@ -54,6 +75,9 @@ class _PickingScreenState extends State<PickingScreen> with SingleTickerProvider
   int _at = 0;
   final _rnd = math.Random(7);
   Timer? _tick; // the elapsed time, once a second
+  final _opened = DateTime.now();
+  DateTime? _choosing; // when this screen saw the final look begin
+  List<int> _dimOrder = const []; // the order the candidates fade in, over the sent list
 
   @override
   void initState() {
@@ -63,18 +87,27 @@ class _PickingScreenState extends State<PickingScreen> with SingleTickerProvider
     });
   }
 
-  /// "보통 2~3분 걸려요 · 0:42" (the same 2~3분 the step before promised), then honest when it runs long.
-  String get _time {
-    final e = DateTime.now().difference(widget.started ?? DateTime.now());
-    final t = '${e.inMinutes}:${two(e.inSeconds % 60)}';
-    return e.inSeconds >= 240 ? '조금 더 걸리고 있어요 · $t' : '보통 2~3분 걸려요 · $t';
-  }
+  Duration get _elapsed => DateTime.now().difference(widget.started ?? _opened);
+
+  /// The photos the AI looks at (the time estimate and the time line count them); the trip's count before that is known.
+  int get _aiPhotos => widget.scoutTotal > 0 ? math.max(widget.scoutTotal, widget.sent.length) : widget.inRange;
 
   _Phase get _phase => widget.picked != null
       ? _Phase.done
       : widget.sent.isNotEmpty
           ? _Phase.choosing
           : (widget.scoutTotal > 0 ? _Phase.scouting : _Phase.looking);
+
+  /// The final look's share of its expected time, 0..1: from when it began to the middle of the estimate (at least 20 s).
+  double get _chooseShare {
+    final from = _choosing ??= DateTime.now();
+    final (a, b) = pickMinutes(_aiPhotos);
+    final end = (widget.started ?? _opened).add(Duration(seconds: (a + b) * 30));
+    final span = math.max(20000, end.difference(from).inMilliseconds);
+    return (DateTime.now().difference(from).inMilliseconds / span).clamp(0.0, 1.0);
+  }
+
+  static double _ease(double x) => 1 - math.pow(1 - x, 2.2).toDouble();
 
   @override
   void didUpdateWidget(PickingScreen old) {
@@ -112,50 +145,156 @@ class _PickingScreenState extends State<PickingScreen> with SingleTickerProvider
     super.dispose();
   }
 
-  int get _count => switch (_phase) {
-        _Phase.looking => widget.measured, // counts up from 0: the number is the progress
-        _Phase.scouting => widget.scouted,
-        _Phase.choosing => widget.sent.length,
-        _Phase.done => widget.picked!.length,
-      };
+  /// The big number, counting down: real at each stage's end; in between it moves with the stage's real progress,
+  /// toward a guess of the next stage's count (the AI wait has no progress: there it moves with the time, marked 어림).
+  int get _count {
+    final w = widget;
+    switch (_phase) {
+      case _Phase.looking:
+        // ponytail: the phone usually keeps about half, never more than pipeline.dart maxScout (480)
+        final keep = math.min(480, (w.albumPhotos * .56).round()), share = w.toMeasure == 0 ? 0.0 : (w.measured / w.toMeasure).clamp(0.0, 1.0);
+        return w.albumPhotos - ((w.albumPhotos - keep) * share).round();
+      case _Phase.scouting:
+        final guess = math.min(w.scoutTotal, (w.target * 2.6).round()); // pipeline: finalists = target x 2.6
+        return w.scoutTotal - ((w.scoutTotal - guess) * (w.scouted / w.scoutTotal).clamp(0.0, 1.0)).round();
+      case _Phase.choosing:
+        return w.sent.length - _dimmed;
+      case _Phase.done:
+        return w.picked!.length;
+    }
+  }
+
+  /// Candidates faded so far in the AI wait (most of the way to the target, never all of it before the answer).
+  int get _dimmed => _phase != _Phase.choosing ? 0 : (math.max(0, widget.sent.length - widget.target) * .92 * _ease(_chooseShare)).round();
+
+  /// How far along the funnel line, 0..1 (the stages sit at 0, 1/3, 2/3, 1).
+  double get _funnel {
+    final w = widget;
+    return switch (_phase) {
+      _Phase.looking => (w.toMeasure == 0 ? 0.0 : (w.measured / w.toMeasure).clamp(0.0, 1.0)) / 3,
+      _Phase.scouting => 1 / 3 + (w.scouted / w.scoutTotal).clamp(0.0, 1.0) / 3,
+      _Phase.choosing => 2 / 3 + .3 * _ease(_chooseShare),
+      _Phase.done => 1,
+    };
+  }
 
   String get _line {
     final w = widget, f = w.filtered;
     return switch (_phase) {
       _Phase.looking when w.measured == 0 => '고른 앨범 ${w.albums}개 · ${fmtInt(w.albumPhotos)}장을 처음부터 살펴볼게요',
-      _Phase.looking => '${fmtInt(w.toMeasure)}장 중 살펴본 사진',
-      _Phase.scouting => '폰이 추린 ${fmtInt(w.scoutTotal)}장을 AI가 훑어보는 중\n흔들림·어두움 ${fmtInt(f.blurDark)} · 비슷한 사진 ${fmtInt(f.similar)} 뺐어요',
-      _Phase.choosing => [
-          if (f.blurDark > 0) '흔들림·어두움 ${fmtInt(f.blurDark)}',
-          if (f.similar > 0) '비슷한 사진 ${fmtInt(f.similar)}',
-          if (f.capture > 0) '캡처 ${fmtInt(f.capture)}',
-        ].join(' · ').let((s) => s.isEmpty ? '후보 ${fmtInt(w.sent.length)}장에서 책에 넣을 사진 고르는 중' : '후보 ${fmtInt(w.sent.length)}장에서 책에 넣을 사진 고르는 중\n$s 뺐어요'),
+      _Phase.looking => '흔들리거나 어두운 사진, 비슷한 사진을 폰에서 먼저 빼는 중',
+      _Phase.scouting => '남은 사진을 AI가 훑어보며 후보를 추리는 중\n흔들림·어두움 ${fmtInt(f.blurDark)} · 비슷한 사진 ${fmtInt(f.similar)} 뺐어요',
+      _Phase.choosing => '후보 ${fmtInt(w.sent.length)}장에서 책에 넣을 ${fmtInt(w.target)}장쯤만 남기는 중',
       _Phase.done => '${fmtInt(w.picked!.length)}장 골랐어요${w.must > 0 ? ' · 꼭 넣을 사진 ${w.must}장 포함' : ''}',
     };
+  }
+
+  /// 전체 -> 폰이 추림 -> AI 후보 -> 책에: the dots up to where it is are filled, the current stage's label is dark.
+  Widget _funnelLine(Duration Function(int) d) {
+    final w = widget, p = _phase.index, f = _funnel;
+    final stages = [
+      ('전체', fmtInt(w.albumPhotos)),
+      ('폰이 추림', w.scoutTotal > 0 ? fmtInt(w.scoutTotal) : '–'),
+      ('AI 후보', w.sent.isNotEmpty ? fmtInt(w.sent.length) : '–'),
+      ('책에', w.picked != null ? fmtInt(w.picked!.length) : '~${fmtInt(w.target)}'),
+    ];
+    return LayoutBuilder(builder: (_, box) {
+      final width = box.maxWidth;
+      return SizedBox(
+        height: 46,
+        child: Stack(clipBehavior: Clip.none, children: [
+          Positioned(
+            left: 4,
+            right: 4,
+            top: 6,
+            height: 3,
+            child: DecoratedBox(
+              decoration: BoxDecoration(color: const Color(0x1F2B2621), borderRadius: BorderRadius.circular(2)),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: AnimatedFractionallySizedBox(
+                  duration: d(400),
+                  widthFactor: f,
+                  heightFactor: 1,
+                  child: DecoratedBox(decoration: BoxDecoration(color: C.ink, borderRadius: BorderRadius.circular(2))),
+                ),
+              ),
+            ),
+          ),
+          for (final (i, (label, n)) in stages.indexed) ...[
+            Positioned(
+              left: 4 + (width - 8) * i / 3 - 7.5,
+              top: 0,
+              child: AnimatedContainer(
+                duration: d(300),
+                width: 15,
+                height: 15,
+                decoration: BoxDecoration(
+                  color: f >= i / 3 - .001 ? C.ink : C.paper,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: f >= i / 3 - .001 ? C.ink : const Color(0xFFB9AE9E), width: 2),
+                ),
+              ),
+            ),
+            Positioned(
+              left: i == 0 ? 0 : (i == 3 ? null : width * i / 3 - 40),
+              right: i == 3 ? 0 : null,
+              width: i == 0 || i == 3 ? null : 80,
+              top: 21,
+              child: Text.rich(
+                TextSpan(children: [TextSpan(text: '$n\n', style: nm(12, w: FontWeight.w600, color: C.ink)), TextSpan(text: label)]),
+                textAlign: i == 0 ? TextAlign.left : (i == 3 ? TextAlign.right : TextAlign.center),
+                style: ui(10.5, h: 1.25, color: i == p ? C.ink : C.ink2, w: i == p ? FontWeight.w700 : FontWeight.w400),
+              ),
+            ),
+          ],
+        ]),
+      );
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final still = MediaQuery.disableAnimationsOf(context);
     Duration d(int ms) => still ? Duration.zero : Duration(milliseconds: ms);
-    final w = widget, p = _phase;
+    final w = widget, p = _phase, choosing = p == _Phase.choosing;
+    if (!choosing) _choosing = null;
     final share = w.toMeasure == 0 ? 0.0 : (w.measured / w.toMeasure).clamp(0.0, 1.0);
+    final over = p != _Phase.done && pickOverdue(_aiPhotos, _elapsed);
+    final look = choosing ? _looksAt[DateTime.now().difference(_choosing ?? DateTime.now()).inSeconds ~/ 4 % _looksAt.length] : '';
     return NbScaffold(
       back: '✕',
       onBack: w.onClose,
       right: topLabel('1 / 2'),
       title: '사진을 고르고 있어요',
       foot: [
-        if (w.onLeave != null && p != _Phase.done) Btn('나가 있기 · 다 고르면 알려 드릴게요', ghost: true, onTap: w.onLeave),
+        if (w.onLeave != null && p != _Phase.done) Btn('나가 있기 · 다 고르면 알려 드릴게요', ghost: !over, onTap: w.onLeave),
       ],
       body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (p != _Phase.done) Padding(padding: const EdgeInsets.only(bottom: 10), child: Text(_time, style: nm(12.5, color: C.ink2))),
-        TweenAnimationBuilder<double>(
-          tween: Tween(end: _count.toDouble()),
-          duration: d(p == _Phase.looking ? 450 : 900),
-          curve: Curves.easeOutCubic,
-          builder: (_, v, _) => Text(fmtInt(v.round()), style: nm(64, w: FontWeight.w300, h: 1, ls: -2.5)),
-        ),
+        if (p != _Phase.done)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Text(pickTimeLine(_aiPhotos, _elapsed), style: nm(12.5, color: over ? C.oak2 : C.ink2, w: over ? FontWeight.w600 : FontWeight.w500)),
+          ),
+        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          TweenAnimationBuilder<double>(
+            tween: Tween(end: _count.toDouble()),
+            duration: d(p == _Phase.looking ? 450 : 900),
+            curve: Curves.easeOutCubic,
+            builder: (_, v, _) => Text(fmtInt(v.round()), style: nm(64, w: FontWeight.w300, h: 1, ls: -2.5)),
+          ),
+          Padding(padding: const EdgeInsets.fromLTRB(6, 0, 0, 7), child: Text('장', style: ui(14, color: C.ink2))),
+          AnimatedOpacity(
+            opacity: choosing ? 1 : 0,
+            duration: d(400),
+            child: Container(
+              margin: const EdgeInsets.fromLTRB(8, 0, 0, 9),
+              padding: const EdgeInsets.fromLTRB(5, 1, 5, 2),
+              decoration: BoxDecoration(border: Border.all(color: C.oak1), borderRadius: BorderRadius.circular(6)),
+              child: Text('어림', style: ui(10.5, w: FontWeight.w700, color: C.oak2)),
+            ),
+          ),
+        ]),
         const SizedBox(height: 6),
         SizedBox(
           height: 38, // two lines: the AI step names what the phone already took out
@@ -163,32 +302,32 @@ class _PickingScreenState extends State<PickingScreen> with SingleTickerProvider
             duration: d(300),
             layoutBuilder: (c, prev) => Stack(alignment: Alignment.topLeft, children: [...prev, ?c]),
             child: Text(_line,
-                key: ValueKey(p == _Phase.looking && w.measured > 0 ? 'looking' : (p == _Phase.scouting ? 'scouting' : _line)),
+                key: ValueKey(_line),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: ui(13, color: p == _Phase.done ? C.ink : C.body, w: p == _Phase.done ? FontWeight.w700 : FontWeight.w400)),
           ),
         ),
-        const SizedBox(height: 10),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(2),
-          child: SizedBox(
-            height: 3,
-            child: AnimatedFractionallySizedBox(
-              duration: d(400),
-              alignment: Alignment.centerLeft,
-              widthFactor: switch (p) {
-                _Phase.looking => share * .5,
-                _Phase.scouting => .5 + .3 * (w.scoutTotal == 0 ? 0 : w.scouted / w.scoutTotal),
-                _Phase.choosing => .9,
-                _Phase.done => 1,
-              },
-              child: const ColoredBox(color: C.ink),
-            ),
+        const SizedBox(height: 12),
+        _funnelLine(d),
+        const SizedBox(height: 12),
+        LayoutBuilder(builder: (c, box) => _mosaic(box.maxWidth, share, d)),
+        AnimatedOpacity(
+          opacity: choosing ? 1 : 0,
+          duration: d(400),
+          child: Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Padding(padding: const EdgeInsets.only(top: 1.5, right: 8), child: Text('이런 걸 보고 골라요', style: ui(11, w: FontWeight.w600, color: C.ink2))),
+              Expanded(
+                child: AnimatedSwitcher(
+                  duration: d(500),
+                  child: Text(look, key: ValueKey(look), style: ui(12.5, h: 1.5)),
+                ),
+              ),
+            ]),
           ),
         ),
-        const SizedBox(height: 14),
-        LayoutBuilder(builder: (c, box) => _mosaic(box.maxWidth, share, d)),
         // what the picking found, as it finds it (real numbers only)
         for (final (i, line) in w.found.indexed)
           TweenAnimationBuilder<double>(
@@ -222,6 +361,9 @@ class _PickingScreenState extends State<PickingScreen> with SingleTickerProvider
     // the finalists' and the picks' grids get denser as they grow, so a whole book still fits
     final sc = w.sent.length <= 54 ? 9 : 12, pc = pickedList.length <= 30 ? 6 : 8;
     final ms = width / mc, shown = (w.sample.length * share).ceil();
+    // the AI wait: candidates fade one by one in a fixed shuffled order, as many as the count has come down
+    if (_dimOrder.length != w.sent.length) _dimOrder = List.generate(w.sent.length, (i) => i)..shuffle(math.Random(11));
+    final dim = _dimOrder.take(_dimmed).toSet();
     final tiles = <Widget>[];
     for (final (i, path) in all.indexed) {
       final inSample = i < w.sample.length;
@@ -239,7 +381,7 @@ class _PickingScreenState extends State<PickingScreen> with SingleTickerProvider
           x = (k % cols) * g;
           y = (k ~/ cols) * g;
           s = g - 3;
-          o = 1;
+          o = p == _Phase.choosing && dim.contains(k) ? .28 : 1;
           ring = p == _Phase.done;
         } else if (sentAt.containsKey(path)) {
           final g = width / sc, j = sentAt[path]!; // sent but not picked: fades where it stood
@@ -314,8 +456,4 @@ class _PickingScreenState extends State<PickingScreen> with SingleTickerProvider
       ),
     );
   }
-}
-
-extension on String {
-  T let<T>(T Function(String) f) => f(this);
 }

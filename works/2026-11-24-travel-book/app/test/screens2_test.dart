@@ -40,35 +40,77 @@ void main() {
       must: 3,
       onClose: no);
 
-  testWidgets('picking: the number is the real one at each step — looked at, sent, picked', (t) async {
+  testWidgets('picking: the number counts down the funnel — all, phone-kept, candidates, picked', (t) async {
     // still mode: the AI step's light sweep repeats forever, and the numbers land at once
     t.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
     await pump(t, picking());
     expect(find.text('사진을 고르고 있어요'), findsOneWidget);
-    expect(find.text('0'), findsOneWidget); // counts up as the photos are looked at
+    expect(find.text('186'), findsOneWidget); // starts at the trip's photos
     expect(find.text('고른 앨범 2개 · 186장을 처음부터 살펴볼게요'), findsOneWidget);
     await pump(t, picking(measured: 96));
     await t.pumpAndSettle();
-    expect(find.text('96'), findsOneWidget);
-    expect(find.text('180장 중 살펴본 사진'), findsOneWidget);
+    expect(find.text('142'), findsOneWidget); // 186 toward the ~104 the phone usually keeps, by 96/180 looked at
+    expect(find.text('흔들리거나 어두운 사진, 비슷한 사진을 폰에서 먼저 빼는 중'), findsOneWidget);
     await pump(t, PickingScreen(
         sample: paths, inRange: 412, albums: 2, albumPhotos: 186, measured: 180, toMeasure: 180, scoutTotal: 120, scouted: 40,
         found: const ['가장 많이 찍은 곳 · 협재 해변 64장'], filtered: (blurDark: 34, similar: 88, capture: 7), onClose: no));
-    expect(find.text('40'), findsOneWidget); // the first look: tagged so far
-    expect(find.text('폰이 추린 120장을 AI가 훑어보는 중\n흔들림·어두움 34 · 비슷한 사진 88 뺐어요'), findsOneWidget);
+    expect(find.text('108'), findsOneWidget); // 120 toward ~83 candidates, a third tagged
+    expect(find.text('남은 사진을 AI가 훑어보며 후보를 추리는 중\n흔들림·어두움 34 · 비슷한 사진 88 뺐어요'), findsOneWidget);
+    expect(find.text('120\n폰이 추림'), findsOneWidget);
     expect(find.text('가장 많이 찍은 곳 · 협재 해변 64장'), findsOneWidget);
     await shot(t, 'd4-1-picking-scout');
     await pump(t, picking(measured: 180, sent: true));
     await t.pump(const Duration(seconds: 1));
     expect(find.text('6'), findsOneWidget);
-    expect(find.text('후보 6장에서 책에 넣을 사진 고르는 중\n흔들림·어두움 34 · 비슷한 사진 88 · 캡처 7 뺐어요'), findsOneWidget);
+    expect(find.text('후보 6장에서 책에 넣을 32장쯤만 남기는 중'), findsOneWidget);
+    expect(find.text('어림'), findsOneWidget);
+    expect(find.text('~32\n책에'), findsOneWidget);
     await shot(t, 'd4-1-picking-ai');
     await pump(t, picking(measured: 180, sent: true, picked: 4));
     await t.pumpAndSettle();
     expect(find.text('4'), findsOneWidget);
     expect(find.text('4장 골랐어요 · 꼭 넣을 사진 3장 포함'), findsOneWidget);
     await shot(t, 'd4-1-picking');
+  });
+
+  testWidgets('picking: the AI wait counts candidates down by time, never all the way', (t) async {
+    t.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final sent = [for (var k = 0; k < 96; k++) paths[k % paths.length]];
+    // 96 sent, about 32 wanted; started long ago: the expected end has passed, so the count sits near its floor
+    await pump(t, PickingScreen(
+        sample: paths, inRange: 412, albums: 2, albumPhotos: 186, measured: 180, toMeasure: 180, scoutTotal: 120, scouted: 120,
+        filtered: (blurDark: 34, similar: 88, capture: 7), sent: sent, started: DateTime.now().subtract(const Duration(minutes: 10)), onClose: no));
+    expect(find.text('96'), findsOneWidget); // just begun on this screen
+    // the wait's clock is the real one: after a second of a 20 s span (the estimate is long past) a few have faded
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 1100)));
+    await t.pump(const Duration(seconds: 1));
+    final n = int.parse((t.widget<Text>(find.byWidgetPredicate((w) => w is Text && RegExp(r'^\d+$').hasMatch(w.data ?? ''))).data)!);
+    expect(n, lessThan(96));
+    expect(n, greaterThanOrEqualTo(37)); // the floor: 96 - 0.92 x (96 - 32), never the target before the answer
+  });
+
+  test('picking: the time estimate grows with the photos the AI looks at', () {
+    expect(pickMinutes(545), (3, 5)); // 45 + 0.33 x 545 = 225 s
+    expect(pickMinutes(96), (1, 2));
+    expect(pickTimeLine(545, const Duration(seconds: 42)), '사진 545장 · 3~5분쯤 걸려요 · 0:42');
+    expect(pickTimeLine(545, const Duration(minutes: 5)), '사진 545장 · 3~5분쯤 걸려요 · 5:00');
+    expect(pickTimeLine(545, const Duration(minutes: 5, seconds: 1)), '예상보다 길어지고 있어요 · 5:01 · 나가 있어도 계속 골라요');
+  });
+
+  testWidgets('picking: past the estimate the time line says so and 나가 있기 turns solid', (t) async {
+    t.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    Widget at(Duration ago) => PickingScreen(
+        sample: paths, inRange: 412, albums: 2, albumPhotos: 186, filtered: (blurDark: 0, similar: 0, capture: 0),
+        started: DateTime.now().subtract(ago), onClose: no, onLeave: no);
+    await pump(t, at(const Duration(seconds: 30))); // 412 photos: 45 + 136 = 181 s, 3~4분
+    expect(find.textContaining('사진 412장 · 3~4분쯤 걸려요 · 0:3'), findsOneWidget);
+    expect(t.widget<Btn>(find.byType(Btn)).ghost, isTrue);
+    await pump(t, at(const Duration(minutes: 6)));
+    expect(find.textContaining('예상보다 길어지고 있어요 · 6:0'), findsOneWidget);
+    expect(t.widget<Btn>(find.byType(Btn)).ghost, isFalse);
   });
 
   for (final (sz, n) in [(const Size(412, 915), '412x915'), (const Size(360, 640), '360x640')]) {

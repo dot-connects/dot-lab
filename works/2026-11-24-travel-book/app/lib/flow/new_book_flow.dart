@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:read_pdf_text/read_pdf_text.dart';
 
+import '../book/theme_preview.dart' show themeRenderer;
 import '../core/chapters.dart';
 import '../core/models.dart';
 import '../core/refdocs.dart';
@@ -334,6 +335,7 @@ class _ExtrasState extends State<_Extras> {
 
     nav.push(MaterialPageRoute<void>(
       builder: (_) => ChooseThemeScreen(
+        render: themeRenderer(app.booksDir),
         draft: d,
         recommended: rec,
         photos: [for (final s in sample) 'gallery:${s.id}'],
