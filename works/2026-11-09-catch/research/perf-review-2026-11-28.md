@@ -31,5 +31,5 @@
 | 후보 | 측정 | 비고 |
 |---|---|---|
 | APK 대부분은 압축 안 된 채 저장 (AGP 기본: `.so`·dex·`.tflite` 를 mmap 하려고 무압축) | mediapipe `.so` 14.3 MB → zip 5.6 MB, dex 5.8 → 2.4 MB | `useLegacyPackaging=true` 면 사이드로드 APK ~37 MB 대신 설치 후 용량 증가·설치 시 압축 해제. Play(AAB)는 전송 시 알아서 압축 — AAB 33.6 MB |
-| 모델 22 MB (efficientdet 7.3, magic_touch 6.2, efficientnet int8 5.4, deeplab 2.8) | 전부 코드에서 사용 중 | efficientnet(작은 펫 전용)을 HiRes 처럼 첫 사용 때 받기 → −5.4 MB. efficientdet int8 판(~4.4 MB)으로 교체 → −2.9 MB, 정확도 재검증 필요 |
+| 모델 22 MB (efficientdet 7.3, magic_touch 6.2, efficientnet int8 5.4, deeplab 2.8) | 전부 코드에서 사용 중 | **11-29 0.7.3: efficientnet 첫 실행 다운로드로 뺌 (AAB 33.7 → 29.2 MB, 운영자 '중간안')**. 남은 후보: efficientdet int8 판(~4.4 MB)으로 교체 → −2.9 MB, 정확도 재검증 필요. 누끼 모델은 APK 에 유지 |
 | proguard `-keep com.google.mediapipe.** / protobuf.**` 통째 | dex 5.8 MB | 좁히면 줄지만 네이티브 콜백·리플렉션 위험 |
