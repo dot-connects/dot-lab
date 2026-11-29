@@ -36,8 +36,8 @@
 | D32 | Drawn-shape ornament item: 1 per invited friend; hidden after 3 reports | round 3 Q6 | 2026-11-29 |
 | D33 | 12-05 opens all districts' ground with 'under construction' signs, 썰떡 3D, sit-and-멍, live tree size, ornaments, creature booth, Santa day/night, ghost replay + "지금 N명"; 12-12 photo-tree forest; real-time multiplayer by 12-19; market games after | round 3 Q7 | 2026-11-29 |
 | D34 | Sit after 3 s without input (was 2.5 s) | operator 2026-11-29 | 2026-11-29 |
+| D35 | The first Santa gift needs no 멍 (later gifts still need a minute): a newcomer can paint within seconds | Fable review round 3 (B1); per-network caps on new devices and gifts unchanged | 2026-11-29 |
 
 Open: village look x 썰떡 material (operator leans C in the mockups), district layout (mockup r3-big-village.html).
 
 Open questions live in the grilling rounds; answers are added here.
-| D35 | The first Santa gift needs no 멍 (later gifts still need a minute): a newcomer can paint within seconds | Fable review round 3 (B1); per-network caps on new devices and gifts unchanged | 2026-11-29 |
