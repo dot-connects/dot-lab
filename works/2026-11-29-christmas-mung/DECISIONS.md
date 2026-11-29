@@ -12,7 +12,7 @@
 | D8 | Tap to walk | round 1 Q2, recommended | 2026-11-29 |
 | D9 | Other players: ghost replay of recent visitors + "지금 N명" first, real time (Durable Objects) mid-December | round 1 Q3, recommended | 2026-11-29 |
 | D10 | Stop moving = my rice cake sits where it is and stares at the nearest campfire or the tree; that time adds to the village total; personal best kept | round 1 Q4, operator changed "walk to the fire" to "sit right there" | 2026-11-29 |
-| D11 | Ornaments from: friend's first visit via my link, every 30 min of 멍, Santa; random, 3 rarity tiers; market scores later | round 1 Q5, recommended | 2026-11-29 |
+| D11 | Ornaments from: friend's first visit via my link, every 30 min of 멍 (no daily cap, operator 11-29), Santa; random, 3 rarity tiers; market scores later | round 1 Q5, recommended | 2026-11-29 |
 | D12 | Everyone else is a white rice cake (several shapes); only I am grey | round 1 Q8, operator | 2026-11-29 |
 | D13 | Santa rides a reindeer sleigh and flies over now and then (not walking) | round 1 Q9, operator | 2026-11-29 |
 | D14 | Sound off by default, crackle + music-box carol on first tap | round 1 Q10, recommended | 2026-11-29 |
