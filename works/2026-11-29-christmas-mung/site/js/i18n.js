@@ -41,6 +41,7 @@ const L = {
     phrases: ["Merry Christmas!", "Happy holidays", "You did great this year", "Next year will be good", "Stay healthy", "Miss you", "I love snowy days", "Let's zone out together"],
   },
   ja: {
+    chat: "話す", chatPh: "20文字まで、みんなに見えます", chatSend: "送る", chatMute: "非表示", chatBlocked: "その言葉は送れません", chatSlow: "少しゆっくり話してね", chatOff: "今は話せません", snowPill: "タップした所に雪玉を投げます", snowBtn: "雪合戦", photoBtn: "記念写真", photoLine: "🎄 ツリー {m}m · わたしの멍 {n}分", photoHint: "写真を長押しして保存", photoShare: "共有", photoSave: "保存",
     hangPill: "ツリーをタップして飾る",
     why: "座ってぼーっとすると、みんなで育てるツリーが伸びます", myMung: "わたしのぼーっと {n}分", santaHas: "🎁 サンタがプレゼントを持っています。タップして", grew: "🎄 前回より{d}m伸びました", soundHint: "🔈 音をオンにすると焚き火とオルゴール", tapMe: "わたし",
     plusMin: "+1分 🎄",
@@ -60,6 +61,7 @@ const L = {
     phrases: ["メリークリスマス!", "よいお年を", "今年もおつかれさま", "来年はきっといい年", "元気でね", "会いたいな", "雪の日が好き", "いっしょにぼーっとしよう"],
   },
   zh: {
+    chat: "说话", chatPh: "最多20字，大家都能看到", chatSend: "发送", chatMute: "隐藏", chatBlocked: "这句话不能发送", chatSlow: "慢一点说", chatOff: "暂时不能说话", snowPill: "点哪里就把雪球扔到哪里", snowBtn: "打雪仗", photoBtn: "纪念照", photoLine: "🎄 树 {m}米 · 我的멍 {n}分钟", photoHint: "长按照片保存", photoShare: "分享", photoSave: "保存",
     hangPill: "点树把它挂上去",
     why: "坐下发呆,大家一起养的树就会长高", myMung: "我的发呆 {n}分钟", santaHas: "🎁 圣诞老人拿着礼物,点他", grew: "🎄 比上次长高了{d}m", soundHint: "🔈 打开声音:篝火和八音盒", tapMe: "我",
     plusMin: "+1分钟 🎄",
@@ -79,6 +81,7 @@ const L = {
     phrases: ["圣诞快乐!", "节日快乐", "今年辛苦了", "明年一切顺利", "保重身体", "想你了", "喜欢下雪天", "一起发呆吧"],
   },
   es: {
+    chat: "Hablar", chatPh: "Hasta 20 caracteres, todos lo ven", chatSend: "Enviar", chatMute: "Ocultar", chatBlocked: "Eso no se puede enviar", chatSlow: "Un poco más despacio", chatOff: "El chat está cerrado para ti", snowPill: "Toca para lanzar una bola de nieve", snowBtn: "Guerra de nieve", photoBtn: "Foto", photoLine: "🎄 Árbol {m} m · mi 멍 {n} min", photoHint: "Mantén pulsada la foto para guardarla", photoShare: "Compartir", photoSave: "Guardar",
     hangPill: "Toca el árbol para colgarlo",
     why: "Siéntate y desconecta: el árbol de todos crece", myMung: "mi 멍 {n} min", santaHas: "🎁 Papá Noel tiene un regalo. Tócalo", grew: "🎄 {d} m más alto que la última vez", soundHint: "🔈 Activa el sonido: fuego y caja de música", tapMe: "yo",
     plusMin: "+1 min 🎄",
@@ -98,6 +101,7 @@ const L = {
     phrases: ["¡Feliz Navidad!", "Felices fiestas", "Lo hiciste genial este año", "El próximo año irá bien", "Cuídate", "Te extraño", "Me encantan los días de nieve", "Vamos a estar en la luna juntos"],
   },
   pt: {
+    chat: "Falar", chatPh: "Até 20 caracteres, todos veem", chatSend: "Enviar", chatMute: "Ocultar", chatBlocked: "Isso não pode ser enviado", chatSlow: "Um pouco mais devagar", chatOff: "O chat está fechado para você", snowPill: "Toque para jogar uma bola de neve", snowBtn: "Guerra de neve", photoBtn: "Foto", photoLine: "🎄 Árvore {m} m · meu 멍 {n} min", photoHint: "Segure a foto para salvar", photoShare: "Compartilhar", photoSave: "Salvar",
     hangPill: "Toque na árvore para pendurar",
     why: "Sente e relaxe: a árvore de todos cresce", myMung: "meu 멍 {n} min", santaHas: "🎁 O Papai Noel tem um presente. Toque nele", grew: "🎄 {d} m mais alta que da última vez", soundHint: "🔈 Ligue o som: fogueira e caixinha de música", tapMe: "eu",
     plusMin: "+1 min 🎄",
@@ -117,9 +121,21 @@ const L = {
     phrases: ["Feliz Natal!", "Boas festas", "Você foi ótimo este ano", "O próximo ano vai ser bom", "Se cuida", "Saudades", "Amo dias de neve", "Vamos ficar no mundo da lua juntos"],
   },
 };
+// where the visitor is (operator 2026-11-29: "들어온 위치에 맞게"): the device's time zone, no network needed.
+// ?lang= wins; a zone outside these places falls back to the browser language, then English.
+const ZONES = [
+  ["ko", /^Asia\/(Seoul|Pyongyang)$/],
+  ["ja", /^Asia\/Tokyo$/],
+  ["zh", /^Asia\/(Shanghai|Chongqing|Harbin|Urumqi|Hong_Kong|Macau|Taipei)$/],
+  ["pt", /^(America\/(Sao_Paulo|Bahia|Fortaleza|Recife|Manaus|Belem|Cuiaba|Campo_Grande|Porto_Velho|Boa_Vista|Rio_Branco|Araguaina|Maceio|Santarem|Noronha)|Europe\/Lisbon|Atlantic\/(Azores|Madeira)|Africa\/(Luanda|Maputo))$/],
+  ["es", /^(Europe\/Madrid|Atlantic\/Canary|Africa\/Ceuta|America\/(Mexico_City|Cancun|Merida|Monterrey|Matamoros|Chihuahua|Hermosillo|Mazatlan|Tijuana|Bahia_Banderas|Ojinaga|Bogota|Lima|Santiago|Punta_Arenas|Caracas|Argentina\/.+|Buenos_Aires|Montevideo|Asuncion|La_Paz|Guayaquil|Guatemala|El_Salvador|Tegucigalpa|Managua|Costa_Rica|Panama|Havana|Santo_Domingo|Puerto_Rico))$/],
+];
 const pick = () => {
-  const q = new URLSearchParams(location.search).get("lang");
-  for (const l of [q, ...(navigator.languages || [navigator.language])].filter(Boolean)) { const k = l.toLowerCase().slice(0, 2); if (L[k]) return k; }
+  const q = (new URLSearchParams(location.search).get("lang") || "").toLowerCase().slice(0, 2);
+  if (L[q]) return q;
+  let tz = ""; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch {}
+  for (const [k, re] of ZONES) if (re.test(tz)) return k;
+  for (const l of (navigator.languages || [navigator.language]).filter(Boolean)) { const k = l.toLowerCase().slice(0, 2); if (L[k]) return k; }
   return "en";
 };
 export const LANG = pick();

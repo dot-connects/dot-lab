@@ -489,7 +489,7 @@ function frame(now) {
   treeShown += (want - treeShown) * Math.min(1, dt * 0.8);
   LIMITS.treeR = sizeTree(W.tree, treeShown);
   { const k = T - treePulse; if (k < 0.9) W.tree.scale.y *= 1 + 0.05 * Math.sin(k * 14) * Math.exp(-k * 4); }   // squash-stretch when a minute lands
-  if (orn.resize(W.tree.scale.x, W.tree.scale.y) | orn.setBadge(treeShown < 6 ? 1.3 : 1) | orn.tick(dt)) orn.face(camera);   // re-face at once, no sideways snap (review 5 A3)
+  if (orn.resize(W.tree.scale.x, W.tree.scale.y) | orn.setBadge(treeShown < 6 ? 1.15 : 1) | orn.tick(dt)) orn.face(camera);   // re-face at once, no sideways snap (review 5 A3)
   W.gifts.scale.set(W.tree.scale.x, 1, W.tree.scale.x);
   W.star.rotation.y = Math.atan2(camera.position.x, camera.position.z) + Math.sin(T * 0.8) * 0.5;   // faces me, sways (review 4 #5)
   { const fl = Math.max(0, 1 - (T - treePulse) / 1.2); W.halo.material.opacity = (c.night ? 0.75 : 0.35) + 0.15 * Math.sin(T * 2) + 0.5 * fl; W.halo.scale.setScalar(2.4 * (1 + fl)); }

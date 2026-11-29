@@ -1,5 +1,5 @@
-// What the villagers and Santa say (operator 2026-11-29: scripted lines, no AI). Korean and English; the other four
-// languages fall back to English. {m} = tree height, {name} = speaker. A villager's mood decides their lines.
+// What the villagers and Santa say (operator 2026-11-29: scripted lines, no AI), in all six languages, picked by where
+// the visitor is (i18n.js). {m} = tree height, {name} = speaker. A villager's mood decides their lines.
 import { LANG } from "./i18n.js";
 
 const KO = {
@@ -52,7 +52,107 @@ const EN = {
   },
   hitBack: ["Cold!", "Take that!", "Hehe, got you?", "Argh!", "My turn!"],
 };
-export const LINES = LANG === "ko" ? KO : EN;
+const JA = {
+  names: ["マルラン", "コンゴムル", "ソルギ", "インジョルミ", "クルトック", "スクトック", "カレ", "パラム", "チャプサル", "ソンピョン", "ペクソル", "キョンダン", "チュンピョン", "ケピ"],
+  moods: [
+    ["ふわぁ…火の前だと目が勝手に閉じちゃう。", "ぼーっとするのも才能だって。ぼく天才。", "ツリーが伸びる音、聞こえる？…ぼくも聞こえない。", "冬はもちもちになるのにちょうどいい。", "もう少し座ってから行くね。"],
+    ["てっぺんの星、だれが付けたか知ってる？だれも知らないんだって！", "飾りを数えてたら忘れちゃった。", "サンタのソリってどこで充電するのかな？", "雪の結晶はぜんぶ形がちがうんだって。ぼくらもね！", "ここは初めて？どこから来たの？"],
+    ["あ…こんにちは。", "ぼくの飾り、あそこにあるの。見ないで…", "話しかけてくれてありがとう。", "いっしょに座ってもいい？", "…雪、きれいだね。"],
+    ["聞いた？サンタが昨日、雪で転んだんだって。平気だって。", "三つのたき火のうち左のがいちばんあったかい。ないしょね。", "昨日、毛玉にぼうしを持っていかれた。", "夜に来ると電球がキラキラするよ。見てね！", "ツリーが10mになると何か起きるらしい。たぶん。"],
+    ["寒いのに来てくれてありがとう。", "今日もおつかれさま。", "ここでは何もしなくていいんだよ。", "いっしょにぼーっとするとツリーが早く伸びるよ。", "あったかい所に座って。あの火のそば。"],
+    ["雪合戦する？雪玉ボタンを押してみて！", "つかまえてごらん～", "サンタのひげって本物かな？引っぱってみる？", "背中に雪ついてるよ。ふふ。", "ぼくがいちばんもちもち。…じょうだん。"],
+  ],
+  night: "夜は星がほんとに多いよ。上を見て。", tall: "ツリーが{m}mだって！みんなで育てたんだ。", mine: "きみの飾り見たよ。かわいかった！", first: "初めてだね！火の前でじっと座ってみて。",
+  more: "もっと話す", bye: "またね", talkTo: "話しかける",
+  santa: {
+    name: "サンタ",
+    first: "ホッホッホー！初めてだね。歓迎のプレゼントをあげよう。",
+    ready: "ホッホー！1分ぼーっとしたね。いい子にプレゼントだ。",
+    needMung: "たき火かツリーの前で1分じっと座っておいで。そしたらプレゼントをあげよう。",
+    done: "今日のプレゼントはもうあげたよ。また明日おいで。ホッホー。",
+    chat: ["ソリは疲れるんだ。歩くほうが好きさ。", "トナカイは今お昼寝中だよ。", "今年のいい子リストにきみの名前があったよ。", "きみの描いた飾り、ツリーでよく見えるよ。", "雪合戦はいいけど、わしにはやさしく投げておくれ。"],
+    take: "プレゼントをもらう", got: "さあ、どうぞ！飾り箱に入れておいたよ。",
+    sky: "ホッホッホー！今はソリの上。{s}秒後に降りるよ。",
+    hit: ["ホッホー！冷たいな！", "こらっ！", "ひげに雪が入った！"],
+  },
+  hitBack: ["つめたっ！", "おかえしだ！", "ふふ、当たった？", "うわぁ！", "ぼくも投げる！"],
+};
+const ZH = {
+  names: ["软软", "豆粉", "白雪糕", "糯米糕", "蜜糕", "艾糕", "年糕条", "风糕", "糯糯", "松饼", "白雪", "团子", "蒸糕", "皮皮"],
+  moods: [
+    ["哈欠…坐在火边眼睛就自己闭上了。", "发呆也是一种天赋。我是天才。", "听得到树长高的声音吗？…我也听不到。", "冬天最适合变软乎乎了。", "我再坐一会儿就走。"],
+    ["知道树顶的星星是谁挂的吗？谁都不知道！", "数装饰数到一半忘了。", "圣诞老人的雪橇在哪儿充电呢？", "每片雪花形状都不一样。我们也是！", "你是第一次来吗？从哪儿来的？"],
+    ["啊…你好。", "我的装饰在那边。别找…", "谢谢你跟我说话。", "可以一起坐吗？", "…雪真好看。"],
+    ["听说了吗？圣诞老人昨天在雪地摔了一跤，没事。", "三堆篝火里左边那堆最暖和。秘密哦。", "昨天一团毛球把我的帽子叼走了。", "晚上来的话灯会一闪一闪的，一定要看！", "听说树长到10米会发生什么事。大概吧。"],
+    ["这么冷还来，谢谢你。", "今天辛苦啦。", "在这里什么都不用做。", "一起发呆，树会长得更快。", "坐到暖和的地方吧，那边火旁边。"],
+    ["打雪仗吗？按一下雪球按钮！", "来抓我呀～", "圣诞老人的胡子是真的吗？拉一下试试？", "你背上有雪哦。嘻嘻。", "我是最软的。…开玩笑的。"],
+  ],
+  night: "晚上星星真多，抬头看看。", tall: "树已经{m}米啦！是我们一起养大的。", mine: "我看到你的装饰了，好可爱！", first: "第一次来呀！在火边静静坐一会儿吧。",
+  more: "再聊聊", bye: "再见", talkTo: "搭话",
+  santa: {
+    name: "圣诞老人",
+    first: "吼吼吼！第一次来吧？送你一份见面礼。",
+    ready: "吼吼！你发呆了一分钟呢。好孩子的礼物。",
+    needMung: "去篝火或树前静静坐一分钟再来吧，我就送你礼物。",
+    done: "今天的礼物已经给过啦。明天再来吧。吼吼。",
+    chat: ["坐雪橇好累，我更喜欢走路。", "驯鹿现在在午睡。", "今年的好孩子名单上有你的名字。", "你画的装饰在树上很显眼。", "打雪仗可以，对我要轻一点哦。"],
+    take: "收下礼物", got: "来，拿着！放进你的装饰盒了。",
+    sky: "吼吼吼！我正在坐雪橇，{s}秒后下来。",
+    hit: ["吼吼！好冰！", "你这小家伙！", "雪进胡子里了！"],
+  },
+  hitBack: ["好冰！", "看招！", "嘻嘻，打中了吧？", "哇啊！", "轮到我了！"],
+};
+const ES = {
+  names: EN.names,
+  moods: [
+    ["Bostezo… junto al fuego se me cierran los ojos.", "Quedarse en blanco es un talento. Soy un genio.", "¿Oyes crecer el árbol? …Yo tampoco.", "El invierno es perfecto para ablandarse.", "Me quedo un ratito más."],
+    ["¿Quién puso la estrella de arriba? ¡Nadie lo sabe!", "Perdí la cuenta de los adornos.", "¿Dónde cargará Papá Noel su trineo?", "Cada copo de nieve es distinto. ¡Como nosotros!", "¿Es tu primera vez aquí? ¿De dónde vienes?"],
+    ["Ah… hola.", "Mi adorno está allí arriba. No lo mires…", "Gracias por hablarme.", "¿Me puedo sentar contigo?", "…la nieve es bonita."],
+    ["¿Sabías? Papá Noel se resbaló en la nieve ayer. Está bien.", "La hoguera de la izquierda es la más cálida. Secreto.", "Ayer una bola de pelo se llevó mi gorro.", "¡Ven de noche, las luces brillan!", "Algo pasa cuando el árbol llega a 10 m. Creo."],
+    ["Gracias por venir con este frío.", "Hoy lo hiciste bien.", "Aquí no tienes que hacer nada.", "Si nos quedamos en blanco juntos, el árbol crece más rápido.", "Siéntate en un sitio cálido. Junto al fuego."],
+    ["¿Guerra de nieve? ¡Pulsa el botón de la bola!", "¡Atrápame si puedes!", "¿La barba de Papá Noel es de verdad? ¿Tiramos?", "Tienes nieve en la espalda. Jiji.", "Soy el más blandito. …Es broma."],
+  ],
+  night: "De noche hay muchísimas estrellas. Mira arriba.", tall: "¡El árbol mide {m} m! Lo hicimos crecer juntos.", mine: "Vi tu adorno. ¡Precioso!", first: "¡Primera vez! Siéntate quieto junto al fuego.",
+  more: "Hablar más", bye: "Adiós", talkTo: "hablar",
+  santa: {
+    name: "Papá Noel",
+    first: "¡Jo, jo, jo! ¿Primera vez aquí? Un regalo de bienvenida.",
+    ready: "¡Jo, jo! Te quedaste un minuto en blanco. Un regalo para ti.",
+    needMung: "Siéntate quieto un minuto junto al fuego o al árbol y vuelve por tu regalo.",
+    done: "Hoy ya te di tu regalo. Vuelve mañana. Jo, jo.",
+    chat: ["El trineo cansa. Prefiero caminar.", "Los renos están durmiendo la siesta.", "Tu nombre está en la lista de los buenos.", "Tu adorno se ve genial en el árbol.", "Bolas de nieve sí, pero suavecito conmigo."],
+    take: "Recibir el regalo", got: "¡Toma! Está en tu caja de adornos.",
+    sky: "¡Jo, jo, jo! Estoy en el trineo. Bajo en {s} s.",
+    hit: ["¡Jo, jo! ¡Qué frío!", "¡Pero bueno!", "¡Nieve en mi barba!"],
+  },
+  hitBack: ["¡Frío!", "¡Toma esa!", "Jiji, ¿te di?", "¡Aah!", "¡Me toca!"],
+};
+const PT = {
+  names: EN.names,
+  moods: [
+    ["Bocejo… perto do fogo meus olhos fecham sozinhos.", "Ficar no vácuo é um talento. Sou um gênio.", "Dá pra ouvir a árvore crescer? …Eu também não.", "O inverno é perfeito pra ficar molinho.", "Vou ficar sentado mais um pouco."],
+    ["Quem colocou a estrela lá em cima? Ninguém sabe!", "Perdi a conta dos enfeites.", "Onde o Papai Noel carrega o trenó?", "Cada floco de neve é diferente. Igual a gente!", "É sua primeira vez aqui? De onde você veio?"],
+    ["Ah… oi.", "Meu enfeite está lá em cima. Não olha…", "Obrigado por falar comigo.", "Posso sentar com você?", "…a neve está bonita."],
+    ["Sabia? O Papai Noel escorregou na neve ontem. Está bem.", "A fogueira da esquerda é a mais quentinha. Segredo.", "Ontem um pompom levou meu gorro.", "Vem de noite, as luzes piscam!", "Algo acontece quando a árvore chega a 10 m. Acho."],
+    ["Obrigado por vir nesse frio.", "Você foi bem hoje.", "Aqui você não precisa fazer nada.", "Se ficarmos no vácuo juntos, a árvore cresce mais rápido.", "Senta num lugar quentinho. Perto do fogo."],
+    ["Guerra de neve? Aperta o botão da bola!", "Me pega se puder!", "A barba do Papai Noel é de verdade? Vamos puxar?", "Tem neve nas suas costas. Hihi.", "Eu sou o mais molinho. …Brincadeira."],
+  ],
+  night: "À noite tem muitas estrelas. Olha pra cima.", tall: "A árvore tem {m} m! Nós que fizemos crescer.", mine: "Vi seu enfeite. Lindo!", first: "Primeira vez! Senta quietinho perto do fogo.",
+  more: "Falar mais", bye: "Tchau", talkTo: "falar",
+  santa: {
+    name: "Papai Noel",
+    first: "Ho, ho, ho! Primeira vez aqui? Um presente de boas-vindas.",
+    ready: "Ho, ho! Você ficou um minuto no vácuo. Um presente pra você.",
+    needMung: "Fica sentado quietinho um minuto perto do fogo ou da árvore e volta pelo presente.",
+    done: "Hoje você já ganhou o presente. Volta amanhã. Ho, ho.",
+    chat: ["O trenó cansa. Prefiro andar.", "As renas estão tirando um cochilo.", "Seu nome está na lista dos bonzinhos.", "Seu enfeite está lindo na árvore.", "Bola de neve pode, mas devagar comigo."],
+    take: "Pegar o presente", got: "Aqui está! Guardei na sua caixa de enfeites.",
+    sky: "Ho, ho, ho! Estou no trenó. Desço em {s} s.",
+    hit: ["Ho, ho! Que frio!", "Ora, ora!", "Neve na minha barba!"],
+  },
+  hitBack: ["Frio!", "Toma!", "Hihi, acertei?", "Aaah!", "Minha vez!"],
+};
+export const LINES = { ko: KO, en: EN, ja: JA, zh: ZH, es: ES, pt: PT }[LANG] || EN;
 export const fill = (s, v = {}) => s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? "");
 const pick = a => a[Math.floor(Math.random() * a.length)];
 

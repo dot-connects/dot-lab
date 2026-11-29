@@ -45,7 +45,7 @@ export function makeOrnaments(scene) {
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 aTile;")
       .replace("#include <uv_vertex>", `#include <uv_vertex>\nvMapUv = vMapUv * ${(1 / PER).toFixed(6)} + aTile;`);
   };
-  const geo = new THREE.PlaneGeometry(0.62, 0.62).translate(0, -0.2, 0);
+  const geo = new THREE.PlaneGeometry(0.36, 0.36).translate(0, -0.12, 0);
   const tiles = new THREE.InstancedBufferAttribute(new Float32Array((MAX + 1) * 2), 2); geo.setAttribute("aTile", tiles);
   const mesh = new THREE.InstancedMesh(geo, mat, MAX + 1); mesh.count = 0; mesh.frustumCulled = false; scene.add(mesh);
   let list = [], sx = 1, sy = 1, sig = "";
@@ -59,7 +59,7 @@ export function makeOrnaments(scene) {
   const sizeOf = i => { const k = pop && list[i]?.id === pop.id ? Math.min(1, pop.t / 0.5) : 1; const b = k < 1 ? badge * (k < 0.7 ? k / 0.7 * 1.2 : 1.2 - (k - 0.7) / 0.3 * 0.2) : badge; return sc.set(b, b, b); };
   function place(i, o) {
     const { p, a } = surface(o.u, o.v, sx, sy);
-    p.x += Math.sin(a) * 0.3; p.z += Math.cos(a) * 0.3;   // clear of the foliage up close (review 5 A16)
+    p.x += Math.sin(a) * 0.2; p.z += Math.cos(a) * 0.2;   // clear of the foliage up close (review 5 A16)
     q.setFromAxisAngle(Y, a); m4.compose(p, q, sizeOf(i)); mesh.setMatrixAt(i, m4);
   }
   const api = {
