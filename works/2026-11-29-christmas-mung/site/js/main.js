@@ -12,6 +12,11 @@ import { specFor } from "./fluffify.js";
 const creatureSpec = c => specFor(c.kind, c, { id: "real", name: "" });
 import * as net from "./net.js";
 import * as sound from "./sound.js";
+import { makeTalk } from "./talk.js";
+import { makeChat } from "./chat.js";
+import { makeSnow } from "./snow.js";
+import { shoot, share } from "./photo.js";
+import { LINES, villager, fill, santaChat, santaHit, hitBack } from "./lines.js";
 
 const Q = new URLSearchParams(location.search);
 // page text in the visitor's language + README touch rule 2 (never rest at scroll top; the stage keeps its gestures)
@@ -49,6 +54,8 @@ let W = buildWorld(scene, quality);
 const me = makeMe(scene, quality.shells);
 const strangers = makeStrangers(scene, quality.strangers, quality.furN - 1, me, quality.shells);
 const santa = makeSanta(scene);
+strangers.list.forEach((s, i) => { s.v = villager(i); });
+const talk = makeTalk();
 
 // creatures roaming 털뭉치 들판: the cast now, people's caught ones later (booth)
 const FIELD = new THREE.Vector3(DISTRICTS[2].p[0], 0, DISTRICTS[2].p[1]);
@@ -260,6 +267,8 @@ cv.addEventListener("wheel", e => { e.preventDefault(); setZoom(zoom * Math.exp(
 function tapAt(x, y) {
   if (window.__uiOpen) return;
   ndc.set(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
+  if (chat.open) { chat.close(); return; }   // first tap just puts the keyboard away
+  if (snowMode) { throwAt(); return; }
   if (hanging) {
     const h = ray.intersectObject(W.tree, true)[0];
     if (!h) { const g = ray.intersectObject(W.ground)[0]; if (g) me.goTo(g.point); return; }   // a ground tap still walks (review 2 #8)
@@ -275,22 +284,126 @@ function tapAt(x, y) {
     return;
   }
   const sh = santa.hits(ray, T);
-  if (sh === "gift") {
-    net.claimGift().then(r => { if (r) { net.store.set("mung.giftDay", net.localDate()); toast(t("gift", { name: t("orn." + r.shape) })); sound.sfx("jingle"); $("bagBtn").classList.add("pulse"); me.wake(); } else toast(t("santaHi")); });
-    return;
-  }
-  if (sh) { toast(t(sh === "sleigh" ? "santaSky" : net.store.get("mung.giftDay") === net.localDate() ? "santaDone" : "santaHi"), 3600); return; }
+  if (sh === "walker") { approach("santa", santa); return; }
+  if (sh === "sleigh") { talk.bubble(santa.sleigh, fill(LINES.santa.sky, { s: santa.landsIn() }), { secs: 4, y: 2.6 }); return; }
   if (ray.intersectObject(W.machine, true).length) { openBooth(); return; }
   const o = orn.pick(ray);
   if (o) { showOrnament(o, new Set((S.mine || []).map(m => m.id))); return; }
   // strangers hop and say a line; creatures hop (review 4 win 4)
-  const near = (list, pos, up, r) => { let best = null, bd = 1e9; for (const x of list) { const c = tmp.copy(pos(x)); c.y += up; if (ray.ray.distanceSqToPoint(c) < r * r) { const d = c.distanceToSquared(ray.ray.origin); if (d < bd) { bd = d; best = x; } } } return best; };
   const s2 = near(strangers.list, x => x.root.position, 0.5, 0.6);
-  if (s2) { s2.hopT = T; toast("💬 " + phrase(Math.floor(Math.random() * 8))); return; }
+  if (s2) { approach("villager", s2); return; }
   const r2 = near(roam, x => x.o.position, 0.8, 0.9);
   if (r2) { r2.c.setPose("hop"); r2.wait = 1.2; r2.target = null; return; }
   const h = ray.intersectObject(W.ground)[0];
+  endMeet();
   if (h) { me.goTo(h.point); tapRing.position.copy(h.point).setY(h.point.y + 0.05); tapT = T; } else me.wake();
+}
+const near = (list, pos, up, r) => { let best = null, bd = 1e9; for (const x of list) { const c = tmp.copy(pos(x)); c.y += up; if (ray.ray.distanceSqToPoint(c) < r * r) { const d = c.distanceToSquared(ray.ray.origin); if (d < bd) { bd = d; best = x; } } } return best; };
+
+// ---------- talking: walk up to Santa or a villager, then a dialogue card (operator 2026-11-29) ----------
+let meet = null;   // { kind, who, until, re }
+function approach(kind, who) {
+  endMeet();
+  meet = { kind, who, until: T + 15, re: -9 };
+  if (kind === "santa") who.st.talk = true; else { who.talk = true; who.hopT = T; }   // they notice me and wait
+}
+function endMeet() {
+  if (!meet) return; const m = meet; meet = null;
+  if (m.kind === "santa") m.who.st.talk = false; else m.who.talk = false;
+  talk.close();
+}
+const meetPos = m => m.kind === "santa" ? m.who.walker.root.position : m.who.root.position;
+function walkToMeet() {
+  if (!meet || talk.open) return;
+  if (meet.kind === "santa" && santa.st.phase !== "walk") { endMeet(); return; }
+  if (T > meet.until) { endMeet(); return; }
+  const tp = meetPos(meet), p = me.root.position, d = Math.hypot(tp.x - p.x, tp.z - p.z);
+  if (d < 2.1) {
+    me.target = null; me.still = 0; me.root.rotation.y = Math.atan2(tp.x - p.x, tp.z - p.z);
+    sound.sfx("talk"); meet.kind === "santa" ? santaTalk() : villagerTalk(meet.who);
+  } else if (T - meet.re > 0.4) { meet.re = T; me.goTo(tmp.set(tp.x + (p.x - tp.x) / d * 1.6, 0, tp.z + (p.z - tp.z) / d * 1.6)); }
+}
+function villagerTalk(s) {
+  const ctx = { night: clock().night, treeM: treeShown, hasMine: (S.mine || []).length > 0, newbie: myMin < 1 };
+  const say = () => { s.hopT = T; talk.show(s.v.name, s.v.line(ctx), [{ label: LINES.more, fn: say }, { label: LINES.bye, main: true, fn: endMeet }], endMeet); };
+  say();
+}
+function santaTalk() {
+  const L = LINES.santa, today = net.store.get("mung.giftDay") === net.localDate();
+  santa.st.hop = T;
+  const chatBtns = () => [{ label: LINES.more, fn: () => talk.show(L.name, santaChat(), chatBtns(), endMeet) }, { label: LINES.bye, main: !S.canGift, fn: endMeet }];
+  if (S.canGift) talk.show(L.name, net.store.get("mung.giftDay") ? L.ready : L.first, [{ label: "🎁 " + L.take, main: true, fn: takeGift }, ...chatBtns()], endMeet);
+  else talk.show(L.name, today ? L.done : L.needMung, chatBtns(), endMeet);
+}
+function takeGift() {
+  const L = LINES.santa;
+  net.claimGift().then(r => {
+    if (!r) { talk.show(L.name, L.done, [{ label: LINES.bye, main: true, fn: endMeet }], endMeet); return; }
+    net.store.set("mung.giftDay", net.localDate()); sound.sfx("jingle"); santa.st.hop = T; burstAt(tmp.copy(santa.walker.root.position).setY(2.2), 24, 2);
+    talk.show(L.name, L.got + "  🎁 " + t("orn." + r.shape), [{ label: t("bag"), main: true, fn: () => { endMeet(); openBagNow(); } }, { label: LINES.bye, fn: endMeet }], endMeet);
+    $("bagBtn").classList.add("pulse");
+  });
+}
+// a name chip over whoever I could talk to right now
+let nearTag = null;
+function findNear() {
+  if (meet || hanging || snowMode) { nearTag = null; return; }
+  const p = me.root.position; let best = null, bd = 3.6;
+  for (const s of strangers.list) { const d = s.root.position.distanceTo(p); if (d < bd) { bd = d; best = { obj: s.root, y: 1.15, label: `${s.v.name} · ${LINES.talkTo}` }; } }
+  if (santa.walker.root.visible && santa.walker.root.position.distanceTo(p) < 4.5) best = { obj: santa.walker.root, y: 1.85, label: `${LINES.santa.name} · ${LINES.talkTo}` };
+  nearTag = best;
+}
+
+// ---------- snowball fight ----------
+const balls = makeSnow(scene, flake);
+let snowMode = false, snowCd = 0, snowAuto = 0;
+function setSnow(on) {
+  snowMode = on; $("snowBtn").classList.toggle("on", on);
+  if (on) { setHanging(null); endMeet(); snowAuto = T + 3; }
+  $("hangT").textContent = on ? t("snowPill") : t("hangPill"); $("hang").classList.toggle("on", on || !!hanging);
+}
+const headOf = o => new THREE.Vector3().copy(o.position).setY(o.position.y + 1.0);
+function splatMe() {
+  me.hopT = T; sound.sfx("thump"); const e = $("splat"); e.classList.add("on"); clearTimeout(splatMe.t); splatMe.t = setTimeout(() => e.classList.remove("on"), 60);
+}
+function throwBack(s, chance) {
+  if (Math.random() > chance) return;
+  setTimeout(() => { if (!snowMode) return; const miss = Math.random() < 0.4; const to = headOf(me.root); if (miss) to.add(new THREE.Vector3((Math.random() - 0.5) * 3, -0.9, (Math.random() - 0.5) * 3)); s.hopT = T; balls.throw(headOf(s.root), to, miss ? () => sound.sfx("thump") : splatMe); }, 700 + Math.random() * 600);
+}
+function throwAt() {
+  if (T < snowCd) return; snowCd = T + 0.4;
+  let to = null, hit = null;
+  const s2 = near(strangers.list, x => x.root.position, 0.5, 0.7);
+  if (santa.walker.root.visible && santa.hits(ray, T)) { santa.st.hop = -9; to = headOf(santa.walker.root).setY(1.3); hit = () => { santa.st.hop = T; sound.sfx("thump"); talk.bubble(santa.walker.root, santaHit(), { secs: 2.5, y: 1.9 }); throwBack({ root: santa.walker.root, set hopT(v) {} }, 0.3); }; }
+  else if (s2) { to = headOf(s2.root); hit = () => { s2.hopT = T; sound.sfx("thump"); if (Math.random() < 0.6) talk.bubble(s2.root, hitBack(), { secs: 2.5, y: 1.2 }); throwBack(s2, 0.55); }; }
+  else { const r2 = near(roam, x => x.o.position, 0.8, 0.9); if (r2) { to = headOf(r2.o); hit = () => { r2.c.setPose("hop"); r2.wait = 1.2; sound.sfx("thump"); }; } }
+  if (!to) { const g = ray.intersectObject(W.ground)[0]; to = g ? g.point.clone() : ray.ray.at(12, new THREE.Vector3()); hit = () => sound.sfx("thump"); }
+  const p = me.root.position; me.root.rotation.y = Math.atan2(to.x - p.x, to.z - p.z); me.hopT = T; me.wake();
+  balls.throw(headOf(me.root), to, hit);
+}
+function snowLife() {   // in a fight the village joins in: now and then someone nearby throws at me
+  if (!snowMode || T < snowAuto) return; snowAuto = T + 3 + Math.random() * 4;
+  const p = me.root.position, c = strangers.list.filter(s => !s.talk && s.root.position.distanceTo(p) < 11);
+  if (c.length) throwBack(c[Math.floor(Math.random() * c.length)], 1);
+}
+
+// ---------- keepsake photo ----------
+function takePhoto() {
+  endMeet(); setSnow(false);
+  const p = me.root.position, out2 = new THREE.Vector3(p.x, 0, p.z); if (out2.lengthSq() < 1e-4) out2.set(0, 0, 1); out2.normalize();
+  const side = new THREE.Vector3(-out2.z, 0, out2.x), th = W.tree.scale.y * 9.3;
+  const card = shoot(renderer, scene, cam => {
+    cam.position.copy(p).addScaledVector(out2, 5.2).addScaledVector(side, 1.3).setY(p.y + 1.7);
+    const look = new THREE.Vector3(p.x, p.y + 1.1, p.z).lerp(new THREE.Vector3(0, th * 0.5, 0), 0.32);
+    cam.lookAt(look); cam.updateMatrixWorld();
+    me.root.rotation.y = Math.atan2(cam.position.x - p.x, cam.position.z - p.z); me.root.updateMatrixWorld(true);
+    orn.face(cam); meRing.visible = tapRing.visible = false; ME_VIEW.value.copy(p).setY(p.y + 0.8).applyMatrix4(cam.matrixWorldInverse);   // only what stands between the lens and me dissolves
+  }, { title: t("title"), line: myMin ? t("photoLine", { m: treeShown.toFixed(2), n: myMin }) : t("photoLine", { m: treeShown.toFixed(2), n: 0 }).split(" · ")[0], date: net.localDate().replace(/-/g, "."), url: "dot-connects.github.io/dot-lab" });
+  sound.sfx("chime");
+  const img = el("img", { src: card.toDataURL("image/jpeg", 0.9), style: "width:100%;border-radius:12px;display:block" });
+  openSheet([img, el("p", { className: "muted", textContent: t("photoHint"), style: "text-align:center;margin:8px 0 0" }), el("div", { className: "row" }, [
+    el("button", { className: "btn", textContent: t("photoShare"), onclick: async () => { const r = await share(card, "tteok-village.jpg"); if (typeof r === "string" && r.startsWith("blob:")) { const a = el("a", { href: r, download: "tteok-village.jpg" }); document.body.append(a); a.click(); a.remove(); } } }),
+    el("button", { className: "btn ghost", textContent: t("cancel"), onclick: closeSheet })])]);
 }
 
 // ---------- HUD ----------
@@ -298,10 +411,15 @@ function $(id) { return document.getElementById(id); }
 const treePill = $("tree"), mungPill = $("mung"), toastEl = $("toast");
 function toast(msg, ms = 2600) { toastEl.textContent = msg; toastEl.classList.add("on"); clearTimeout(toast.t); if (ms) toast.t = setTimeout(() => toastEl.classList.remove("on"), ms); }
 window.__toast = toast;
+const chat = makeChat({ talk, me, strangers, toast, now: () => T });
 $("hangT").textContent = t("hangPill"); $("hangX").textContent = t("cancel");
-const setHanging = d => { hanging = d; me.noSit = !!d; $("hang").classList.toggle("on", !!d); if (d) me.wake(); };
-$("hangX").onclick = () => setHanging(null);
-$("bagBtn").onclick = () => { $("bagBtn").classList.remove("pulse"); }; $("bagBtn").addEventListener("click", () => openBag(S.items || [], d => { setHanging(d); me.goTo(new THREE.Vector3(0, 0, 6.5)); }));
+const setHanging = d => { hanging = d; if (d && snowMode) setSnow(false); $("hangT").textContent = t("hangPill"); $("hang").classList.toggle("on", !!d); if (d) me.wake(); };
+$("hangX").onclick = () => { if (snowMode) setSnow(false); else setHanging(null); };
+$("snowBtn").onclick = () => setSnow(!snowMode);
+$("photoBtn").onclick = takePhoto;
+for (const b of document.querySelectorAll("[data-a]")) b.setAttribute("aria-label", t(b.dataset.a));
+function openBagNow() { $("bagBtn").classList.remove("pulse"); openBag(S.items || [], d => { setHanging(d); me.goTo(new THREE.Vector3(0, 0, 6.5)); }); }
+$("bagBtn").onclick = openBagNow;
 $("inviteBtn").onclick = async () => {
   const link = net.inviteLink(); if (!link) { toast(t("offline")); return; }
   try { if (navigator.share) await navigator.share({ title: t("title"), url: link }); else { await navigator.clipboard.writeText(link); toast(t("invited")); } }
@@ -354,7 +472,10 @@ function frame(now) {
   if (paused) { requestAnimationFrame(frame); return; }   // the booth is cutting a photo: give the phone to it
   const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; T += dt; frames++;   // a stale first stamp must not run time backwards (review 4 #2)
   const c = clock(); applyTime(c);
+  me.noSit = !!hanging || !!meet || snowMode;
+  walkToMeet();
   me.update(dt, T); strangers.update(dt, T); santa.update(dt, T, me, S.canGift);
+  balls.update(dt); snowLife();
   for (const r of roam) {
     if (r.target) {
       tmp.copy(r.target).sub(r.o.position); tmp.y = 0; const d = tmp.length();
@@ -391,7 +512,7 @@ function frame(now) {
   // 멍 pill + the Worker beat
   mungPill.classList.toggle("on", me.sitting);
   if (stepN !== stepHeard) { stepHeard = stepN; sound.sfx("step"); }
-  document.body.classList.toggle("zen", me.sitting && T - me.sitStart > 5 && !hanging);
+  document.body.classList.toggle("zen", me.sitting && T - me.sitStart > 5 && !hanging && !talk.open && !chat.open);
   if (me.sitting) {
     const s = Math.floor(T - me.sitStart), mmss = x => `${Math.floor(x / 60)}:${String(x % 60).padStart(2, "0")}`;
     if (s > best) { best = s; if (s % 5 === 0) net.store.set("mung.best", String(best)); }   // my best sit stays on this phone
@@ -426,7 +547,9 @@ function frame(now) {
   for (let i = 0; i < SN; i++) { sp[i * 3 + 1] -= dt * (0.5 + (i % 7) * 0.08); if (sp[i * 3 + 1] < 0) sp[i * 3 + 1] = 14; }
   snowGeo.attributes.position.needsUpdate = true;
   placeBlobs(); rings(); footprints(dt); if ((frames & 1) === 0) puff(dt * 2); flyMote(dt);
+  if ((frames & 7) === 0) findNear();
   renderer.render(scene, camera);
+  talk.update(camera, nearTag);
   // quality: skip the first 2 s (shader compile), then a 3 s median frame time; < 20 ms = step up once
   if (T > 2 && !quality.checked) {
     (quality.ft ||= []).push(dt * 1000);
@@ -449,6 +572,6 @@ net.start();
 requestAnimationFrame(frame);
 document.documentElement.classList.add("ready");
 const toScreen = v => { v.project(camera); return [Math.round((v.x + 1) / 2 * innerWidth), Math.round((1 - v.y) / 2 * innerHeight)]; };
-window.__dbg = { me, scene, cam: camera, zoom: () => zoom, S, T: () => T, santa, quality, orn, openBooth: () => openBooth(), roamSpecs: () => roam.map(r => r.spec?.id + ":" + r.spec?.color), calls: () => renderer.info.render.calls, tris: () => renderer.info.render.triangles,
+window.__dbg = { me, scene, talk, approach, meet: () => meet, chat: () => chat, setSnow, takePhoto, strangers, cam: camera, zoom: () => zoom, S, T: () => T, santa, quality, orn, openBooth: () => openBooth(), roamSpecs: () => roam.map(r => r.spec?.id + ":" + r.spec?.color), calls: () => renderer.info.render.calls, tris: () => renderer.info.render.triangles,
   treePoint: () => { const [sx, sy] = orn.scale(), u = ((Math.atan2(camera.position.x, camera.position.z) / 6.283) + 1) % 1; return toScreen(surface(u, 0.35, sx, sy).p); },
   ornPoint: () => { if (!orn.mesh.count) return null; const m = new THREE.Matrix4(); orn.mesh.getMatrixAt(0, m); return toScreen(new THREE.Vector3().setFromMatrixPosition(m)); } };

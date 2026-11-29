@@ -37,6 +37,11 @@
 | D33 | 12-05 opens all districts' ground with 'under construction' signs, 썰떡 3D, sit-and-멍, live tree size, ornaments, creature booth, Santa day/night, ghost replay + "지금 N명"; 12-12 photo-tree forest; real-time multiplayer by 12-19; market games after | round 3 Q7 | 2026-11-29 |
 | D34 | Sit after 3 s without input (was 2.5 s) | operator 2026-11-29 | 2026-11-29 |
 | D35 | The first Santa gift needs no 멍 (later gifts still need a minute): a newcomer can paint within seconds | Fable review round 3 (B1); per-network caps on new devices and gifts unchanged | 2026-11-29 |
+| D36 | Santa's gift comes only by walking up to him and talking (a dialogue card with a gift button); the sleigh no longer drops one | operator 2026-11-29 ("산타 가까이 가서 말을 걸어야 장식을 주게") | 2026-11-29 |
+| D37 | Chat: free text up to 20 characters, word filter + link/phone block, shown as a bubble over my head and over one villager on others' screens, last 10 minutes visible, rows deleted after a day; hidden after 3 reports, 2 hidden lines = quiet for a day (no lifetime ban) | operator 2026-11-29 picked "짧은 자유입력+필터"; security review of the same day | 2026-11-29 |
+| D38 | Villagers and Santa talk from scripted lines (name + mood per villager, ko/en, other languages fall back to English); no quests, no AI | operator 2026-11-29 picked "대본 대사만" | 2026-11-29 |
+| D39 | Ornaments keep the drawing but render prettier: strokes smoothed, then a material (glass bauble default; cookie and embroidered felt behind ?orn=) | operator 2026-11-29 picked "자동 꾸밈"; which look is still the operator's pick (design/ornament-styles.html) | 2026-11-29 |
+| D40 | Also this round: keepsake photo card (me + tree, tree height, my 멍, date) and a snowball fight mode where villagers throw back | operator 2026-11-29 picked both | 2026-11-29 |
 
 Open: village look x 썰떡 material (operator leans C in the mockups), district layout (mockup r3-big-village.html).
 

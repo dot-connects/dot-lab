@@ -1,8 +1,9 @@
 // Six languages from the browser (D25). Phrases are picked by index, so an ornament shows in each viewer's language.
 const L = {
   ko: {
+    chat: "말하기", chatPh: "20자까지, 모두에게 보여요", chatSend: "보내기", chatMute: "숨기기", chatBlocked: "그 말은 보낼 수 없어요", chatSlow: "조금 천천히 말해요", chatOff: "말하기가 막혔어요", snowPill: "탭하면 그쪽으로 눈덩이를 던져요", snowBtn: "눈싸움", photoBtn: "기념사진", photoLine: "🎄 트리 {m}m · 내 멍 {n}분", photoHint: "사진을 길게 눌러 저장해요", photoShare: "공유", photoSave: "저장",
     hangPill: "트리를 탭하면 거기에 달려요",
-    why: "앉아서 멍때리면 다 같이 키우는 트리가 자라요", myMung: "내 멍 {n}분", santaHas: "🎁 산타가 선물을 들고 있어요. 산타를 탭해요", grew: "🎄 지난번보다 {d}m 자랐어요", soundHint: "🔈 소리를 켜면 장작 소리와 오르골이 나와요", tapMe: "나",
+    why: "앉아서 멍때리면 다 같이 키우는 트리가 자라요", myMung: "내 멍 {n}분", santaHas: "🎁 산타가 선물을 들고 있어요. 산타에게 가서 말을 걸어요", grew: "🎄 지난번보다 {d}m 자랐어요", soundHint: "🔈 소리를 켜면 장작 소리와 오르골이 나와요", tapMe: "나",
     plusMin: "+1분 🎄",
     undo: "되돌리기", clear: "지우기", brush: "붓",
     santaHi: "🎅 호호! 1분 멍때린 친구에게 하루 한 번 선물을 줘요", santaSky: "🎅 앉아서 멍때리면 썰매에서 선물이 떨어져요", santaDone: "🎅 오늘 선물은 받았어요. 내일 또 만나요",
@@ -13,15 +14,16 @@ const L = {
     hoursUnit: "시간", gift: "🎁 산타 선물: {name}", got: "🎁 장식을 받았어요: {name}", bag: "장식함", invite: "친구 초대",
     invited: "링크를 복사했어요. 친구가 들어와 1분 멍때리면 장식 + 모양 그리기를 받아요", sound: "소리", hint: "땅을 탭하면 걸어가요. 3초 가만있으면 앉아서 멍때려요",
     paint: "손가락으로 무늬를 그려요", shape: "장식 모양을 그려요", phrasePick: "한마디 고르기", hang: "트리에 달기", dragHint: "트리를 탭하면 거기에 달려요",
-    cancel: "닫기", report: "신고", reported: "신고했어요", empty: "아직 장식이 없어요. 1분 멍때린 뒤 산타를 탭하면 하나 받아요. 30분 멍, 친구 초대로도 받아요",
+    cancel: "닫기", report: "신고", reported: "신고했어요", empty: "아직 장식이 없어요. 산타에게 말을 걸면 하나 받아요. 30분 멍, 친구 초대로도 받아요",
     soon: "곧 열려요", opens: "12-12 오픈", booth: "털뭉치 뽑기", boothGo: "카메라로 뽑기", boothRandom: "그냥 하나 뽑기", released: "마을에 풀어 줬어요",
     tier: ["흔함", "드묾", "아주 드묾"], offline: "연결이 안 돼서 혼자 마을에 있어요",
     "orn.ball": "방울", "orn.star": "별", "orn.bell": "종", "orn.cane": "사탕 지팡이", "orn.tteok": "미니 떡", "orn.fluff": "미니 털뭉치", "orn.drawn": "내가 그린 모양",
     phrases: ["메리 크리스마스!", "행복한 연말 보내요", "올해도 수고했어요", "내년엔 다 잘 될 거예요", "건강하세요", "보고 싶어요", "눈 오는 날이 좋아요", "같이 멍때려요"],
   },
   en: {
+    chat: "Say", chatPh: "Up to 20 characters, everyone sees it", chatSend: "Send", chatMute: "Hide", chatBlocked: "That can't be sent", chatSlow: "A little slower", chatOff: "Chat is off for you", snowPill: "Tap to throw a snowball there", snowBtn: "Snowball fight", photoBtn: "Photo", photoLine: "🎄 Tree {m} m · my 멍 {n} min", photoHint: "Press and hold the photo to save it", photoShare: "Share", photoSave: "Save",
     hangPill: "Tap the tree to hang it there",
-    why: "Sit and zone out: the tree everyone grows gets taller", myMung: "my 멍 {n} min", santaHas: "🎁 Santa is holding a gift. Tap him", grew: "🎄 {d} m taller since last time", soundHint: "🔈 Turn sound on for the fire and a music box", tapMe: "me",
+    why: "Sit and zone out: the tree everyone grows gets taller", myMung: "my 멍 {n} min", santaHas: "🎁 Santa is holding a gift. Walk up and talk to him", grew: "🎄 {d} m taller since last time", soundHint: "🔈 Turn sound on for the fire and a music box", tapMe: "me",
     plusMin: "+1 min 🎄",
     undo: "Undo", clear: "Clear", brush: "Brush",
     santaHi: "🎅 Ho ho! Zone out for a minute and I give you a gift, once a day", santaSky: "🎅 Sit and zone out: a gift drops from the sleigh", santaDone: "🎅 You got today's gift. See you tomorrow",

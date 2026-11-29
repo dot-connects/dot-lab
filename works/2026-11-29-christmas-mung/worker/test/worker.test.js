@@ -221,3 +221,82 @@ test("review 2: a global day ceiling on the shared total", async () => {
   await sitFor(ID(1), 180);
   assert.ok(sqlite.prepare("SELECT COUNT(*) n FROM items WHERE device = ?").get(ID(1)).n >= 1);
 });
+
+// ---------- chat (operator 2026-11-29): short, filtered, rate-limited, reportable, gone after a day ----------
+const say = (id, text, opt) => call("/say", { id, text }, opt);
+const listen = async (after = 0) => (await call(`/chat?after=${after}`, undefined, { method: "GET" })).body.chat;
+
+test("chat: a line shows to everyone under an anonymous tag; 20 characters at most; blank refused", async () => {
+  await hello(ID(1)); await hello(ID(2));
+  const r = await say(ID(1), "  메리   크리스마스!  ");
+  assert.equal(r.status, 200);
+  const c = await listen();
+  assert.equal(c.length, 1); assert.equal(c[0].text, "메리 크리스마스!");
+  assert.match(c[0].who, /^[0-9a-f]{8}$/); assert.ok(!JSON.stringify(c).includes(ID(1)));
+  assert.equal((await say(ID(2), "가".repeat(21))).status, 400);
+  assert.equal((await say(ID(2), "   ")).status, 400);
+  assert.equal((await say(ID(2), "a\u0007b")).status, 400);
+  assert.equal((await listen(c[0].id)).length, 0);   // after= skips what I have
+});
+
+test("chat: swears, links and phone numbers are refused, also spaced or with digits inside", async () => {
+  await hello(ID(1));
+  for (const bad of ["시발", "씨 발 놈", "병1신", "ㅅㅂ", "f u c k", "www.x.com 와", "010-1234-5678", "오픈카톡 와"]) {
+    now += 5; assert.equal((await say(ID(1), bad)).status, 422, bad);
+  }
+  now += 5; assert.equal((await say(ID(1), "시바견 귀여워")).status, 200);   // a dog, not a swear
+  assert.equal((await listen()).length, 1);
+});
+
+test("chat: one line per 3 s per device, no same line twice in a minute, banned devices are silent", async () => {
+  await hello(ID(1));
+  assert.equal((await say(ID(1), "안녕")).status, 200);
+  now += 1; assert.equal((await say(ID(1), "반가워")).status, 429);
+  now += 3; assert.equal((await say(ID(1), "안녕")).status, 429);
+  now += 3; assert.equal((await say(ID(1), "반가워")).status, 200);
+  sqlite.prepare("UPDATE devices SET banned = 1 WHERE id = ?").run(ID(1));
+  now += 5; assert.equal((await say(ID(1), "또 왔어")).status, 403);
+});
+
+test("chat: three reports from settled visitors on other networks hide a line; the 10-minute window and the day cleanup", async () => {
+  await hello(ID(1)); await hello(ID(2), {}, { ip: "5.5.5.5" }); await hello(ID(3), {}, { ip: "6.6.6.6" }); await hello(ID(4), {}, { ip: "6.6.6.6" }); await hello(ID(5), {}, { ip: "7.7.7.7" });
+  await say(ID(1), "첫 말"); assert.equal((await call("/chat-report", { id: ID(2), msg: (await listen())[0].id }, { ip: "5.5.5.5" })).body.counted, false);   // fresh ids don't count
+  now += 601; await sitFor(ID(2), 300, { ip: "5.5.5.5" }); await sitFor(ID(3), 300, { ip: "6.6.6.6" }); await sitFor(ID(4), 300, { ip: "6.6.6.6" }); await sitFor(ID(5), 300, { ip: "7.7.7.7" });
+  await say(ID(1), "나쁜 말은 아님");
+  const msg = (await listen())[0].id;
+  assert.equal((await call("/chat-report", { id: ID(2), msg }, { ip: "5.5.5.5" })).body.counted, true);
+  assert.equal((await call("/chat-report", { id: ID(2), msg }, { ip: "5.5.5.5" })).body.counted, false);   // once per network
+  assert.equal((await listen()).length, 1);
+  assert.equal((await call("/chat-report", { id: ID(3), msg }, { ip: "6.6.6.6" })).body.counted, true);
+  assert.equal((await listen()).length, 1);
+  assert.equal((await call("/chat-report", { id: ID(5), msg }, { ip: "7.7.7.7" })).body.counted, true);
+  assert.equal((await listen()).length, 0);
+  now += 900 + 601; await say(ID(4), "새 말", { ip: "6.6.6.6" });
+  assert.equal((await listen()).length, 1);   // only the fresh one: older than 10 minutes drops out
+  now += 86401; await say(ID(4), "다음 날", { ip: "6.6.6.6" });
+  assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM chat").get().n, 1);   // a day old: deleted
+});
+
+test("chat: two hidden lines in a day quiet a device for a day only, ornaments untouched; old lines can't be reported", async () => {
+  env.CHAT_HIDE_AT = "1";
+  await hello(ID(1)); await hello(ID(2), {}, { ip: "5.5.5.5" });
+  now += 601; await sitFor(ID(2), 300, { ip: "5.5.5.5" });
+  for (const text of ["하나", "둘"]) {
+    now += 5; await say(ID(1), text);
+    const msg = (await listen()).at(-1).id;
+    assert.equal((await call("/chat-report", { id: ID(2), msg }, { ip: "5.5.5.5" })).body.counted, true);
+  }
+  now += 5; assert.equal((await say(ID(1), "셋")).status, 403);
+  assert.equal(sqlite.prepare("SELECT banned FROM devices WHERE id = ?").get(ID(1)).banned, 0);
+  now += 86401; assert.equal((await say(ID(1), "다시 왔어")).status, 200);
+  const old = (await listen()).at(-1).id;
+  now += 601; assert.equal((await call("/chat-report", { id: ID(2), msg: old }, { ip: "5.5.5.5" })).body.counted, false);   // off screen
+});
+
+test("chat filter: unicode tricks caught, everyday words pass", async () => {
+  const { blockedChat, cleanChat } = await import("../src/app.js");
+  for (const bad of ["ｆｕｃｋ", "ᄉᄇ", "010.1234.5678", "abc.shop 와"]) assert.equal(blockedChat(bad), true, bad);
+  for (const bad of ["시\u00ad발", "씨\u2060발", "\u3164", "a\u202eb"]) assert.equal(cleanChat(bad), null, bad);
+  for (const ok of ["보지 마", "새끼 고양이", "3시 발표", "다시 발견", "불이 꺼져", "배고파 죽어", "sussex"]) assert.equal(blockedChat(ok), false, ok);
+  assert.equal(cleanChat(" 안녕  하세요 "), "안녕 하세요");
+});

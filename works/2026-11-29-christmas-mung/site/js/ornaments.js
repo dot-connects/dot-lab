@@ -6,43 +6,20 @@ import { TREE_Y, treeRadius } from "./world.js";
 import { t, phrase, flag, tierName } from "./i18n.js";
 import * as net from "./net.js";
 
-export const FELT = [null, "#c2463b", "#3d7656", "#e9b949", "#fbf8f3", "#5b84c4", "#7a5a40"];
-const BASE = { ball: "#c2463b", star: "#e9b949", bell: "#e9b949", cane: "#fbf8f3", tteok: "#fbf8f3", fluff: "#f3e3c8", drawn: "#f6d9d4" };
-const RIM = [null, "#e9b949", "#e7a9c6"];
-const N = 64, ATLAS = 2048, PER = ATLAS / N, MAX = PER * PER - 1;   // 1023 tiles
-
-/** Draw the shape's mask (white = inside) on a 64 x 64 context. */
-export function maskPath(g, shape, outline) {
-  g.beginPath();
-  const c = 32;
-  if (shape === "drawn" && outline?.length >= 3) { outline.forEach(([x, y], i) => g[i ? "lineTo" : "moveTo"](x, y)); g.closePath(); return; }
-  if (shape === "ball") { g.arc(c, 35, 25, 0, 6.283); g.rect(26, 4, 12, 8); }
-  else if (shape === "star") { for (let k = 0; k < 10; k++) { const a = k / 10 * 6.283, r = k % 2 ? 12 : 29; g[k ? "lineTo" : "moveTo"](c + Math.sin(a) * r, 34 - Math.cos(a) * r); } g.closePath(); }
-  else if (shape === "bell") { g.moveTo(c, 6); g.quadraticCurveTo(14, 8, 14, 34); g.lineTo(8, 50); g.lineTo(56, 50); g.lineTo(50, 34); g.quadraticCurveTo(50, 8, c, 6); g.closePath(); g.moveTo(c + 6, 54); g.arc(c, 54, 6, 0, 6.283); }
-  else if (shape === "cane") { g.moveTo(22, 60); g.lineTo(22, 22); g.arc(32, 22, 10, Math.PI, 0); g.lineTo(42, 30); g.lineTo(50, 30); g.lineTo(50, 22); g.arc(32, 22, 18, 0, Math.PI, true); g.lineTo(14, 60); g.closePath(); }
-  else if (shape === "tteok") { g.moveTo(10, 58); g.bezierCurveTo(4, 30, 14, 6, c, 6); g.bezierCurveTo(50, 6, 60, 30, 54, 58); g.closePath(); }
-  else { for (let k = 0; k <= 24; k++) { const a = k / 24 * 6.283, r = 24 + (k % 2 ? 3 : 0); g[k ? "lineTo" : "moveTo"](c + Math.sin(a) * r, 36 - Math.cos(a) * r); } g.closePath(); g.moveTo(14, 18); g.arc(16, 16, 6, 0, 6.283); g.moveTo(54, 18); g.arc(48, 16, 6, 0, 6.283); }
-}
-const RGB = FELT.map(h => h && [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)));
-let PAT = null, PATX = null, PATD = null;
-function patternCanvas(pattern) {
-  if (!PAT) { PAT = document.createElement("canvas"); PAT.width = PAT.height = N; PATX = PAT.getContext("2d"); PATD = PATX.createImageData(N, N); }
-  const d = PATD.data;
-  for (let i = 0; i < 4096; i++) { const c = RGB[pattern.charCodeAt(i) - 48]; if (c) { d[i * 4] = c[0]; d[i * 4 + 1] = c[1]; d[i * 4 + 2] = c[2]; d[i * 4 + 3] = 255; } else d[i * 4 + 3] = 0; }
-  PATX.putImageData(PATD, 0, 0);
-}
-/** Paint one ornament into a 64 x 64 context (transparent outside the mask). */
-export function paintTile(g, o) {
-  g.clearRect(0, 0, N, N);
-  g.save(); maskPath(g, o.shape, o.outline); g.clip();
-  g.fillStyle = BASE[o.shape] || "#f6d9d4"; g.fillRect(0, 0, N, N);
-  if (o.shape === "cane" && !o.pattern) { g.fillStyle = FELT[1]; for (let k = -64; k < 64; k += 10) { g.beginPath(); g.moveTo(k, 64); g.lineTo(k + 5, 64); g.lineTo(k + 69, 0); g.lineTo(k + 64, 0); g.fill(); } }
-  if (o.pattern && /[1-6]/.test(o.pattern)) { patternCanvas(o.pattern); g.drawImage(PAT, 0, 0); }   // one ImageData + one drawImage (review 2 #2)
-  if (o.shape === "tteok" || o.shape === "fluff") { g.fillStyle = "#3b3331"; g.fillRect(23, 32, 6, 2); g.fillRect(35, 32, 6, 2); }
-  // a dashed running stitch just inside the edge: the ornament reads as a felt badge (review 3 #13)
-  maskPath(g, o.shape, o.outline); g.setLineDash([3, 2.5]); g.lineWidth = 5.5; g.strokeStyle = "rgba(255,255,255,0.6)"; g.stroke(); g.setLineDash([]);
-  g.restore();
-  g.save(); maskPath(g, o.shape, o.outline); g.lineWidth = o.tier ? 3 : 1.5; g.strokeStyle = RIM[o.tier] || "#3b3331"; g.stroke(); g.restore();
+import { FELT, paintTile as paintStyled, maskPath } from "./ornstyle.js";
+export { FELT, maskPath };
+const N = 64, TS = 96, PER = 21, ATLAS = TS * PER, MAX = PER * PER - 1;   // 96 px tiles (smoothed looks need the room), 440 slots
+// a plain cane gets its red stripes as a drawing, so every look smooths and shades them like a drawing
+const CANE = (() => { let p = ""; for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) p += (x + y) % 10 < 4 ? "1" : "0"; return p; })();
+const withStripes = o => o.shape === "cane" && !(o.pattern && /[1-6]/.test(o.pattern)) ? { ...o, pattern: CANE } : o;
+/** A finished ornament at R px. */
+export const paintTile = (g, o, R = N) => paintStyled(g, withStripes(o), R);
+/** The drawing pad: flat cells, so people see exactly what they paint. */
+function paintPad(g, o) {
+  g.clearRect(0, 0, N, N); g.save(); maskPath(g, o.shape, o.outline); g.clip();
+  g.fillStyle = { ball: "#c2463b", star: "#e9b949", bell: "#e9b949", cane: "#fbf8f3", tteok: "#fbf8f3", fluff: "#f3e3c8" }[o.shape] || "#f6d9d4"; g.fillRect(0, 0, N, N);
+  for (let i = 0; i < 4096; i++) { const c = FELT[o.pattern.charCodeAt(i) - 48]; if (c) { g.fillStyle = c; g.fillRect(i % N, (i / N) | 0, 1, 1); } }
+  g.restore(); maskPath(g, o.shape, o.outline); g.lineWidth = 0.8; g.strokeStyle = "#3b3331"; g.stroke();
 }
 
 // ---------- the tree surface: v (0 bottom of the foliage .. 1 top) and u (angle 0..1) ----------
@@ -62,7 +39,7 @@ export function makeOrnaments(scene) {
   const atlasCanvas = document.createElement("canvas"); atlasCanvas.width = atlasCanvas.height = ATLAS;
   const atlas = atlasCanvas.getContext("2d");
   const tex = new THREE.CanvasTexture(atlasCanvas); tex.colorSpace = THREE.SRGBColorSpace;
-  const tile = document.createElement("canvas"); tile.width = tile.height = N; const tg = tile.getContext("2d");
+  const tile = document.createElement("canvas"); tile.width = tile.height = TS; const tg = tile.getContext("2d");
   const mat = new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.5, side: THREE.DoubleSide });
   mat.onBeforeCompile = sh => {
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 aTile;")
@@ -74,6 +51,8 @@ export function makeOrnaments(scene) {
   let list = [], sx = 1, sy = 1, sig = "";
   const slotOf = new Map(), free = [];   // ornament id -> atlas tile: paint each ornament once (review 2 #2)
   let nextSlot = 0;
+  const queue = [];   // [slot, ornament] still to paint: 400 smoothed tiles at once froze a phone for a second
+  const paintSlot = ([slot, o]) => { if (slotOf.get(o.id) !== slot) return; paintTile(tg, o, TS); atlas.drawImage(tile, (slot % PER) * TS, Math.floor(slot / PER) * TS); };
   const P0 = new THREE.Vector3(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s1 = new THREE.Vector3(1, 1, 1), Y = new THREE.Vector3(0, 1, 0);
   let badge = 1, pop = null;   // pop: { id, t } the ornament I just hung grows in
   const sc = new THREE.Vector3();
@@ -97,8 +76,7 @@ export function makeOrnaments(scene) {
         let slot = slotOf.get(o.id);
         if (slot === undefined) {
           slot = free.pop() ?? nextSlot++; slotOf.set(o.id, slot); painted = true;
-          paintTile(tg, o); const cx = (slot % PER) * N, cy = Math.floor(slot / PER) * N;
-          atlas.clearRect(cx, cy, N, N); atlas.drawImage(tile, cx, cy);
+          atlas.clearRect((slot % PER) * TS, Math.floor(slot / PER) * TS, TS, TS); queue.push([slot, o]);   // painted a few a frame in tick()
         }
         // canvas y runs down, texture v runs up
         tiles.setXY(i, (slot % PER) / PER, 1 - (Math.floor(slot / PER) + 1) / PER); place(i, o);
@@ -111,8 +89,11 @@ export function makeOrnaments(scene) {
     /** Badges read bigger while the tree is small (review 4 win 3). */
     setBadge(b) { if (b === badge) return false; badge = b; list.forEach((o, i) => place(i, o)); mesh.instanceMatrix.needsUpdate = true; return true; },
     /** The one I just hung pops in; returns its world position (or null). */
-    popIn(id) { pop = { id, t: 0 }; const i = list.findIndex(o => o.id === id); if (i < 0) return null; mesh.getMatrixAt(i, m4); return new THREE.Vector3().setFromMatrixPosition(m4); },
-    tick(dt) { if (pop && (pop.t += dt) > 0.6) pop = null; return !!pop; },
+    popIn(id) { pop = { id, t: 0 }; const j = queue.findIndex(x => x[1].id === id); if (j >= 0) { paintSlot(queue.splice(j, 1)[0]); tex.needsUpdate = true; } const i = list.findIndex(o => o.id === id); if (i < 0) return null; mesh.getMatrixAt(i, m4); return new THREE.Vector3().setFromMatrixPosition(m4); },
+    tick(dt) {
+      if (queue.length) { for (const job of queue.splice(0, 25)) paintSlot(job); tex.needsUpdate = true; }
+      if (pop && (pop.t += dt) > 0.6) pop = null; return !!pop;
+    },
     pick(ray) { const h = ray.intersectObject(mesh)[0]; return h ? list[h.instanceId] : null; },
     scale: () => [sx, sy],
     /** Turn every ornament to face the camera around the vertical (felt badges read best face-on). */
@@ -141,7 +122,7 @@ const css = `
 #sheet .act{position:sticky;bottom:-16px;background:#fffaf2;margin:12px -14px -16px;padding:10px 14px calc(16px + env(safe-area-inset-bottom));box-shadow:0 -1px 0 #3b33310f}
 #sheet .act .btn{flex:1}
 #sheet .padrow{display:flex;align-items:flex-end;justify-content:center;gap:10px}
-#sheet .prev{width:56px;height:56px;border-radius:12px;background:#3d7656;display:flex;align-items:center;justify-content:center;flex:none}#sheet .prev canvas{width:48px;height:48px}
+#sheet .prev{width:76px;height:76px;border-radius:14px;background:radial-gradient(circle at 35% 30%,#4f8a66,#2c5a40);display:flex;align-items:center;justify-content:center;flex:none}#sheet .prev canvas{width:66px;height:66px}
 #sheet .tool{border:1.5px solid #e3dccf;background:#fff;border-radius:999px;padding:8px 12px;font:inherit;font-size:13px;font-weight:600;color:#3b3331}
 #sheet .btn{border:0;border-radius:999px;padding:11px 16px;font:inherit;font-size:14px;font-weight:700;background:#c2463b;color:#fff}
 #sheet .btn.ghost{background:#efe8dc;color:#3b3331}#sheet .pad{width:min(64vw,280px);aspect-ratio:1;display:block;margin:4px auto;border-radius:14px;background:#efe8dc;image-rendering:pixelated;touch-action:none}
@@ -150,7 +131,7 @@ const css = `
 #sheet .muted{font-size:13px;color:#6d625c;line-height:1.5}`;
 document.head.append(el("style", { textContent: css }));
 
-function icon(o) { const c = el("canvas", { width: N, height: N }); paintTile(c.getContext("2d"), o); return c; }
+function icon(o, R = 96) { const c = el("canvas", { width: R, height: R }); paintTile(c.getContext("2d"), o, R); return c; }
 
 export function openBag(items, onHang) {
   const kids = [el("h3", { textContent: t("bag") })];
@@ -176,13 +157,13 @@ function edit(it, onHang) {
   const redraw = () => {
     draft.pattern = pat.join("");
     if (mode === "shape") { g.clearRect(0, 0, N, N); g.strokeStyle = "#3b3331"; g.lineWidth = 1.5; g.beginPath(); stroke.forEach(([x, y], i) => g[i ? "lineTo" : "moveTo"](x, y)); g.stroke(); }
-    else { paintTile(g, draft); paintTile(pg, draft); }
+    else { paintPad(g, draft); paintTile(pg, draft, 128); }
   };
   const cell = e => { const r = pad.getBoundingClientRect(); return [Math.max(0, Math.min(63, Math.floor((e.clientX - r.left) / r.width * N))), Math.max(0, Math.min(63, Math.floor((e.clientY - r.top) / r.height * N)))]; };
   const dab = ([x, y]) => { for (let dy = -size + 1; dy < size; dy++) for (let dx = -size + 1; dx < size; dx++) { const X = x + dx, Yy = y + dy; if (X >= 0 && X < N && Yy >= 0 && Yy < N) pat[Yy * N + X] = String(color); } };
   let down = false, lastC = null;
   const undo = [];   // the pattern before each stroke
-  const prev = el("canvas", { width: N, height: N }), pg = prev.getContext("2d");
+  const prev = el("canvas", { width: 128, height: 128 }), pg = prev.getContext("2d");
   pad.addEventListener("pointerdown", e => { down = true; pad.setPointerCapture(e.pointerId); const c = cell(e); if (mode === "shape") stroke = [c]; else { undo.push(pat.join("")); if (undo.length > 30) undo.shift(); dab(c); lastC = c; } redraw(); });
   pad.addEventListener("pointermove", e => {
     if (!down) return; const c = cell(e);
@@ -221,7 +202,7 @@ function edit(it, onHang) {
 
 /** Ornament popup: flag + the phrase in my language + report. */
 export function showOrnament(o, mineIds) {
-  const c = icon(o); c.style.cssText = "width:96px;height:96px;display:block;margin:0 auto 8px";
+  const c = icon(o, 256); c.style.cssText = "width:128px;height:128px;display:block;margin:0 auto 8px";
   const kids = [c, el("h3", { textContent: `${flag(o.country)}  ${phrase(o.phrase)}`, style: "text-align:center" }),
     el("p", { className: "muted", textContent: `${t("orn." + o.shape)} · ${tierName(o.tier)}`, style: "text-align:center;margin:0" })];
   const row = [el("button", { className: "btn ghost", textContent: t("cancel"), onclick: closeSheet })];

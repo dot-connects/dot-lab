@@ -91,3 +91,7 @@ export async function placeOrnament(o) { const j = await call("/ornament", { id,
 export async function report(ornament) { return call("/report", { id, ornament }); }
 export async function releaseCreature(c) { const j = await call("/creature", { id, ...c }); absorb(j); return j; }
 export const inviteLink = () => state.code ? `${location.origin}${location.pathname}?from=${state.code}` : null;
+// chat (operator 2026-11-29): GET /chat?after=, POST /say, POST /chat-report
+export const say = text => call("/say", { id, text });
+export const listen = after => call(`/chat?after=${after || 0}`);
+export const reportChat = msg => call("/chat-report", { id, msg });

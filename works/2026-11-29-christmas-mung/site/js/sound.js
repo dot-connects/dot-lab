@@ -52,10 +52,21 @@ export function sfx(kind) {
   const t = ctx.currentTime;
   if (kind === "step") {   // at most 4 a second, from two prebuilt buffers (review 5 A10)
     if (t - lastStep < 0.25) return; lastStep = t;
-    if (!stepBufs) stepBufs = [0, 1].map(() => { const n = Math.floor(ctx.sampleRate * 0.09), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (n * 0.25)); return b; });
+    bufs();
     const src = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain();
     src.buffer = stepBufs[(stepI++) & 1]; bp.type = "bandpass"; bp.frequency.value = 1400 + Math.random() * 600; bp.Q.value = 0.8; g.gain.value = 0.1;
     src.connect(bp).connect(g).connect(master); src.start(t);
+    return;
+  }
+  if (kind === "thump" || kind === "talk") {   // a snowball landing (low, soft) / a blip when someone starts talking
+    const thump = kind === "thump";
+    if (thump) {
+      const src = ctx.createBufferSource(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
+      src.buffer = bufs()[0]; src.playbackRate.value = 0.45; lp.type = "lowpass"; lp.frequency.value = 700; g.gain.value = 0.35;
+      src.connect(lp).connect(g).connect(master); src.start(t); return;
+    }
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.type = "triangle"; o.frequency.setValueAtTime(660, t); o.frequency.exponentialRampToValueAtTime(990, t + 0.08);
+    g.gain.setValueAtTime(0.06, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18); o.connect(g).connect(master); o.start(t); o.stop(t + 0.2);
     return;
   }
   const notes = kind === "chime" ? [[1568, 0], [2093, 0.09]] : [[1319, 0], [1568, 0.08], [1976, 0.16], [2637, 0.24]];
@@ -67,5 +78,6 @@ export function sfx(kind) {
 }
 export const isOn = () => on;
 let lastStep = 0, stepBufs = null, stepI = 0;
+const bufs = () => stepBufs ||= [0, 1].map(() => { const n = Math.floor(ctx.sampleRate * 0.09), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (n * 0.25)); return b; });
 // iOS suspends a context it did not start inside a gesture: resume on the next touch
 addEventListener("pointerdown", () => { if (ctx && on && ctx.state === "suspended" && !document.hidden) ctx.resume(); }, { passive: true });

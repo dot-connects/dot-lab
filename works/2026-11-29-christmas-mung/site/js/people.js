@@ -84,6 +84,7 @@ export function makeStrangers(scene, n, furN, me, shells) {
     setGhosts(paths) { ghosts = (paths || []).filter(p => Array.isArray(p) && p.length > 1); },
     update(dt, T) {
       for (const s of list) {
+        if (s.talk) { s.pose = "stand"; faceTo(s.root, me.root.position.x, me.root.position.z, dt); continue; }   // waits for me, facing me
         if (s.target) {
           s.pose = "walk";
           if (walk(s.root, s, dt, s.speed)) {

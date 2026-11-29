@@ -25,6 +25,12 @@ REPORT_MUNG_S = "300"
 INVITES_DAY = "5"
 HIDE_AT_REPORTS = "3"
 BAN_AT_HIDDEN = "2"
+# chat (operator 2026-11-29): CHAT = "0" turns only the chat off
+CHAT = "1"
+CHAT_DEVICE_DAY = "150"
+CHAT_IP_DAY = "400"
+CHAT_ALL_DAY = "3000"
+CHAT_HIDE_AT = "3"
 
 [[d1_databases]]
 binding = "DB"

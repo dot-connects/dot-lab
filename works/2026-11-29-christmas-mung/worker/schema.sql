@@ -33,3 +33,11 @@ CREATE TABLE IF NOT EXISTS ghosts (slot INTEGER PRIMARY KEY, path TEXT NOT NULL,
 -- day counters (k = "<UTC day>|<what>|<who>") and running totals (k = "mung" seconds, "ghost" slot cursor)
 CREATE TABLE IF NOT EXISTS counts (k TEXT PRIMARY KEY, n INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS totals (k TEXT PRIMARY KEY, n INTEGER NOT NULL);
+
+-- chat (operator 2026-11-29): <= 20 characters, filtered, kept one day; who = an HMAC tag, never the id or invite code
+CREATE TABLE IF NOT EXISTS chat (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, device TEXT NOT NULL, who TEXT NOT NULL, text TEXT NOT NULL, at INTEGER NOT NULL,
+  reports INTEGER NOT NULL DEFAULT 0, hidden INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS chat_at ON chat(at);
+CREATE INDEX IF NOT EXISTS chat_device ON chat(device, id);
+CREATE TABLE IF NOT EXISTS chat_reports (msg INTEGER NOT NULL, ipk TEXT NOT NULL, PRIMARY KEY (msg, ipk));

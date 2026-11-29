@@ -13,7 +13,7 @@ const cfg = env => ({
   mungEvery: num(env.MUNG_ORNAMENT_S, 1800),
   newIpDay: num(env.NEW_DEVICES_IP_DAY, 30), ornIpDay: num(env.ORNAMENTS_IP_DAY, 30), giftIpDay: num(env.GIFTS_IP_DAY, 10),
   creatureIpDay: num(env.CREATURES_IP_DAY, 10), creatureDevDay: num(env.CREATURES_DEVICE_DAY, 3), reportIpDay: num(env.REPORTS_IP_DAY, 20),
-  reportMung: num(env.REPORT_MUNG_S, 300), inviteDay: num(env.INVITES_DAY, 5), hideAt: num(env.HIDE_AT_REPORTS, 3), banAt: num(env.BAN_AT_HIDDEN, 2),
+  reportMung: num(env.REPORT_MUNG_S, 300), chatDev: num(env.CHAT_DEVICE_DAY, 150), chatIp: num(env.CHAT_IP_DAY, 400), chatAll: num(env.CHAT_ALL_DAY, 3000), chatHideAt: num(env.CHAT_HIDE_AT, 3), chat: env.CHAT !== "0", inviteDay: num(env.INVITES_DAY, 5), hideAt: num(env.HIDE_AT_REPORTS, 3), banAt: num(env.BAN_AT_HIDDEN, 2),
   paint: env.PAINT !== "0", creatures: env.CREATURES !== "0", open: env.OPEN !== "0",
 });
 
@@ -73,6 +73,32 @@ export function cleanPath(p) {
 const HEX = /^#[0-9a-f]{6}$/i;
 export const goodCreature = c => !!c && ["dog", "cat", "person"].includes(c.kind) && [c.main, c.second, c.top, c.bottom].every(h => typeof h === "string" && HEX.test(h)) && typeof c.bald === "boolean";
 
+// ---------- chat text (operator 2026-11-29: short free text + a word filter + reports) ----------
+export const CHAT_MAX = 20;
+/** Trimmed, spaces collapsed; null if empty, too long or holding control characters. */
+export function cleanChat(t) {
+  // \p{C}: controls, format (zero-width, soft hyphen, bidi), private use; plus the Hangul fillers that print blank
+  if (typeof t !== "string" || /[\p{C}\u115f\u1160\u3164\uffa0]/u.test(t.replace(/[ \u00a0]/g, ""))) return null;
+  const s = t.normalize("NFC").replace(/\s+/g, " ").trim();
+  return s && [...s].length <= CHAT_MAX ? s : null;
+}
+// matched after NFKC (fullwidth letters, compatibility jamo) and dropping spaces, digits and punctuation, so "씨 발",
+// "병1신" and "ｆｕｃｋ" are caught too. ALLOW is cut out first: everyday words that hide a swear once spaces go.
+// ponytail: a word list, not a classifier; reports + hiding catch the rest. Grow the list from what gets reported.
+const SWEARS = ["시발", "씨발", "씨빨", "쓰발", "씨바", "ㅅㅂ", "ㅆㅂ", "썅", "병신", "븅신", "빙신", "ㅂㅅ", "ㅄ", "좆", "존나", "졸라", "ㅈㄴ", "개새", "개색", "개세끼", "개쌔",
+  "새끼", "섀끼", "ㅅㄲ", "미친놈", "미친년", "ㅁㅊ", "지랄", "ㅈㄹ", "닥쳐", "엿먹", "느금", "니애미", "니엄마", "니미", "애미", "애비", "엠창", "앰창", "염병",
+  "걸레", "창녀", "보지", "자지", "섹스", "야동", "강간", "자살", "죽여", "한남충", "김치녀", "틀딱", "급식충", "맘충", "ㅗㅗ",
+  "fuck", "fck", "shit", "bitch", "dick", "pussy", "sex", "porn", "nigg", "cunt", "asshole", "kys"].map(w => w.normalize("NFKC"));
+const ALLOW = ["보지마", "보지말", "자지마", "자지말", "새끼고양이", "새끼강아지", "새끼손가락", "시발점", "시발표", "다시발", "essex", "sussex", "middlesex"];
+const SPAM = /https?:|www\.|\.(com|net|org|kr|io|me|gg|ly|xyz|co|shop|site|app|link)\b|t\.me|카톡|오픈채팅|텔레그램|디엠|dm주|\d[\d\s.\-]{6,}\d/i;
+export function blockedChat(t) {
+  const n = t.normalize("NFKC");
+  if (SPAM.test(n)) return true;
+  let flat = n.toLowerCase().replace(/[\s\d\p{P}\p{S}]/gu, "");
+  for (const a of ALLOW) flat = flat.split(a).join("|");
+  return SWEARS.some(w => flat.includes(w));
+}
+
 // ---------- db helpers ----------
 const one = (db, sql, ...a) => db.prepare(sql).bind(...a).first();
 const run = (db, sql, ...a) => db.prepare(sql).bind(...a).run();
@@ -105,8 +131,8 @@ async function live(db, now) { if (now - liveMemo.at >= 15) liveMemo = { at: now
 // (the very first gift is free so a newcomer has something to paint within seconds, review 4 B1) - same rule as /gift
 function canGift(d, date, now) { return !!d && (d.credited >= 60 || !d.gift_day) && (!d.gift_day || d.gift_day < date) && now - d.gift_at >= 12 * 3600; }
 
-let memo = { at: 0, text: null, etag: "" };   // /state as a ready JSON string + ETag, per isolate (review 9, review 2 #3)
-export const resetMemo = () => { memo = { at: 0, text: null, etag: "" }; liveMemo = { at: 0, n: 0 }; };
+let memo = { at: 0, text: null, etag: "" }, chatMemo = { at: 0, rows: [] };   // /state as a ready JSON string + ETag, per isolate (review 9, review 2 #3)
+export const resetMemo = () => { memo = { at: 0, text: null, etag: "" }; liveMemo = { at: 0, n: 0 }; chatMemo = { at: 0, rows: [] }; };
 
 export async function handle(req, env, db, { now = Math.floor(Date.now() / 1000), rand = Math.random } = {}) {
   const origin = req.headers.get("origin");
@@ -131,6 +157,17 @@ export async function handle(req, env, db, { now = Math.floor(Date.now() / 1000)
     const h = { "cache-control": "public, max-age=15", etag: memo.etag, ...(o ? cors(o) : {}) };
     if (req.headers.get("if-none-match") === memo.etag) return new Response(null, { status: 304, headers: h });
     return new Response(memo.text, { status: 200, headers: { "content-type": "application/json; charset=utf-8", ...h } });
+  }
+  if (req.method === "GET" && path === "/chat") {
+    if (!C.chat) return json({ chat: [] }, 200, o);
+    if (env.BEATS && !(await env.BEATS.limit({ key: ipk })).success) return json({ error: "slow down" }, 429, o);
+    // the last 10 minutes only: chat is a room you walk into, not a history (rows go after a day, see /say).
+    // Read once per isolate every 3 s through the time index; each caller's `after` is applied here (security review)
+    if (now - chatMemo.at >= 3 || chatMemo.stale) {
+      chatMemo = { at: now, rows: (await all(db, "SELECT id, who, text, at FROM chat INDEXED BY chat_at WHERE at > ?1 AND hidden = 0 ORDER BY at DESC LIMIT 30", now - 600)).reverse() };
+    }
+    const a = +url.searchParams.get("after"), after = Number.isSafeInteger(a) && a > 0 ? a : 0;
+    return json({ chat: chatMemo.rows.filter(r => r.id > after) }, 200, o, { "cache-control": "no-store" });
   }
   if (req.method !== "POST") return json({ error: "not found" }, 404, o);
   if (+(req.headers.get("content-length") || 0) > BODY_MAX) return json({ error: "too big" }, 413, o);
@@ -235,6 +272,41 @@ export async function handle(req, env, db, { now = Math.floor(Date.now() / 1000)
       // a banned device only loses new ornaments; its old ones stay (no automatic mass-hide: security review 11-29)
       memo.at = 0; memo.text = null;
     }
+    return json({ ok: true, counted: true }, 200, o);
+  }
+
+  if (path === "/say") {
+    if (!C.chat) return json({ error: "off" }, 503, o);
+    // two lines hidden by reports in a day = quiet for a day; never a lifetime ban from chat (security review)
+    if (dev.banned || (await one(db, "SELECT COUNT(*) AS n FROM chat WHERE device = ?1 AND hidden = 1 AND at > ?2", b.id, now - DAY_S)).n >= 2) return json({ error: "off" }, 403, o);
+    const t = cleanChat(b.text);
+    if (!t) return json({ error: "bad text" }, 400, o);
+    if (blockedChat(t)) return json({ error: "blocked" }, 422, o);
+    const lastMsg = await one(db, "SELECT text, at FROM chat WHERE device = ?1 ORDER BY id DESC LIMIT 1", b.id);
+    if (lastMsg && (now - lastMsg.at < 3 || (lastMsg.text === t && now - lastMsg.at < 60))) return json({ error: "slow down" }, 429, o);
+    // per device, per home network, per network it speaks from now, and a global cap that keeps D1 writes for the tree
+    if (!(await take(db, `${day}|say|${b.id}`, C.chatDev)) || !(await take(db, `${day}|sayip|${dev.ipk}`, C.chatIp))
+        || (ipk !== dev.ipk && !(await take(db, `${day}|sayip|${ipk}`, C.chatIp))) || !(await take(db, `${day}|say|all`, C.chatAll))) return json({ error: "busy" }, 429, o);
+    const who = (await hmac(env.IP_SALT, "who|" + b.id)).slice(0, 8);
+    await run(db, "DELETE FROM chat WHERE at < ?1", now - DAY_S);
+    if (Math.random() < 0.02) {   // housekeeping: old day counters and reports on deleted lines
+      await run(db, "DELETE FROM counts WHERE k < ?1", utcDay(now - 2 * DAY_S));
+      await run(db, "DELETE FROM chat_reports WHERE msg < (SELECT COALESCE(MIN(id), 0) FROM chat)");
+    }
+    chatMemo.stale = true;
+    const r = await one(db, "INSERT INTO chat (device, who, text, at) VALUES (?1, ?2, ?3, ?4) RETURNING id, who, text, at", b.id, who, t, now);
+    return json({ msg: r }, 200, o);
+  }
+
+  if (path === "/chat-report") {
+    if (!Number.isInteger(b.msg)) return json({ error: "bad request" }, 400, o);
+    const no = json({ ok: true, counted: false }, 200, o);
+    if (now - dev.first_at < 600 || dev.credited < C.reportMung) return no;   // fresh ids don't count (same rule as /report)
+    if (!(await take(db, `${day}|rep|${dev.ipk}`, C.reportIpDay))) return no;
+    const ins = await one(db, "INSERT INTO chat_reports (msg, ipk) SELECT ?1, ?2 WHERE EXISTS (SELECT 1 FROM chat WHERE id = ?1 AND at > ?3) ON CONFLICT DO NOTHING RETURNING msg", b.msg, dev.ipk, now - 600);
+    if (!ins) return no;
+    const r = await one(db, "UPDATE chat SET reports = reports + 1, hidden = CASE WHEN reports + 1 >= ?2 THEN 1 ELSE hidden END WHERE id = ?1 RETURNING hidden, reports, device", b.msg, C.chatHideAt);
+    if (r && r.hidden) chatMemo.stale = true;
     return json({ ok: true, counted: true }, 200, o);
   }
 
