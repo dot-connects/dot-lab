@@ -201,11 +201,31 @@ class GroupScreensTest {
         rule.onNodeWithText("그룹 추가").assertExists()
     }
 
+    @Test fun soloGroupBandOffersInvite() {
+        var invited: String? = null
+        val d = HomeData(listOf(mine("a", "흰 차")), emptyMap(), emptySet(), emptySet(), true, 0L, false, null, soloGroup = Group("g1", "우리 가족", true, listOf(Member("m1", "나", true, true, null))))
+        rule.setContent { HomeScreen(d, AppActions(invite = { invited = it })) }
+        rule.onNodeWithText("아직 혼자예요").assertExists()
+        rule.onNodeWithText("초대하기").performClick()
+        assertEquals("g1", invited)
+    }
+
+    @Test fun noCarsShowsOneCardLeadingToAddCar() {
+        var added = false
+        val d = HomeData(emptyList(), emptyMap(), emptySet(), emptySet(), true, 0L, false, null)
+        rule.setContent { HomeScreen(d, AppActions(addCar = { added = true })) }
+        rule.onNodeWithText("차를 넣어 주세요").performClick()
+        assertTrue(added)
+    }
+
     // U6 onboarding and requests
 
     @Test fun groupStepOffersFourWays() {
         rule.setContent { StepGroups(joined = false, create = {}, join = {}, ask = {}, next = {}) }
-        listOf("같이 볼까요?", "그룹 만들기", "초대 코드로 들어가기", "그룹에게 요청하기", "나중에").forEach { rule.onNodeWithText(it).assertExists() }
+        listOf("같이 볼까요?", "그룹 만들기", "초대 코드로 들어가기", "초대를 못 받았어요", "나중에").forEach { rule.onNodeWithText(it).assertExists() }
+        rule.onNodeWithText("그룹에게 요청하기").assertDoesNotExist()   // folded until "초대를 못 받았어요"
+        rule.onNodeWithText("초대를 못 받았어요").performClick()
+        rule.onNodeWithText("그룹에게 요청하기").assertExists()
     }
 
     @Test fun carStepCanBeSkippedAndAsksNoName() {

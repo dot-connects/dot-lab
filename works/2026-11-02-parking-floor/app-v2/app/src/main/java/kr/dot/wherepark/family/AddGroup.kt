@@ -146,7 +146,7 @@ class AddGroupActivity : ComponentActivity() {
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 busy = false
-                r.fold({ finish() }, { error = AddGroupCopy.error(it) })
+                r.fold({ gid -> startActivity(Intent(this, InviteActivity::class.java).putExtra("groupId", gid)); finish() }, { error = AddGroupCopy.error(it) })
             }
         }.start()
     }

@@ -67,9 +67,34 @@ class ExitNotifierTest {
     @Test fun threeNotParkedAddsTurnOffAction() {
         repeat(3) { ExitNotifier.notParked(c, "a") }
         ExitNotifier.onDisappeared(c, "AA:AA")
-        assertEquals(listOf("말하기", "층 고르기", "안 댔어요", "이 차 알림 끄기"), posted[0].actions)
+        assertEquals(listOf("말하기", "층 고르기", "이 차 알림 끄기"), posted[0].actions)
         ExitNotifier.turnOff(c, "a")
         assertFalse(ExitNotifier.enabled(c, "a"))
+    }
+
+    @Test fun freshParkedRecordSuppressesTheNotice() {
+        ParkStore.save(c, Kit.park("a", t - 5 * 60_000L))
+        ExitNotifier.onDisappeared(c, "AA:AA")
+        assertTrue(posted.isEmpty())
+        // a record older than 10 minutes still asks
+        ParkStore.save(c, Kit.park("a", t, t - 11 * 60_000L))
+        min(1); ExitNotifier.onDisappeared(c, "AA:AA")
+        assertEquals(1, posted.size)
+    }
+
+    @Test fun drivingAgainResetsTheThirtyMinuteSpacing() {
+        ParkStore.save(c, Kit.park("a", 1))
+        ExitNotifier.onDisappeared(c, "AA:AA")
+        min(5); ExitNotifier.onAppeared(c, "AA:AA")   // shows driving
+        min(5); ExitNotifier.onDisappeared(c, "AA:AA")
+        assertEquals(2, posted.size)
+    }
+
+    @Test fun newRecordResetsTheThirtyMinuteSpacing() {
+        ExitNotifier.onDisappeared(c, "AA:AA")
+        ParkStore.save(c, Kit.park("a", 2))
+        min(1); ExitNotifier.onDisappeared(c, "AA:AA")
+        assertEquals(2, posted.size)
     }
 
     @Test fun twoNotParkedStaysThreeActions() {

@@ -102,7 +102,7 @@ fun Step1(start: () -> Unit) = WScreen(null, gap = 18.dp) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Brand(120.dp, 32.dp)
             Text("차를 대고\n말로 남기면", Modifier.padding(top = 22.dp).trimLine(31.2.sp, 2), style = ts(26.sp, FontWeight.ExtraBold, lh = 1.2f, family = gro(800), ls = (-0.02).em), textAlign = TextAlign.Center)
-            Para("그룹 폰 위젯에도 바로 떠요.\n\"지하 2층 C37\" 한마디면 돼요.", Modifier.padding(top = 10.dp), center = true)
+            Para("가족 폰 위젯에도 바로 떠요.\n\"지하 2층 C37\" 한마디면 돼요.", Modifier.padding(top = 10.dp), center = true)
         }
     }
     Btn("시작하기", BtnKind.ACC, onClick = start)
@@ -135,19 +135,19 @@ fun StepCar(s: CarStep, link: () -> Unit, skip: () -> Unit, next: () -> Unit) = 
 }
 
 @Composable
-private fun OkRow(ok: Boolean?, text: String, right: String, last: Boolean) =
+private fun OkRow(ok: Boolean?, text: String, right: String, last: Boolean, fix: String? = null, onFix: () -> Unit = {}) =
     Li(text, last = last, right = right, lead = {
         if (ok == true) Ic("check", 18.dp, Wp.OK, stroke = 2.4f) else Box(Modifier.size(18.dp), Alignment.Center) { Box(Modifier.size(8.dp, 2.dp).background(Wp.MU)) }
-    })
+    }, trail = if (ok != true && fix != null) ({ Chip(fix, onFix) }) else null)
 
 @Composable
-fun StepPractice(p: Practice, speak: () -> Unit, pin: () -> Unit, next: () -> Unit) = WScreen(null, gap = 12.dp) {
+fun StepPractice(p: Practice, speak: () -> Unit, pin: () -> Unit, next: () -> Unit, askMic: () -> Unit = {}, getPack: () -> Unit = {}) = WScreen(null, gap = 12.dp) {
     Steps(4)
     Head("한번 말해 보세요")
     Para("주차장에 가기 전에 여기서 한 번만요. \"지하 2층 C37\"처럼 말하면 돼요.")
     WList {
-        OkRow(p.mic, "마이크 권한", if (p.mic) "허용됨" else "아직이에요", false)
-        OkRow(p.pack, "한국어 음성팩", when (p.pack) { true -> "받았어요"; false -> "없어요"; null -> "확인 전" }, true)
+        OkRow(p.mic, "마이크 권한", if (p.mic) "허용됨" else "아직이에요", false, "허용", askMic)
+        OkRow(p.pack, "한국어 음성팩", when (p.pack) { true -> "받았어요"; false -> "없어요"; null -> "확인 전" }, true, "지금 받기", getPack)
     }
     if (p.raw != null) WCard {
         Text("이렇게 들렸어요 · \"${p.raw}\"", style = ts(13.sp, color = Wp.MU))
@@ -183,6 +183,8 @@ fun StepGroups(joined: Boolean, create: () -> Unit, join: () -> Unit, ask: () ->
     Spacer(Modifier.weight(1f))
     Btn("그룹 만들기", BtnKind.ACC, onClick = create)
     Btn("초대 코드로 들어가기", BtnKind.GHOST, onClick = join)
-    Btn("그룹에게 요청하기", BtnKind.GHOST, onClick = ask)
+    var noInvite by remember { mutableStateOf(false) }
+    if (noInvite) Btn("그룹에게 요청하기", BtnKind.GHOST, onClick = ask)
+    else Btn("초대를 못 받았어요", BtnKind.GHOST, onClick = { noInvite = true })
     Btn(if (joined) "다음" else "나중에", BtnKind.GHOST, onClick = next)
 }

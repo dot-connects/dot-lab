@@ -168,7 +168,7 @@ internal fun GroupScreen(group: Group, cars: List<Car>, groups: List<Group>, meI
     removing?.let { m ->
         AlertDialog(
             onDismissRequest = { removing = null }, containerColor = Wp.SF,
-            text = { Text("${m.name}을(를) 그룹에서 내보낼까요?") },
+            text = { Text("${josa(m.name, "을", "를")} 그룹에서 내보낼까요?") },
             confirmButton = { TextButton({ removing = null; a.remove(m) }) { Text("내보내기", color = Wp.FG) } },
             dismissButton = { TextButton({ removing = null }) { Text("취소", color = Wp.MU) } },
         )

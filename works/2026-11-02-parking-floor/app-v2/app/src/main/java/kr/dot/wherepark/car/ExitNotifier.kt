@@ -38,6 +38,8 @@ object ExitNotifier {
     const val REAPPEAR_MS = 2 * 60_000L
     const val TIMEOUT_MS = 10 * 60_000L
     const val OFF_AFTER = 3
+    /** A PARKED record this young means the driver just said where the car is: no "어디에 댔어요?". */
+    const val FRESH_PARK_MS = 10 * 60_000L
     private const val KEY = "wp_exit"
 
     @Volatile var now: () -> Long = System::currentTimeMillis
@@ -57,14 +59,18 @@ object ExitNotifier {
         val carId = carOf(ctx, address) ?: return
         val t = now()
         val s = slot(ctx, carId).put("gone", t)
-        val send = enabled(ctx, carId) && t - s.optLong("notified", -THROTTLE_MS) >= THROTTLE_MS
+        val last = ParkStore.latest(ctx, carId)
+        val fresh = last != null && last.state == ParkState.PARKED && t - last.atMs < FRESH_PARK_MS
+        val send = enabled(ctx, carId) && !fresh && t - s.optLong("notified", -THROTTLE_MS) >= THROTTLE_MS
         if (send) s.put("notified", t)
         putSlot(ctx, carId, s)
-        ParkStore.latest(ctx, carId)?.takeIf { it.state == ParkState.DRIVING && s.optLong("drivingAt", 0) > it.atMs }?.let { p ->
+        last?.takeIf { it.state == ParkState.DRIVING && s.optLong("drivingAt", 0) > it.atMs }?.let { p ->
             // this phone began the drive and the car just vanished: remember it as LEFT (the group sees "내림, 위치 미입력")
             ParkStore.save(ctx, p.copy(state = ParkState.LEFT, drivingBy = null, leftAt = t))
             SyncQueue.add(ctx, Op.State(carId, ParkState.LEFT, p.id, t))
             SyncQueue.kick(ctx)
+            // saving a non-DRIVING record resets the spacing (clearDriving); this one is ours, so the notice below still counts
+            if (send) putSlot(ctx, carId, slot(ctx, carId).put("notified", t))
         }
         WidgetRefresh.request(ctx)  // the widget switches to "내림" right away
         if (send) post(ctx, notice(ctx, carId))
@@ -105,12 +111,12 @@ object ExitNotifier {
     }
 
     /** Remembers when this phone set DRIVING (also the [가져갔어요] button)so a later disappearance can be told from an old one. */
-    fun markDriving(ctx: Context, carId: String) = putSlot(ctx, carId, slot(ctx, carId).put("drivingAt", now()).also { it.remove("gone") })
+    fun markDriving(ctx: Context, carId: String) = putSlot(ctx, carId, slot(ctx, carId).put("drivingAt", now()).also { it.remove("gone"); it.remove("notified") })
 
-    /** A new park (or a server value that is not DRIVING) ends the drive: an old drivingAt must not match a later one. */
+    /** A new park (or a server value that is not DRIVING) ends the drive: an old drivingAt must not match a later one. It also resets the 30-minute spacing. */
     fun clearDriving(ctx: Context, carId: String) = synchronized(SyncQueue) {
         val s = slot(ctx, carId)
-        if (s.has("drivingAt")) putSlot(ctx, carId, s.also { it.remove("drivingAt") })
+        if (s.has("drivingAt") || s.has("notified")) putSlot(ctx, carId, s.also { it.remove("drivingAt"); it.remove("notified") })
     }
 
     /** "안 댔어요": counts in a row (a new park record resets the count). */
@@ -139,8 +145,8 @@ object ExitNotifier {
         val latest = ParkStore.latest(ctx, carId)?.id ?: 0L
         val nots = if (s.optLong("parkId", 0) == latest) s.optInt("nots", 0) else 0
         val name = CarStore.cars(ctx).firstOrNull { it.id == carId }?.name ?: "차"
-        val actions = mutableListOf(A_SPEAK, A_FLOOR, A_NOT)
-        if (nots >= OFF_AFTER) actions += A_OFF
+        // Android shows at most 3 actions: after 3 "안 댔어요" the off switch takes that slot
+        val actions = listOf(A_SPEAK, A_FLOOR, if (nots >= OFF_AFTER) A_OFF else A_NOT)
         return ExitNotice(carId, "${name}에서 내렸어요", "어디에 댔어요?", actions)
     }
 

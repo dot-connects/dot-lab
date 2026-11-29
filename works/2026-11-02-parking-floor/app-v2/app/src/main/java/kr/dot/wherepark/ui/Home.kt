@@ -147,6 +147,8 @@ data class HomeData(
     val cars: List<Car>, val parks: Map<String, Park?>, val pending: Set<String>, val linked: Set<String>,
     val micReady: Boolean, val now: Long, val removed: Boolean, val sayTo: Car?,
     val others: List<Pair<Car, String>> = emptyList(), val meId: String? = null,
+    /** A group of mine with nobody else in it yet (the "아직 혼자예요" band). */
+    val soloGroup: Group? = null,
 ) {
     companion object {
         fun load(ctx: Context, now: Long, micReady: Boolean): HomeData {
@@ -159,6 +161,7 @@ data class HomeData(
             return HomeData(
                 mine, parks, pend, all.filter { CarLinkStore.address(ctx, it.id) != null }.map { it.id }.toSet(), micReady, now,
                 GroupStore.removed(ctx), CarResolver.resolve(null, null, null, mine, ParkStore.lastUsedCarId(ctx), me), others, me,
+                GroupStore.groups(ctx).firstOrNull { it.members.size <= 1 },
             )
         }
     }
@@ -172,6 +175,8 @@ class AppActions(
     val settings: () -> Unit = {},
     val fixMic: () -> Unit = {},
     val addGroup: () -> Unit = {},
+    val addCar: () -> Unit = {},
+    val invite: (String) -> Unit = {},
 )
 
 /** Compose keeps a line as tall as the font; CSS line-height under 1 (.spot .f .95) trims it. */
@@ -223,7 +228,7 @@ fun HomeCard(car: Car, park: Park?, ui: CardUi, acts: AppActions, big: Boolean =
             }) else null)
         }
         if (chips) FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Chip(null, { acts.speak(car.id) }, label = "${car.name}에 말로 저장", icon = "mic")
+            Chip(null, { acts.speak(car.id) }, label = "${car.name} 자리 말하기", icon = "mic")
             if (!car.plate.isNullOrBlank()) Chip(car.plate, { acts.plate(car.id) }, label = "차량번호 크게", icon = "car", iconTint = Wp.FG)
         }
     }
@@ -245,6 +250,12 @@ fun HomeScreen(d: HomeData, acts: AppActions) = WScreen(null, gap = 10.dp) {
     TopBar("어디댔어", null, action = { RoundIcon("gear", "설정", onClick = acts.settings) }, lead = { Brand(34.dp, 10.dp) })
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (d.removed) Band("그룹에서 나가게 됐어요", "내 차와 기록은 이 폰에 남아 있어요", listOf("그룹 추가" to acts.addGroup))
+        d.soloGroup?.let { g -> Band("아직 혼자예요", "'${g.name}' 그룹에 가족을 불러 보세요", listOf("초대하기" to { acts.invite(g.id) })) }
+        if (d.cars.isEmpty() && d.others.isEmpty()) WCard(onClick = acts.addCar) {
+            Text("차를 넣어 주세요", style = ts(15.sp, FontWeight.Bold))
+            Text("차를 하나 넣으면 어디 댔는지 말로 남길 수 있어요", style = ts(13.sp, color = Wp.MU))
+            Text("차 추가 ›", Modifier.padding(top = 6.dp), style = ts(14.sp, FontWeight.Bold))
+        }
         d.cars.forEach { c ->
             val p = d.parks[c.id]
             HomeCard(c, p, HomeCards.of(p, c.id in d.pending, d.micReady, c.id in d.linked, d.now, p?.iAmDriver(d.meId) ?: true), acts)

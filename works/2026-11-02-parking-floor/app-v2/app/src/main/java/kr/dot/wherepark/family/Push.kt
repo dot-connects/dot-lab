@@ -43,7 +43,7 @@ import kr.dot.wherepark.ui.short
 
 /**
  * Group push. Firebase is set up by hand from BuildConfig FB_* (gitignored firebase.properties), so without those values
- * the app still builds and a 15-minute pull ("wp-pull") keeps the family in sync.
+ * the app still builds and a 15-minute pull ("wp-pull") keeps the family in sync; with a token the same pull slows to every 3 hours (a push can be missed).
  */
 object Push {
     const val PULL_WORK = "wp-pull"
@@ -76,10 +76,10 @@ object Push {
         // same token for the same member as last time: the server already has it, no PUT on every app open
         val stamp = token?.let { t -> GroupStore.auth(ctx)?.let { "$t|$it" } }
         val sp = Prefs.sp(ctx)
-        if (stamp != null && skipPut(sp.getString(SENT_KEY, null), stamp, sp.getLong(SENT_AT_KEY, 0), System.currentTimeMillis())) { cancelPull(ctx); return }
+        if (stamp != null && skipPut(sp.getString(SENT_KEY, null), stamp, sp.getLong(SENT_AT_KEY, 0), System.currentTimeMillis())) { schedulePull(ctx, slow = true); return }
         if (token != null && Api.setFcmToken(ctx, token)) {
             stamp?.let { sp.edit().putString(SENT_KEY, it).putLong(SENT_AT_KEY, System.currentTimeMillis()).apply() }
-            cancelPull(ctx)
+            schedulePull(ctx, slow = true)
         } else schedulePull(ctx)
     }
 
@@ -100,14 +100,11 @@ object Push {
         }
     }
 
-    fun schedulePull(ctx: Context) {
-        val req = PeriodicWorkRequestBuilder<PullWorker>(15, TimeUnit.MINUTES)
+    /** [slow] = a push token is registered: pull every 3 h as a safety net instead of every 15 min. */
+    fun schedulePull(ctx: Context, slow: Boolean = false) {
+        val req = PeriodicWorkRequestBuilder<PullWorker>(if (slow) 3L else 15L, if (slow) TimeUnit.HOURS else TimeUnit.MINUTES)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build()
-        WorkManager.getInstance(ctx).enqueueUniquePeriodicWork(PULL_WORK, ExistingPeriodicWorkPolicy.KEEP, req)
-    }
-
-    fun cancelPull(ctx: Context) {
-        WorkManager.getInstance(ctx).cancelUniqueWork(PULL_WORK)
+        WorkManager.getInstance(ctx).enqueueUniquePeriodicWork(PULL_WORK, ExistingPeriodicWorkPolicy.UPDATE, req)
     }
 
     /** Pushes within 3 s coalesce into one pull ([PushPullWorker]); the first one wins (KEEP). */
@@ -143,17 +140,23 @@ object Push {
             if (old?.id == p.id && old.state == p.state) return@forEach  // an undo or a repeat: nothing new
             when (p.state) {
                 ParkState.DRIVING -> if (enabled(ctx, "drive:${car.id}"))
-                    post(ctx, CH_DRIVE, "d${car.id}".hashCode(), if (p.drivingOther) "다른 그룹에서 ${car.name}를 가져갔어요" else "${p.drivingBy ?: p.byName}가 운행을 시작했어요", car.id)
+                    post(ctx, CH_DRIVE, "d${car.id}".hashCode(), driveText(p.drivingOther, p.drivingBy ?: p.byName, car.name), car.id)
                 ParkState.PARKED -> if (enabled(ctx, "park:${car.id}"))
-                    post(ctx, CH_PARK, "p${car.id}".hashCode(), listOf(if (p.byOther) "다른 그룹에서 ${car.name}를 댔어요" else "${p.byName}가 ${car.name}를 댔어요", p.spot.short(), p.spot.memo.orEmpty()).filter { it.isNotBlank() }.joinToString(" · "), car.id)
+                    post(ctx, CH_PARK, "p${car.id}".hashCode(), listOf(parkText(p.byOther, p.byName, car.name), p.spot.short(), p.spot.memo.orEmpty()).filter { it.isNotBlank() }.joinToString(" · "), car.id)
                 ParkState.LEFT -> {}
             }
         }
         if (oldMembers.isNotEmpty() && enabled(ctx, "join")) st.groups.forEach { g ->
-            g.members.filter { it.id !in oldMembers && !it.me }.forEach { post(ctx, CH_JOIN, "j${it.id}".hashCode(), "${it.name}가 '${g.name}' 그룹에 들어왔어요", null) }
+            g.members.filter { it.id !in oldMembers && !it.me }.forEach { post(ctx, CH_JOIN, "j${it.id}".hashCode(), "${josa(it.name, "이", "가")} '${g.name}' 그룹에 들어왔어요", null) }
         }
         return true
     }
+
+    internal fun driveText(other: Boolean, who: String, car: String) =
+        if (other) "다른 그룹에서 ${josa(car, "을", "를")} 가져갔어요" else "${josa(who, "이", "가")} 운행을 시작했어요"
+
+    internal fun parkText(other: Boolean, who: String, car: String) =
+        if (other) "다른 그룹에서 ${josa(car, "을", "를")} 댔어요" else "${josa(who, "이", "가")} ${josa(car, "을", "를")} 댔어요"
 
     /** Called once from App.onCreate. */
     fun createChannels(ctx: Context) {
@@ -203,6 +206,6 @@ class PushService : FirebaseMessagingService() {
     }
 
     override fun onNewToken(token: String) {
-        if (Api.setFcmToken(this, token)) Push.cancelPull(this) else Push.schedulePull(this)
+        Push.schedulePull(this, slow = Api.setFcmToken(this, token))
     }
 }

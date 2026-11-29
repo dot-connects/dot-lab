@@ -34,10 +34,10 @@ android {
     compileSdk = 36
     defaultConfig {
         applicationId = "kr.dot.wherepark"
-        minSdk = 34
+        minSdk = 33
         targetSdk = 36
-        versionCode = 6
-        versionName = "1.1.4"
+        versionCode = 7
+        versionName = "1.1.5"
         buildConfigField("String", "GIT_SHA", "\"$gitSha\"")
         buildConfigField("String", "SYNC_URL", "\"https://dot-lab-parking.dotconnects.workers.dev\"")
         buildConfigField("String", "FB_API_KEY", fb("apiKey"))

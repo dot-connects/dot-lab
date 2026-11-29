@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -65,15 +66,18 @@ object Wp {
     val BG = Color(0xFFE9E7E3)
     val SF = Color(0xFFF6F5F2)
     val FG = Color(0xFF161616)
-    val MU = Color(0xFF6C6A66)
+    val MU = Color(0xFF65635F)   // 4.85:1 on BG (was 4.4)
     val LN = Color(0xFFD5D2CC)
     val ACC = Color(0xFFFF6A13)
     val ON_ACC = Color(0xFF1A0F06)
-    val OK = Color(0xFF3A8A4F)
+    val OK = Color(0xFF327D47)   // white text on it 5.0:1 (was 4.3)
     val KAKAO = Color(0xFFFEE500)
     val DANGER = Color(0xFFC2412D)
     /** The six car colours of 차 편집 (mockup section 7). */
     val CAR_COLORS = listOf(0xFFF4F1EA, 0xFF8E9399, 0xFF1C1C1C, 0xFF2D5DA8, 0xFFC2412D, 0xFF2F7D4F).map { it.toInt() }
+    /** Spoken names of [CAR_COLORS], same order (TalkBack). */
+    val CAR_COLOR_NAMES = listOf("흰색", "회색", "검정", "파랑", "빨강", "초록")
+    fun colorName(c: Int): String = CAR_COLORS.indexOf(c).let { if (it >= 0) CAR_COLOR_NAMES[it] else "차 색" }
 }
 
 /** Mockup body line-height 1.6 with CSS half-leading. */
@@ -133,10 +137,11 @@ fun WScreen(
 
 @Composable
 fun TopBar(title: String, onBack: (() -> Unit)?, action: (@Composable RowScope.() -> Unit)? = null, lead: (@Composable () -> Unit)? = null) {
-    Row(Modifier.fillMaxWidth().heightIn(min = if (onBack != null || action != null) 40.dp else 0.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (onBack != null) Box(Modifier.offset(x = (-8).dp).size(32.dp, 40.dp).clickable(onClickLabel = "뒤로", onClick = onBack), Alignment.Center) { Ic("back", 22.dp, stroke = 2f) }
+    Row(Modifier.fillMaxWidth().heightIn(min = if (onBack != null) 48.dp else if (action != null) 40.dp else 0.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        // 48 dp touch target; offset keeps the arrow where the old 32 dp box drew it (8 dp from the edge)
+        if (onBack != null) Box(Modifier.offset(x = (-16).dp).size(48.dp).clickable(onClickLabel = "뒤로", onClick = onBack), Alignment.Center) { Ic("back", 22.dp, stroke = 2f) }
         lead?.invoke()
-        Text(title, Modifier.weight(1f).then(if (onBack != null) Modifier.offset(x = (-8).dp) else Modifier),
+        Text(title, Modifier.weight(1f).then(if (onBack != null) Modifier.offset(x = (-24).dp) else Modifier),
             style = ts(22.sp, FontWeight.ExtraBold, family = gro(800), ls = (-0.01).em, lh = 1.6f), maxLines = 1)
         action?.invoke(this)
     }
@@ -262,7 +267,8 @@ fun Tag(text: String, bg: Color, icon: String? = null) {
 fun Chip(text: String?, onClick: () -> Unit, label: String? = null, icon: String? = null, iconTint: Color = Wp.ACC) {
     Row(
         Modifier.heightIn(min = 44.dp).then(if (text == null) Modifier.width(44.dp) else Modifier).clip(CircleShape).background(Wp.BG)
-            .clickable(onClickLabel = label, onClick = onClick).padding(horizontal = if (text == null) 0.dp else 14.dp),
+            .semantics { if (text == null && label != null) contentDescription = label }
+            .clickable(onClickLabel = label, role = Role.Button, onClick = onClick).padding(horizontal = if (text == null) 0.dp else 14.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
     ) {
         if (icon != null) Ic(icon, 20.dp, iconTint, stroke = 2f)

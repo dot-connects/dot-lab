@@ -67,6 +67,17 @@ class PushTest {
         assertTrue(posted[0].second.endsWith("엘리베이터 옆"))
     }
 
+    @Test fun josaFollowsTheLastSyllable() {
+        assertEquals("남편이 운행을 시작했어요", Push.driveText(false, "남편", "SUV"))     // final consonant: 이
+        assertEquals("아들이 운행을 시작했어요", Push.driveText(false, "아들", "SUV"))
+        assertEquals("엄마가 운행을 시작했어요", Push.driveText(false, "엄마", "SUV"))     // vowel: 가
+        assertEquals("다른 그룹에서 흰 차를 가져갔어요", Push.driveText(true, "", "흰 차"))
+        assertEquals("다른 그룹에서 SUV를 가져갔어요", Push.driveText(true, "", "SUV"))
+        assertEquals("아들이 SUV를 댔어요", Push.parkText(false, "아들", "SUV"))
+        assertEquals("엄마가 검은 밴을 댔어요", Push.parkText(false, "엄마", "검은 밴"))
+        assertEquals("다른 그룹에서 흰 차를 댔어요", Push.parkText(true, "", "흰 차"))
+    }
+
     @Test fun parkMessageSilentWhenDisabled() {
         Push.setEnabled(ctx, "park:a", false)
         serve(serverState(100))

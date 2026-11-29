@@ -25,7 +25,7 @@ fun Floor.wire(): String = when (this) {
 }
 
 /** Same set as the Worker's cleanPark; anything else (a newer app's floor) reads as no floor. */
-private val WIRE = Regex("B([1-9])(\\.5)?|([1-9])(\\.5)?F|M|MZ2|G|L[1-9]|P[1-9]|ROOF")
+private val WIRE = Regex("B([1-9])(\\.5)?|([1-9]|1[0-9]|20)(\\.5)?F|M|MZ2|G|L[1-9]|P[1-9]|ROOF")
 
 fun floorOfWire(s: String?): Floor? {
     val m = s?.let { WIRE.matchEntire(it) } ?: return null
@@ -64,6 +64,29 @@ fun Spot.restAfterFloor(): String {
         is Floor.Named -> Regex.escape(f.label())
     }
     return m.replace(Regex("(?<![^\\s,])(?:$words),?"), " ").replace(Regex("\\s+"), " ").trim().trim(',').trim()
+}
+
+/** The sentence without its floor, zone and number words ("지하 2층 C 37 엘리베이터 옆" -> "엘리베이터 옆"): what is left once those are fixed by hand. */
+fun Spot.restAfterSpotWords(): String {
+    var m = restAfterFloor()
+    val z = zone?.let { Regex.escape(it) }
+    val start = "(?<![^\\s,])"
+    val end = "(?![0-9A-Za-z가-힣])"
+    val re = when {
+        z != null && number != null -> "$z(?:구역)?\\s*-?\\s*${number}번?"
+        number != null -> "${number}번?"
+        z != null -> "$z(?:구역)?"
+        else -> null
+    }
+    if (re != null) m = m.replace(Regex("$start(?:$re)$end,?"), " ")
+    return m.replace(Regex("\\s+"), " ").trim().trim(',').trim()
+}
+
+/** [고치기] result: when floor, zone or number differ from [prefill] and the memo is still the old sentence, the sentence loses its old spot words. */
+fun Spot.withEditedMemo(prefill: Spot?): Spot {
+    if (prefill == null || (floor == prefill.floor && zone == prefill.zone && number == prefill.number)) return this
+    if (memo?.trim() != prefill.memo?.trim()) return this   // the memo was typed over: keep it
+    return copy(memo = prefill.restAfterSpotWords().ifEmpty { null })
 }
 
 /** One gentle question on the saved sheet; the default is already saved. */

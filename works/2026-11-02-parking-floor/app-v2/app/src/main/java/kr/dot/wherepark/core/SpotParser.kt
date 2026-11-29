@@ -17,11 +17,13 @@ object SpotParser {
     private val SINO_RUN = Regex("[일이삼사오육칠팔구십백공]+")
     private val SINO_UNIT = Regex("([일이삼사오육칠팔구십백공]+)(?:점([일이삼사오육칠팔구]))?(층|번(?!째))(.*)")
     private const val PARTICLES = "(?:이요|이고|이야|이랑|랑|이|요|에|은|는|,)?"
-    private val NUM = Regex("(\\d{1,3})(번)?$PARTICLES")
-    private val ZONE_GLUED = Regex("([A-Z])(\\d{2,3})(번)?$PARTICLES")
-    private val DASH = Regex("([A-Z$ZL]|\\d{1,3})-(\\d{1,3})(번)?$PARTICLES")
+    private val NUM = Regex("(\\d{1,4})(번)?$PARTICLES")
+    private val ZONE_GLUED = Regex("([A-Z])(\\d{2,4})(번)?$PARTICLES")
+    private val DASH = Regex("([A-Z$ZL]|\\d{1,3})-(\\d{1,4})(번)?$PARTICLES")
     private val PILLAR = Regex("[A-Z$ZL]?\\d{1,3}|[A-Z${ZL}0-9]{1,3}-\\d{1,3}|\\d{1,3}번")
-    private val UP_FLOOR = Regex("([1-9])(\\.5)?층.*")
+    /** Floors above ground go to 20 (the Worker's wire regex says the same); basements stop at B9. */
+    private val UP_FLOOR = Regex("([1-9]|1[0-9]|20)(\\.5)?층.*")
+    private val BASE_FLOOR = Regex("([1-9])(\\.5)?층.*")
 
     fun parse(raw: String, carNames: List<String> = emptyList()): ParseResult {
         val hit = carNames.filter { it.isNotBlank() }.firstNotNullOfOrNull { n ->
@@ -182,7 +184,7 @@ object SpotParser {
             val f: Floor? = when {
                 s == "지하" -> {
                     val k = if (t.getOrNull(i + 1) == "주차장") i + 2 else i + 1
-                    UP_FLOOR.matchEntire(t.getOrNull(k) ?: "")?.let { m -> used += k; i = k; Floor.Under(m.groupValues[1].toInt(), m.groupValues[2].isNotEmpty()) }
+                    BASE_FLOOR.matchEntire(t.getOrNull(k) ?: "")?.let { m -> used += k; i = k; Floor.Under(m.groupValues[1].toInt(), m.groupValues[2].isNotEmpty()) }
                 }
                 Regex("B([1-9])(\\.5)?").matches(s) -> Floor.Under(s[1] - '0', s.endsWith(".5"))
                 s.startsWith("중2층") -> Floor.Named("MZ2")
@@ -190,7 +192,8 @@ object SpotParser {
                 s.startsWith("G층") -> Floor.Named("G")
                 Regex("[LP][1-9]").matches(s) -> Floor.Named(s)
                 s.startsWith("옥상") -> Floor.Roof
-                else -> UP_FLOOR.matchEntire(s)?.let { m -> Floor.Above(m.groupValues[1].toInt(), m.groupValues[2].isNotEmpty()) }
+                else -> if (t.getOrNull(i - 1) == "지하" || (t.getOrNull(i - 1) == "주차장" && t.getOrNull(i - 2) == "지하")) null   // "지하 12층": no B12, and not 12F either
+                else UP_FLOOR.matchEntire(s)?.let { m -> Floor.Above(m.groupValues[1].toInt(), m.groupValues[2].isNotEmpty()) }
             }
             if (f != null) { used += i; floors += f to (s == "지하" || sure) }
             i++
@@ -199,7 +202,7 @@ object SpotParser {
         val floor = distinct.singleOrNull()
         var ask = when {
             distinct.size >= 2 -> Ask.WHICH_FLOOR
-            floor is Floor.Above && !floor.half && floors.none { it.second } -> Ask.BASEMENT
+            floor is Floor.Above && !floor.half && floor.n <= 9 && floors.none { it.second } -> Ask.BASEMENT
             else -> Ask.NONE
         }
         // pillar: "G7 기둥", "3-7 기둥", "4번 기둥", or "기둥 가 3"
@@ -230,7 +233,7 @@ object SpotParser {
             }
             number = t.indices.firstOrNull { freeNum(it) }?.let { numTok(t[it]) }
         }
-        if (number != null && number !in 1..999) number = null
+        if (number != null && number !in 1..9999) number = null
         if (ask == Ask.NONE && ezone && zone == "E") ask = Ask.ZONE_2
         val spot = Spot(floor, zone, number, pillar?.take(12), memo)
         val options = when (ask) {

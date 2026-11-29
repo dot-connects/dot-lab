@@ -89,14 +89,14 @@ import kr.dot.wherepark.core.label
 private val BG = Color(0xFFE9E7E3)
 private val SF = Color(0xFFF6F5F2)
 private val FG = Color(0xFF161616)
-private val MU = Color(0xFF6C6A66)
+private val MU = Color(0xFF65635F)
 private val LN = Color(0xFFD5D2CC)
 private val ACC = Color(0xFFFF6A13)
 private val ON_ACC = Color(0xFF1A0F06)
-private val OK = Color(0xFF3A8A4F)
+private val OK = Color(0xFF327D47)
 private val GRAB = Color(0x80808080)
 private val SCRIM = Color(0x6B000000)
-private val TAIL = Color(0xFFA8A59F)
+private val TAIL = Color(0xFF858279)   // 3.1:1 on BG (was 2:1)
 
 /* ts(): Theme.kt (same values) */
 
@@ -381,7 +381,7 @@ private fun ActButton(text: String, @DrawableRes icon: Int, iconSize: Dp, onClic
 
 // 3. manual entry (two failures, confirm, edit, no mic, no language pack)
 
-private val FLOORS: List<Floor> = (7 downTo 1).map { Floor.Under(it) } + (1..9).map { Floor.Above(it) } + Floor.Roof
+private val FLOORS: List<Floor> = (9 downTo 1).map { Floor.Under(it) } + (1..20).map { Floor.Above(it) } + Floor.Roof
 private val ZONES: List<String> = ('A'..'Z').map { it.toString() } + "가나다라마바사아자차카타파하".map { it.toString() }
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
@@ -428,7 +428,7 @@ private fun Manual(m: ListenModel, s: Sheet.Manual, f: Faces, acts: SheetActions
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Dropdown("층", floor?.label() ?: "-", listOf<Floor?>(null) + FLOORS, { it?.label() ?: "없음" }, { floor = it }, f, Modifier.weight(1f))
             Dropdown("구역", zone ?: "-", listOf<String?>(null) + ZONES, { it ?: "없음" }, { zone = it }, f, Modifier.weight(1f))
-            NumberField(num, { v -> num = v.filter(Char::isDigit).take(3).trimStart('0') }, s.why == ManualWhy.FAILED, f, Modifier.weight(1f))
+            NumberField(num, { v -> num = v.filter(Char::isDigit).take(4).trimStart('0') }, s.why == ManualWhy.FAILED, f, Modifier.weight(1f))
         }
         BasicTextField(
             memo, { memo = it.take(80) }, Modifier.fillMaxWidth(), singleLine = true, textStyle = ts(14.sp), cursorBrush = SolidColor(FG),

@@ -122,6 +122,7 @@ class MainActivity : ComponentActivity() {
     private var draftLinkId: String? = null
     private var pendingShot: Pair<Park, File>? = null
     private var rec: SpeechRecognizer? = null
+    private var packInstalled: Boolean? = null   // null = not checked yet
     private var afterBt: (() -> Unit)? = null
     private var btPick by mutableStateOf<Pair<String, () -> Unit>?>(null)
 
@@ -131,6 +132,7 @@ class MainActivity : ComponentActivity() {
     private fun reset(n: Nav) { stack = listOf(n) }
 
     private val notifAsk = registerForActivityResult(ActivityResultContracts.RequestPermission()) { tick++ }
+    private val micAsk = registerForActivityResult(ActivityResultContracts.RequestPermission()) { practice = practiceNow(practice.raw); tick++ }
     private val btAsk = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) afterBt?.invoke(); afterBt = null }
     private val practiceRun = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val raw = r.data?.getStringExtra("raw")?.takeIf { it.isNotBlank() }
@@ -145,6 +147,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         joinLaunched = savedInstanceState?.getBoolean("join_launched") ?: false
+        savedInstanceState?.getString("shot_car")?.let { c ->   // the camera app was in front when this process died
+            val id = savedInstanceState.getLong("shot_park")
+            val path = savedInstanceState.getString("shot_file")
+            if (path != null) ParkStore.history(this, c).firstOrNull { it.id == id }?.let { pendingShot = it to File(path) }
+        }
         enableEdgeToEdge()
         bigText = AppPrefs.bigText(this)
         route()
@@ -193,6 +200,7 @@ class MainActivity : ComponentActivity() {
         route()
         tick++
         if (top is Nav.Onb && (top as Nav.Onb).step == 4) practice = practiceNow(practice.raw)
+        checkPack(download = true)   // a missing pack is retried on Wi-Fi at every app open
         val app = applicationContext
         Thread {
             Push.start(app)
@@ -210,6 +218,7 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putBoolean("join_launched", joinLaunched)
+        pendingShot?.let { (p, f) -> outState.putString("shot_car", p.carId); outState.putLong("shot_park", p.id); outState.putString("shot_file", f.path) }
     }
 
     /** 차 편집 has no save button: also save when the app goes to the background. */
@@ -270,6 +279,8 @@ class MainActivity : ComponentActivity() {
         HomeScreen(d, AppActions(
             speak = ::listen, openCar = { go(Nav.Detail(it)) }, plate = { go(Nav.Plate(it)) }, settings = { go(Nav.Settings) },
             fixMic = { listen(null) }, addGroup = { startActivity(Intent(this, AddGroupActivity::class.java)) },
+            addCar = { go(Nav.Edit(null)) },
+            invite = { startActivity(Intent(this, InviteActivity::class.java).putExtra("groupId", it)) },
         ))
     }
 
@@ -291,8 +302,15 @@ class MainActivity : ComponentActivity() {
         DetailScreen(car, park, photo, System.currentTimeMillis(), DetailActions(
             back = ::back, edit = { go(Nav.Edit(car.id)) }, fix = { listen(car.id, "edit") }, speak = { listen(car.id) },
             plate = { go(Nav.Plate(car.id)) }, history = { go(Nav.History(car.id)) },
-            photo = { park?.let(::takePhoto) }, took = { park?.let(::tookCar) },
+            photo = { park?.let(::takePhoto) }, took = { park?.let(::tookCar) }, openPhoto = { photo?.let(::viewPhoto) },
         ), park?.iAmDriver(GroupStore.me(this)?.id) ?: true)
+    }
+
+    /** Full-screen look at the pillar photo in whatever viewer the phone has (read grant on the FileProvider uri). */
+    private fun viewPhoto(f: File) {
+        val uri = FileProvider.getUriForFile(this, "$packageName.files", f)
+        val i = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "image/jpeg").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        try { startActivity(i) } catch (_: android.content.ActivityNotFoundException) { Toast.makeText(this, "사진을 열 앱이 없어요", Toast.LENGTH_SHORT).show() }
     }
 
     private fun takePhoto(p: Park) {
@@ -471,7 +489,7 @@ class MainActivity : ComponentActivity() {
         when (step) {
             1 -> Step1 {
                 if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) notifAsk.launch(Manifest.permission.POST_NOTIFICATIONS)
-                maybeDownloadPack(); go(Nav.Onb(2))
+                checkPack(download = true); go(Nav.Onb(2))
             }
             2 -> StepGroups(joined = tick >= 0 && GroupStore.joined(this),
                 create = { startActivity(Intent(this, AddGroupActivity::class.java)) },
@@ -481,15 +499,16 @@ class MainActivity : ComponentActivity() {
                 skip = {
                     val app = applicationContext; val id = carStep.carId  // a Bluetooth link made for a car that is never saved would linger
                     if (CarLinkStore.address(app, id) != null) Thread { kr.dot.wherepark.car.CarLink.unlink(app, id) }.start()
-                    practice = practiceNow(null); go(Nav.Onb(4))
+                    enterPractice()
                 }) {
                 Onboarding.saveCar(this, Car(carStep.carId, carStep.car.trim(), Wp.CAR_COLORS.first(), carStep.plate.trim().ifEmpty { null }, 0))
-                practice = practiceNow(null)
-                go(Nav.Onb(4))
+                enterPractice()
             }
             else -> StepPractice(practice, speak = {
                 practiceRun.launch(Intent(this, ListenActivity::class.java).putExtra("from", "practice"))
-            }, pin = { pinWidget(this); endOnboarding() }) { endOnboarding() }
+            }, pin = { pinWidget(this); endOnboarding() }, next = { endOnboarding() },
+                askMic = { micAsk.launch(Manifest.permission.RECORD_AUDIO) },
+                getPack = { Toast.makeText(this, "음성팩을 받아요. 잠시 걸려요", Toast.LENGTH_SHORT).show(); checkPack(download = true, anyNetwork = true) })
         }
     }
 
@@ -499,30 +518,42 @@ class MainActivity : ComponentActivity() {
         tick++
     }
 
+    /** Step 4: show the practice screen and look at the voice pack right away (it also starts the download on Wi-Fi). */
+    private fun enterPractice() {
+        practice = practiceNow(null); go(Nav.Onb(4))
+        checkPack(download = true)
+    }
+
     private fun practiceNow(raw: String?): Practice {
         val mic = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         val pack = when {
             !SpeechRecognizer.isOnDeviceRecognitionAvailable(this) -> false
             Prefs.sp(this).getString("wp_no_pack", null) != null -> false   // ListenActivity.NO_PACK
             raw != null -> true
-            else -> null
+            else -> packInstalled
         }
         return Practice(mic, pack, raw, raw?.let { SpotParser.parse(it, CarStore.cars(this).map { c -> c.name }).spot })
     }
 
-    /** Step 2 on Wi-Fi: fetch the Korean on-device pack quietly so it already works underground. */
-    private fun maybeDownloadPack() {
+    /**
+     * Is the Korean on-device pack there? Missing: fetch it quietly on Wi-Fi ([download], or [anyNetwork] for the [지금 받기] button)
+     * so it already works underground. The answer lands in [packInstalled] for the practice step.
+     */
+    private fun checkPack(download: Boolean, anyNetwork: Boolean = false) {
         val cm = getSystemService(ConnectivityManager::class.java)
         val unmetered = cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == true
-        if (!unmetered || !SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) return
+        if (!SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) return
+        val fetch = download && (unmetered || anyNetwork)
         val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ko-KR")
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
         val r = rec ?: SpeechRecognizer.createOnDeviceSpeechRecognizer(this).also { rec = it }
         r.checkRecognitionSupport(i, mainExecutor, object : RecognitionSupportCallback {
             override fun onSupportResult(s: RecognitionSupport) {
                 val ko = (s.installedOnDeviceLanguages + s.pendingOnDeviceLanguages).any { it.replace('_', '-').lowercase().startsWith("ko") }
-                if (!ko) { runCatching { r.triggerModelDownload(i) }; carStep.packDownloading = true }
+                if (!ko) { if (fetch) { runCatching { r.triggerModelDownload(i) }; carStep.packDownloading = true } }
                 else if (s.pendingOnDeviceLanguages.any { it.lowercase().startsWith("ko") }) carStep.packDownloading = true
+                packInstalled = s.installedOnDeviceLanguages.any { it.replace('_', '-').lowercase().startsWith("ko") }
+                runOnUiThread { if (!isFinishing && !isDestroyed && top is Nav.Onb) practice = practiceNow(practice.raw) }
             }
             override fun onError(error: Int) {}
         })

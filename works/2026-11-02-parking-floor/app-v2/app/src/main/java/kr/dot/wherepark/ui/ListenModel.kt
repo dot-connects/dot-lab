@@ -21,6 +21,7 @@ import kr.dot.wherepark.core.ParkState
 import kr.dot.wherepark.core.Shape
 import kr.dot.wherepark.core.Spot
 import kr.dot.wherepark.core.SpotParser
+import kr.dot.wherepark.core.withEditedMemo
 import kr.dot.wherepark.core.Style
 import kr.dot.wherepark.data.CarStore
 import kr.dot.wherepark.data.GroupStore
@@ -165,6 +166,7 @@ class ListenModel(
     fun saveManual(spot: Spot) {
         if (practice) return close()
         val m = state as? Sheet.Manual ?: return
+        val spot = spot.withEditedMemo(m.prefill)
         if (m.editId != null) {
             val cur = car?.let { ParkStore.latest(ctx, it.id) }?.takeIf { it.id == m.editId } ?: return save(spot, null, null)
             commit(cur.copy(spot = spot))

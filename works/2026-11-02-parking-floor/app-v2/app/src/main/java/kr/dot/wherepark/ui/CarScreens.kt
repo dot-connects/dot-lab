@@ -51,6 +51,7 @@ import kr.dot.wherepark.core.Car
 import kr.dot.wherepark.core.isMine
 import kr.dot.wherepark.data.GroupStore
 import kr.dot.wherepark.family.Push
+import kr.dot.wherepark.family.josa
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.mutableIntStateOf
 import kr.dot.wherepark.core.Park
@@ -59,7 +60,7 @@ import kr.dot.wherepark.core.ParkState
 /** 차 상세 (mockup section 5): spot with [고치기], who/when/elapsed, memo, photo, plate + photo buttons, 내 기록, [가져갔어요]. */
 class DetailActions(
     val back: () -> Unit = {}, val edit: () -> Unit = {}, val fix: () -> Unit = {}, val speak: () -> Unit = {}, val plate: () -> Unit = {},
-    val photo: () -> Unit = {}, val history: () -> Unit = {}, val took: () -> Unit = {},
+    val photo: () -> Unit = {}, val history: () -> Unit = {}, val took: () -> Unit = {}, val openPhoto: () -> Unit = {},
 )
 
 @Composable
@@ -67,7 +68,7 @@ fun DetailScreen(car: Car, park: Park?, photo: File?, now: Long, a: DetailAction
     WScreen(car.name, onBack = a.back, action = { RoundIcon("gear", "차 편집", 19.dp, a.edit) }) {
         WCard {
             if (park == null) {
-                SpotLine("–", "", color = Wp.MU, trailing = { EditPill("말하기", "mic", a.speak) })
+                SpotLine("–", "", color = Wp.MU)
                 Text("아직 기록이 없어요", style = ts(14.5.sp, color = Wp.MU))
             } else {
                 val (x, y) = park.spot.big()
@@ -86,7 +87,8 @@ fun DetailScreen(car: Car, park: Park?, photo: File?, now: Long, a: DetailAction
                             BitmapFactory.decodeFile(photo.path, BitmapFactory.Options().apply { inSampleSize = 4 })?.asImageBitmap()
                         }
                     }
-                    bmp?.let { b -> Image(b, "주차 사진", Modifier.padding(top = 10.dp).fillMaxWidth().height(96.dp).clip(RoundedCornerShape(14.dp)), contentScale = ContentScale.Crop) }
+                    bmp?.let { b -> Image(b, "주차 사진", Modifier.padding(top = 10.dp).fillMaxWidth().height(96.dp).clip(RoundedCornerShape(14.dp))
+                        .clickable(onClickLabel = "사진 크게 보기", role = Role.Button, onClick = a.openPhoto), contentScale = ContentScale.Crop) }
                 }
             }
         }
@@ -97,10 +99,9 @@ fun DetailScreen(car: Car, park: Park?, photo: File?, now: Long, a: DetailAction
         WList { Li("내 기록", last = true, right = "나만 보여요 ›", onClick = a.history) }
         Spacer(Modifier.weight(1f))
         Btn("새 자리 말하기", BtnKind.DARK, onClick = a.speak)
-        if (park != null) {
+        if (park != null && park.state != ParkState.LEFT) {   // LEFT: [새 자리 말하기] already answers "어디 댔어요"
             val driving = park.state == ParkState.DRIVING
-            if (park.state == ParkState.LEFT) Btn("위치 말하기", BtnKind.GHOST, onClick = a.speak)
-            else Btn(if (driving) "운행 중이에요" else "가져갔어요", BtnKind.GHOST, enabled = !driving, onClick = a.took)
+            Btn(if (driving) "운행 중이에요" else "가져갔어요", BtnKind.GHOST, enabled = !driving, onClick = a.took)
         }
     }
 
@@ -175,7 +176,7 @@ fun CarEditScreen(draft: CarDraft, car: Car, isNew: Boolean, linked: Boolean, a:
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Wp.CAR_COLORS.forEach { c ->
                         val on = c == draft.color
-                        Box(Modifier.weight(1f).aspectRatio(1f).semantics { selected = on; role = Role.RadioButton; contentDescription = "차 색" }
+                        Box(Modifier.weight(1f).aspectRatio(1f).semantics { selected = on; role = Role.RadioButton; contentDescription = Wp.colorName(c) }
                             .clickable { draft.color = c }, Alignment.Center) {
                             if (on) Box(Modifier.fillMaxSize().border(2.dp, Wp.FG, CircleShape))
                             Box(Modifier.fillMaxSize().padding(if (on) 4.dp else 0.dp).clip(CircleShape).background(Color(c)).border(1.dp, Color(0x33000000), CircleShape))
@@ -218,7 +219,7 @@ fun CarEditScreen(draft: CarDraft, car: Car, isNew: Boolean, linked: Boolean, a:
     }
     if (confirm) AlertDialog(
         onDismissRequest = { confirm = false },
-        text = { Text("${draft.name}를 지울까요?" + if (car.groups.isNotEmpty()) " 그룹 폰에서도 사라져요." else "") },
+        text = { Text("${josa(draft.name, "을", "를")} 지울까요?" + if (car.groups.isNotEmpty()) " 그룹 폰에서도 사라져요." else "") },
         confirmButton = { TextButton({ confirm = false; a.delete() }) { Text("지우기", color = Wp.DANGER) } },
         dismissButton = { TextButton({ confirm = false }) { Text("취소", color = Wp.FG) } },
         containerColor = Wp.SF,
