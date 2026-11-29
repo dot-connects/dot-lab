@@ -217,6 +217,7 @@ class _ChooseThemeScreenState extends State<ChooseThemeScreen> {
       });
 
   void _select(int i) {
+    _stopAuto(); // a chip tap is a touch too
     final was = o.theme;
     setState(() {
       _i = i;

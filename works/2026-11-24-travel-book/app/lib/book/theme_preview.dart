@@ -2,6 +2,7 @@
 // person's own photos and the mockup's sample words, rendered by the real book runtime to page images.
 import 'dart:io';
 
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:path_provider/path_provider.dart';
 
 import '../core/models.dart' show PageSpec;
@@ -104,7 +105,9 @@ String _key(String s) {
 ThemeRender themeRenderer(String booksDir) => (theme, photos, title) async {
       final ids = [for (final p in photos) if (p.startsWith('gallery:')) p.substring(8)];
       if (ids.isEmpty || samplePages[theme] == null) return const [];
-      final n = samplePages[theme]!.length, id = 'preview-$theme-${_key('$title|${ids.join('|')}')}';
+      // the theme's CSS is in the key: an app update that restyles the theme does not show the old render
+      final css = await rootBundle.loadString('assets/book/themes/$theme/theme.css').catchError((_) => '');
+      final n = samplePages[theme]!.length, id = 'preview-$theme-${_key('$title|${ids.join('|')}|$css')}';
       final out = '${(await getTemporaryDirectory()).path}/export/$id';
       final cached = [for (var k = 1; k <= n; k++) '$out/p$k.jpg'];
       if (cached.every((p) => File(p).existsSync())) return cached;
@@ -115,7 +118,9 @@ ThemeRender themeRenderer(String booksDir) => (theme, photos, title) async {
         final bytes = await galleryThumbs?.call(pid, 1280);
         if (bytes == null) continue;
         f.parent.createSync(recursive: true);
-        f.writeAsBytesSync(bytes, flush: true);
+        // write then rename: a kill mid-write must not leave a half JPEG that "exists" forever
+        final tmp = File('${f.path}.part')..writeAsBytesSync(bytes, flush: true);
+        tmp.renameSync(f.path);
       }
       return [await for (final (_, path) in BookExporter(booksDir).render(id, js, n)) path];
     };

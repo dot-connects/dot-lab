@@ -485,7 +485,7 @@ class _MakingFlowState extends State<MakingFlow> {
           sent: [for (final id in p?.sentIds ?? const <String>[]) 'gallery:$id'],
           picked: p?.pickedIds == null ? null : {for (final id in p!.pickedIds!) 'gallery:$id'},
           must: p?.must ?? 0,
-          target: lengthTarget[widget.draft?.opts.length] ?? 32,
+          target: lengthTarget[(widget.draft?.opts ?? _book?.opts)?.length] ?? 32, // a picking reopened from the shelf has no draft
           onClose: close,
           onLeave: _leavePick,
           started: _started,
