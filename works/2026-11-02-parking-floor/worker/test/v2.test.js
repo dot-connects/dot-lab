@@ -353,7 +353,7 @@ test("join request: accept makes its own invite under the link hash, only the se
   assert.deepEqual((await poll(S)).body, polled.body);  // polling does not consume
   assert.equal((await call("POST", "/v2/peek", { code: polled.body.code })).body.groupName, "Home");
   const next = (await call("POST", "/v2/invites", null, owner.token)).body.code;
-  assert.equal((await call("POST", "/v2/peek", { code: shared })).status, 404);
+  assert.equal((await call("POST", "/v2/peek", { code: shared })).status, 200);
   assert.equal((await call("POST", "/v2/join", { code: polled.body.code, name: "Kid" })).status, 200);
   assert.equal((await poll(S)).status, 404);
   assert.equal((await call("POST", "/v2/join", { code: next, name: "Kid2" })).status, 200);

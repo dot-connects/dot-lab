@@ -67,21 +67,6 @@ class WidgetLayoutTest {
         assertEquals("3일 전", WidgetRenderer.staleLabel(at, at + 3 * 86_400_000L))
     }
 
-    @Test fun autoTextColour() {
-        val row = Palette.default(Shape.ROW)          // light card, dark text
-        val white = listOf(0xFFFFFFFF.toInt())
-        fun light(c: Int) = (c shr 16 and 255) > 200
-        assertTrue("auto under 50 % is white even on a white wallpaper", light(Look.pick(row, 30, white, "auto").fg))
-        for (st in listOf(0, 30)) assertTrue("halo reaches 7:1 for small text at $st %", Look.pick(row, st, white, "auto").score >= Look.MIN_CR)
-        assertEquals(1, Look.pick(row, 0, listOf(0xFF04141A.toInt()), "auto").haloLv)   // dark wallpaper: the softest halo
-        assertFalse("auto from 50 % reads the card", light(Look.pick(row, 100, white, "auto").fg))
-        assertTrue(Look.pick(Palette.default(Shape.DOT), 100, white, "auto").let { light(it.fg) && it.haloLv == 0 })
-        assertFalse(light(Look.pick(row, 0, white, "black").fg))
-        assertTrue(light(Look.pick(row, 100, white, "white").fg))
-        assertEquals("forcing a text colour keeps the card colour", row.bg, Look.pick(row, 100, white, "white").bg)
-        assertEquals(row.bg, Look.pick(row, 60, white, "black").bg)
-    }
-
     @Test fun slotsPerSize() {
         val sizes = listOf(SizeF(164f, 100f), SizeF(246f, 100f), SizeF(328f, 100f), SizeF(164f, 200f), SizeF(246f, 200f), SizeF(328f, 200f),
             SizeF(200f, 80f), SizeF(400f, 230f), SizeF(180f, 150f), SizeF(110f, 50f), SizeF(164f, 60f), SizeF(420f, 150f), SizeF(600f, 600f))
@@ -119,7 +104,7 @@ class WidgetLayoutTest {
             val o = out(d, n, size, mic, st, scale = scale)
             val tag = "$d n=$n $size mic=$mic st=$st scale=$scale"
             val r = o.radius
-            assertTrue("$tag radius $r", r <= Shapes.R_MAX * minOf(size.width, size.height) + .01f)
+            assertTrue("$tag radius $r", r <= Faces.R_MAX * minOf(size.width, size.height) + .01f)
             o.texts.forEach { t ->
                 for ((x, y) in listOf(t.rect.left to t.rect.top, t.rect.right to t.rect.top, t.rect.left to t.rect.bottom, t.rect.right to t.rect.bottom))
                     if (!inRounded(x, y, size.width, size.height, r)) bad += "$tag text '${t.text}' ($x,$y)"
@@ -181,6 +166,24 @@ class WidgetLayoutTest {
         val glass = Tone.of(Design.SENTENCE, 100, listOf(0xFF04141A.toInt(), 0xFF5A8391.toInt(), 0xFFC9AE96.toInt()), "auto", st)
         assertTrue("C is translucent: ${glass.cardA}", glass.cardA in .5f..0.95f)
         assertEquals(0f, Tone.of(Design.SENTENCE, 0, listOf(0xFF04141A.toInt()), "auto", st).cardA)
+    }
+
+    /** 투명도: the card follows the system's dark mode while it can carry the text; a thin card turns to the wallpaper's side or gets a shadow. */
+    @Test fun toneAtEveryOpacity() {
+        val st = Palette.default(Shape.ROW)
+        val darkWall = listOf(0xFF04141A.toInt(), 0xFF17404B.toInt()); val lightWall = listOf(0xFFF8F9FB.toInt(), 0xFFDDE5EE.toInt())
+        val mixed = listOf(0xFF04141A.toInt(), 0xFF5A8391.toInt(), 0xFFC9AE96.toInt())
+        for (d in Design.values()) {
+            assertFalse("$d light mode keeps a light card on a dark wallpaper", Tone.of(d, 100, darkWall, "auto", st, night = false).dark)
+            assertTrue("$d dark mode keeps a dark card on a light wallpaper", Tone.of(d, 100, lightWall, "auto", st, night = true).dark)
+            assertTrue("$d a thin card over a dark wallpaper gets white text", Tone.of(d, 20, darkWall, "auto", st, night = false).dark)
+            assertFalse("$d a thin card over a light wallpaper gets dark text", Tone.of(d, 20, lightWall, "auto", st, night = true).dark)
+            for (wall in listOf(darkWall, lightWall, mixed)) for (night in listOf(true, false)) for (s in 0..100 step 10) {
+                val t = Tone.of(d, s, wall, "auto", st, night = night)
+                assertTrue("$d $s % night=$night: the card reads 4.5:1 or the text has its shadow (${t.score})", t.score >= 4.5 || t.halo)
+                assertEquals(s == 0, t.cardA == 0f)
+            }
+        }
     }
 
     @Test fun oldPendingIsFailed() {

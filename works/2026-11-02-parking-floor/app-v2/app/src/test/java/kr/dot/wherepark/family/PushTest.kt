@@ -38,15 +38,15 @@ class PushTest {
     @Before fun setUp() {
         net = FakeNet(); ctx = Kit.reset(net, mutableListOf())
         posted.clear()
-        Push.post = { _, ch, _, text -> posted += ch to text }
+        Push.post = { _, ch, _, text, _ -> posted += ch to text }
     }
 
-    private fun serverState(parkId: Long, memberNames: List<String> = listOf("나"), byOther: Boolean = false): String = JSONObject()
+    private fun serverState(parkId: Long, memberNames: List<String> = listOf("나"), byOther: Boolean = false, memo: String? = null): String = JSONObject()
         .put("me", JSONObject().put("id", "m1").put("name", "나"))
         .put("groups", JSONArray().put(JSONObject().put("id", "g1").put("name", "우리").put("owner", true)
             .put("members", JSONArray(memberNames.mapIndexed { i, n -> JSONObject().put("id", "m${i + 1}").put("name", n).put("me", i == 0).put("owner", i == 0).put("lastSeen", JSONObject.NULL) }))))
         .put("cars", JSONArray().put(Wire.carJson(car("a").copy(ownerId = "m2", ownerName = "아빠", groups = listOf("g1")), 0)))
-        .put("parks", JSONObject().put("a", JSONObject(Kit.serverPark(park("a", parkId), "아빠")).put("byOther", byOther))).toString()
+        .put("parks", JSONObject().put("a", JSONObject(Kit.serverPark(park("a", parkId).let { it.copy(spot = it.spot.copy(memo = memo)) }, "아빠")).put("byOther", byOther))).toString()
 
     private fun serve(body: String) { net.handler = { m, p, _, _ -> if (m == "GET" && p == "/v3/state") 200 to body else 200 to "{}" } }
 
@@ -57,10 +57,14 @@ class PushTest {
     }
 
     @Test fun parkMessageMergesAndNotifiesWhenEnabled() {
-        serve(serverState(100))
+        serve(serverState(100, memo = "엘리베이터 옆"))
         Push.pullAndNotify(ctx)
         assertEquals(100L, ParkStore.latest(ctx, "a")?.id)  // merged
-        assertEquals(listOf(Push.CH_PARK to "아빠가 차 a를 댔어요"), posted)
+        assertEquals(1, posted.size)
+        assertEquals(Push.CH_PARK, posted[0].first)
+        assertTrue(posted[0].second.startsWith("아빠가 차 a를 댔어요 · "))
+        assertTrue(posted[0].second.contains("B2 · C 37"))
+        assertTrue(posted[0].second.endsWith("엘리베이터 옆"))
     }
 
     @Test fun parkMessageSilentWhenDisabled() {
@@ -113,7 +117,8 @@ class PushTest {
     @Test fun maskedParkAndDriveSayOtherGroup() {
         serve(serverState(100, byOther = true))
         Push.pullAndNotify(ctx)
-        assertEquals(listOf(Push.CH_PARK to "다른 그룹에서 차 a를 댔어요"), posted)
+        assertEquals(1, posted.size)
+        assertTrue(posted[0].second.startsWith("다른 그룹에서 차 a를 댔어요 · B2 · C 37"))
         posted.clear()
         val driving = JSONObject(serverState(101))
         driving.getJSONObject("parks").put("a", JSONObject(Kit.serverPark(park("a", 101, state = ParkState.DRIVING), "아빠")).put("drivingOther", true))
@@ -147,7 +152,7 @@ class PushTest {
     }
 
     @Test fun realPostSkipsSilentlyWithoutPermission() {
-        Push.post = { c, ch, id, t -> Push.postNotification(c, ch, id, t) }
+        Push.post = { c, ch, id, t, carId -> Push.postNotification(c, ch, id, t, carId) }
         shadowOf(RuntimeEnvironment.getApplication()).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
         serve(serverState(100))
         Push.pullAndNotify(ctx)

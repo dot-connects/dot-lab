@@ -96,6 +96,7 @@ fun DetailScreen(car: Car, park: Park?, photo: File?, now: Long, a: DetailAction
         }
         WList { Li("내 기록", last = true, right = "나만 보여요 ›", onClick = a.history) }
         Spacer(Modifier.weight(1f))
+        Btn("새 자리 말하기", BtnKind.DARK, onClick = a.speak)
         if (park != null) {
             val driving = park.state == ParkState.DRIVING
             if (park.state == ParkState.LEFT) Btn("위치 말하기", BtnKind.GHOST, onClick = a.speak)

@@ -161,7 +161,7 @@ object ExitNotifier {
             ctx, "$label${n.carId}".hashCode(), Intent(ctx, ExitActionReceiver::class.java).setAction(act).putExtra("car_id", n.carId), flags,
         )
         try {
-            val b = Notification.Builder(ctx, CH_EXIT).setSmallIcon(android.R.drawable.ic_dialog_info)
+            val b = Notification.Builder(ctx, CH_EXIT).setSmallIcon(kr.dot.wherepark.R.drawable.ic_car)
                 .setContentTitle(n.title).setContentText(n.text).setAutoCancel(true).setTimeoutAfter(TIMEOUT_MS)
                 .setContentIntent(activity(A_SPEAK, listen(false)))
             n.actions.forEach { a ->

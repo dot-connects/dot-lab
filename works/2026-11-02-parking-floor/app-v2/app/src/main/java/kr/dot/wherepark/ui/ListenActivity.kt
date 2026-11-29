@@ -12,10 +12,13 @@ import android.speech.RecognitionSupport
 import android.speech.RecognitionSupportCallback
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.LaunchedEffect
 import androidx.core.content.FileProvider
 import java.io.File
 import kr.dot.wherepark.core.Park
@@ -23,7 +26,7 @@ import kr.dot.wherepark.data.Prefs
 
 /**
  * The speak/save bottom sheet over whatever is on screen (widget, notification, tile, app, shortcut, onboarding practice).
- * Extras: car_id, bt_car_id, from, mode=manual|edit (contracts-v2 section 2; edit = fix the car's latest record from 차 상세). Recognition is on-device only; the heard text never leaves the phone.
+ * Extras: car_id, bt_car_id, from, mode=manual|edit (contracts-v2 section 2; edit = fix the car's latest record from 차 상세). Recognition is on-device; the saved memo is shared with the group.
  */
 class ListenActivity : ComponentActivity() {
     private lateinit var model: ListenModel
@@ -56,6 +59,11 @@ class ListenActivity : ComponentActivity() {
             finish()
         }
         setContent {
+            BackHandler { model.dismiss() }
+            LaunchedEffect(model.state is Sheet.Listening) {
+                if (model.state is Sheet.Listening) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            }
             ListenSheet(model, SheetActions(
                 askMic = { micAsk.launch(Manifest.permission.RECORD_AUDIO) },
                 openSettings = { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))) },
@@ -157,10 +165,10 @@ class ListenActivity : ComponentActivity() {
 
     private fun best(b: Bundle?): String = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
 
-    /** Leaving mid-listen (home, lock) drops the sheet; the camera and settings trips keep it. */
+    /** Leaving mid-listen saves any heard text; camera and settings trips keep the sheet. */
     override fun onStop() {
         super.onStop()
-        if (!isChangingConfigurations && model.state is Sheet.Listening) { rec?.cancel(); finish() }
+        if (!isChangingConfigurations && model.state is Sheet.Listening) model.dismiss()
     }
 
     override fun onDestroy() {

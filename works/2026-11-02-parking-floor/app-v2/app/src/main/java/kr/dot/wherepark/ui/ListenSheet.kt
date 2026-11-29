@@ -137,7 +137,7 @@ fun ListenSheet(m: ListenModel, acts: SheetActions, behind: @Composable () -> Un
 
     Box(Modifier.fillMaxSize()) {
         behind()
-        Box(Modifier.fillMaxSize().background(SCRIM).clickable(remember { MutableInteractionSource() }, null) { m.close() })
+        Box(Modifier.fillMaxSize().background(SCRIM).clickable(remember { MutableInteractionSource() }, null) { m.dismiss() })
         Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                 .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)).background(BG)

@@ -13,8 +13,8 @@ const park = (id = 1) => ({ park: { id, atMs: id, photo: true }, prev: null, by:
 async function group(me = "a", groupId = "g", now = 10) {
   return store.createGroup({ me, newDevice: await store.device(me) ? undefined : device(me), groupId, groupName: groupId, now });
 }
-async function join(me, gid = "g", now = 20, hash = `invite-${me}`) {
-  await store.addInvite({ codeHash: hash, groupId: gid, expires: 1000 });
+async function join(me, gid = "g", now = 20, hash = `invite-${gid}-${me}`) {
+  if (!await store.invite(hash, now)) await store.addInvite({ codeHash: hash, groupId: gid, expires: 1000 });
   return store.join({ me, newDevice: await store.device(me) ? undefined : device(me), codeHash: hash, code: hash, now });
 }
 
@@ -52,14 +52,14 @@ test("create group caps memberships and does not leave a failed group", async ()
   ]);
 });
 
-test("join consumes successful invitations and requests but keeps a member's invite even at the same timestamp", async () => {
+test("join keeps successful invitations and clears requests without duplicating members", async () => {
   await group();
-  await store.addRequest({ reqHash: "req", groupId: "g", code: "invite-b", expires: 1000, byId: "a", byName: "a" }, 10);
+  await store.addRequest({ reqHash: "req", groupId: "g", code: "invite-g-b", expires: 1000, byId: "a", byName: "a" }, 10);
   assert.deepEqual(await join("b"), { result: "ok", groupId: "g" });
-  assert.equal(await store.invite("invite-b", 20), null);
+  assert.ok(await store.invite("invite-g-b", 20));
   assert.equal(await store.request("req", 20), null);
   assert.deepEqual(await join("b"), { result: "member" });
-  assert.ok(await store.invite("invite-b", 20));
+  assert.ok(await store.invite("invite-g-b", 20));
   assert.deepEqual(await store.groupMembers("g"), [
     { id: "a", name: "a", owner: true, joined: 10, lastSeen: 10, created: 10 },
     { id: "b", name: "b", owner: false, joined: 20, lastSeen: 10, created: 10 },
@@ -80,13 +80,13 @@ test("full group refuses joins without consuming invites or leaving devices", as
   for (let i = 0; i < 7; i++) await join(`m${i}`);
   assert.deepEqual(await join("b"), { result: "full" });
   assert.equal(await store.device("b"), null);
-  assert.ok(await store.invite("invite-b", 20));
+  assert.ok(await store.invite("invite-g-b", 20));
 });
 
 test("join enforces the device group cap without consuming an invite", async () => {
   await group(); await group("b", "b1"); await group("b", "b2"); await group("b", "b3");
   assert.deepEqual(await join("b"), { result: "groups" });
-  assert.ok(await store.invite("invite-b", 20));
+  assert.ok(await store.invite("invite-g-b", 20));
 });
 
 test("request acceptance is first-writer-wins, capped, and expired requests can be accepted again", async () => {

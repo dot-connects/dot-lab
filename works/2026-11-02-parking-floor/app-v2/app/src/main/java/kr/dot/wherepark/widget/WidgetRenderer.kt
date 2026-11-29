@@ -34,7 +34,7 @@ data class WidgetSpec(
 data class Hit(val carId: String, val rectDp: RectF, val kind: String)   // kind = "MIC" | "ROW"
 data class Rendered(val bitmap: Bitmap, val hits: List<Hit>)
 
-/** Draws a widget as one bitmap (spec 8.1) laid out against the launcher size itself (mockup v3, A안: the content fills the cell). */
+/** Draws a widget as one bitmap (spec 8.1) laid out against the launcher size itself: each size bucket has its own layout ([Faces]). */
 object WidgetRenderer {
     /** Placeholder when no car exists yet: the mic still opens the sheet (which creates "내 차"). */
     internal val NO_CAR = Car("", "내 차", 0xFFB9B6B0.toInt(), null, 0)
@@ -47,7 +47,7 @@ object WidgetRenderer {
     fun render(ctx: Context, spec: WidgetSpec, cars: List<Car>, parks: Map<String, Park?>, sizeDp: SizeF,
                density: Float, wallpaperColor: Int, now: Long, micReady: Boolean): Rendered =
         draw(ctx, spec, cars, parks, sizeDp, density, listOf(wallpaperColor), now, micReady, pending(ctx), AppPrefs.mainCar(ctx), left = left(ctx, cars),
-            accent = WidgetReceiver.systemAccent(ctx)).rendered
+            accent = WidgetReceiver.systemAccent(ctx), night = WidgetReceiver.night(ctx), corner = WidgetReceiver.corner(ctx)).rendered
 
     /** Cars whose latest park is still in the send queue while a family exists ("저장 중"). */
     internal fun left(ctx: Context, cars: List<Car>): Map<String, Long> =
@@ -106,10 +106,14 @@ object WidgetRenderer {
         }
     }
 
-    /** [textScale] = font scale x 글자 크게 (1..1.3), small text only; [accent] = system accent for a dark / light card (null: from [samples]). */
+    /**
+     * [textScale] = font scale x 글자 크게 (1..1.3), small text only; [accent] = system accent for a dark / light card (null: from [samples]);
+     * [night] = the system's dark mode (null: from [samples]); [corner] = the system's widget corner radius in dp.
+     */
     internal fun draw(ctx: Context, spec: WidgetSpec, cars: List<Car>, parks: Map<String, Park?>, sizeDp: SizeF, density: Float,
                       samples: List<Int>, now: Long, micReady: Boolean, pending: Set<String>, mainId: String? = null,
-                      textScale: Float = 1f, left: Map<String, Long> = emptyMap(), accent: IntArray? = null): Out {
+                      textScale: Float = 1f, left: Map<String, Long> = emptyMap(), accent: IntArray? = null, night: Boolean? = null,
+                      corner: Float = 24f): Out {
         val w = sizeDp.width; val h = sizeDp.height
         val (shown, more) = carsFor(cars, mainId, twoRow(h), GroupStore.me(ctx)?.id)
         val lines = shown.map { line(it, parks[it.id], it.id in pending, now, left[it.id]) }
@@ -117,8 +121,8 @@ object WidgetRenderer {
         val bmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         c.scale(density, density)
-        val tone = Tone.of(spec.design, spec.strength, samples, spec.text, spec.style, accent)
-        val fc = Faces(ctx, c, spec.design, tone, micReady, textScale.coerceIn(1f, 1.3f))
+        val tone = Tone.of(spec.design, spec.strength, samples, spec.text, spec.style, accent, night)
+        val fc = Faces(ctx, c, spec.design, tone, micReady, textScale.coerceIn(1f, 1.3f), corner)
         fc.draw(lines, more, w, h)
         return Out(Rendered(bmp, fc.hits.map { Hit(it.carId, RectF(it.rectDp), it.kind) }), fc.texts.toList(), fc.mics.toList(), fc.cardRadius)
     }

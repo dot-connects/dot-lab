@@ -43,9 +43,6 @@ export class D1Store {
         AND (SELECT count(*) FROM memberships WHERE group_id=i.group_id)<8
         AND (SELECT count(*) FROM memberships WHERE device_id=?)<3 AND EXISTS(SELECT 1 FROM devices WHERE id=?)
         ON CONFLICT(group_id,device_id) DO NOTHING RETURNING group_id`).bind(me, now, codeHash, now, me, me),
-      // changes() prevents an existing membership with the same timestamp consuming the invite.
-      this.db.prepare(`DELETE FROM invites WHERE code_hash=? AND changes()=1 AND EXISTS(
-        SELECT 1 FROM memberships WHERE group_id=invites.group_id AND device_id=? AND joined=?)`).bind(codeHash, me, now),
       this.db.prepare(`DELETE FROM requests WHERE code=? AND changes()=1 AND EXISTS(
         SELECT 1 FROM memberships WHERE group_id=requests.group_id AND device_id=? AND joined=?)`).bind(code, me, now),
     );

@@ -67,14 +67,14 @@ class WidgetShots {
 
     private fun save(name: String, spec: WidgetSpec, n: Int, cols: Int, rows: Int, parks: Map<String, Park?> = this.parks, mic: Boolean = true,
                      pending: Set<String> = emptySet(), cars: List<Car> = this.cars, wall: IntArray = dune, scale: Float = 1f,
-                     left: Map<String, Long> = emptyMap()) =
-        saveAt(name, spec, n, SizeF(cols * 82f, rows * 100f), parks, mic, pending, cars, wall, scale, left)
+                     left: Map<String, Long> = emptyMap(), night: Boolean? = null) =
+        saveAt(name, spec, n, SizeF(cols * 82f, rows * 100f), parks, mic, pending, cars, wall, scale, left, night)
 
     private fun saveAt(name: String, spec: WidgetSpec, n: Int, size: SizeF, parks: Map<String, Park?> = this.parks, mic: Boolean = true,
                      pending: Set<String> = emptySet(), cars: List<Car> = this.cars, wall: IntArray = dune, scale: Float = 1f,
-                     left: Map<String, Long> = emptyMap()) {
+                     left: Map<String, Long> = emptyMap(), night: Boolean? = null) {
         if (!groupOn("widget")) return
-        val out = WidgetRenderer.draw(ctx, spec, cars.take(n), parks, size, 2f, wall.toList(), now, mic, pending, null, scale, left)
+        val out = WidgetRenderer.draw(ctx, spec, cars.take(n), parks, size, 2f, wall.toList(), now, mic, pending, null, scale, left, night = night)
         val bmp = out.rendered.bitmap
         val m = 24   // 12 dp at 2x
         val shot = Bitmap.createBitmap(bmp.width + 2 * m, bmp.height + 2 * m, Bitmap.Config.ARGB_8888)
@@ -97,6 +97,22 @@ class WidgetShots {
     @Test fun designs() {
         for (d in Design.values()) for (st in listOf(100, 0)) for (n in 1..3) for ((cw, ch) in sizes)
             save("${d.key}-${cw}x$ch-${n}car-$st", spec(d, st), n, cw, ch)
+    }
+
+    /**
+     * The look at every launcher size, in both modes, at 투명도 0 / 50 / 100 (strength 100 / 50 / 0):
+     * p-<a|c>-<cols>x<rows>-<dark|light|lightdune>-<strength>.png. dark = dark mode on the dune wallpaper, light = light mode on a
+     * white wallpaper, lightdune = light mode on the dune (a thin light card over a dark photo has to turn).
+     */
+    @Test fun polish() {
+        val all = listOf(1 to 1, 2 to 1, 3 to 1, 4 to 1, 5 to 1, 2 to 2, 3 to 2, 4 to 2, 5 to 2)
+        for (d in Design.values()) for ((cw, ch) in all) for (st in listOf(100, 50, 0)) {
+            val k = "p-${d.key}-${cw}x$ch"
+            save("$k-dark-$st", spec(d, st), 1, cw, ch, night = true)
+            save("$k-light-$st", spec(d, st), 1, cw, ch, wall = whiteWall, night = false)
+            save("$k-lightdune-$st", spec(d, st), 1, cw, ch, night = false)
+            if (ch == 2) { save("$k-dark-$st-2car", spec(d, st), 2, cw, ch, night = true); save("$k-light-$st-2car", spec(d, st), 2, cw, ch, wall = whiteWall, night = false) }
+        }
     }
 
     /** States and long text on the main car, at the smallest and the widest one-row and two-row sizes. */

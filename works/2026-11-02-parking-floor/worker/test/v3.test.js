@@ -69,7 +69,7 @@ test("peek does not consume invitations and both join forms return the selected 
   const joined = await join(a, "Ignored", c.token);
   assert.deepEqual(Object.keys(joined).sort(), ["groupId", "state"]);
   assert.equal(joined.state.me.name, "Third"); assert.equal(joined.state.groups.length, 2);
-  await error("POST", "/v3/peek", { code }, null, 404, "code");
+  assert.equal((await call("POST", "/v3/peek", { code })).body.count, 3);
 });
 
 test("join validates code and name, rejects bad auth, and preserves an existing member's invite", async () => {
@@ -109,7 +109,7 @@ test("joining a fourth group is rejected without using its invite", async () => 
   assert.equal((await call("POST", "/v3/peek", { code })).status, 200);
 });
 
-test("new invites close older ordinary invites but preserve request-held invitations", async () => {
+test("new invites preserve older ordinary and request-held invitations", async () => {
   const a = await create(), old = await invite(a), secret = "a".repeat(32);
   assert.deepEqual((await call("PUT", "/v3/requests", { req: await sha256(secret), groupId: a.groupId }, a.token)).body, { ok: true });
   const poll = await call("POST", "/v3/requests/poll", { secret });
@@ -117,7 +117,8 @@ test("new invites close older ordinary invites but preserve request-held invitat
   assert.match(poll.body.code, /^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
   const next = await call("POST", `/v3/groups/${a.groupId}/invites`, null, a.token);
   assert.equal(next.body.link, `${env.LINK_BASE}#${next.body.code}`); assert.ok(next.body.expiresAt > Date.now());
-  await error("POST", "/v3/peek", { code: old }, null, 404, "code");
+  assert.equal((await call("POST", "/v3/peek", { code: old })).status, 200);
+  assert.equal((await call("POST", "/v3/join", { code: old, name: "Old code member" })).status, 200);
   assert.equal((await call("POST", "/v3/peek", { code: poll.body.code })).status, 200);
   assert.equal((await call("POST", "/v3/join", { code: poll.body.code, name: "B" })).status, 200);
   await error("POST", "/v3/requests/poll", { secret }, null, 404, "req");
@@ -345,7 +346,7 @@ test("request acceptance after concurrent membership removal cannot create a gro
   });
   await error("PUT", "/v3/requests", { req: "a".repeat(64), groupId: a.groupId }, b.token, 404, "group");
   assert.equal((await db.prepare("SELECT count(*) AS n FROM requests").first()).n, 0);
-  assert.equal((await db.prepare("SELECT count(*) AS n FROM invites").first()).n, 0);
+  assert.equal((await db.prepare("SELECT count(*) AS n FROM invites").first()).n, 1);
 });
 
 test("leave also closes requests accepted after its initial invite snapshot", async t => {

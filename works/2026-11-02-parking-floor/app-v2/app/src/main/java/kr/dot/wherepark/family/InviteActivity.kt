@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import kr.dot.wherepark.data.ApiException
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -93,7 +94,7 @@ class InviteActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        load(false)  // reuses the stored invite: a rotation must not replace the code already sent
+        load(false)
         setContent {
             WpTheme(AppPrefs.bigText(this)) {
                 InviteScreen(groupName(), invite, failed, back = { finish() }, kakao = { InviteShare.sendKakao(this, it.link, InviteShare.message(it.link, groupName())) },
@@ -107,6 +108,13 @@ class InviteActivity : ComponentActivity() {
     private fun load(fresh: Boolean) {
         val app = applicationContext
         invite = null; failed = false
-        Thread { Api.invite(app, intent.getStringExtra("groupId") ?: kr.dot.wherepark.data.GroupStore.groups(app).firstOrNull()?.id.orEmpty(), fresh).let { r -> runOnUiThread { if (!isFinishing && !isDestroyed) r.fold({ invite = it }, { failed = true }) } } }.start()
+        Thread {
+            val groupId = intent.getStringExtra("groupId") ?: kr.dot.wherepark.data.GroupStore.groups(app).firstOrNull()?.id.orEmpty()
+            val cached = Api.invite(app, groupId, fresh)
+            val result = cached.getOrNull()?.takeIf { !fresh }?.let {
+                if ((Api.peek(it.code).exceptionOrNull() as? ApiException)?.status == 404) Api.invite(app, groupId, true) else cached
+            } ?: cached
+            runOnUiThread { if (!isFinishing && !isDestroyed) result.fold({ invite = it }, { failed = true }) }
+        }.start()
     }
 }

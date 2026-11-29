@@ -142,8 +142,8 @@ object Api {
     }
 
     /**
-     * A new invite drops the family's previous code on the server, so the current one is kept in prefs (per member) and
-     * reused until a minute before it expires; [fresh] = the explicit [새 코드 만들기].
+     * The current code is kept in prefs (per member) and reused until a minute before it expires;
+     * [fresh] = the explicit [새 코드 만들기].
      */
     fun invite(ctx: Context, groupId: String, fresh: Boolean = false, now: Long = System.currentTimeMillis()): Result<Invite> {
         val auth = GroupStore.auth(ctx) ?: return Result.failure(ApiException(401, "no family"))

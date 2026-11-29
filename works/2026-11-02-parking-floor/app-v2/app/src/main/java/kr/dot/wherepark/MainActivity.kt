@@ -318,9 +318,10 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun Edit(n: Nav.Edit) {
         val cars = remember(n, tick) { CarStore.cars(this) }
+        val myCars = cars.filter { it.isMine(GroupStore.me(this)?.id) }
         val d = draft?.takeIf { it.first == n }?.second ?: run {
             val car = cars.firstOrNull { it.id == n.carId }
-                ?: Car(newCarId(), "", Wp.CAR_COLORS.first { c -> cars.none { it.color == c } }, null, (cars.maxOfOrNull { it.order } ?: -1) + 1)
+                ?: Car(newCarId(), "", Wp.CAR_COLORS.firstOrNull { c -> myCars.none { it.color == c } } ?: Wp.CAR_COLORS.first(), null, (cars.maxOfOrNull { it.order } ?: -1) + 1)
             CarDraft(car).also { draft = n to it; draftLinkId = car.id }
         }
         val id = draftLinkId!!

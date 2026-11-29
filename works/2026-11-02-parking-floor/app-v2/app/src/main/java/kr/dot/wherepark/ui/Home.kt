@@ -252,7 +252,7 @@ fun HomeScreen(d: HomeData, acts: AppActions) = WScreen(null, gap = 10.dp) {
         var all by remember { mutableStateOf(false) }
         (if (all) d.others else d.others.take(3)).forEach { (c, label) ->
             val p = d.parks[c.id]
-            HomeCard(c, p, HomeCards.of(p, c.id in d.pending, d.micReady, c.id in d.linked, d.now, false), acts, chips = false, label = label)
+            HomeCard(c, p, HomeCards.of(p, c.id in d.pending, d.micReady, c.id in d.linked, d.now, false), acts, label = label)
         }
         if (!all && d.others.size > 3) Btn("${d.others.size - 3}대 더 보기", BtnKind.GHOST, h = 44.dp, size = 14.sp, onClick = { all = true })
     }

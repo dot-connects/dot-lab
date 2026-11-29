@@ -4,7 +4,9 @@ import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.util.Log
 import androidx.work.Constraints
@@ -24,6 +26,8 @@ import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import java.util.concurrent.TimeUnit
 import kr.dot.wherepark.BuildConfig
+import kr.dot.wherepark.MainActivity
+import kr.dot.wherepark.R
 import kr.dot.wherepark.core.ParkState
 import kr.dot.wherepark.core.isMine
 import kr.dot.wherepark.data.CarStore
@@ -35,6 +39,7 @@ import kr.dot.wherepark.data.Prefs
 import kr.dot.wherepark.data.SyncEngine
 import kr.dot.wherepark.data.SyncQueue
 import kr.dot.wherepark.data.WidgetRefresh
+import kr.dot.wherepark.ui.short
 
 /**
  * Group push. Firebase is set up by hand from BuildConfig FB_* (gitignored firebase.properties), so without those values
@@ -49,7 +54,7 @@ object Push {
     private const val SENT_KEY = "wp_fcm_sent"
     private const val SENT_AT_KEY = "wp_fcm_sent_at"
 
-    @Volatile var post: (Context, String, Int, String) -> Unit = ::postNotification
+    @Volatile var post: (Context, String, Int, String, String?) -> Unit = ::postNotification
 
     private val configured: Boolean get() = BuildConfig.FB_APP_ID.isNotEmpty()
 
@@ -138,14 +143,14 @@ object Push {
             if (old?.id == p.id && old.state == p.state) return@forEach  // an undo or a repeat: nothing new
             when (p.state) {
                 ParkState.DRIVING -> if (enabled(ctx, "drive:${car.id}"))
-                    post(ctx, CH_DRIVE, "d${car.id}".hashCode(), if (p.drivingOther) "다른 그룹에서 ${car.name}를 가져갔어요" else "${p.drivingBy ?: p.byName}가 운행을 시작했어요")
+                    post(ctx, CH_DRIVE, "d${car.id}".hashCode(), if (p.drivingOther) "다른 그룹에서 ${car.name}를 가져갔어요" else "${p.drivingBy ?: p.byName}가 운행을 시작했어요", car.id)
                 ParkState.PARKED -> if (enabled(ctx, "park:${car.id}"))
-                    post(ctx, CH_PARK, "p${car.id}".hashCode(), if (p.byOther) "다른 그룹에서 ${car.name}를 댔어요" else "${p.byName}가 ${car.name}를 댔어요")
+                    post(ctx, CH_PARK, "p${car.id}".hashCode(), (if (p.byOther) "다른 그룹에서 ${car.name}를 댔어요" else "${p.byName}가 ${car.name}를 댔어요") + " · ${p.spot.short()}" + (p.spot.memo?.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""), car.id)
                 ParkState.LEFT -> {}
             }
         }
         if (oldMembers.isNotEmpty() && enabled(ctx, "join")) st.groups.forEach { g ->
-            g.members.filter { it.id !in oldMembers && !it.me }.forEach { post(ctx, CH_JOIN, "j${it.id}".hashCode(), "${it.name}가 '${g.name}' 그룹에 들어왔어요") }
+            g.members.filter { it.id !in oldMembers && !it.me }.forEach { post(ctx, CH_JOIN, "j${it.id}".hashCode(), "${it.name}가 '${g.name}' 그룹에 들어왔어요", null) }
         }
         return true
     }
@@ -159,11 +164,17 @@ object Push {
         nm.createNotificationChannel(NotificationChannel(CH_JOIN, "그룹 참여", NotificationManager.IMPORTANCE_DEFAULT))
     }
 
-    internal fun postNotification(ctx: Context, channel: String, id: Int, text: String) {
+    internal fun postNotification(ctx: Context, channel: String, id: Int, text: String, carId: String?) {
         if (ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         try {
             val nm = ctx.getSystemService(NotificationManager::class.java)
-            nm.notify(id, Notification.Builder(ctx, channel).setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("어디댔어").setContentText(text).setAutoCancel(true).build())
+            val notification = Notification.Builder(ctx, channel).setSmallIcon(R.drawable.ic_car)
+                .setContentTitle("어디댔어").setContentText(text).setStyle(Notification.BigTextStyle().bigText(text)).setAutoCancel(true)
+            if (carId != null) notification.setContentIntent(PendingIntent.getActivity(
+                ctx, id, Intent(ctx, MainActivity::class.java).setAction(Intent.ACTION_VIEW).putExtra("car_id", carId),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            ))
+            nm.notify(id, notification.build())
         } catch (e: RuntimeException) {
             Log.w("wp-push", "notify failed: $e")
         }

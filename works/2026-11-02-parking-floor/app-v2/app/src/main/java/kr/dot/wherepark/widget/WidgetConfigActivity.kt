@@ -84,7 +84,7 @@ private val TEXT_COLORS = listOf("auto" to "자동", "white" to "흰", "black" t
 
 /**
  * Widget settings (spec 8.1, mockup section 3 "위젯 꾸미기"; looks from mockups/v6-widget): design A/C with small previews, live preview from the real renderer,
- * colour shuffle with one undo, background strength, place. Opened by the launcher on reconfigure, or from the app.
+ * colour shuffle with one undo, background transparency (stored as strength = 100 - 투명도), place. Opened by the launcher on reconfigure, or from the app.
  */
 class WidgetConfigActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -174,13 +174,13 @@ internal fun WidgetConfig(start: WidgetSpec, cars: List<Car>, samples: List<Int>
         }
         Column(Modifier.fillMaxWidth().lift(18).background(SF, RoundedCornerShape(18.dp)).padding(horizontal = 14.dp, vertical = 12.dp)) {
             Row(Modifier.fillMaxWidth()) {
-                Text("배경 진하기", fontSize = 14.5.sp, color = FG, modifier = Modifier.weight(1f))
-                Text("${strength.toInt()}%", fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = FG)
+                Text("배경 투명도", fontSize = 14.5.sp, color = FG, modifier = Modifier.weight(1f))
+                Text("${100 - strength.toInt()}%", fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = FG)
             }
             val colors = SliderDefaults.colors(thumbColor = ACC, activeTrackColor = ACC, inactiveTrackColor = Color(0xFFD5D2CC))
             Slider(
-                value = strength, onValueChange = { strength = it }, valueRange = 0f..100f, colors = colors,
-                modifier = Modifier.semantics { contentDescription = "위젯 배경 진하기" },
+                value = 100f - strength, onValueChange = { strength = 100f - it }, valueRange = 0f..100f, colors = colors,
+                modifier = Modifier.semantics { contentDescription = "위젯 배경 투명도" },
                 thumb = { Box(Modifier.size(20.dp).shadow(2.dp, CircleShape).background(ACC, CircleShape)) },
                 track = { st -> SliderDefaults.Track(sliderState = st, modifier = Modifier.height(4.dp), colors = colors, drawStopIndicator = null, thumbTrackGapSize = 0.dp) },
             )
@@ -219,7 +219,7 @@ private fun Preview(spec: WidgetSpec, cars: List<Car>, wall: List<Int>) {
     val ctx = LocalContext.current
     val density = LocalDensity.current.density
     val grad = Brush.verticalGradient(wall.map { Color(it) }.let { if (it.size == 1) it + it else it })
-    var pick by remember { mutableStateOf(2) }
+    var pick by remember { mutableStateOf(3) }
     BoxWithConstraints(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(grad).padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
         val size = PREVIEW_SIZES[pick].second
         val k = minOf(1f, (maxWidth.value - 16f) / size.width)
@@ -255,12 +255,13 @@ private fun DesignThumb(spec: WidgetSpec, cars: List<Car>, wall: List<Int>) {
 private val THUMB_SIZE = SizeF(164f, 100f)
 
 /** Preview sizes: cells of the smallest 4-column phone (82x100 dp), drawn at their true dp size and scaled down only to fit. */
-private val PREVIEW_SIZES = listOf("2×1" to SizeF(164f, 100f), "4×1" to SizeF(328f, 100f), "4×2" to SizeF(328f, 200f))
+private val PREVIEW_SIZES = listOf("2×1" to SizeF(164f, 100f), "2×2" to SizeF(164f, 200f), "4×1" to SizeF(328f, 100f), "4×2" to SizeF(328f, 200f))
 
 internal fun preview(ctx: Context, spec: WidgetSpec, cars: List<Car>, size: SizeF, density: Float, wall: List<Int>): android.graphics.Bitmap {
     val parks = cars.associate { it.id to ParkStore.latest(ctx, it.id) }
     return WidgetRenderer.draw(ctx, spec, cars, parks, size, density, wall, System.currentTimeMillis(), true, emptySet(),
-        AppPrefs.mainCar(ctx), WidgetReceiver.textScale(ctx), accent = WidgetReceiver.systemAccent(ctx)).rendered.bitmap
+        AppPrefs.mainCar(ctx), WidgetReceiver.textScale(ctx), accent = WidgetReceiver.systemAccent(ctx), night = WidgetReceiver.night(ctx),
+        corner = WidgetReceiver.corner(ctx)).rendered.bitmap
 }
 
 private const val SHUFFLE = "M3.5 7.5h3.2c2.2 0 3.3 1 4.6 3.1l1.4 2.8c1.3 2.1 2.4 3.1 4.6 3.1h3M3.5 16.5h3.2c1.4 0 2.4-.4 3.2-1.2M14.2 8.7c.8-.8 1.8-1.2 3.2-1.2h2.9M18 5l2.5 2.5L18 10M18 14l2.5 2.5L18 19"

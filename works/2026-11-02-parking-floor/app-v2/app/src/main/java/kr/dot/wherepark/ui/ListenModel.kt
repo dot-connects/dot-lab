@@ -105,6 +105,11 @@ class ListenModel(
         finish(join(s.heard, s.partial))
     }
 
+    fun dismiss() {
+        val s = state as? Sheet.Listening
+        if (s != null && (s.heard.isNotBlank() || s.partial.isNotBlank())) stop() else close()
+    }
+
     private fun join(a: String, b: String) = listOf(a, b).map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" ")
 
     private fun finish(raw: String) {

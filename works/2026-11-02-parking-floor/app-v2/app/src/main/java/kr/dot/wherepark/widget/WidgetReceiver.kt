@@ -30,7 +30,7 @@ import kr.dot.wherepark.ui.AssetFonts
 import kr.dot.wherepark.ui.ListenActivity
 import org.json.JSONObject
 
-/** Per-widget settings (spec 8.1): design (A/C), which car, strength, shuffled colours + one undo step. */
+/** Per-widget settings (spec 8.1): design (A/C), which car, strength (background opacity = 100 - 투명도), shuffled colours + one undo step. */
 object WidgetSpecs {
     private const val KEY = "wp_widgets"
     private const val NEXT = "next"
@@ -179,6 +179,17 @@ class WidgetReceiver : AppWidgetProvider() {
             intArrayOf(ctx.getColor(android.R.color.system_accent1_200), ctx.getColor(android.R.color.system_accent1_600))
         }.getOrNull()
 
+        /**
+         * The system's dark mode: the card follows it, like a system widget.
+         * Read at draw time; App.onConfigurationChanged redraws every widget when the mode flips.
+         */
+        fun night(ctx: Context): Boolean =
+            ctx.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK == android.content.res.Configuration.UI_MODE_NIGHT_YES
+
+        /** The system's widget corner radius in dp (the launcher clips widgets to it). */
+        fun corner(ctx: Context): Float =
+            ctx.resources.getDimension(android.R.dimen.system_app_widget_background_radius) / ctx.resources.displayMetrics.density
+
         /** System font scale x the app's 글자 크게 (x1.3, as WpTheme), for the widget's small text. */
         fun textScale(ctx: Context): Float = ctx.resources.configuration.fontScale * (if (AppPrefs.bigText(ctx)) 1.3f else 1f)
 
@@ -222,10 +233,11 @@ class WidgetReceiver : AppWidgetProvider() {
             val main = AppPrefs.mainCar(ctx)
             val ts = textScale(ctx)
             val acc = systemAccent(ctx)?.toList()
+            val night = night(ctx); val corner = corner(ctx)
             val limit = (1.5 * dm.widthPixels * dm.heightPixels * 4).toLong()
             val describe = { car: kr.dot.wherepark.core.Car -> WidgetRenderer.describe(car, parks[car.id], car.id in pend, now, left[car.id]) }
             // everything the pixels and click slots depend on; time labels are in the lines, so a new minute/day/state changes the key
-            val key = listOf(spec, reported, dm.density, limit, wall, acc, mic, ts, main,
+            val key = listOf(spec, reported, dm.density, limit, wall, acc, night, corner, mic, ts, main,
                 cars.map { WidgetRenderer.line(it, parks[it.id], it.id in pend, now, left[it.id]) }, cars.map(describe))
             if (lastDrawn[id] == key) return
             drawWithFallback(reported, dm.density) { sizes, density ->
@@ -234,7 +246,7 @@ class WidgetReceiver : AppWidgetProvider() {
                 try {
                     drawCount.incrementAndGet()
                     val views = sizes.mapIndexed { i, size ->
-                        val out = WidgetRenderer.draw(ctx, spec, cars, parks, size, density * scale[i], wall, now, mic, pend, main, ts, left, acc?.toIntArray())
+                        val out = WidgetRenderer.draw(ctx, spec, cars, parks, size, density * scale[i], wall, now, mic, pend, main, ts, left, acc?.toIntArray(), night, corner)
                         bitmaps += out.rendered.bitmap
                         size to views(ctx, id, size, out.rendered, cars) { car -> describe(car) }
                     }.toMap()

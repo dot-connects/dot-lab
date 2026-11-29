@@ -93,7 +93,7 @@ object SyncEngine {
             nm.createNotificationChannel(NotificationChannel("sync", "동기화", NotificationManager.IMPORTANCE_DEFAULT))
             nm.notify(
                 text.hashCode(),
-                android.app.Notification.Builder(ctx, "sync").setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("어디댔어").setContentText(text).build(),
+                android.app.Notification.Builder(ctx, "sync").setSmallIcon(kr.dot.wherepark.R.drawable.ic_car).setContentTitle("어디댔어").setContentText(text).build(),
             )
         } catch (e: RuntimeException) {
             Log.w("wp-sync", "notice failed: $e")

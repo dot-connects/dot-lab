@@ -1,6 +1,6 @@
 // /v2 compat layer for the installed app (spec 2.4): v2 shapes over the v3 tables.
 // The v2 group is the device's only membership; 0 or more than 1 → 410 update.
-import { cleanName, fail, json, newCode, normCode, randomId, requestInvites, sha256 } from "./index.js";
+import { cleanName, fail, json, newCode, normCode, randomId, sha256 } from "./index.js";
 import { MAX_PHOTO, auth, cleanCar, cleanPark, dropCarPhotos, leaveGroup, notifyCars, notifyGroup, photo, present, putPark,
   sendTokens, setState, undoPark } from "./core.js";
 import { sizeRefused } from "./v3.js";
@@ -116,7 +116,6 @@ async function route(req, env, store, ctx) {
   }
   if (req.method === "POST" && path === "/v2/invites") {
     const code = newCode(), expiresAt = now + DAY;
-    await store.dropInvites(gid, await requestInvites(store, gid, now));
     await store.addInvite({ codeHash: await sha256(normCode(code)), groupId: gid, expires: expiresAt });
     return json({ code, expiresAt, link: `${env.LINK_BASE}#${code}` });
   }

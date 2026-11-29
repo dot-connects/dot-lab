@@ -24,12 +24,13 @@ import kr.dot.wherepark.ui.AssetFonts
 enum class Design(val label: String) { TILE("층 타일"), SENTENCE("한 문장") }
 
 /**
- * Colours of one widget. [sf] card, [sf2] quiet fill (mic, empty tile), [fg]/[mu] text, [acc]/[on] the floor colour and its text,
- * [cardA] card alpha (A: the strength; C: a glass alpha high enough for 4.5:1 over the wallpaper, times the strength).
- * [halo] = the card is too thin to carry the text, so text gets a soft shadow.
+ * Colours of one widget. [sf] card, [fg]/[mu] text, [acc]/[on] the floor colour and its text, [cardA] card alpha (the user's
+ * opacity; C 한 문장 is glass, so its 100 % is a translucent card thick enough for 4.5:1 over the wallpaper).
+ * [halo] = the card is too thin to carry the text over this wallpaper ([score] under 4.5:1), so text gets a soft shadow.
  */
 internal data class Tone(
-    val dark: Boolean, val sf: Int, val sf2: Int, val fg: Int, val mu: Int, val acc: Int, val on: Int, val cardA: Float, val halo: Boolean,
+    val dark: Boolean, val sf: Int, val fg: Int, val mu: Int, val acc: Int, val on: Int, val cardA: Float, val halo: Boolean,
+    val score: Double = 21.0,
 ) {
     companion object {
         private const val OPAQUE = 0xFF shl 24
@@ -70,45 +71,52 @@ internal data class Tone(
         /**
          * [text] = 글자 색 (auto | white | black): white text means a dark card. [sys] = system accent for a dark card and a light card
          * (Android 12+ dynamic colour); a shuffled style's accent wins over both, the wallpaper's own colour is the fallback.
+         * auto: the system's dark mode ([night]; null = from the wallpaper) decides, unless the card at this opacity cannot carry
+         * that text over the wallpaper and the other one reads better (a thin light card over a dark photo turns dark).
          */
-        fun of(design: Design, strength: Int, samples: List<Int>, text: String, style: Style, sys: IntArray? = null): Tone {
-            val ws = samples.ifEmpty { listOf(0xFF808080.toInt()) }
-            val dark = when (text) { "white" -> true; "black" -> false; else -> wallDark(ws) }
-            val acc = OPAQUE or when {
-                style.family != "default" -> style.acc
-                sys != null && sys.size >= 2 -> if (dark) sys[0] else sys[1]
-                else -> wallAccent(ws, dark)
-            }
-            val hs = toHsl(acc)
-            val h = hs[0]; val ts = if (hs[1] < .08) 0.0 else 1.0   // a grey accent keeps the card grey too
-            val on = Contrast.readableOn(acc)
+        fun of(design: Design, strength: Int, samples: List<Int>, text: String, style: Style, sys: IntArray? = null, night: Boolean? = null): Tone {
+            val ws = samples.ifEmpty { listOf(0xFF808080.toInt()) }.map { it or OPAQUE }
             val a = strength.coerceIn(0, 100) / 100f
-            if (design == Design.TILE) {
-                return if (dark) Tone(true, hsl(h, .35 * ts, .13), hsl(h, .22 * ts, .24), hsl(h, .25 * ts, .94), hsl(h, .12 * ts, .74), acc, on, a, a < .5f)
-                else Tone(false, hsl(h, .45 * ts, .965), hsl(h, .3 * ts, .895), hsl(h, .3 * ts, .1), hsl(h, .1 * ts, .36), acc, on, a, a < .5f)
+            fun make(dark: Boolean): Tone {
+                val acc = OPAQUE or when {
+                    style.family != "default" -> style.acc
+                    sys != null && sys.size >= 2 -> if (dark) sys[0] else sys[1]
+                    else -> wallAccent(ws, dark)
+                }
+                val hs = toHsl(acc)
+                val h = hs[0]; val ts = if (hs[1] < .08) 0.0 else 1.0   // a grey accent keeps the card grey too
+                val tile = design == Design.TILE
+                // near-neutral surfaces with a breath of the accent's hue
+                val sf = if (dark) hsl(h, (if (tile) .16 else .3) * ts, if (tile) .115 else .06) else if (tile) hsl(h, .3 * ts, .975) else 0xFFFFFFFF.toInt()
+                val fg = if (dark) hsl(h, .1 * ts, .97) else hsl(h, .2 * ts, .09)
+                val mu = if (tile) (if (dark) hsl(h, .08 * ts, .7) else hsl(h, .08 * ts, .39)) else fg.alpha(if (dark) .8f else .72f)
+                fun worst(ca: Float) = ws.minOf { w -> val bg = Contrast.blend(sf, ca.toDouble(), w); Contrast.ratio(Contrast.blend(mu, (mu ushr 24) / 255.0, bg), bg) }
+                var full = 1f
+                if (!tile) { full = if (dark) .7f else .8f; while (full < .9f && worst(full) < 4.5) full += .04f }   // glass, thickened until it reads
+                val score = worst(full * a)
+                // too thin to carry the text: the quiet text comes up to nearly full strength under its shadow
+                return Tone(dark, sf, fg, if (score < 4.5) fg.alpha(.92f) else mu, acc, Contrast.readableOn(acc), full * a, score < 4.5, score)
             }
-            // C: glass over the wallpaper, thickened until the muted text reads 4.5:1 over every wallpaper colour
-            val sf = if (dark) hsl(h, .5 * ts, .045) else 0xFFFFFFFF.toInt()
-            val fg = if (dark) 0xFFFFFFFF.toInt() else 0xFF1B1613.toInt()
-            val mu = fg.alpha(if (dark) .82f else .76f)
-            var ga = if (dark) .6f else .74f
-            fun worst() = ws.minOf { w -> val bg = Contrast.blend(sf, ga.toDouble(), w or OPAQUE); Contrast.ratio(Contrast.blend(fg, (mu ushr 24) / 255.0, bg), bg) }
-            while (ga < .9f && worst() < 4.5) ga += .04f
-            val sf2 = if (dark) 0xFF2A2F33.toInt() else 0xFFE9E4DE.toInt()
-            return Tone(dark, sf, sf2, fg, mu, acc, on, ga * a, a < .5f)
+            if (text != "auto") return make(text == "white")
+            val first = make(night ?: wallDark(ws))
+            if (!first.halo) return first
+            val other = make(!first.dark)
+            return if (other.score > first.score * 1.2) other else first
         }
     }
 }
 
 /**
- * Canvas drawing of the v6 widget looks (mockups/v6-widget): A 층 타일 = opaque card, a colour tile on the left holding the big
- * floor; C 한 문장 = translucent card, the floor said in words ("지하 4층") on a colour band. One row per car (two cars stack);
- * a row from [BIG] dp tall gets the big layout. Colour sits on the floor only: the mic is neutral, accented only with no record.
- * [textScale] = system font scale x 글자 크게, already clamped to 1..1.3; it grows small text only.
+ * Canvas drawing of the widget looks: A 층 타일 = an inset colour tile holding the big floor, the spot beside it; C 한 문장 = glass,
+ * the floor said in words ("지하 4층") on a colour band. One row per car (two cars stack). Every size bucket has its own layout:
+ * one big value, one quiet second line, the rest dropped (never shrunk) when it does not fit. Colour sits on the floor only:
+ * the mic is a quiet circle, accented only with no record.
+ * [textScale] = system font scale x 글자 크게, already clamped to 1..1.3; it grows small text only. [corner] = the system's widget
+ * corner radius in dp.
  */
 internal class Faces(
     private val ctx: Context, private val c: Canvas, private val design: Design, private val t: Tone,
-    private val micOn: Boolean, private val textScale: Float = 1f,
+    private val micOn: Boolean, private val textScale: Float = 1f, private val corner: Float = 24f,
 ) {
     val hits = ArrayList<Hit>()
     val texts = ArrayList<TextBox>()
@@ -117,26 +125,33 @@ internal class Faces(
     var cardRadius = 0f
         private set
     private val p = TextPaint(Paint.ANTI_ALIAS_FLAG)
+    private val k = textScale
+    /** Quiet fill (mic, empty tile, chips): a tint of the text colour on a card, a chip of the card colour over the bare wallpaper. */
+    private val quiet = if (t.halo) t.sf.alpha(.5f) else t.fg.alpha(if (t.dark) .14f else .07f)
 
     companion object {
         private val KO500: Typeface = Typeface.create(Typeface.DEFAULT, 500, false)
         private val KO600: Typeface = Typeface.create(Typeface.DEFAULT, 600, false)
         private val KO700: Typeface = Typeface.create(Typeface.DEFAULT, 700, false)
-        private val KO800: Typeface = Typeface.create(Typeface.DEFAULT, 800, false)
         private val tfCache = HashMap<Int, Typeface>()
-        private const val MIC_MIN = 48f
-        /** Row widths below this are the narrow (2x1) layouts. */
+        /** Smallest tap target of the mic (the drawn circle may be smaller). */
+        private const val HIT = 48f
+        /** Row widths below this are the narrow (2-column) layouts. */
         const val NARROW = 190f
         /** A car's row from this height gets the big layout (one car on a 4x2). */
         const val BIG = 120f
-        /** Narrow rows from this height get the A tile across the top (below it, the 2x1 layout). */
-        const val TALL_NARROW = 170f
-        /** Narrow rows from this height put the text on top and the mic under it. */
+        /** Narrow rows from this height get the small-square layout (one car on a 2x2). */
+        const val TALL = 140f
+        /** Narrow rows from this height put the mic in the bottom corner, under the text. */
         const val STACK = 88f
+        /** Largest corner radius as a share of the widget's short side. */
+        const val R_MAX = .22f
         /** The launcher's widget corner clip (Android 12+ system_app_widget_background_radius is at most 28 dp). */
         private const val LAUNCHER_R = 28f
         /** Distance from a corner where a box corner just touches the rounded curve: r * (1 - 1/sqrt 2). */
         private const val CURVE = .2929f
+        /** Letter spacing of the big value (numerals and Korean alike): tight, not cramped. */
+        private const val LS = -.015f
         const val HINT = "눌러서 말하기"
     }
 
@@ -149,13 +164,15 @@ internal class Faces(
     private fun setText(size: Float, tf: Typeface, ls: Float = 0f) { p.reset(); p.flags = Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG; p.typeface = tf; p.textSize = size; p.letterSpacing = ls }
     private fun measure(s: String, size: Float, tf: Typeface, ls: Float = 0f): Float { setText(size, tf, ls); return p.measureText(s) }
 
-    /** [s] cut to [max] with "…" (by measuring: TextUtils.ellipsize is a no-op under Robolectric). */
+    /** [s] cut to [max] with "…", at a word end when one is near (by measuring: TextUtils.ellipsize is a no-op under Robolectric). */
     private fun clip(s: String, size: Float, tf: Typeface, max: Float, ls: Float = 0f): String {
         if (max <= 0f) return ""
         setText(size, tf, ls)
         if (p.measureText(s) <= max) return s
         var n = p.breakText(s, true, max(0f, max - p.measureText("…")), null)
-        while (n > 0 && s[n - 1] == ' ') n--
+        val sp = s.lastIndexOf(' ', n)
+        if (n < s.length && s[n] != ' ' && sp >= n * .5f) n = sp
+        while (n > 0 && (s[n - 1] == ' ' || s[n - 1] == '·' || s[n - 1] == ',')) n--
         return if (n <= 0) "" else s.substring(0, n) + "…"
     }
 
@@ -169,22 +186,16 @@ internal class Faces(
     /** Baseline that centres one line of [tf] at [size] in a [h]-tall box at [top]. */
     private fun midBase(top: Float, h: Float, size: Float, tf: Typeface): Float { setText(size, tf); val fm = p.fontMetrics; return top + h / 2 - (fm.ascent + fm.descent) / 2 }
 
-    /** Baseline that centres the ink of [s] in a [h]-tall box at [top]. */
-    private fun inkBase(s: String, top: Float, h: Float, size: Float, tf: Typeface): Float {
-        setText(size, tf); val r = Rect(); p.getTextBounds(s, 0, s.length, r)
-        return if (r.height() == 0) top + h * .8f else top + h / 2 - (r.top + r.bottom) / 2f
-    }
-
     private fun isLight(color: Int) = Contrast.readableOn(color or (0xFF shl 24)) == Contrast.INK
 
-    /** Text at a baseline (with a soft halo over a thin card). Returns the advance width. */
+    /** Text at a baseline (with a soft shadow over a thin card). Returns the advance width. */
     private fun text(s: String, x: Float, base: Float, size: Float, tf: Typeface, color: Int, ls: Float = 0f, halo: Boolean = t.halo): Float {
         if (s.isEmpty()) return 0f
         setText(size, tf, ls)
         val w = p.measureText(s)
         if (halo) {
             val sh = if (isLight(color)) 0xFF000000.toInt() else 0xFFFFFFFF.toInt()
-            for ((blur, al) in listOf(2f to .8f, 6f to .5f)) {
+            for ((blur, al) in listOf(1.5f to .5f, 7f to .45f)) {
                 p.color = sh.alpha(al); p.maskFilter = BlurMaskFilter(blur, BlurMaskFilter.Blur.NORMAL)
                 c.drawText(s, x, base, p)
             }
@@ -195,6 +206,18 @@ internal class Faces(
         val fm = p.fontMetrics
         texts += TextBox(RectF(x, base + fm.ascent * .72f, x + w, base + fm.descent * .35f), s, base)
         return w
+    }
+
+    /** One line of a column: [h] tall, drawn at a top; the lowest [keep] is dropped first when the column does not fit. */
+    private class Ln(val h: Float, val keep: Int, val draw: (Float) -> Unit)
+
+    /** Stacks [lines] between [top] and [bottom] ([centre]d or from the top), dropping the least important ones until they fit. */
+    private fun column(top: Float, bottom: Float, centre: Boolean, gap: Float, lines: List<Ln>) {
+        var ls = lines
+        fun total() = ls.sumOf { it.h.toDouble() }.toFloat() + gap * (ls.size - 1)
+        while (ls.size > 1 && total() > bottom - top + .5f) ls = ls - ls.minBy { it.keep }
+        var y = if (centre) top + (bottom - top - total()) / 2 else top
+        ls.forEach { it.draw(y); y += it.h + gap }
     }
 
     // ---------- shared parts ----------
@@ -210,44 +233,53 @@ internal class Faces(
     /** "아직 없음" / "운행 중" / "내림 13:37" for a car with no spot to show. */
     private fun stateWords(l: Line) = when (l.st) { St.GONE -> "운행 중"; St.LEFT -> "내림 ${l.time}".trim(); else -> "아직 없음" }
 
+    /** Who and when, for the foot of the tall layouts. */
+    private fun foot(l: Line): List<String> = when (l.st) {
+        St.NONE -> listOf(HINT); St.GONE -> listOf("${l.who} 출발".trim(), "출발"); St.LEFT -> emptyList()
+        else -> listOf("${l.who} ${l.time}".trim(), l.time)
+    }
+
     /**
-     * One small line: the car's colour bar (when [bar]), the first of [cands] that fits (the last one clipped), a state chip at the
-     * right end. Drawn in a [z] x 1.3 tall box at [top].
+     * One small line: the car's colour dot (when [bar]), the first of [cands] that fits (the last one clipped), a state chip at the
+     * right end. [soft] = the candidate that may be cut instead of dropped (the one ending in the memo), while 3 letters of its
+     * last part still show. Drawn in a [z] x 1.3 tall box at [top].
      */
     private fun meta(l: Line, x: Float, top: Float, w: Float, z: Float, cands: List<String>, color: Int = t.mu, tf: Typeface = KO500,
-                     bar: Boolean = true, chip: String? = chipOf(l)) {
+                     bar: Boolean = true, chip: String? = chipOf(l), soft: String? = null) {
         if (w < 16f) return
         val lh = z * 1.3f
         val base = midBase(top, lh, z, tf)
         var x0 = x
         if (bar) {
-            val cy = top + lh / 2; val bh = z * .85f
-            val r = RectF(x, cy - bh / 2, x + 4f, cy + bh / 2)
-            c.drawRoundRect(RectF(r).apply { inset(-1f, -1f) }, 3f, 3f, fill(t.fg.alpha(.45f)))
-            c.drawRoundRect(r, 2f, 2f, fill(l.car.color or (0xFF shl 24)))
-            x0 += 9f
+            val d = z * .58f; val cy = top + lh / 2 + z * .04f
+            c.drawCircle(x + d / 2, cy, d / 2 + .75f, fill(t.fg.alpha(.3f)))
+            c.drawCircle(x + d / 2, cy, d / 2, fill(l.car.color or (0xFF shl 24)))
+            x0 += d + z * .42f
         }
         var right = x + w
         if (chip != null) {
-            val zs = z * .92f; val ch = zs * 1.36f
-            val cw = measure(chip, zs, KO700) + zs
+            val zs = z * .92f; val ch = zs * 1.5f
+            val cw = measure(chip, zs, KO600) + zs * 1.1f
             if (right - x0 >= cw + (if (cands.isEmpty()) 0f else 24f)) {
                 val r = RectF(right - cw, top + lh / 2 - ch / 2, right, top + lh / 2 + ch / 2)
-                val (bg, tc) = when (l.st) {
-                    St.PEND -> t.fg to (if (isLight(t.fg)) 0xFF111111.toInt() else 0xFFFFFFFF.toInt())
-                    St.FAIL -> 0xFFA3120A.toInt() to 0xFFFFFFFF.toInt()
-                    else -> 0xFFFFD24A.toInt() to 0xFF161616.toInt()
-                }
+                val (bg, tc) = if (l.st == St.FAIL) 0xFFC4281C.toInt() to 0xFFFFFFFF.toInt() else quiet to t.fg
                 c.drawRoundRect(r, ch / 2, ch / 2, fill(bg))
-                text(chip, r.left + zs / 2, midBase(r.top, ch, zs, KO700), zs, KO700, tc, halo = false)
+                text(chip, r.left + zs * .55f, midBase(r.top, ch, zs, KO600), zs, KO600, tc, halo = false)
                 right = r.left - 6f
             }
         }
         val room = right - x0
         if (room < 12f || cands.isEmpty()) return
-        val s = cands.firstOrNull { measure(it, z, tf) <= room } ?: clip(cands.last(), z, tf, room)
-        text(s, x0, base, z, tf, color)
+        var s: String? = null
+        for (cd in cands) {
+            if (measure(cd, z, tf) <= room) { s = cd; break }
+            if (cd == soft) { val cut = clip(cd, z, tf, room); if (cut.length > cd.lastIndexOf(" · ") + 6) { s = cut; break } }
+        }
+        text(s ?: clip(cands.last(), z, tf, room), x0, base, z, tf, color)
     }
+
+    /** "17:15 · 엘리베이터 옆": the memo candidate that [meta] may cut. */
+    private fun softOf(l: Line, memo: String) = if (memo.isEmpty()) null else "${l.time} · $memo"
 
     private fun micGlyph(cx: Float, cy: Float, size: Float, color: Int, dots: Boolean) {
         c.save(); c.translate(cx - size / 2, cy - size / 2); c.scale(size / 24f, size / 24f)
@@ -261,28 +293,26 @@ internal class Faces(
         c.restore()
     }
 
-    /** 말하기: neutral normally, accent only when there is no record yet ("press here"); off = outlined, slashed, "켜기". */
+    /** 말하기: a quiet circle, accent only when there is no record yet ("press here"); off = dimmed and slashed. */
     private fun mic(l: Line, r: RectF) {
         val d = r.width(); val cx = r.centerX(); val cy = r.centerY()
+        val first = micOn && l.st == St.NONE
+        c.drawOval(r, fill(if (first) t.acc else quiet))
+        val ink = if (first) t.on else if (micOn) t.fg else t.mu
+        micGlyph(cx, cy, d * .5f, ink, micOn && l.st == St.PEND)
         if (!micOn) {
-            c.drawCircle(cx, cy, d / 2 - .75f, fill(t.fg.alpha(.38f)).apply { style = Paint.Style.STROKE; strokeWidth = 1.5f })
-            val gy = cy - d * .1f
-            micGlyph(cx, gy, d * .38f, t.mu, false)
-            c.save(); c.rotate(-45f, cx, gy); c.drawRect(cx - d * .22f, gy - .75f, cx + d * .22f, gy + .75f, fill(t.mu)); c.restore()
-            val z = d * .2f
-            text("켜기", cx - measure("켜기", z, KO700) / 2, cy + d * .3f, z, KO700, t.fg)
-            return
+            c.save(); c.rotate(-45f, cx, cy)
+            c.drawRoundRect(RectF(cx - d * .3f, cy - 1f, cx + d * .3f, cy + 1f), 1f, 1f, fill(ink))
+            c.restore()
         }
-        val glyph = when {
-            l.st == St.NONE -> { c.drawOval(r, fill(t.acc)); t.on }
-            design == Design.TILE -> { c.drawOval(r, fill(t.sf2)); t.fg }
-            else -> {
-                if (t.cardA < .3f) c.drawOval(r, fill(t.sf.alpha(.35f)))   // keeps the ring off a busy wallpaper
-                c.drawCircle(cx, cy, d / 2 - .75f, fill(t.fg).apply { style = Paint.Style.STROKE; strokeWidth = 1.5f })
-                t.fg
-            }
-        }
-        micGlyph(cx, cy, d * .46f, glyph, l.st == St.PEND)
+    }
+
+    /** The mic's tap target: at least [HIT] square around the drawn circle, kept inside the row. */
+    private fun hitOf(m: RectF, row: RectF): RectF {
+        val hw = max(HIT, m.width()) / 2; val hh = min(hw, row.height() / 2)
+        val cx = m.centerX().coerceIn(row.left + hw, max(row.left + hw, row.right - hw))
+        val cy = m.centerY().coerceIn(row.top + hh, row.bottom - hh)
+        return RectF(cx - hw, cy - hh, cx + hw, cy + hh)
     }
 
     // ---------- layout ----------
@@ -292,56 +322,46 @@ internal class Faces(
         var mic = RectF()
     }
 
+    /** Inner padding of a row: 16 dp like a system widget, less only where the cell itself is small. */
+    private fun padOf(w: Float, rh: Float): Float {
+        val m = min(w, rh)
+        return when { m >= 96f -> if (w >= NARROW) 16f else 14f; m >= 72f -> 12f; m >= 56f -> 9f; else -> 6f }
+    }
+
     /** [lines] = the cars this size shows (main first, at most two, stacked); [more] = cars left out ("외 N대"). */
     fun draw(lines: List<Line>, more: Int, w: Float, h: Float) {
-        cardRadius = min(if (h >= BIG) 28f else 24f, Shapes.R_MAX * min(w, h))
+        val cap = R_MAX * min(w, h)
+        cardRadius = min(min(corner, LAUNCHER_R), cap)
         // content keeps clear of the card's corner curve and of the launcher's own rounded clip
-        val clipR = max(cardRadius, min(LAUNCHER_R, Shapes.R_MAX * min(w, h)))
-        val cin = ceil(CURVE * clipR) + 1f
+        val cin = ceil(CURVE * max(cardRadius, min(LAUNCHER_R, cap))) + 1f
         val whole = RectF(0f, 0f, w, h)
         val box = rrPath(whole, cardRadius)
         if (t.cardA > 0f) {
             c.drawPath(box, fill(t.sf.alpha(t.cardA)))
-            if (design == Design.SENTENCE) {
-                val q = fill((if (t.dark) 0xFFFFFFFF.toInt() else 0xFF1B1613.toInt()).alpha(.16f * t.cardA)).apply { style = Paint.Style.STROKE; strokeWidth = 1f }
-                c.drawRoundRect(RectF(whole).apply { inset(.5f, .5f) }, cardRadius - .5f, cardRadius - .5f, q)
-            }
+            // a breath of an edge, so a light card does not melt into a light wallpaper
+            val q = fill(t.fg.alpha(.07f * t.cardA)).apply { style = Paint.Style.STROKE; strokeWidth = 1f }
+            c.drawRoundRect(RectF(whole).apply { inset(.5f, .5f) }, cardRadius - .5f, cardRadius - .5f, q)
         }
         c.save(); c.clipPath(box)
         val n = lines.size; val rh = h / n
         lines.forEachIndexed { i, l ->
             val r = RectF(0f, i * rh, w, (i + 1) * rh)
-            if (i > 0) c.drawRect(0f, r.top - .5f, w, r.top + .5f, fill(t.fg.alpha(.14f + .2f * (1 - t.cardA))))
+            if (i > 0) { val px = max(padOf(w, rh), cin); c.drawRect(px, r.top - .5f, w - px, r.top + .5f, fill(t.fg.alpha(.12f))) }
             val cl = Cell(l, more, r, i, if (i == 0) cin else 0f, if (i == n - 1) cin else 0f, cin)
             if (design == Design.TILE) tile(cl) else sentence(cl)
             mics += RectF(cl.mic)
             mic(l, cl.mic)
             hits += Hit(l.car.id, RectF(r), "ROW")
-            hits += Hit(l.car.id, RectF(cl.mic).apply { inset(-4f, -4f); intersect(r) }, "MIC")
+            hits += Hit(l.car.id, hitOf(cl.mic, r), "MIC")
         }
         c.restore()
-    }
-
-    /** Small-text factor: font scale, a little more in tall rows. */
-    private fun kSmall(rh: Float) = textScale * (rh / 84f).coerceIn(1f, 1.25f)
-
-    /** Mic beside the text, centred in the row. */
-    private fun sideMic(cl: Cell, d0: Float): RectF {
-        val r = cl.r; val sp = max(9f, cl.cin)
-        val d = max(MIC_MIN, min(d0, r.height() - 2f))
-        val top = (r.centerY() - d / 2).coerceIn(r.top, r.bottom - d)
-        return RectF(r.right - sp - d, top, r.right - sp, top + d)
-    }
-
-    /** Mic in the row's bottom-right corner. */
-    private fun cornerMic(cl: Cell, d: Float, pad: Float): RectF {
-        val r = cl.r; val sp = max(pad, cl.cin); val bp = max(pad, cl.pb)
-        return RectF(r.right - sp - d, r.bottom - bp - d, r.right - sp, r.bottom - bp)
     }
 
     /** Width left for a line spanning [top]..[bottom] from [x] to [right] that must not run under the mic. */
     private fun room(cl: Cell, x: Float, right: Float, top: Float, bottom: Float) =
         (if (bottom > cl.mic.top && top < cl.mic.bottom) min(right, cl.mic.left - 8f) else right) - x
+
+    private fun midMic(cl: Cell, right: Float, d: Float) = RectF(right - d, cl.r.centerY() - d / 2, right, cl.r.centerY() + d / 2)
 
     // ---------- A: 층 타일 ----------
 
@@ -356,180 +376,167 @@ internal class Faces(
 
     private fun memoAfterHead(l: Line) = if (shown(l) && l.fw.isNotEmpty() && l.s.isNotEmpty()) l.memo else ""
 
-    /** The colour tile: the floor, a "P" pin when the spot has no floor, "–" with no spot. [big] adds the floor words under it. */
+    /** The head in a [lh]-tall line at [top], shrunk a little before it is cut. */
+    private fun head(l: Line, x: Float, top: Float, w: Float, lh: Float, zLatin: Float, zKo: Float, minK: Float = .72f) {
+        val (s, latin) = headA(l)
+        val tf = if (latin) num(700) else KO700
+        val z = fitZ(s, if (latin) zLatin else zKo, tf, w, minK, LS)
+        text(clip(s, z, tf, w, LS), x, midBase(top, lh, z, tf), z, tf, if (l.st == St.NONE) t.mu else t.fg, LS)
+    }
+
+    /**
+     * The colour tile, a rounded square concentric with the card: the floor, "P" when the spot has no floor or there is no spot.
+     * [big] adds the floor in words under it.
+     */
     private fun slab(cl: Cell, r: RectF, big: Boolean) {
         val l = cl.l
         val on = shown(l)
-        val bg = if (!on) t.sf2 else if (cl.i == 0) t.acc else Contrast.blend(t.acc, .32, t.sf or (0xFF shl 24))
+        val bg = if (!on) quiet else if (cl.i == 0) t.acc else Contrast.blend(t.acc, .34, t.sf or (0xFF shl 24))
         val ink = if (!on) t.mu else if (cl.i == 0) t.on else t.fg
-        c.drawRect(r, fill(bg))
-        val small = if (big) 13f * min(1.3f, textScale) else 0f
-        val gap = if (big) 8f else 0f
-        when {
-            !on -> {
-                val z = if (big) min(60f, r.height() * .4f) else min(r.width() * .5f, r.height() * .36f)
-                val tf = num(800)
-                text("–", r.centerX() - measure("–", z, tf) / 2, inkBase("–", r.top, r.height(), z, tf), z, tf, ink, halo = false)
-            }
-            l.fw.isNotEmpty() -> {
-                val tf = num(800)
-                val z0 = if (big) min(r.height() * .57f, 150f) else r.height() * .6f
-                val z = fitZ(l.f, z0, tf, r.width() - (if (big) 20f else 18f), .35f, -.03f)
-                val words = if (big) clip(l.fw, small, KO600, r.width() - 12f) else ""
-                val sh = if (words.isEmpty()) 0f else small * 1.2f + max(gap, z * .1f)
-                val ink0 = inkBase(l.f, r.top, r.height() - sh, z, tf)
-                text(l.f, r.centerX() - measure(l.f, z, tf, -.03f) / 2, ink0, z, tf, ink, -.03f, halo = false)
-                if (words.isNotEmpty()) {
-                    setText(z, tf); val b = Rect(); p.getTextBounds(l.f, 0, l.f.length, b)
-                    val wb = ink0 + b.bottom + max(gap, z * .1f) + small
-                    text(words, r.centerX() - measure(words, small, KO600) / 2, wb, small, KO600, ink.alpha(.86f), halo = false)
-                }
-            }
-            else -> {   // pin: a rounded box with "P"
-                val s = if (big) min(56f, r.width() * .45f) else min(26f, r.width() * .62f)
-                val words = if (big) clip("층 없음", small, KO600, r.width() - 12f) else ""
-                val sh = if (words.isEmpty()) 0f else small * 1.2f + gap
-                val top = r.centerY() - (s + sh) / 2
-                val box = RectF(r.centerX() - s / 2, top, r.centerX() + s / 2, top + s)
-                val sw = if (big) 4f else 2.5f
-                c.drawRoundRect(RectF(box).apply { inset(sw / 2, sw / 2) }, s * .28f, s * .28f, fill(ink).apply { style = Paint.Style.STROKE; strokeWidth = sw })
-                val tf = num(800); val z = s * .68f
-                text("P", box.centerX() - measure("P", z, tf) / 2, inkBase("P", box.top, s, z, tf), z, tf, ink, halo = false)
-                if (words.isNotEmpty()) text(words, r.centerX() - measure(words, small, KO600) / 2, box.bottom + gap + small * .9f, small, KO600, ink.alpha(.86f), halo = false)
-            }
-        }
+        val short = min(r.width(), r.height())
+        val rMin = min(8f, short * .3f)
+        val rad = (cardRadius - (r.left - cl.r.left)).coerceIn(rMin, max(rMin, short * .34f))
+        c.drawRoundRect(r, rad, rad, fill(bg))
+        val floor = on && l.fw.isNotEmpty()
+        val s = if (floor) l.f else "P"
+        val tf = num(700)
+        val wz = 12.5f * k
+        // "3층" is already its own words
+        val words = if (!big || !on || l.fw == l.f) "" else clip(if (floor) l.fw else "층 없음", wz, KO600, r.width() - 12f)
+        val wh = if (words.isEmpty()) 0f else wz * 1.25f + 5f
+        val z0 = if (big) min(r.width() * .58f, (r.height() - wh) * .46f) else short * .5f
+        val z = fitZ(s, z0, tf, r.width() - min(20f, r.width() * .24f), .35f, -.02f)
+        setText(z, tf, -.02f); val b = Rect(); p.getTextBounds(s, 0, s.length, b)
+        val topInk = r.centerY() - (b.height() + wh) / 2
+        text(s, r.centerX() - (b.left + b.right) / 2f, topInk - b.top, z, tf, ink, -.02f, halo = false)
+        if (words.isNotEmpty()) text(words, r.centerX() - measure(words, wz, KO600) / 2, topInk + b.height() + 5f + wz * .95f, wz, KO600, ink.alpha(.86f), halo = false)
     }
 
-    /** Head (+ memo) in [w] at [top], in a [lh]-tall line. */
-    /** Returns true when the memo was drawn beside the head. */
-    private fun headLine(l: Line, x: Float, top: Float, w: Float, z0: Float, zKo: Float, memoZ: Float, withMemo: Boolean): Boolean {
-        val (s, latin) = headA(l)
-        val tf = if (latin) num(700) else KO800
-        val z = fitZ(s, if (latin) z0 else zKo, tf, w, .7f)
-        val base = midBase(top, z0 * 1.2f, z, tf)
-        val hw = text(clip(s, z, tf, w), x, base, z, tf, if (l.st == St.NONE) t.mu else t.fg)
-        val m = if (withMemo) memoAfterHead(l) else ""
-        val mw = w - hw - 8f
-        if (m.isEmpty() || mw < 30f) return false
-        text(clip(m, memoZ, KO500, mw), x + hw + 8f, base, memoZ, KO500, t.mu)
-        return true
-    }
-
-    private fun metaA(l: Line, more: Int, narrow: Boolean): List<String> {
+    /** The second line of a one-row tile. [cap] = the car's name already stands above the head. */
+    private fun subA(l: Line, more: Int, narrow: Boolean, cap: Boolean): List<String> {
         val nm = nameMore(l, more); val chip = chipOf(l) != null
-        return if (narrow) when (l.st) {
-            St.NONE -> listOf(l.car.name)
-            St.GONE -> listOf("${l.who} 출발".trim(), "출발")
-            St.LEFT -> listOf(l.car.name)
-            else -> if (chip) emptyList() else listOf(l.time)
-        } else when (l.st) {
-            St.NONE -> listOf("$nm · $HINT", nm, l.car.name)
-            St.GONE -> listOf("$nm · ${l.who} 출발", nm, l.car.name)
-            St.LEFT -> listOf(nm, l.car.name)
-            else -> if (chip) listOf(nm, l.car.name) else listOf("$nm · ${l.who} ${l.time}", "$nm · ${l.time}", nm, l.car.name)
+        val wt = "${l.who} ${l.time}".trim()
+        val m = memoAfterHead(l)
+        return when {
+            narrow -> when (l.st) {
+                St.NONE, St.LEFT -> listOf(l.car.name)
+                St.GONE -> listOf("${l.who} 출발".trim(), "출발")
+                else -> if (chip) emptyList() else listOf(l.time, l.time.substringAfterLast(' '))   // "어제 21:03" -> "21:03"
+            }
+            cap -> when (l.st) {
+                St.NONE -> listOf(HINT)
+                St.GONE -> listOf("${l.who} 출발".trim(), "출발")
+                St.LEFT -> emptyList()
+                else -> if (m.isEmpty()) listOf(wt, l.time) else listOf("$wt · $m", "${l.time} · $m", wt, l.time)
+            }
+            else -> when (l.st) {
+                St.NONE -> listOf("$nm · $HINT", nm, l.car.name)
+                St.GONE -> listOf("$nm · ${l.who} 출발", nm, l.car.name)
+                St.LEFT -> listOf(nm, l.car.name)
+                else -> if (chip) listOf(nm, l.car.name)
+                else if (m.isEmpty()) listOf("$nm · $wt", "$nm · ${l.time}", nm, l.car.name)
+                else listOf("$nm · ${l.time} · $m", "${l.time} · $m", "$nm · ${l.time}", nm, l.car.name)   // keep the memo, drop the name first
+            }
         }
     }
 
     private fun tile(cl: Cell) {
+        val narrow = cl.r.width() < NARROW; val rh = cl.r.height()
+        when {
+            rh >= BIG && !narrow -> tileBig(cl)
+            rh >= TALL && narrow -> tileTall(cl)
+            else -> tileRow(cl)
+        }
+    }
+
+    /** One row: the square tile, the spot and one quiet line beside it, the mic at the right. */
+    private fun tileRow(cl: Cell) {
         val r = cl.r; val rh = r.height(); val w = r.width(); val l = cl.l
         val narrow = w < NARROW
-        if (rh >= BIG && !narrow) { tileBig(cl); return }
-        if (rh >= TALL_NARROW && narrow) { tileTallNarrow(cl); return }
-        val k = kSmall(rh); val kh = (rh / 66f).coerceIn(.8f, 1.3f)
-        if (narrow) {
-            val slabW = (w * .3f).coerceIn(34f, 56f)
-            slab(cl, RectF(r.left, r.top, r.left + slabW, r.bottom), false)
-            val x0 = r.left + slabW + 8f
-            if (rh >= STACK) {   // 2x1: head on top, time left of the mic at the bottom
-                cl.mic = cornerMic(cl, MIC_MIN, 8f)
-                val top = r.top + max(9f, cl.pt)
-                val zh = 18f * kh
-                headLine(l, x0, top, r.right - max(9f, cl.cin) - x0, zh, zh * .95f, 0f, false)
-                val mz = 11.5f * k
-                meta(l, x0, cl.mic.centerY() - mz * .65f, cl.mic.left - 6f - x0, mz, metaA(l, cl.more, true))
-            } else {
-                cl.mic = sideMic(cl, MIC_MIN)
-                val bw = cl.mic.left - 6f - x0
-                val zh = 16f * kh; val mz = 11f * k
-                val bh = zh * 1.2f + 2f + mz * 1.3f
-                val top = r.centerY() - bh / 2
-                headLine(l, x0, top, bw, zh, zh, 0f, false)
-                meta(l, x0, top + zh * 1.2f + 2f, bw, mz, metaA(l, cl.more, true))
-            }
+        val pad = padOf(w, rh); val px = max(pad, cl.cin)
+        if (w < 120f && rh >= STACK) {   // 1x1: the floor, the mic under it
+            val bottom = r.bottom - max(pad, cl.pb); val d = 32f
+            cl.mic = RectF(r.centerX() - d / 2, bottom - d, r.centerX() + d / 2, bottom)
+            slab(cl, RectF(r.left + px, r.top + max(pad, cl.pt), r.right - px, cl.mic.top - 6f), false)
             return
         }
-        val slabW = min(rh * 1.15f, w * .26f).coerceIn(50f, 110f)
-        slab(cl, RectF(r.left, r.top, r.left + slabW, r.bottom), false)
-        cl.mic = sideMic(cl, (rh * .56f).coerceIn(MIC_MIN, 56f))
-        val x0 = r.left + slabW + 12f
-        val bw = cl.mic.left - 8f - x0
-        val zh = 22f * kh; val mz = 12f * k
-        val bh = zh * 1.2f + 3f + mz * 1.3f
-        val top = r.centerY() - bh / 2
-        val beside = headLine(l, x0, top, bw, zh, zh * .96f, 13f * k, true)
-        val m = memoAfterHead(l)
-        // a long zone leaves no room beside it: the memo moves to the small line, after the time
-        val cands = if (beside || m.isEmpty() || chipOf(l) != null) metaA(l, cl.more, false) else listOf("${nameMore(l, cl.more)} · ${l.time} · $m", "${l.time} · $m")
-        meta(l, x0, top + zh * 1.2f + 3f, bw, mz, cands)
+        val side = min(min(rh - 2 * pad, 76f), w * .44f)
+        val tr = RectF(r.left + px, r.centerY() - side / 2, r.left + px + side, r.centerY() + side / 2)
+        slab(cl, tr, false)
+        val x0 = tr.right + if (side >= 60f) 12f else 8f
+        val right = r.right - px
+        val tall = rh >= STACK
+        if (narrow && tall) {   // 2x1: the spot and the time above, the mic in the corner under them
+            val d = 32f
+            cl.mic = RectF(right - d, tr.bottom - d, right, tr.bottom)
+            val tw = right - x0; val mz = 11.5f * k
+            column(tr.top - 1f, cl.mic.top - 1f, false, 0f, listOf(
+                Ln(22f, 2) { y -> head(l, x0, y, tw, 22f, 19f, 17f) },
+                Ln(mz * 1.3f, 1) { y -> meta(l, x0, y, tw, mz, subA(l, cl.more, true, false), bar = false) },
+            ))
+            return
+        }
+        cl.mic = midMic(cl, right, if (narrow || !tall) min(32f, rh - 8f) else 40f)
+        val tw = cl.mic.left - (if (narrow) 6f else 10f) - x0
+        if (tw < 24f) return
+        val zl = if (tall) 25f else 18f; val lh = zl * 1.2f
+        val mz = (if (tall) 12.5f else 11.5f) * k; val cz = 12f * k
+        val cap = !narrow && tall && w >= 300f && cz * 1.3f + lh + mz * 1.3f + 4f <= side + 4f
+        column(tr.top - 2f, tr.bottom + 2f, true, 2f, listOfNotNull(
+            if (cap) Ln(cz * 1.3f, 1) { y -> meta(l, x0, y, tw, cz, listOf(nameMore(l, cl.more), l.car.name), tf = KO600, chip = null) } else null,
+            Ln(lh, 3) { y -> head(l, x0, y, tw, lh, zl, zl * .86f) },
+            Ln(mz * 1.3f, 2) { y -> meta(l, x0, y, tw, mz, subA(l, cl.more, narrow, cap), bar = !cap && !narrow, soft = softOf(l, memoAfterHead(l))) },
+        ))
     }
 
-    /** One car on a 4x2: a tall tile on the left; name, head, memo and who/when beside it; mic bottom-right. */
+    /** One car on a wide two-row cell (4x2): a tall tile with the floor and its words; name, spot, memo beside it; who/when and the mic at the foot. */
     private fun tileBig(cl: Cell) {
         val r = cl.r; val rh = r.height(); val w = r.width(); val l = cl.l
-        val kb = (rh / 150f).coerceIn(.8f, 1.5f); val k = textScale * kb.coerceIn(.9f, 1.25f)
-        val slabW = min(w * .38f, rh * .83f).coerceAtMost(200f)
-        slab(cl, RectF(r.left, r.top, r.left + slabW, r.bottom), true)
-        cl.mic = cornerMic(cl, (rh * .37f).coerceIn(MIC_MIN, 64f), 12f)
-        val x0 = r.left + slabW + 16f; val right = r.right - max(14f, cl.cin)
-        val top = r.top + max(14f, cl.pt); val bottom = r.bottom - max(12f, cl.pb)
-        val tz = 14f * k
-        meta(l, x0, top, right - x0, tz, listOf(nameMore(l, cl.more), l.car.name), t.fg, KO600, chip = null)
-        var y = top + tz * 1.3f + 6f * kb
-        val (s, latin) = headA(l)
-        val tf = if (latin) num(700) else KO800
-        val z0 = (if (latin) 40f else 32f) * kb
-        val lh = z0 * 1.2f
-        val z = fitZ(s, z0, tf, room(cl, x0, right, y, y + lh), .55f)
-        text(clip(s, z, tf, room(cl, x0, right, y, y + lh)), x0, midBase(y, lh, z, tf), z, tf, if (l.st == St.NONE) t.mu else t.fg)
-        y += lh + 2f
-        val mz = 13f * k
-        val botTop = bottom - mz * 1.3f
+        val kb = (rh / 200f).coerceIn(.72f, 1.15f)
+        val px = max(16f, cl.cin); val top = r.top + max(16f, cl.pt); val bottom = r.bottom - max(16f, cl.pb)
+        val tr = RectF(r.left + px, top, r.left + px + (w * .34f).coerceIn(64f, 132f), bottom)
+        slab(cl, tr, true)
+        val x0 = tr.right + 16f; val right = r.right - px
+        val d = if (rh >= 160f) 44f else 40f
+        cl.mic = RectF(right - d, bottom - d, right, bottom)
+        val mz = 13f * k; val botTop = bottom - mz * 1.3f + 2f
+        meta(l, x0, botTop, cl.mic.left - 10f - x0, mz, foot(l), bar = false)
+        val cz = 13f * k; val memoZ = 15f * k; val zl = 38f * kb; val lh = zl * 1.18f
         val m = memoAfterHead(l)
-        val memoZ = 15f * k
-        if (m.isNotEmpty() && y + memoZ * 1.3f <= botTop - 2f) {
-            val mw = room(cl, x0, right, y, y + memoZ * 1.3f)
-            text(clip(m, memoZ, KO500, mw), x0, midBase(y, memoZ * 1.3f, memoZ, KO500), memoZ, KO500, t.mu)
-        }
-        val bot = when (l.st) {
-            St.NONE -> listOf(HINT); St.GONE -> listOf("${l.who} 출발".trim(), "출발"); St.LEFT -> emptyList()
-            else -> listOf("${l.who} ${l.time}".trim(), l.time)
-        }
-        meta(l, x0, botTop, cl.mic.left - 8f - x0, mz, bot, bar = false)
+        column(top - 2f, botTop - 4f, false, 3f * kb, listOfNotNull(
+            Ln(cz * 1.3f, 2) { y -> meta(l, x0, y, right - x0, cz, listOf(nameMore(l, cl.more), l.car.name), tf = KO600, chip = null) },
+            Ln(lh, 3) { y -> head(l, x0, y, room(cl, x0, right, y, y + lh), lh, zl, zl * .8f, .55f) },
+            if (m.isEmpty()) null else Ln(memoZ * 1.3f, 1) { y ->
+                text(clip(m, memoZ, KO500, room(cl, x0, right, y, y + memoZ * 1.3f)), x0, midBase(y, memoZ * 1.3f, memoZ, KO500), memoZ, KO500, t.mu)
+            },
+        ))
     }
 
-    /** One car on a tall narrow cell (2x2): the tile across the top, name / head / when + mic under it. */
-    private fun tileTallNarrow(cl: Cell) {
-        val r = cl.r; val rh = r.height(); val l = cl.l
-        val k = kSmall(rh)
-        val tz = 12.5f * k
-        // under the tile: name, head, then the mic row; the tile takes what is left, at most 42 %
-        val below = 7f + tz * 1.3f + 2f + 24f * 1.2f + 4f + MIC_MIN + max(9f, cl.pb)
-        val sh = min(rh * .42f, rh - below)
-        slab(cl, RectF(r.left, r.top, r.right, r.top + sh), false)
-        cl.mic = cornerMic(cl, MIC_MIN, 9f)
-        val x0 = r.left + max(12f, cl.cin); val right = r.right - max(9f, cl.cin)
-        var y = r.top + sh + 7f
-        meta(l, x0, y, right - x0, tz, listOf(nameMore(l, cl.more), l.car.name), t.fg, KO600, chip = null)
-        y += tz * 1.3f + 2f
-        val (s, latin) = headA(l)
-        val tf = if (latin) num(700) else KO800
-        val z0 = if (latin) 24f else 21f
-        val lh = z0 * 1.2f
-        val hw = room(cl, x0, right, y, y + lh)
-        val z = fitZ(s, z0, tf, hw, .7f)
-        text(clip(s, z, tf, hw), x0, midBase(y, lh, z, tf), z, tf, if (l.st == St.NONE) t.mu else t.fg)
-        val mz = 11.5f * k
-        meta(l, x0, cl.mic.centerY() - mz * .65f, cl.mic.left - 6f - x0, mz, metaA(l, cl.more, true), bar = false)
+    /** One car on a narrow tall cell (2x2), a small square widget: tile and name on top, the spot under them, when + mic at the foot. */
+    private fun tileTall(cl: Cell) {
+        val r = cl.r; val rh = r.height(); val w = r.width(); val l = cl.l
+        val pad = if (w >= 150f) 16f else 12f
+        val px = max(pad, cl.cin); val top = r.top + max(pad, cl.pt); val bottom = r.bottom - max(pad, cl.pb)
+        val kb = (rh / 200f).coerceIn(.78f, 1.1f)
+        val side = min(min(64f, rh * .32f), w - 2 * px)
+        val tr = RectF(r.left + px, top, r.left + px + side, top + side)
+        slab(cl, tr, false)
+        val x0 = r.left + px; val right = r.right - px
+        val d = 40f
+        cl.mic = RectF(right - d, bottom - d, right, bottom)
+        val cx = tr.right + 10f; val cz = 13f * k; val wz = 12f * k
+        column(tr.top, tr.bottom, true, 1f, listOfNotNull(
+            Ln(cz * 1.3f, 2) { y -> meta(l, cx, y, right - cx, cz, listOf(nameMore(l, cl.more), l.car.name), t.fg, KO600, bar = false, chip = null) },
+            if (shown(l) && l.fw.isNotEmpty()) Ln(wz * 1.3f, 1) { y -> meta(l, cx, y, right - cx, wz, listOf(l.fw), bar = false, chip = null) } else null,
+        ))
+        val mz = 12f * k; val botTop = bottom - mz * 1.3f + 2f
+        meta(l, x0, botTop, cl.mic.left - 8f - x0, mz, foot(l), bar = false)
+        val zl = 28f * kb; val lh = zl * 1.2f; val memoZ = 13f * k
+        val m = memoAfterHead(l)
+        column(tr.bottom + 9f * kb, min(botTop, cl.mic.top) - 3f, false, 1f, listOfNotNull(
+            Ln(lh, 2) { y -> head(l, x0, y, right - x0, lh, zl, zl * .82f, .6f) },
+            if (m.isEmpty()) null else Ln(memoZ * 1.3f, 1) { y -> text(clip(m, memoZ, KO500, right - x0), x0, midBase(y, memoZ * 1.3f, memoZ, KO500), memoZ, KO500, t.mu) },
+        ))
     }
 
     // ---------- C: 한 문장 ----------
@@ -541,117 +548,125 @@ internal class Faces(
         else -> Triple(l.f, "", "")   // the zone/number, or the memo raised to the big spot
     }
 
-    /** The say line: the band (or the plain state words) at [z], then the Latin zone when [withLat] and it fits. */
+    /** The say line: the band (or the plain state words) at [z0], then the Latin zone when [withLat] and it fits. */
     private fun say(l: Line, x: Float, top: Float, w: Float, z0: Float, withLat: Boolean) {
         val (band, plain, lat) = sayOf(l)
         val lh = z0 * 1.3f
         if (band.isEmpty()) {
-            val z = fitZ(plain, z0, KO800, w, .7f)
-            text(clip(plain, z, KO800, w), x, midBase(top, lh, z, KO800), z, KO800, if (l.st == St.NONE) t.mu else t.fg, -.02f)
+            val z = fitZ(plain, z0, KO700, w, .7f, LS)
+            text(clip(plain, z, KO700, w, LS), x, midBase(top, lh, z, KO700), z, KO700, if (l.st == St.NONE) t.mu else t.fg, LS)
             return
         }
-        val pad = z0 * .3f
-        val z = fitZ(band, z0, KO800, w - 2 * pad, .62f, -.02f)
-        val s = clip(band, z, KO800, w - 2 * pad, -.02f)
+        val pad = z0 * .32f
+        val z = fitZ(band, z0, KO700, w - 2 * pad, .62f, LS)
+        val s = clip(band, z, KO700, w - 2 * pad, LS)
         if (s.isEmpty()) return
-        val bw = measure(s, z, KO800, -.02f) + 2 * pad
-        setText(z, KO800); val fm = p.fontMetrics
-        val base = midBase(top, lh, z, KO800)
-        val br = RectF(x, base + fm.ascent * .9f - 1f, x + bw, base + fm.descent * .75f + 1f)
-        c.drawRoundRect(br, z * .36f, z * .36f, fill(t.acc))
-        text(s, x + pad, base, z, KO800, t.on, -.02f, halo = false)
-        val lw = w - bw - z0 * .32f
+        val bw = measure(s, z, KO700, LS) + 2 * pad
+        val base = midBase(top, lh, z, KO700)
+        val bh = min(lh, z * 1.24f)
+        val br = RectF(x, top + lh / 2 - bh / 2, x + bw, top + lh / 2 + bh / 2)
+        c.drawRoundRect(br, bh * .3f, bh * .3f, fill(t.acc))
+        text(s, x + pad, base, z, KO700, t.on, LS, halo = false)
+        val lw = w - bw - z0 * .36f
         if (withLat && lat.isNotEmpty() && lw > 24f) {
             val tf = num(700)
-            val lz = fitZ(lat, z0, tf, lw, .75f)
-            text(clip(lat, lz, tf, lw), x + bw + z0 * .32f, base, lz, tf, t.fg)
+            val lz = fitZ(lat, z0, tf, lw, .75f, LS)
+            text(clip(lat, lz, tf, lw, LS), x + bw + z0 * .36f, base, lz, tf, t.fg, LS)
         }
     }
 
     private fun sentence(cl: Cell) {
         val r = cl.r; val rh = r.height(); val w = r.width(); val l = cl.l
         if (rh >= BIG) { sentenceBig(cl); return }
-        val k = kSmall(rh); val kh = (rh / 66f).coerceIn(.8f, 1.3f)
+        val narrow = w < NARROW; val tall = rh >= STACK
+        val pad = padOf(w, rh); val px = max(pad, cl.cin)
+        val x0 = r.left + px; val right = r.right - px
         val nm = nameMore(l, cl.more); val chip = chipOf(l) != null
-        if (w < NARROW) {
-            val x0 = r.left + max(10f, cl.cin)
+        if (narrow) {
             val narrowMeta = when (l.st) {
-                St.NONE -> listOf(l.car.name); St.GONE -> listOf("${l.who} 출발".trim(), "출발"); St.LEFT -> listOf(l.car.name)
-                else -> if (chip) emptyList() else listOfNotNull(if (l.s.isNotEmpty() && l.fw.isNotEmpty()) "${l.s} · ${l.time}" else null, l.time)
+                St.NONE -> if (tall) listOf(HINT, "") else listOf(l.car.name)
+                St.GONE -> listOf("${l.who} 출발".trim(), "출발")
+                St.LEFT -> if (tall) emptyList() else listOf(l.car.name)
+                else -> if (chip) emptyList() else listOfNotNull(if (l.s.isNotEmpty() && l.fw.isNotEmpty()) "${l.s} · ${l.time}" else null, l.time, "")
             }
-            if (rh >= STACK) {
-                cl.mic = cornerMic(cl, MIC_MIN, 8f)
-                val z = 19f * kh
-                say(l, x0, r.top + max(9f, cl.pt), r.right - max(9f, cl.cin) - x0, z, false)
-                val mz = 11.5f * k
-                meta(l, x0, cl.mic.centerY() - mz * .65f, cl.mic.left - 6f - x0, mz, narrowMeta)
+            if (tall) {   // 2x1: the car, the floor band, then spot · time beside the corner mic
+                val top = r.top + max(pad, cl.pt); val bottom = r.bottom - max(pad, cl.pb)
+                val d = 32f
+                cl.mic = RectF(right - d, bottom - d, right, bottom)
+                val mz = 11.5f * k; val botTop = bottom - mz * 1.3f + 1f
+                meta(l, x0, botTop, cl.mic.left - 6f - x0, mz, narrowMeta, bar = false)
+                val cz = 12f * k; val z = 20f
+                column(top - 2f, botTop - 2f, false, 3f, listOf(
+                    Ln(cz * 1.3f, 1) { y -> meta(l, x0, y, right - x0, cz, listOf(nm, l.car.name), tf = KO600, chip = null) },
+                    Ln(z * 1.3f, 2) { y -> say(l, x0, y, room(cl, x0, right, y, y + z * 1.3f), z, false) },
+                ))
             } else {
-                cl.mic = sideMic(cl, MIC_MIN)
+                cl.mic = midMic(cl, right, min(32f, rh - 8f))
                 val bw = cl.mic.left - 6f - x0
-                val z = 18f * kh; val mz = 11.5f * k
-                val bh = z * 1.3f + 2f + mz * 1.3f
-                val top = r.centerY() - bh / 2
-                say(l, x0, top, bw, z, false)
-                meta(l, x0, top + z * 1.3f + 2f, bw, mz, narrowMeta)
+                if (bw < 24f) return
+                val z = if (rh >= 64f) 17f else 15f; val mz = 11.5f * k
+                column(r.top + pad - 2f, r.bottom - pad + 2f, true, 1f, listOf(
+                    Ln(z * 1.3f, 2) { y -> say(l, x0, y, bw, z, false) },
+                    Ln(mz * 1.3f, 1) { y -> meta(l, x0, y, bw, mz, narrowMeta, bar = false) },
+                ))
             }
             return
         }
-        cl.mic = sideMic(cl, (rh * .56f).coerceIn(MIC_MIN, 56f))
-        val x0 = r.left + max(14f, cl.cin)
-        val bw = cl.mic.left - 8f - x0
-        val z = 22f * kh; val mz = 12f * k
-        val bh = z * 1.3f + 4f + mz * 1.3f
-        val top = r.centerY() - bh / 2
-        say(l, x0, top, bw, z, true)
+        cl.mic = midMic(cl, right, if (tall) 40f else min(32f, rh - 8f))
+        val bw = cl.mic.left - 10f - x0
+        val z = if (tall) 24f else 18f; val mz = (if (tall) 12.5f else 11.5f) * k
         val memo = if (shown(l) && l.memo.isNotEmpty()) " · ${l.memo}" else ""
         val cands = when (l.st) {
             St.NONE -> listOf("$nm · $HINT", nm, l.car.name)
             St.GONE -> listOf("$nm · ${l.who} 출발", nm, l.car.name)
             St.LEFT -> listOf(nm, l.car.name)
             else -> if (chip) listOf("$nm$memo", nm, l.car.name)
-            else if (memo.isNotEmpty()) listOf("$nm · ${l.who} ${l.time}$memo", "$nm · ${l.time}$memo", "${l.time}$memo")   // keep the memo, drop the name first
+            else if (memo.isNotEmpty()) listOf("$nm · ${l.who} ${l.time}$memo", "$nm · ${l.time}$memo", "${l.time}$memo", "$nm · ${l.time}", nm, l.car.name)   // keep the memo, drop the name first
             else listOf("$nm · ${l.who} ${l.time}", "$nm · ${l.time}", nm, l.car.name)
         }
-        meta(l, x0, top + z * 1.3f + 4f, bw, mz, cands)
+        column(r.top + pad - 2f, r.bottom - pad + 2f, true, 4f, listOf(
+            Ln(z * 1.3f, 2) { y -> say(l, x0, y, bw, z, true) },
+            Ln(mz * 1.3f, 1) { y -> meta(l, x0, y, bw, mz, cands, soft = softOf(l, if (shown(l)) l.memo else "")) },
+        ))
     }
 
-    /** One car on a 4x2: "펠리는 지금" / the floor in words on a band / zone + memo / "동찬이 13:37에 댔어요", mic bottom-right. */
+    /** One car on a two-row cell: "펠리는 지금" / the floor in words on a band / zone + memo / "동찬이 13:37에 댔어요", mic bottom-right. */
     private fun sentenceBig(cl: Cell) {
         val r = cl.r; val rh = r.height(); val l = cl.l
-        val kb = (rh / 150f).coerceIn(.8f, 1.5f); val k = textScale * kb.coerceIn(.9f, 1.25f)
         val narrow = r.width() < NARROW
-        cl.mic = cornerMic(cl, (rh * .37f).coerceIn(MIC_MIN, if (narrow) 52f else 64f), 12f)
-        val x0 = r.left + max(16f, cl.cin); val right = r.right - max(14f, cl.cin)
-        val top = r.top + max(13f, cl.pt); val bottom = r.bottom - max(12f, cl.pb)
-        val tz = 14f * k
-        val head = if (shown(l)) listOf("${josa(l.car.name, "은", "는")} 지금", l.car.name) else listOf(nameMore(l, cl.more), l.car.name)
-        meta(l, x0, top, right - x0, tz, head, t.fg, KO600, chip = null)
-        var y = top + tz * 1.3f + 5f * kb
-        val (band, _, lat) = sayOf(l)
-        val z0 = (if (band.isNotEmpty() && l.fw.isEmpty() || !shown(l)) 44f else 36f) * kb * (if (narrow) .62f else 1f)
-        val sayH = z0 * 1.3f
-        say(l, x0, y, room(cl, x0, right, y, y + sayH), z0, false)
-        y += sayH + 4f
-        val mz = 13f * k
-        val botTop = bottom - mz * 1.3f
-        val subZ = 21f * kb * (if (narrow) .8f else 1f)
-        val memo = if (shown(l)) l.memo else ""
-        if ((lat.isNotEmpty() || memo.isNotEmpty()) && y + subZ * 1.3f <= botTop - 2f) {
-            val sw = room(cl, x0, right, y, y + subZ * 1.3f)
-            val tf = num(700)
-            val base = midBase(y, subZ * 1.3f, subZ, tf)
-            val lw = if (lat.isEmpty()) 0f else text(clip(lat, subZ, tf, sw), x0, base, subZ, tf, t.fg)
-            val mx = x0 + lw + (if (lw > 0) 8f else 0f)
-            val memoZ = 15f * k
-            if (memo.isNotEmpty() && x0 + sw - mx >= 30f) text(clip(memo, memoZ, KO500, x0 + sw - mx), mx, base, memoZ, KO500, t.mu)
-        }
+        val kb = (rh / 200f).coerceIn(.72f, 1.15f)
+        val pad = if (r.width() >= 150f) 16f else 12f
+        val px = max(pad, cl.cin); val top = r.top + max(pad, cl.pt); val bottom = r.bottom - max(pad, cl.pb)
+        val x0 = r.left + px; val right = r.right - px
+        val d = if (rh >= 160f && !narrow) 44f else 40f
+        cl.mic = RectF(right - d, bottom - d, right, bottom)
+        val mz = (if (narrow) 12f else 13f) * k; val botTop = bottom - mz * 1.3f + 2f
         val who = l.who.trim()
         val bot = when (l.st) {
             St.NONE -> listOf("마이크를 눌러 말로 남기기", HINT)
-            St.GONE -> listOf("${who} 출발".trim(), "출발")
+            St.GONE -> listOf("$who 출발".trim(), "출발")
             St.LEFT -> emptyList()
             else -> listOfNotNull(if (who.isEmpty()) null else "${josa(who, "이", "가")} ${l.time}에 댔어요", "${l.time}에 댔어요", l.time)
         }
         meta(l, x0, botTop, cl.mic.left - 8f - x0, mz, bot, bar = false)
+        val cz = (if (narrow) 13f else 14f) * k
+        val headLine = if (shown(l)) listOf("${josa(l.car.name, "은", "는")} 지금", l.car.name) else listOf(nameMore(l, cl.more), l.car.name)
+        val (band, _, lat) = sayOf(l)
+        val z0 = (if (narrow) 27f else if (band.isNotEmpty() && l.fw.isEmpty() || !shown(l)) 40f else 36f) * kb
+        val sayH = z0 * 1.3f
+        val subZ = (if (narrow) 18f else 21f) * kb; val memoZ = (if (narrow) 13f else 15f) * k
+        val memo = if (shown(l)) l.memo else ""
+        column(top - 2f, (if (narrow) min(botTop, cl.mic.top) else botTop) - 4f, false, 5f * kb, listOfNotNull(
+            Ln(cz * 1.3f, 2) { y -> meta(l, x0, y, right - x0, cz, headLine, t.fg, KO600, chip = null) },
+            Ln(sayH, 3) { y -> say(l, x0, y, room(cl, x0, right, y, y + sayH), z0, false) },
+            if (lat.isEmpty() && memo.isEmpty()) null else Ln(subZ * 1.3f, 1) { y ->
+                val sw = room(cl, x0, right, y, y + subZ * 1.3f)
+                val tf = num(700)
+                val base = midBase(y, subZ * 1.3f, subZ, tf)
+                val lw = if (lat.isEmpty()) 0f else text(clip(lat, subZ, tf, sw, LS), x0, base, subZ, tf, t.fg, LS)
+                val mx = x0 + lw + (if (lw > 0) 8f else 0f)
+                if (memo.isNotEmpty() && x0 + sw - mx >= 30f) text(clip(memo, memoZ, KO500, x0 + sw - mx), mx, base, memoZ, KO500, t.mu)
+            },
+        ))
     }
 }
