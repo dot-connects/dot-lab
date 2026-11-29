@@ -56,7 +56,7 @@ export function makeMe(scene, shells) {
       me.pose = "walk"; if (walk(me.root, me, dt, d > 8 ? 4.8 : 2.4)) me.pose = "stand";   // a far tap: I run
     } else {
       me.still += dt;
-      if (me.still > SIT_AFTER) {
+      if (me.still > SIT_AFTER && !me.noSit) {
         if (!me.sitting) { me.sitting = true; me.sitStart = T; }
         me.pose = "sit"; const f = nearFire(me.root.position) || [0, 0]; faceTo(me.root, f[0], f[1], dt, 2);
       }
@@ -96,7 +96,8 @@ export function makeStrangers(scene, n, furN, me, shells) {
             s.target = clampTarget(new THREE.Vector3(s.path[0][0], 0, s.path[0][1]));
           } else {
             s.toFire = Math.random() < 0.35 ? FIRES[Math.floor(Math.random() * FIRES.length)] : null;
-            s.target = s.toFire ? new THREE.Vector3(s.toFire[0] + (Math.random() - 0.5) * 3, 0, s.toFire[1] + (Math.random() - 0.5) * 3) : randomSpot();
+            const fa = Math.random() * 6.283, fr = 1.3 + Math.random() * 0.7;   // a ring round the fire, never in the flame (review 5 A13)
+            s.target = s.toFire ? new THREE.Vector3(s.toFire[0] + Math.sin(fa) * fr, 0, s.toFire[1] + Math.cos(fa) * fr) : randomSpot();
           }
         }
       }

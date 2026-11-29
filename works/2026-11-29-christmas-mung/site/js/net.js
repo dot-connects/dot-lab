@@ -70,7 +70,7 @@ export function tick(_T, me) {
   const now = performance.now();
   if (me.sitting && !document.hidden) satSince += Math.min(1, (now - lastT) / 1000);
   lastT = now;
-  if (now - lastBeat < 60000 || document.hidden) return;
+  if (document.hidden || (now - lastBeat < 60000 && !(satSince >= 60 && now - lastBeat >= 10000))) return;
   lastBeat = now;
   const p = me.path.slice(-60), key = JSON.stringify(p[0]) + JSON.stringify(p[p.length - 1]);
   const moved = p.length > 4 && key !== lastSent && Math.hypot(p[0][0] - p[p.length - 1][0], p[0][1] - p[p.length - 1][1]) > 2;

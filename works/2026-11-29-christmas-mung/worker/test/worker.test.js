@@ -104,15 +104,15 @@ test("invite: paid once the friend has sat a minute; not on the same network; on
   assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM items WHERE device = ?").get(ID(1)).n, 2);
 });
 
-test("gift: needs a minute of 멍, one per local day and 12 h apart, date near UTC", async () => {
+test("gift: the first is free, later ones need a minute of 멍; one per local day and 12 h apart, date near UTC", async () => {
   await hello(ID(1));
-  assert.equal((await call("/gift", { id: ID(1), date: "2026-12-05" })).status, 409);   // mung first
-  await sitFor(ID(1), 60);
-  const g = await call("/gift", { id: ID(1), date: "2026-12-05" });
+  const g = await call("/gift", { id: ID(1), date: "2026-12-05" });   // a newcomer's first gift needs no 멍
   assert.equal(g.status, 200); assert.ok(g.body.item.id);
   assert.equal((await call("/gift", { id: ID(1), date: "2026-12-05" })).status, 409);
   now += 3600; assert.equal((await call("/gift", { id: ID(1), date: "2026-12-06" })).status, 409);   // < 12 h
-  now += 12 * 3600; assert.equal((await call("/gift", { id: ID(1), date: "2026-12-06" })).status, 200);
+  now += 12 * 3600; assert.equal((await call("/gift", { id: ID(1), date: "2026-12-06" })).status, 409);   // mung first
+  await sitFor(ID(1), 60);
+  assert.equal((await call("/gift", { id: ID(1), date: "2026-12-06" })).status, 200);
   assert.equal((await call("/gift", { id: ID(1), date: "2026-12-20" })).status, 400);
   assert.equal(goodDate("2026-12-06", T0), true); assert.equal(goodDate("2026-12-08", T0), false);
 });
@@ -196,13 +196,17 @@ test("cleanPath clamps to the island and rejects junk", () => {
   assert.equal(cleanPath([[1, 2, 0], ["x", 2, 0]]), null);
 });
 
-test("review 2: canGift waits for a minute of 멍; an earlier date can't win a second gift; refused beats store no ghost", async () => {
-  assert.equal((await hello(ID(1))).body.canGift, false);
-  now += 60; const b1 = await beat(ID(1), 60, { date: "2026-12-05", path: [[1, 2, 0], [3, 4, 0]] });
-  assert.equal(b1.body.canGift, true);
+test("review 2: canGift: free first, then waits for a minute of 멍; an earlier date can't win a second gift; refused beats store no ghost", async () => {
+  assert.equal((await hello(ID(1))).body.canGift, true);   // a newcomer's first gift
   assert.equal((await call("/gift", { id: ID(1), date: "2026-12-05" })).status, 200);
   now += 13 * 3600;
-  assert.equal((await call("/gift", { id: ID(1), date: "2026-12-04" })).status, 409);   // going back a day
+  assert.equal((await hello(ID(1), { date: "2026-12-06" })).body.canGift, false);   // the next one waits for 멍
+  now += 60; const b1 = await beat(ID(1), 60, { date: "2026-12-06", path: [[1, 2, 0], [3, 4, 0]] });
+  assert.equal(b1.body.canGift, true);
+  assert.equal((await call("/gift", { id: ID(1), date: "2026-12-06" })).status, 200);
+  now += 13 * 3600;
+  assert.equal((await call("/gift", { id: ID(1), date: "2026-12-06" })).status, 409);   // the same day again
+  assert.equal((await call("/gift", { id: ID(1), date: "2026-12-05" })).status, 409);   // going back a day
   const ghosts = () => sqlite.prepare("SELECT COUNT(*) n FROM ghosts").get().n;
   await beat(ID(1), 0); const g0 = ghosts(); now += 1; await beat(ID(1), 0, { path: [[1, 2, 0], [3, 4, 0]] });   // < 5 s after the last: refused
   assert.equal(ghosts(), g0);

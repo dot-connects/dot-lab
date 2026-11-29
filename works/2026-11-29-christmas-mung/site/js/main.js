@@ -17,7 +17,8 @@ const Q = new URLSearchParams(location.search);
 // page text in the visitor's language + README touch rule 2 (never rest at scroll top; the stage keeps its gestures)
 document.title = t("title");
 for (const el of document.querySelectorAll("[data-t]")) el.textContent = t(el.dataset.t);
-document.getElementById("hint").textContent = t("hint") + "\n" + t("why");
+document.getElementById("hint").textContent = t("hint");
+setTimeout(() => { document.getElementById("hint").textContent = t("why"); }, 5000);
 {
   const nudge = () => { if (scrollY < 1) scrollTo(0, 1); };
   addEventListener("load", nudge); addEventListener("scroll", nudge, { passive: true }); nudge();
@@ -84,12 +85,17 @@ const snow = new THREE.Points(snowGeo, new THREE.PointsMaterial({ color: 0xfffff
 const starGeo = new THREE.BufferGeometry(), sv = [];
 for (let i = 0; i < 900; i++) { const a = Math.random() * 6.283, e = 0.12 + Math.random() * 1.35, D = 160; sv.push(Math.cos(e) * Math.sin(a) * D, Math.sin(e) * D, Math.cos(e) * Math.cos(a) * D); }
 starGeo.setAttribute("position", new THREE.Float32BufferAttribute(sv, 3));
-const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.8 })); scene.add(stars);
-const moon = new THREE.Mesh(new THREE.SphereGeometry(4, 20, 14), new THREE.MeshBasicMaterial({ color: "#fff3cf" })); moon.position.set(-40, 70, -110); scene.add(moon);
+const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.8, fog: false }));   // the night fog hid them scene.add(stars);
+const moon = new THREE.Mesh(new THREE.SphereGeometry(4, 20, 14), new THREE.MeshBasicMaterial({ color: "#fff3cf", fog: false })); moon.position.set(-40, 70, -110); scene.add(moon);
+const moonHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: flake, color: "#c9d4ff", transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); moonHalo.scale.setScalar(34); moon.add(moonHalo);
+const bigStarGeo = new THREE.BufferGeometry(), bsv = [];
+for (let i = 0; i < 40; i++) { const a = Math.random() * 6.283, e = 0.25 + Math.random() * 1.1, D = 150; bsv.push(Math.cos(e) * Math.sin(a) * D, Math.sin(e) * D, Math.cos(e) * Math.cos(a) * D); }
+bigStarGeo.setAttribute("position", new THREE.Float32BufferAttribute(bsv, 3));
+const bigStars = new THREE.Points(bigStarGeo, new THREE.PointsMaterial({ map: flake, color: "#fff6dc", size: 3.2, transparent: true, depthWrite: false, fog: false })); stars.add(bigStars);
 const FW = 400, fwGeo = new THREE.BufferGeometry(), fwP = new Float32Array(FW * 3), fwV = new Float32Array(FW * 3), fwC = new Float32Array(FW * 3);
 fwGeo.setAttribute("position", new THREE.BufferAttribute(fwP, 3)); fwGeo.setAttribute("color", new THREE.BufferAttribute(fwC, 3));
 fwP.fill(-500);   // parked out of sight until a burst; additive, so faded (black) sparks vanish
-const fireworks = new THREE.Points(fwGeo, new THREE.PointsMaterial({ size: 0.5, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); scene.add(fireworks);
+const fireworks = new THREE.Points(fwGeo, new THREE.PointsMaterial({ size: 0.34, map: flake, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); fireworks.frustumCulled = false; scene.add(fireworks);   // round sparks (review 5 A5)
 let fwNext = 0, fwSlot = 0;
 function burst() {
   const c = new THREE.Color().setHSL(Math.random(), 0.8, 0.65), o = new THREE.Vector3((Math.random() - 0.5) * 24, 10 + Math.random() * 5, (Math.random() - 0.5) * 24);   // over the plaza, inside the usual view
@@ -121,7 +127,7 @@ function footprints(dt) {
 const SMK = 5, smokeGeo = new THREE.BufferGeometry(), smokeP = new Float32Array(W.chimneys.length * SMK * 3), smokeAge = new Float32Array(W.chimneys.length * SMK);
 for (let i = 0; i < smokeAge.length; i++) smokeAge[i] = Math.random() * 5;
 smokeGeo.setAttribute("position", new THREE.BufferAttribute(smokeP, 3));
-const smoke = new THREE.Points(smokeGeo, new THREE.PointsMaterial({ color: "#e9ecf2", map: flake, size: 1.5, transparent: true, opacity: 0.22, depthWrite: false })); scene.add(smoke);   // soft puffs, not beads (review 4 #6)
+const smoke = new THREE.Points(smokeGeo, new THREE.PointsMaterial({ color: "#e9ecf2", map: flake, size: 1.5, transparent: true, opacity: 0.22, depthWrite: false })); smoke.frustumCulled = false; scene.add(smoke);   // soft puffs, not beads (review 4 #6)
 function puff(dt) {
   W.chimneys.forEach((c, h) => {
     for (let k = 0; k < SMK; k++) {
@@ -135,8 +141,13 @@ const mote = new THREE.Sprite(new THREE.SpriteMaterial({ map: flake, color: "#ff
 mote.scale.setScalar(0.7); mote.visible = false; scene.add(mote);
 let moteT = -1, moteFrom = new THREE.Vector3(), lastMinute = 0;
 function flyMote(dt) {
-  if (me.sitting) { const m = Math.floor((T - me.sitStart) / 60); if (m > lastMinute) { lastMinute = m; moteT = 0; moteFrom.copy(me.root.position).setY(me.root.position.y + 1.2); myMin++; net.store.set("mung.myMin", String(myMin)); if (S.canGift && !toldGift) { toldGift = true; toast(t("santaHas"), 4200); } } } else lastMinute = 0;
-  if (moteT < 0) { mote.visible = false; return; }
+  if (me.sitting) { const m = Math.floor((T - me.sitStart) / 60); if (m > lastMinute) { lastMinute = m; moteT = 0; moteFrom.copy(me.root.position).setY(me.root.position.y + 1.2); myMin++; net.store.set("mung.myMin", String(myMin)); } } else lastMinute = 0;
+  if (moteT < 0) {
+    if (me.sitting) { const f = ((T - me.sitStart) % 60) / 60; mote.visible = true; mote.position.copy(me.root.position).setY(me.root.position.y + 1.75 + 0.06 * Math.sin(T * 2)); mote.scale.setScalar(0.12 + 0.5 * f); }
+    else mote.visible = false;
+    return;
+  }
+  mote.scale.setScalar(0.62);
   moteT += dt / 2.6; const k = Math.min(1, moteT), to = W.star.getWorldPosition(tmp);
   mote.position.lerpVectors(moteFrom, to, k * k * (3 - 2 * k)); mote.position.y += Math.sin(k * Math.PI) * 3; mote.visible = true;
   if (k >= 1) { moteT = -1; treePulse = T; plusOne(); sound.sfx("chime"); }   // the minute lands: the tree answers (review 4 win 1)
@@ -150,7 +161,7 @@ function plusOne() {
 const SPK = 12, sparkGeo = new THREE.BufferGeometry(), sparkP = new Float32Array(SPK * 4 * 3), sparkA = new Float32Array(SPK * 4);
 for (let i = 0; i < sparkA.length; i++) sparkA[i] = Math.random() * 1.6;
 sparkGeo.setAttribute("position", new THREE.BufferAttribute(sparkP, 3));
-const sparks = new THREE.Points(sparkGeo, new THREE.PointsMaterial({ color: "#ffb060", map: flake, size: 0.16, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); scene.add(sparks);
+const sparks = new THREE.Points(sparkGeo, new THREE.PointsMaterial({ color: "#ffb060", map: flake, size: 0.16, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); sparks.frustumCulled = false; scene.add(sparks);
 function crackle(dt) {   // embers rising off each fire (review 4 #3)
   FIRES.forEach(([x, z], f) => {
     for (let k = 0; k < SPK; k++) {
@@ -161,10 +172,10 @@ function crackle(dt) {   // embers rising off each fire (review 4 #3)
   sparkGeo.attributes.position.needsUpdate = true;
 }
 // a ring where I tap, and the first-seconds ring that says "this one is me" (review 4 #3 of part 3)
-const ringMat = new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, depthWrite: false });
-const tapRing = new THREE.Mesh(new THREE.RingGeometry(0.32, 0.42, 32).rotateX(-Math.PI / 2), ringMat); tapRing.visible = false; scene.add(tapRing);
+const ringMat = new THREE.MeshBasicMaterial({ color: "#6d625c", transparent: true, depthWrite: false });
+const tapRing = new THREE.Mesh(new THREE.RingGeometry(0.36, 0.395, 40).rotateX(-Math.PI / 2), ringMat); tapRing.visible = false; scene.add(tapRing);
 let tapT = -9;
-const meRing = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.74, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#c2463b", transparent: true, depthWrite: false })); scene.add(meRing);
+const meRing = new THREE.Mesh(new THREE.RingGeometry(0.66, 0.695, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#c2463b", transparent: true, depthWrite: false })); scene.add(meRing);
 function rings() {
   const k = (T - tapT) / 0.5; tapRing.visible = k < 1; if (tapRing.visible) { tapRing.scale.setScalar(1 + k * 1.6); ringMat.opacity = 0.9 * (1 - k); }
   meRing.visible = T < 6; if (meRing.visible) { meRing.position.copy(me.root.position).setY(me.root.position.y + 0.04); meRing.scale.setScalar(1 + 0.12 * Math.sin(T * 5)); meRing.material.opacity = Math.min(1, (6 - T) / 1.5) * 0.85; }
@@ -191,6 +202,7 @@ function applyTime(c) {
   W.treeMats.forEach(m => m.emissive?.set(night ? "#10301f" : "#000000"));
   W.sky.sea.color.set(night ? "#1d2748" : "#dfe9f6"); W.sky.hills.color.set(night ? "#232d52" : "#c5d3ea");
   stars.visible = moon.visible = night;
+  Object.values(W.signs).forEach(m => m.material.color.set(night ? "#7d86a3" : "#ffffff"));
   const lit = night || c.xmas;
   W.windows.forEach(w => w.material.color.set(lit ? "#ffd77a" : "#d9e2ea"));
   W.nightOnly.visible = lit;
@@ -203,8 +215,12 @@ function applyTime(c) {
 const S = { totalHours: 0, live: 1, canGift: false, items: [], mine: [], ornaments: [] };
 const orn = makeOrnaments(scene);
 let shownCreatures = 0;
+let canWas = false, grewTold = false; const seenH = Number(net.store.get("mung.lastH")) || 0;
 net.onState(st => {
   const ornChanged = st.ornaments !== S.ornaments || st.mine !== S.mine;
+  if (!grewTold && st.code && seenH) { grewTold = true; const d = treeMetres(st.totalHours) - seenH; if (d >= 0.01) setTimeout(() => toast(t("grew", { d: d.toFixed(2) }), 4000), 1500); }   // only once the server answered (review 5 A4)
+  if (st.code && st.canGift && !canWas) setTimeout(() => toast(t("santaHas"), 4200), 5000);
+  if (st.code) canWas = st.canGift;
   Object.assign(S, st);
   if (st.ghosts) strangers.setGhosts(st.ghosts);
   if (ornChanged) orn.set(S.ornaments || [], S.mine || []);
@@ -212,7 +228,7 @@ net.onState(st => {
   // people's released creatures join the field (newest few), built on the client from the small colour spec
   if (st.creatures?.length && !shownCreatures) { st.creatures.slice(0, 4).forEach(c => { try { addCreature(creatureSpec(c)); } catch {} }); shownCreatures = 1; }
 });
-window.__onGrant = g => { toast(t("got", { name: t("orn." + g[0].shape) })); $("bagBtn").classList.add("pulse"); };
+window.__onGrant = g => { toast(t("got", { name: t("orn." + g[0].shape) })); $("bagBtn").classList.add("pulse"); me.wake(); };
 
 // ---------- input ----------
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
@@ -226,7 +242,7 @@ const cv = renderer.domElement;
 cv.addEventListener("pointerdown", e => {
   if (window.__uiOpen) return;
   pts.set(e.pointerId, [e.clientX, e.clientY]);
-  if (pts.size === 1) press = { x: e.clientX, y: e.clientY, t: performance.now() };
+  if (pts.size === 1) press = { x: e.clientX, y: e.clientY, t: e.timeStamp };   // event time, so a long frame can't drop a tap (review 5 A9)
   else { press = null; if (pts.size === 2) pinch = { d: spread(), z: zoom }; }
 });
 cv.addEventListener("pointermove", e => {
@@ -237,7 +253,7 @@ cv.addEventListener("pointermove", e => {
 const lift_ = e => {
   pts.delete(e.pointerId); if (pts.size < 2) pinch = null;
   const p = press; press = null;
-  if (e.type === "pointerup" && p && !pts.size && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 14 && performance.now() - p.t < 700) tapAt(e.clientX, e.clientY);
+  if (e.type === "pointerup" && p && !pts.size && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 14 && e.timeStamp - p.t < 700) tapAt(e.clientX, e.clientY);
 };
 cv.addEventListener("pointerup", lift_); cv.addEventListener("pointercancel", lift_);
 cv.addEventListener("wheel", e => { e.preventDefault(); setZoom(zoom * Math.exp(e.deltaY * 0.0012)); }, { passive: false });
@@ -246,8 +262,8 @@ function tapAt(x, y) {
   ndc.set(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
   if (hanging) {
     const h = ray.intersectObject(W.tree, true)[0];
-    if (!h) { const g = ray.intersectObject(W.ground)[0]; if (g) me.goTo(g.point); toast(t("dragHint")); return; }   // a ground tap still walks (review 2 #8)
-    const [sx, sy] = orn.scale(), { u, v } = uvOf(h.point, sx, sy), d = hanging; hanging = null;
+    if (!h) { const g = ray.intersectObject(W.ground)[0]; if (g) me.goTo(g.point); return; }   // a ground tap still walks (review 2 #8)
+    const [sx, sy] = orn.scale(), { u, v } = uvOf(h.point, sx, sy), d = hanging; setHanging(null);
     const body = { item: d.item, u, v, phrase: d.phrase };
     if (/[1-6]/.test(d.pattern)) body.pattern = d.pattern;
     if (d.outline) body.outline = d.outline;
@@ -260,7 +276,7 @@ function tapAt(x, y) {
   }
   const sh = santa.hits(ray, T);
   if (sh === "gift") {
-    net.claimGift().then(r => { if (r) { net.store.set("mung.giftDay", net.localDate()); toast(t("gift", { name: t("orn." + r.shape) })); sound.sfx("jingle"); $("bagBtn").classList.add("pulse"); } else toast(t("santaHi")); });
+    net.claimGift().then(r => { if (r) { net.store.set("mung.giftDay", net.localDate()); toast(t("gift", { name: t("orn." + r.shape) })); sound.sfx("jingle"); $("bagBtn").classList.add("pulse"); me.wake(); } else toast(t("santaHi")); });
     return;
   }
   if (sh) { toast(t(sh === "sleigh" ? "santaSky" : net.store.get("mung.giftDay") === net.localDate() ? "santaDone" : "santaHi"), 3600); return; }
@@ -268,10 +284,11 @@ function tapAt(x, y) {
   const o = orn.pick(ray);
   if (o) { showOrnament(o, new Set((S.mine || []).map(m => m.id))); return; }
   // strangers hop and say a line; creatures hop (review 4 win 4)
-  const sh2 = ray.intersectObjects(strangers.list.map(s => s.root), true)[0];
-  if (sh2) { const s = strangers.list.find(x => sh2.object.parent && x.root.getObjectById(sh2.object.id)); if (s) { s.hopT = T; toast("💬 " + phrase(Math.floor(Math.random() * 8))); return; } }
-  const ch = ray.intersectObjects(roam.map(r => r.o), true)[0];
-  if (ch) { const r = roam.find(x => x.o.getObjectById(ch.object.id)); if (r) { r.c.setPose("hop"); r.wait = 1.2; r.target = null; return; } }
+  const near = (list, pos, up, r) => { let best = null, bd = 1e9; for (const x of list) { const c = tmp.copy(pos(x)); c.y += up; if (ray.ray.distanceSqToPoint(c) < r * r) { const d = c.distanceToSquared(ray.ray.origin); if (d < bd) { bd = d; best = x; } } } return best; };
+  const s2 = near(strangers.list, x => x.root.position, 0.5, 0.6);
+  if (s2) { s2.hopT = T; toast("💬 " + phrase(Math.floor(Math.random() * 8))); return; }
+  const r2 = near(roam, x => x.o.position, 0.8, 0.9);
+  if (r2) { r2.c.setPose("hop"); r2.wait = 1.2; r2.target = null; return; }
   const h = ray.intersectObject(W.ground)[0];
   if (h) { me.goTo(h.point); tapRing.position.copy(h.point).setY(h.point.y + 0.05); tapT = T; } else me.wake();
 }
@@ -281,7 +298,10 @@ function $(id) { return document.getElementById(id); }
 const treePill = $("tree"), mungPill = $("mung"), toastEl = $("toast");
 function toast(msg, ms = 2600) { toastEl.textContent = msg; toastEl.classList.add("on"); clearTimeout(toast.t); if (ms) toast.t = setTimeout(() => toastEl.classList.remove("on"), ms); }
 window.__toast = toast;
-$("bagBtn").onclick = () => { $("bagBtn").classList.remove("pulse"); }; $("bagBtn").addEventListener("click", () => openBag(S.items || [], d => { hanging = d; toast(t("dragHint")); me.goTo(new THREE.Vector3(0, 0, 7.5)); }));
+$("hangT").textContent = t("hangPill"); $("hangX").textContent = t("cancel");
+const setHanging = d => { hanging = d; me.noSit = !!d; $("hang").classList.toggle("on", !!d); if (d) me.wake(); };
+$("hangX").onclick = () => setHanging(null);
+$("bagBtn").onclick = () => { $("bagBtn").classList.remove("pulse"); }; $("bagBtn").addEventListener("click", () => openBag(S.items || [], d => { setHanging(d); me.goTo(new THREE.Vector3(0, 0, 6.5)); }));
 $("inviteBtn").onclick = async () => {
   const link = net.inviteLink(); if (!link) { toast(t("offline")); return; }
   try { if (navigator.share) await navigator.share({ title: t("title"), url: link }); else { await navigator.clipboard.writeText(link); toast(t("invited")); } }
@@ -321,12 +341,13 @@ function burstAt(o, n, speed) {
   const c = new THREE.Color().setHSL(0.12, 0.9, 0.7); FW_LIVE.until = T + 2.5; fireworks.visible = true;
   for (let k = 0; k < n; k++, fwSlot = (fwSlot + 1) % FW) { const d = new THREE.Vector3().randomDirection().multiplyScalar(speed * (0.5 + Math.random() * 0.5)); fwP.set([o.x, o.y, o.z], fwSlot * 3); fwV.set([d.x, d.y + 1, d.z], fwSlot * 3); fwC.set([c.r, c.g, c.b], fwSlot * 3); }
 }
-const camPos = new THREE.Vector3(0, 10, 24), camLook = new THREE.Vector3(0, 2, 4), tmp = new THREE.Vector3(), out = new THREE.Vector3();
+const camPos = (() => { const p = me.root.position, o = new THREE.Vector3(p.x, 0, p.z).normalize(); return new THREE.Vector3(p.x + o.x * 10.8, 6, p.z + o.z * 10.8); })();   // start where the follow camera sits (review 5 A17)
+const camLook = (() => { const p = me.root.position, o = new THREE.Vector3(p.x, 0, p.z).normalize(); return new THREE.Vector3(p.x - o.x * 3.5, 1.6, p.z - o.z * 3.5); })(), tmp = new THREE.Vector3(), out = new THREE.Vector3();
+camera.position.copy(camPos); camera.lookAt(camLook);
 const told = {}; let stepHeard = 0;
 let last = performance.now(), T = 0, lookUp = 0, frames = 0, fpsT = 0, sitSent = 0;
 // on return the tree starts where I last saw it and grows to now (review 4 win 5)
-let treeShown = Number(net.store.get("mung.lastH")) || treeMetres(0), best = Number(net.store.get("mung.best") || 0), grewTold = false;
-const seenH = Number(net.store.get("mung.lastH")) || 0;
+let treeShown = Number(net.store.get("mung.lastH")) || treeMetres(0), best = Number(net.store.get("mung.best") || 0);
 setInterval(() => net.store.set("mung.lastH", treeShown.toFixed(3)), 20000);
 addEventListener("pagehide", () => net.store.set("mung.lastH", treeShown.toFixed(3)));
 function frame(now) {
@@ -345,10 +366,9 @@ function frame(now) {
   // the tree eases toward the live height
   const want = treeMetres(S.totalHours + net.pending() / 3600);   // + my seconds the Worker has not counted yet
   treeShown += (want - treeShown) * Math.min(1, dt * 0.8);
-  if (!grewTold && S.totalHours > 0 && seenH) { grewTold = true; const d = want - seenH; if (d >= 0.01) setTimeout(() => toast(t("grew", { d: d.toFixed(2) }), 4000), 1500); }
   LIMITS.treeR = sizeTree(W.tree, treeShown);
   { const k = T - treePulse; if (k < 0.9) W.tree.scale.y *= 1 + 0.05 * Math.sin(k * 14) * Math.exp(-k * 4); }   // squash-stretch when a minute lands
-  orn.resize(W.tree.scale.x, W.tree.scale.y); orn.setBadge(treeShown < 6 ? 1.3 : 1); if (orn.tick(dt)) orn.face(camera);
+  if (orn.resize(W.tree.scale.x, W.tree.scale.y) | orn.setBadge(treeShown < 6 ? 1.3 : 1) | orn.tick(dt)) orn.face(camera);   // re-face at once, no sideways snap (review 5 A3)
   W.gifts.scale.set(W.tree.scale.x, 1, W.tree.scale.x);
   W.star.rotation.y = Math.atan2(camera.position.x, camera.position.z) + Math.sin(T * 0.8) * 0.5;   // faces me, sways (review 4 #5)
   { const fl = Math.max(0, 1 - (T - treePulse) / 1.2); W.halo.material.opacity = (c.night ? 0.75 : 0.35) + 0.15 * Math.sin(T * 2) + 0.5 * fl; W.halo.scale.setScalar(2.4 * (1 + fl)); }
@@ -361,16 +381,17 @@ function frame(now) {
   crackle(dt);
   W.fireLights.forEach((l, i) => { const f = 1 + 0.15 * Math.sin(T * 11 + i); if (l.isLight) l.intensity = (c.night ? 5 : 2.5) * f; else { l.material.opacity = (c.night ? 0.85 : 0.3) * f; } });
   if (c.night || c.xmas) { const on = Math.floor(T * 1.3) % 2; W.twinkles.forEach((g, i) => g.visible = (i % 2) === on); }
-  if (c.xmas || T < FW_LIVE.until) {
-    fireworks.visible = true;
+  fireworks.visible = c.xmas || T < FW_LIVE.until;
+  if (fireworks.visible) {
+    const fade = Math.exp(-dt * 1.0);
     if (c.xmas && T > fwNext) { burst(); fwNext = T + 0.8 + Math.random() * 1.5; }
-    for (let i = 0; i < FW; i++) { fwV[i * 3 + 1] -= 4 * dt; fwP[i * 3] += fwV[i * 3] * dt; fwP[i * 3 + 1] += fwV[i * 3 + 1] * dt; fwP[i * 3 + 2] += fwV[i * 3 + 2] * dt; fwV[i * 3] *= 0.98; fwV[i * 3 + 2] *= 0.98; fwC[i * 3] *= 0.985; fwC[i * 3 + 1] *= 0.985; fwC[i * 3 + 2] *= 0.985; }
+    for (let i = 0; i < FW; i++) { fwV[i * 3 + 1] -= 4 * dt; fwP[i * 3] += fwV[i * 3] * dt; fwP[i * 3 + 1] += fwV[i * 3 + 1] * dt; fwP[i * 3 + 2] += fwV[i * 3 + 2] * dt; fwV[i * 3] *= 0.98; fwV[i * 3 + 2] *= 0.98; fwC[i * 3] *= fade; fwC[i * 3 + 1] *= fade; fwC[i * 3 + 2] *= fade; }
     fwGeo.attributes.position.needsUpdate = true; fwGeo.attributes.color.needsUpdate = true;
   }
   // 멍 pill + the Worker beat
   mungPill.classList.toggle("on", me.sitting);
   if (stepN !== stepHeard) { stepHeard = stepN; sound.sfx("step"); }
-  document.body.classList.toggle("zen", me.sitting && T - me.sitStart > 5);
+  document.body.classList.toggle("zen", me.sitting && T - me.sitStart > 5 && !hanging);
   if (me.sitting) {
     const s = Math.floor(T - me.sitStart), mmss = x => `${Math.floor(x / 60)}:${String(x % 60).padStart(2, "0")}`;
     if (s > best) { best = s; if (s % 5 === 0) net.store.set("mung.best", String(best)); }   // my best sit stays on this phone
@@ -383,11 +404,14 @@ function frame(now) {
   const sky = me.sitting && santa.st.phase === "fly";
   lookUp += ((me.sitting ? (sky ? 1 : 0.3) : 0) - lookUp) * dt * 0.6;
   // a grown tree: lift the view and step back so its top stays in sight (review 2 #5)
-  const lift = Math.max(0, treeShown - 6), p = me.root.position, dist = ((me.sitting ? 12.5 : 14) + lift * 0.6) * zoom;
+  const lift = Math.max(0, treeShown - 6), p = me.root.position, dist = ((me.sitting ? 10 : treeShown < 6 ? 12 : 14) + lift * 0.6) * zoom;   // closer while sitting and while the tree is small (review 5 B6, B10)
   out.set(p.x, 0, p.z); if (out.lengthSq() < 1e-4) out.set(0, 0, 1); out.normalize();
   // lower and further back than before: the horizon and sky show, the village reads as a place (review 3 #3)
   if (focus && T > focus.until) focus = null;
-  if (focus) {   // visit the ornament I just hung, then come back
+  if (hanging && !focus) {   // hang mode: the whole tree fills most of the screen (review 5 B3)
+    const th = W.tree.scale.y * 9.3, back = th * 1.25 + 4;
+    camPos.lerp(tmp.set(out.x * back, th * 0.55, out.z * back), dt * 2); camLook.lerp(tmp.set(0, th * 0.48, 0), dt * 2.5);
+  } else if (focus) {   // visit the ornament I just hung, then come back
     const fo = tmp.set(focus.at.x, 0, focus.at.z).normalize();
     camPos.lerp(new THREE.Vector3(focus.at.x + fo.x * 4.5, focus.at.y + 1.2, focus.at.z + fo.z * 4.5), dt * 2.5); camLook.lerp(focus.at, dt * 3);
   } else {

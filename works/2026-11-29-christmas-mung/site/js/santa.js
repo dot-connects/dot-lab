@@ -26,7 +26,14 @@ export function makeSanta(scene) {
   gift.add(new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.52, 0.1), toon("#f4c64e")));
   const chute = new THREE.Mesh(new THREE.SphereGeometry(0.8, 14, 8, 0, 6.283, 0, 1.4), toon("#fbf9f4")); chute.position.y = 1.3; gift.add(chute);
   // a bobbing present over his head while today's gift is waiting (review 4 win 2)
-  const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: (() => { const c = document.createElement("canvas"); c.width = c.height = 96; const g = c.getContext("2d"); g.font = "72px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("🎁", 48, 54); const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; return tx; })(), depthWrite: false }));
+  const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: (() => {   // a drawn pale felt box, not an emoji (review 5 B9)
+    const c = document.createElement("canvas"); c.width = c.height = 96; const g = c.getContext("2d");
+    const box = (x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
+    g.fillStyle = "#e98a7e"; box(18, 40, 60, 44, 8); g.fill(); g.fillStyle = "#f1a79c"; box(14, 30, 68, 16, 6); g.fill();
+    g.fillStyle = "#fbf3e4"; g.fillRect(43, 30, 10, 54);
+    g.strokeStyle = "#fbf3e4"; g.lineWidth = 6; g.lineCap = "round"; g.beginPath(); g.ellipse(38, 24, 10, 7, -0.4, 0, 6.283); g.stroke(); g.beginPath(); g.ellipse(58, 24, 10, 7, 0.4, 0, 6.283); g.stroke();
+    g.strokeStyle = "#5c4a42"; g.lineWidth = 1.5; box(18, 40, 60, 44, 8); g.stroke(); box(14, 30, 68, 16, 6); g.stroke();
+    const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; return tx; })(), depthWrite: false }));
   tag.scale.set(0.9, 0.9, 1); scene.add(tag);
   const st = { phase: "walk", dropping: false, landed: false, canGift: false, hop: -9 };
   const target = new THREE.Vector3();
@@ -38,9 +45,12 @@ export function makeSanta(scene) {
       walker.root.visible = st.phase === "walk"; sleigh.visible = st.phase === "fly";
       if (st.phase === "walk") {
         // tapped: he stops, turns to me and hops twice; within 5 m he stops and faces me anyway (review 4 #8)
-        const k = T - st.hop, near = walker.root.position.distanceTo(me.root.position) < 5, waving = k < 1.6 || near;
-        if (!waving) { st.walkT = (st.walkT || 0) + dt; }
-        const s = (st.walkT || 0) * 0.12, r = 8.8; walker.root.position.set(Math.sin(s) * r, k < 1.6 ? Math.abs(Math.sin(k * 7.8)) * 0.35 : 0, Math.cos(s) * r);
+        // ...but only for 3 s, then he walks on until I have been 7 m away (he used to park on the camera line, review 5 A1)
+        const dMe = walker.root.position.distanceTo(me.root.position);
+        if (dMe > 7) st.nearT = 0; else if (dMe < 5) st.nearT = (st.nearT || 0) + dt;
+        const k = T - st.hop, waving = k < 1.6 || (dMe < 5 && st.nearT < 3);
+        if (!waving) { st.walkT = (st.walkT ?? 26) + dt; }
+        const s = (st.walkT ?? 26) * 0.12, r = 8.8; walker.root.position.set(Math.sin(s) * r, k < 1.6 ? Math.abs(Math.sin(k * 7.8)) * 0.35 : 0, Math.cos(s) * r);
         if (waving) { const d = me.root.position; walker.root.rotation.y = Math.atan2(d.x - walker.root.position.x, d.z - walker.root.position.z); animate(walker, "stand", T); }
         else { walker.root.rotation.y = s + Math.PI / 2; animate(walker, "walk", T * 0.7); }
       } else {

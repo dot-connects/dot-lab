@@ -32,11 +32,12 @@ const mats = new Map();
  *  never fills the screen: the camera always sits outward of me, often behind a district. */
 /** Me in view space, set by main.js each frame. Only what stands on the camera -> me line dissolves (review 4 #1). */
 export const ME_VIEW = { value: new THREE.Vector3(0, 0, -1e4) };
-const nearFade = sh => {
+export const nearFade = sh => {
   sh.uniforms.uMe = ME_VIEW;
-  sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec3 uMe;").replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>
-  { vec3 f = -vViewPosition; float tt = clamp(dot(f, uMe) / dot(uMe, uMe), 0.0, 1.0);
-    if (tt < 0.9) { float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (n > smoothstep(1.2, 2.8, length(f - uMe * tt))) discard; } }`);
+  sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vFadeV;").replace("#include <project_vertex>", "#include <project_vertex>\nvFadeV = mvPosition.xyz;");
+  sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec3 uMe; varying vec3 vFadeV;").replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>
+  { float tt = clamp(dot(vFadeV, uMe) / dot(uMe, uMe), 0.0, 1.0);
+    if (tt < 0.9) { float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (n > smoothstep(0.45, 1.1, length(vFadeV - uMe * tt))) discard; } }`);
 };
 function felt(c, hq) {
   const k = c + hq;
@@ -52,10 +53,10 @@ let GLOW_TEX = null;
 const glowTex = () => GLOW_TEX ||= canvasTex((g, n) => { const r = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2); r.addColorStop(0, "rgba(255,255,255,1)"); r.addColorStop(0.35, "rgba(255,255,255,.45)"); r.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = r; g.fillRect(0, 0, n, n); }, 64);
 /** Warm additive disc on the snow: a cheap stand-in for a point light on phones. */
 function glowMat(color = "#ff9a3c", opacity = 0.85) {
-  return new THREE.MeshBasicMaterial({ map: glowTex(), color, opacity, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+  const m = new THREE.MeshBasicMaterial({ map: glowTex(), color, opacity, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }); m.onBeforeCompile = nearFade; return m;
 }
 const glowMats = new Map();
-const glow = c => { if (!glowMats.has(c)) glowMats.set(c, new THREE.MeshBasicMaterial({ color: c })); return glowMats.get(c); };
+const glow = c => { if (!glowMats.has(c)) { const m = new THREE.MeshBasicMaterial({ color: c }); m.onBeforeCompile = nearFade; glowMats.set(c, m); } return glowMats.get(c); };
 
 // ---------- the giant tree's shape (shared with ornaments.js: surface + uv) ----------
 /** [radius, height, centre y] at scale 1: six drooping tiers from 1.3 m to 8.3 m (review 3 #2). */
@@ -141,7 +142,7 @@ export function buildWorld(scene, quality) {
   bake(gifts);
 
   // ---------- campfires: stone ring, crossed logs, teardrop flames, two log benches ----------
-  const FLAME = new THREE.MeshBasicMaterial({ color: "#ff8a3d", transparent: true, opacity: 0.8, depthWrite: false });
+  const FLAME = new THREE.MeshBasicMaterial({ color: "#ff8a3d", transparent: true, opacity: 0.8, depthWrite: false }); FLAME.onBeforeCompile = nearFade;
   const tear = (r, h) => new THREE.LatheGeometry([[0, 0], [r * 0.8, h * 0.1], [r, h * 0.28], [r * 0.75, h * 0.55], [r * 0.32, h * 0.82], [0, h]].map(([x, y]) => new THREE.Vector2(x, y)), 14);
   for (const [x, z] of FIRES) {
     for (let k = 0; k < 9; k++) { const a = k / 9 * 6.283; add(new THREE.DodecahedronGeometry(0.17, 0), k % 2 ? "#a7a19a" : "#8f8983", [x + Math.sin(a) * 0.55, 0.09, z + Math.cos(a) * 0.55], { rot: [k, k * 2, 0] }); }
@@ -157,7 +158,7 @@ export function buildWorld(scene, quality) {
     }
   }
   const group = (x, z, rot, s = 1) => { const g = new THREE.Group(); g.position.set(x, groundY(x, z), z); g.rotation.y = rot; g.scale.setScalar(s); statics.add(g); g.updateMatrixWorld(); return g; };
-  const winMat = new THREE.MeshBasicMaterial({ color: "#ffd77a" });
+  const winMat = new THREE.MeshBasicMaterial({ color: "#ffd77a" }); winMat.onBeforeCompile = nearFade;
   const house = (x, z, rot, i) => {
     const g = group(x, z, rot, 1.25), C = [["#f3e6d2", "#d9685c"], ["#f6d9d4", "#8a6a52"], ["#dbe9e0", "#d9685c"], ["#f3e6d2", "#8fa9cf"]][i % 4];
     add(new THREE.BoxGeometry(1.6, 1.3, 1.4), C[0], [0, 0.65, 0], { parent: g });
@@ -218,7 +219,8 @@ export function buildWorld(scene, quality) {
     g.fillStyle = "#4a3b30"; let fs = 42; g.font = `600 ${fs}px sans-serif`; while (g.measureText(text).width > 290 && fs > 18) g.font = `600 ${--fs}px sans-serif`;
     g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(text, 160, 62);
     const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace;
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.6), new THREE.MeshBasicMaterial({ map: tx }));
+    const sm = new THREE.MeshBasicMaterial({ map: tx }); sm.onBeforeCompile = nearFade;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.6), sm);
     m.position.set(x, 1.2, z); m.lookAt(0, 1.2, 0); village.add(m); signs.push(m);
     const a = Math.atan2(x, z);
     for (const d of [-0.6, 0.6]) add(new THREE.CylinderGeometry(0.045, 0.05, 1.3, 6), "#8a6648", [x + Math.cos(a) * d, 0.65, z - Math.sin(a) * d]);

@@ -13,11 +13,12 @@ export function canvasTex(draw, n = 256) {
 export const ramp = new THREE.DataTexture(new Uint8Array([218, 218, 218, 255, 242, 242, 242, 255, 255, 255, 255, 255]), 3, 1);
 ramp.minFilter = ramp.magFilter = THREE.NearestFilter; ramp.needsUpdate = true;
 const lineCache = new Map();
-export function outlineMat(w) {
-  if (!lineCache.has(w)) lineCache.set(w, new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: { w: { value: w } },
+export function outlineMat(w, rgb = "0.231, 0.2, 0.192") {
+  const key = w + "|" + rgb;
+  if (!lineCache.has(key)) lineCache.set(key, new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: { w: { value: w } },
     vertexShader: "uniform float w; void main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4(position + normal * w, 1.0); }",
-    fragmentShader: "void main(){ gl_FragColor = vec4(0.231, 0.2, 0.192, 1.0); }" }));
-  return lineCache.get(w);
+    fragmentShader: `void main(){ gl_FragColor = vec4(${rgb}, 1.0); }` }));
+  return lineCache.get(key);
 }
 const noiseTex = canvasTex((g, n) => {
   const d = g.createImageData(n, n);
@@ -46,7 +47,7 @@ function furMat(color) {
   if (!furCache.has(color)) furCache.set(color, new THREE.ShaderMaterial({
     uniforms: { tex: { value: noiseTex }, len: { value: 0.035 }, col: { value: new THREE.Color(color) }, tint: furTint },
     vertexShader: "attribute float k; uniform float len; varying vec2 vUv; varying vec3 vN; varying float vK; void main(){ vUv = uv; vK = k; vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position + normal * len * k, 1.0); }",
-    fragmentShader: "uniform sampler2D tex; uniform vec3 col; uniform vec3 tint; varying vec2 vUv; varying vec3 vN; varying float vK; void main(){ float h = texture2D(tex, vUv * vec2(9.0, 6.0)).r; if (vK > 0.0 && h < vK) discard; float l = 0.62 + 0.38 * max(dot(vN, normalize(vec3(0.4, 1.0, 0.7))), 0.0); gl_FragColor = vec4(col * tint * l * (0.82 + 0.18 * vK), 1.0); }",
+    fragmentShader: "uniform sampler2D tex; uniform vec3 col; uniform vec3 tint; varying vec2 vUv; varying vec3 vN; varying float vK; void main(){ float h = texture2D(tex, vUv * vec2(9.0, 6.0)).r; if (vK > 0.0 && h < vK) discard; float l = 0.62 + 0.38 * max(dot(vN, normalize(vec3(0.4, 1.0, 0.7))), 0.0); gl_FragColor = vec4(col * tint * l * (0.9 + 0.1 * vK), 1.0); }",
   }));
   return furCache.get(color);
 }
@@ -78,7 +79,7 @@ export function makeTteok({ color = "#fbf9f4", acc = [], belly = 1, head = 1, lo
     if (fur) {
       const sg = cached(`${key}|s${n}`, () => shellGeo(g, n));
       parent.add(new THREE.Mesh(sg, furMat(color)));
-      parent.add(new THREE.Mesh(g, outlineMat(0.041)));   // a hair-thin line just outside the fur tips
+      parent.add(new THREE.Mesh(g, outlineMat(0.03, "0.36, 0.32, 0.3")));   // a hair-thin warm line just outside the fur tips (review 5 B8)
     } else { const m = new THREE.Mesh(g, toonMat(color)); m.add(new THREE.Mesh(g, outlineMat(0.016))); parent.add(m); }
   };
   part(bodyGeo, body, `b${belly}|${head}`, shells);

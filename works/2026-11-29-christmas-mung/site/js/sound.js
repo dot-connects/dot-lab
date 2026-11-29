@@ -7,6 +7,7 @@ const SILENT_NIGHT = [["G4", 1.5], ["A4", .5], ["G4", 1], ["E4", 3], ["G4", 1.5]
   ["C5", 3], ["E5", 3], ["C5", 1.5], ["G4", .5], ["E4", 1], ["G4", 1.5], ["F4", .5], ["D4", 1], ["C4", 6]];
 const freq = n => { const i = { C: -9, D: -7, E: -5, F: -4, G: -2, A: 0, B: 2 }[n[0]]; return 440 * 2 ** ((i + (+n[1] - 4) * 12) / 12); };
 function boot() {
+  try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch {}   // iOS: play past the silent switch
   ctx = new (window.AudioContext || window.webkitAudioContext)();
   master = ctx.createGain(); master.gain.value = 0.55; master.connect(ctx.destination);
   // crackle: sparse random pops in a looped noise buffer through a low-pass
@@ -20,6 +21,7 @@ function boot() {
 }
 function playTune() {
   if (!on || !ctx) return;
+  if (ctx.state !== "running") { timer = setTimeout(playTune, 2000); return; }   // hidden tab: don't stack copies (review 5 A10)
   const beat = 0.42, t0 = ctx.currentTime + 0.1;
   let t = t0;
   for (const [n, b] of SILENT_NIGHT) {
@@ -36,7 +38,7 @@ function playTune() {
 export function toggle() {
   on = !on;
   if (on) { boot(); playTune(); }
-  else { clearTimeout(timer); ctx?.close(); ctx = null; crackleGain = null; }   // close drops the scheduled notes (review 2 #19)
+  else { clearTimeout(timer); ctx?.close(); ctx = null; crackleGain = null; stepBufs = null; }   // close drops the scheduled notes (review 2 #19)
   return on;
 }
 document.addEventListener("visibilitychange", () => { if (!ctx) return; document.hidden ? ctx.suspend() : ctx.resume(); });
@@ -48,11 +50,11 @@ export function setFire(k) { if (crackleGain) crackleGain.gain.setTargetAtTime(0
 export function sfx(kind) {
   if (!ctx || !on) return;
   const t = ctx.currentTime;
-  if (kind === "step") {
-    const n = ctx.sampleRate * 0.09, b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0);
-    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (n * 0.25));
+  if (kind === "step") {   // at most 4 a second, from two prebuilt buffers (review 5 A10)
+    if (t - lastStep < 0.25) return; lastStep = t;
+    if (!stepBufs) stepBufs = [0, 1].map(() => { const n = Math.floor(ctx.sampleRate * 0.09), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (n * 0.25)); return b; });
     const src = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain();
-    src.buffer = b; bp.type = "bandpass"; bp.frequency.value = 1400 + Math.random() * 600; bp.Q.value = 0.8; g.gain.value = 0.1;
+    src.buffer = stepBufs[(stepI++) & 1]; bp.type = "bandpass"; bp.frequency.value = 1400 + Math.random() * 600; bp.Q.value = 0.8; g.gain.value = 0.1;
     src.connect(bp).connect(g).connect(master); src.start(t);
     return;
   }
@@ -64,3 +66,6 @@ export function sfx(kind) {
   }
 }
 export const isOn = () => on;
+let lastStep = 0, stepBufs = null, stepI = 0;
+// iOS suspends a context it did not start inside a gesture: resume on the next touch
+addEventListener("pointerdown", () => { if (ctx && on && ctx.state === "suspended" && !document.hidden) ctx.resume(); }, { passive: true });

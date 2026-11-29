@@ -101,8 +101,9 @@ const pub = o => o && ({ ...o, outline: o.outline ? JSON.parse(o.outline) : null
 const myOrnaments = async (db, id) => (await all(db, `SELECT ${PUB}, hidden FROM ornaments WHERE device = ?1 ORDER BY id DESC LIMIT 100`, id)).map(pub);
 let liveMemo = { at: 0, n: 0 };   // counted at most every 15 s per isolate (review 2: reads grow with live users squared)
 async function live(db, now) { if (now - liveMemo.at >= 15) liveMemo = { at: now, n: (await one(db, "SELECT COUNT(*) AS n FROM devices WHERE last > ?1", now - 150))?.n || 0 }; return liveMemo.n; }
-// a gift is claimable after a minute of credited 멍, once per local day, 12 h apart (same rule as /gift)
-function canGift(d, date, now) { return !!d && d.credited >= 60 && (!d.gift_day || d.gift_day < date) && now - d.gift_at >= 12 * 3600; }
+// a gift is claimable once per local day, 12 h apart; after the first one only with a minute of credited 멍
+// (the very first gift is free so a newcomer has something to paint within seconds, review 4 B1) - same rule as /gift
+function canGift(d, date, now) { return !!d && (d.credited >= 60 || !d.gift_day) && (!d.gift_day || d.gift_day < date) && now - d.gift_at >= 12 * 3600; }
 
 let memo = { at: 0, text: null, etag: "" };   // /state as a ready JSON string + ETag, per isolate (review 9, review 2 #3)
 export const resetMemo = () => { memo = { at: 0, text: null, etag: "" }; liveMemo = { at: 0, n: 0 }; };
@@ -191,7 +192,7 @@ export async function handle(req, env, db, { now = Math.floor(Date.now() / 1000)
 
   if (path === "/gift") {
     if (!goodDate(b.date, now)) return json({ error: "bad date" }, 400, o);
-    if (dev.credited < 60) return json({ error: "mung first" }, 409, o);
+    if (dev.credited < 60 && dev.gift_day) return json({ error: "mung first" }, 409, o);
     const r = await one(db, "UPDATE devices SET gift_day = ?2, gift_at = ?3 WHERE id = ?1 AND (gift_day IS NULL OR gift_day < ?2) AND ?3 - gift_at >= 43200 RETURNING id", b.id, b.date, now);
     if (!r) return json({ error: "already" }, 409, o);
     if (!(await take(db, `${day}|gift|${dev.ipk}`, C.giftIpDay))) return json({ error: "busy" }, 429, o);

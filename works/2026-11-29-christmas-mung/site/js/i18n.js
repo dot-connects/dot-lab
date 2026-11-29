@@ -1,6 +1,7 @@
 // Six languages from the browser (D25). Phrases are picked by index, so an ornament shows in each viewer's language.
 const L = {
   ko: {
+    hangPill: "트리를 탭하면 거기에 달려요",
     why: "앉아서 멍때리면 다 같이 키우는 트리가 자라요", myMung: "내 멍 {n}분", santaHas: "🎁 산타가 선물을 들고 있어요. 산타를 탭해요", grew: "🎄 지난번보다 {d}m 자랐어요", soundHint: "🔈 소리를 켜면 장작 소리와 오르골이 나와요", tapMe: "나",
     plusMin: "+1분 🎄",
     undo: "되돌리기", clear: "지우기", brush: "붓",
@@ -19,6 +20,7 @@ const L = {
     phrases: ["메리 크리스마스!", "행복한 연말 보내요", "올해도 수고했어요", "내년엔 다 잘 될 거예요", "건강하세요", "보고 싶어요", "눈 오는 날이 좋아요", "같이 멍때려요"],
   },
   en: {
+    hangPill: "Tap the tree to hang it there",
     why: "Sit and zone out: the tree everyone grows gets taller", myMung: "my 멍 {n} min", santaHas: "🎁 Santa is holding a gift. Tap him", grew: "🎄 {d} m taller since last time", soundHint: "🔈 Turn sound on for the fire and a music box", tapMe: "me",
     plusMin: "+1 min 🎄",
     undo: "Undo", clear: "Clear", brush: "Brush",
@@ -37,6 +39,7 @@ const L = {
     phrases: ["Merry Christmas!", "Happy holidays", "You did great this year", "Next year will be good", "Stay healthy", "Miss you", "I love snowy days", "Let's zone out together"],
   },
   ja: {
+    hangPill: "ツリーをタップして飾る",
     why: "座ってぼーっとすると、みんなで育てるツリーが伸びます", myMung: "わたしのぼーっと {n}分", santaHas: "🎁 サンタがプレゼントを持っています。タップして", grew: "🎄 前回より{d}m伸びました", soundHint: "🔈 音をオンにすると焚き火とオルゴール", tapMe: "わたし",
     plusMin: "+1分 🎄",
     undo: "戻す", clear: "消す", brush: "筆",
@@ -55,6 +58,7 @@ const L = {
     phrases: ["メリークリスマス!", "よいお年を", "今年もおつかれさま", "来年はきっといい年", "元気でね", "会いたいな", "雪の日が好き", "いっしょにぼーっとしよう"],
   },
   zh: {
+    hangPill: "点树把它挂上去",
     why: "坐下发呆,大家一起养的树就会长高", myMung: "我的发呆 {n}分钟", santaHas: "🎁 圣诞老人拿着礼物,点他", grew: "🎄 比上次长高了{d}m", soundHint: "🔈 打开声音:篝火和八音盒", tapMe: "我",
     plusMin: "+1分钟 🎄",
     undo: "撤销", clear: "清除", brush: "笔刷",
@@ -73,6 +77,7 @@ const L = {
     phrases: ["圣诞快乐!", "节日快乐", "今年辛苦了", "明年一切顺利", "保重身体", "想你了", "喜欢下雪天", "一起发呆吧"],
   },
   es: {
+    hangPill: "Toca el árbol para colgarlo",
     why: "Siéntate y desconecta: el árbol de todos crece", myMung: "mi 멍 {n} min", santaHas: "🎁 Papá Noel tiene un regalo. Tócalo", grew: "🎄 {d} m más alto que la última vez", soundHint: "🔈 Activa el sonido: fuego y caja de música", tapMe: "yo",
     plusMin: "+1 min 🎄",
     undo: "Deshacer", clear: "Borrar", brush: "Pincel",
@@ -91,6 +96,7 @@ const L = {
     phrases: ["¡Feliz Navidad!", "Felices fiestas", "Lo hiciste genial este año", "El próximo año irá bien", "Cuídate", "Te extraño", "Me encantan los días de nieve", "Vamos a estar en la luna juntos"],
   },
   pt: {
+    hangPill: "Toque na árvore para pendurar",
     why: "Sente e relaxe: a árvore de todos cresce", myMung: "meu 멍 {n} min", santaHas: "🎁 O Papai Noel tem um presente. Toque nele", grew: "🎄 {d} m mais alta que da última vez", soundHint: "🔈 Ligue o som: fogueira e caixinha de música", tapMe: "eu",
     plusMin: "+1 min 🎄",
     undo: "Desfazer", clear: "Limpar", brush: "Pincel",

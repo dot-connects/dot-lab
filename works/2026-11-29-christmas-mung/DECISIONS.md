@@ -40,3 +40,4 @@
 Open: village look x 썰떡 material (operator leans C in the mockups), district layout (mockup r3-big-village.html).
 
 Open questions live in the grilling rounds; answers are added here.
+| D35 | The first Santa gift needs no 멍 (later gifts still need a minute): a newcomer can paint within seconds | Fable review round 3 (B1); per-network caps on new devices and gifts unchanged | 2026-11-29 |

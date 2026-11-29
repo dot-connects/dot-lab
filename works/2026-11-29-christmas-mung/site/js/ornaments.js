@@ -80,7 +80,7 @@ export function makeOrnaments(scene) {
   const sizeOf = i => { const k = pop && list[i]?.id === pop.id ? Math.min(1, pop.t / 0.5) : 1; const b = k < 1 ? badge * (k < 0.7 ? k / 0.7 * 1.2 : 1.2 - (k - 0.7) / 0.3 * 0.2) : badge; return sc.set(b, b, b); };
   function place(i, o) {
     const { p, a } = surface(o.u, o.v, sx, sy);
-    p.x += Math.sin(a) * 0.18; p.z += Math.cos(a) * 0.18;
+    p.x += Math.sin(a) * 0.3; p.z += Math.cos(a) * 0.3;   // clear of the foliage up close (review 5 A16)
     q.setFromAxisAngle(Y, a); m4.compose(p, q, sizeOf(i)); mesh.setMatrixAt(i, m4);
   }
   const api = {
@@ -107,9 +107,9 @@ export function makeOrnaments(scene) {
       mesh.boundingSphere = null;   // InstancedMesh caches it; a stale (empty) sphere makes every pick miss (review 2 #1)
     },
     /** The tree's current scale (width, height): re-seat every ornament. */
-    resize(w, h) { if (Math.abs(w - sx) < 0.003 && Math.abs(h - sy) < 0.003) return; sx = w; sy = h; list.forEach((o, i) => place(i, o)); mesh.instanceMatrix.needsUpdate = true; mesh.boundingSphere = null; },
+    resize(w, h) { if (Math.abs(w - sx) < 0.003 && Math.abs(h - sy) < 0.003) return false; sx = w; sy = h; list.forEach((o, i) => place(i, o)); mesh.instanceMatrix.needsUpdate = true; mesh.boundingSphere = null; return true; },
     /** Badges read bigger while the tree is small (review 4 win 3). */
-    setBadge(b) { badge = b; },
+    setBadge(b) { if (b === badge) return false; badge = b; list.forEach((o, i) => place(i, o)); mesh.instanceMatrix.needsUpdate = true; return true; },
     /** The one I just hung pops in; returns its world position (or null). */
     popIn(id) { pop = { id, t: 0 }; const i = list.findIndex(o => o.id === id); if (i < 0) return null; mesh.getMatrixAt(i, m4); return new THREE.Vector3().setFromMatrixPosition(m4); },
     tick(dt) { if (pop && (pop.t += dt) > 0.6) pop = null; return !!pop; },

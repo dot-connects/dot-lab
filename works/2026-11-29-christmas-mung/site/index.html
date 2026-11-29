@@ -32,8 +32,8 @@
   #mung.on{opacity:1}
   #toast{position:fixed;left:50%;top:calc(92px + env(safe-area-inset-top));transform:translateX(-50%);max-width:86vw;white-space:normal;text-align:center;opacity:0;transition:opacity .3s;pointer-events:none}
   #toast.on{opacity:1}
-  .plus{position:fixed;left:50%;top:calc(96px + env(safe-area-inset-top));transform:translateX(-50%);pointer-events:none;animation:plus 2.2s ease-out forwards}
-  @keyframes plus{0%{opacity:0;transform:translate(-50%,10px)}15%{opacity:1;transform:translate(-50%,0)}70%{opacity:1}100%{opacity:0;transform:translate(-50%,-26px)}}
+  .plus{position:fixed;left:50%;top:calc(104px + env(safe-area-inset-top));transform:translateX(-50%);pointer-events:none;animation:plus 2.2s ease-out forwards}
+  @keyframes plus{0%{opacity:0;transform:translate(-50%,14px)}15%{opacity:1;transform:translate(-50%,0)}70%{opacity:1}100%{opacity:0;transform:translate(-50%,-6px)}}
   .dock{position:fixed;right:10px;bottom:calc(14px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;align-items:flex-end;transition:opacity .8s}
   .dock button{border:1px solid #3b33311a;background:#fffaf0eb;color:#3b3331;border-radius:999px;padding:10px 15px;font:inherit;font-size:13.5px;font-weight:600;box-shadow:0 3px 12px #2b3a5e30;display:flex;gap:7px;align-items:center}
   .dock button:active{transform:scale(.96)}
@@ -46,7 +46,10 @@
   #hint{position:fixed;left:10px;right:150px;bottom:calc(14px + env(safe-area-inset-bottom));font-size:12.5px;line-height:1.45;background:#fffaf0eb;color:#3b3331;border:1px solid #3b33311a;border-radius:14px;padding:8px 11px;box-shadow:0 3px 10px #2b3a5e26;pointer-events:none;transition:opacity 1s;white-space:pre-line}
   #snd.nudge{animation:nudge 1.2s ease-in-out 4}
   @keyframes nudge{50%{transform:scale(1.18);box-shadow:0 0 0 6px #f4c64e66}}
-  .dock button.pulse{animation:nudge 1.2s ease-in-out 5}
+  .dock button.pulse{animation:nudge 1.2s ease-in-out infinite}
+  .zen #snd.nudge{opacity:1}
+  #hang{position:fixed;left:50%;top:calc(96px + env(safe-area-inset-top));transform:translateX(-50%);display:none;gap:8px;align-items:center;pointer-events:auto;padding:5px 6px 5px 14px;font-size:13.5px}
+  #hang.on{display:flex}#hang button{border:0;background:#efe8dc;border-radius:999px;padding:6px 11px;font:inherit;font-size:12.5px;font-weight:600;color:#3b3331}
   #sheet{position:fixed;left:0;right:0;bottom:0;max-height:78vh;overflow:auto;background:#fffaf2;border-radius:18px 18px 0 0;box-shadow:0 -4px 20px #0005;padding:14px 14px calc(16px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .3s;touch-action:pan-y}
   #sheet.on{transform:none}
   #sheet::before{content:"";display:block;width:36px;height:4px;border-radius:2px;background:#3b333126;margin:-4px auto 10px}
@@ -64,6 +67,7 @@
 <div id="vig"></div>
 <div class="pill" id="mung"></div>
 <div class="pill" id="toast"></div>
+<div class="pill" id="hang"><span id="hangT"></span><button id="hangX"></button></div>
 <div id="hint"></div>
 <div class="dock">
   <button id="inviteBtn"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="m4 7 8 6 8-6"/></svg><span data-t="invite"></span></button>
@@ -71,6 +75,6 @@
 </div>
 <div id="scrim"></div>
 <div id="sheet"></div>
-<script type="module" src="./js/dist/app.js?v=1795934633"></script>
+<script type="module" src="./js/dist/app.js?v=1795938123"></script>
 </body>
 </html>
