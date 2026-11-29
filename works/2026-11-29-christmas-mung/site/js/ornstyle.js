@@ -25,12 +25,30 @@ export const SAMPLES = {
   gift(p, c) { rect(p, 12, 22, 52, 58, c); const r = c === GOLD ? RED : GOLD; rect(p, 29, 22, 35, 58, r); rect(p, 12, 36, 52, 41, r); disc(p, 25, 17, 7, 5, r); disc(p, 39, 17, 7, 5, r); },
   mitten(p, c) { disc(p, 34, 30, 13, 20, c); disc(p, 20, 34, 6, 9, c); rect(p, 20, 48, 46, 58, W); },
   tree(p, c) { poly(p, [[32, 4], [12, 30], [20, 30], [8, 50], [56, 50], [44, 30], [52, 30]], c === GREEN ? GREEN : c); rect(p, 28, 50, 36, 59, BROWN); dot(p, 32, 6, 3, GOLD); },
-  tteok(p, c) { poly(p, [[10, 58], [7, 36], [14, 14], [32, 7], [50, 14], [57, 36], [54, 58]], c === W ? W : c); dot(p, 25, 34, 1.2, BROWN); dot(p, 39, 34, 1.2, BROWN); },
+  cloud(p, c) { disc(p, 22, 38, 13, 11, c); disc(p, 36, 30, 15, 14, c); disc(p, 46, 40, 11, 10, c); rect(p, 14, 40, 52, 49, c); },
   moon(p, c) { disc(p, 32, 33, 24, 24, c); disc(p, 44, 26, 20, 20, 0); },
+  drop(p, c) { disc(p, 32, 40, 18, 18, c); poly(p, [[32, 6], [16, 34], [48, 34]], c); line(p, [24, 38], [40, 38], 1.5, W); },
+  diamond(p, c) { poly(p, [[32, 6], [52, 32], [32, 60], [12, 32]], c); line(p, [32, 10], [32, 56], 1, W); },
+  flake(p, c) { for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283, x = 32 + Math.sin(a) * 24, y = 33 - Math.cos(a) * 24; line(p, [32, 33], [x, y], 2.5, c); const bx = 32 + Math.sin(a) * 15, by = 33 - Math.cos(a) * 15; line(p, [bx, by], [bx + Math.sin(a + 0.8) * 7, by - Math.cos(a + 0.8) * 7], 2, c); line(p, [bx, by], [bx + Math.sin(a - 0.8) * 7, by - Math.cos(a - 0.8) * 7], 2, c); } disc(p, 32, 33, 5, 5, c); },
+  ginger(p, c) { const b = c === W ? BROWN : c; disc(p, 32, 15, 10, 10, b); poly(p, [[22, 24], [42, 24], [56, 32], [52, 38], [42, 34], [46, 58], [36, 58], [32, 46], [28, 58], [18, 58], [22, 34], [12, 38], [8, 32]], b); dot(p, 28, 13, 1, W); dot(p, 36, 13, 1, W); line(p, [28, 18], [36, 18], 0.8, W); dot(p, 32, 30, 1.3, RED); dot(p, 32, 37, 1.3, GREEN); },
+  stocking(p, c) { poly(p, [[22, 14], [42, 14], [42, 44], [30, 58], [14, 58], [12, 50], [22, 42]], c); rect(p, 20, 8, 44, 16, W); },
+  house(p, c) { rect(p, 14, 30, 50, 58, c); poly(p, [[8, 32], [32, 8], [56, 32]], c === RED ? BROWN : RED); poly(p, [[8, 30], [32, 6], [56, 30], [56, 27], [32, 3], [8, 27]], W); rect(p, 27, 42, 37, 58, BROWN); rect(p, 18, 36, 25, 42, GOLD); rect(p, 39, 36, 46, 42, GOLD); },
+  sock(p, c) { const b = c; rect(p, 18, 10, 38, 40, b); disc(p, 32, 46, 14, 11, b); for (let y = 14; y < 40; y += 8) rect(p, 18, y, 38, y + 3, W); },
+  mug(p, c) { rect(p, 14, 20, 44, 56, c); for (let a = -1.5; a < 1.5; a += 0.1) dot(p, 46 + Math.cos(a) * 9, 38 + Math.sin(a) * 9, 2.5, c); for (let k = 0; k < 3; k++) line(p, [22 + k * 7, 8], [22 + k * 7, 16], 1.5, W); },
+  candle(p, c) { rect(p, 22, 24, 42, 58, c); poly(p, [[32, 6], [26, 16], [32, 22], [38, 16]], GOLD); rect(p, 30, 20, 34, 24, BROWN); },
+  holly(p, c) { const g = c === RED ? GREEN : c; poly(p, [[8, 22], [14, 18], [18, 24], [24, 20], [30, 30], [22, 36], [16, 32], [10, 36], [8, 28]], g); poly(p, [[56, 22], [50, 18], [46, 24], [40, 20], [34, 30], [42, 36], [48, 32], [54, 36], [56, 28]], g); disc(p, 28, 38, 6, 6, RED); disc(p, 36, 38, 6, 6, RED); disc(p, 32, 46, 6, 6, RED); },
+  bow(p, c) { poly(p, [[32, 30], [8, 14], [8, 44]], c); poly(p, [[32, 30], [56, 14], [56, 44]], c); poly(p, [[28, 32], [18, 58], [26, 58], [32, 38]], c); poly(p, [[36, 32], [46, 58], [38, 58], [32, 38]], c); disc(p, 32, 30, 6, 6, c === GOLD ? RED : GOLD); },
+  note(p, c) { disc(p, 20, 48, 10, 8, c); disc(p, 46, 42, 10, 8, c); rect(p, 27, 12, 31, 48, c); rect(p, 53, 8, 57, 42, c); poly(p, [[27, 12], [57, 4], [57, 14], [27, 22]], c); },
+  deer(p, c) { const b = c === RED ? BROWN : c; disc(p, 32, 38, 16, 18, b); for (const sx of [-1, 1]) { line(p, [32 + sx * 8, 22], [32 + sx * 18, 6], 2, BROWN); line(p, [32 + sx * 13, 14], [32 + sx * 22, 14], 1.5, BROWN); } dot(p, 26, 34, 1.5, W); dot(p, 38, 34, 1.5, W); disc(p, 32, 48, 5, 5, RED); },
+  cat(p, c) { disc(p, 32, 38, 20, 18, c); poly(p, [[14, 30], [16, 8], [28, 22]], c); poly(p, [[50, 30], [48, 8], [36, 22]], c); dot(p, 25, 36, 1.8, W === c ? BROWN : W); dot(p, 39, 36, 1.8, W === c ? BROWN : W); dot(p, 32, 42, 1.3, 7); },
+  bird(p, c) { disc(p, 30, 36, 18, 15, c); disc(p, 44, 24, 9, 9, c); poly(p, [[52, 24], [60, 26], [52, 28]], GOLD); poly(p, [[14, 34], [4, 26], [8, 40]], c); dot(p, 46, 22, 1.2, W === c ? BROWN : W); poly(p, [[22, 34], [36, 40], [24, 46]], W === c ? 9 : W); },
+  pine(p, c) { const b = c === RED ? BROWN : c; disc(p, 32, 36, 14, 22, b); for (let y = 20; y < 56; y += 6) line(p, [20, y], [44, y + 3], 1, GOLD); rect(p, 29, 8, 35, 14, GREEN); },
+  sleigh(p, c) { poly(p, [[10, 24], [46, 24], [52, 44], [16, 44]], c); for (let x = 10; x < 58; x += 1) dot(p, x, 52 - (x > 50 ? (x - 50) * 1.2 : 0), 1.5, GOLD); line(p, [18, 44], [18, 52], 1.5, GOLD); line(p, [44, 44], [44, 52], 1.5, GOLD); disc(p, 26, 18, 8, 8, GOLD); disc(p, 38, 18, 7, 7, GREEN); },
+  angel(p, c) { poly(p, [[32, 18], [18, 58], [46, 58]], c); disc(p, 32, 14, 8, 8, W === c ? GOLD : W); poly(p, [[30, 26], [6, 20], [12, 40]], W === c ? 9 : W); poly(p, [[34, 26], [58, 20], [52, 40]], W === c ? 9 : W); for (let a = 0; a < 6.283; a += 0.2) dot(p, 32 + Math.cos(a) * 9, 4 + Math.sin(a) * 2.5, 1, GOLD); },
 };
 export const SAMPLE_KEYS = Object.keys(SAMPLES);
 // the shapes Santa's items used to be, now their starting sample + colour
-const ITEM = { ball: ["ball", 1], star: ["star", 3], bell: ["bell", 3], cane: ["cane", 1], tteok: ["tteok", 4], fluff: ["snowman", 1], drawn: ["heart", 7] };
+const ITEM = { ball: ["ball", 1], star: ["star", 3], bell: ["bell", 3], cane: ["cane", 1], tteok: ["cloud", 9], fluff: ["snowman", 1], drawn: ["heart", 7] };
 export function sample(key, c) { const p = new Uint8Array(4096); SAMPLES[key](p, c); return p; }
 export const startFor = shape => ITEM[shape] || ["ball", 1];
 export const toStr = p => { let s = ""; for (let i = 0; i < 4096; i++) s += p[i]; return s; };

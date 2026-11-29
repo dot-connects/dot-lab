@@ -97,7 +97,7 @@ export function makeTteok({ color = "#fbf9f4", acc = [], belly = 1, head = 1, lo
   for (const s of [-1, 1]) { const e = new THREE.Mesh(eyeGeo, inkMat); e.position.set(s * 0.11, 0, 0.015 + (fur ? 0.03 : 0)); face.add(e); }
   P.face = face;
   const solid = (g, c, parent, lw = 0.008) => { const m = new THREE.Mesh(g, toonMat(c)); m.add(new THREE.Mesh(g, outlineMat(lw))); parent.add(m); return m; };
-  for (const a of acc) ACC[a]?.(P, solid, pr, fur);
+  for (const a of acc) { const [k, c] = a.split(":"); ACC[k]?.(P, solid, pr, fur, c); }   // "beanie:#5b84c4" = accessory + colour
   root.scale.setScalar(h);
   root.traverse(o => { if (o.isMesh) o.castShadow = false; });
   return P;
@@ -129,6 +129,30 @@ const ACC = {
   beard(P, solid, pr) {  // santa
     solid(new THREE.SphereGeometry(1, 20, 14).scale(0.3, 0.26, 0.12), "#fbf9f4", P.body, 0.01).position.set(0, 0.5, radiusAt(pr, 0.5) * DEPTH + 0.01);
     P.face.position.y += 0.04;
+  },
+  beanie(P, solid, pr, fur, c = "#5b84c4") {   // a knit hat with a pompom
+    const g = new THREE.Group(); g.position.set(0, 0.86, 0); P.body.add(g);
+    solid(new THREE.SphereGeometry(0.27, 18, 10, 0, 6.283, 0, 1.35), c, g, 0.01).scale.set(1, 0.85, DEPTH);
+    const band = solid(new THREE.TorusGeometry(0.255, 0.04, 8, 28), c, g); band.rotation.x = Math.PI / 2; band.scale.y = DEPTH; band.position.y = 0.06;
+    solid(new THREE.SphereGeometry(0.075, 12, 8), "#fbf9f4", g).position.y = 0.27;
+  },
+  earmuffs(P, solid, pr, fur, c = "#e48fb0") {   // two fluffy pads on a thin band
+    const r = radiusAt(pr, 0.78) + (fur ? 0.03 : 0.01);
+    for (const s of [-1, 1]) solid(new THREE.SphereGeometry(0.085, 12, 8), c, P.body).position.set(s * r, 0.78, 0);
+    const band = new THREE.Mesh(new THREE.TorusGeometry(r, 0.012, 5, 24, Math.PI), inkMat); band.position.y = 0.78; P.body.add(band);
+  },
+  muffler(P, solid, pr, fur, c = "#3d7656") {   // a scarf in someone else's colour
+    const r = radiusAt(pr, 0.55);
+    const s = solid(new THREE.TorusGeometry(r * 0.98 + 0.03, 0.05, 8, 36), c, P.body); s.rotation.x = Math.PI / 2; s.scale.y = DEPTH; s.position.y = 0.56;
+  },
+  bowtie(P, solid, pr, fur, c = "#c2463b") {
+    const z = radiusAt(pr, 0.5) * DEPTH + (fur ? 0.04 : 0.01);
+    for (const s of [-1, 1]) { const b = solid(new THREE.ConeGeometry(0.05, 0.1, 10), c, P.body); b.rotation.z = s * Math.PI / 2; b.position.set(s * 0.05, 0.52, z); b.scale.z = 0.5; }
+  },
+  flower(P, solid, pr, fur, c = "#e48fb0") {   // a little flower behind one ear
+    const g = new THREE.Group(); g.position.set(0.2, 0.9, 0.05); P.body.add(g);
+    for (let k = 0; k < 5; k++) { const a = k / 5 * 6.283; solid(new THREE.SphereGeometry(0.035, 8, 6), c, g).position.set(Math.cos(a) * 0.04, Math.sin(a) * 0.04, 0); }
+    solid(new THREE.SphereGeometry(0.03, 8, 6), "#e9b949", g).position.z = 0.01;
   },
   antlers(P) {
     const m = toonMat("#8a6648");

@@ -42,6 +42,9 @@
 | D38 | Villagers and Santa talk from scripted lines (name + mood per villager, ko/en, other languages fall back to English); no quests, no AI | operator 2026-11-29 picked "대본 대사만" | 2026-11-29 |
 | D39 | Ornaments are drawn shapes blown into glass: strokes, the enclosed inside filled with the nearest stroke colour, smoothed and lit as a dome, gold cap on top; 9 colours; 12 ready-made samples in any colour for people who would rather not draw; the editor shows the glass live; ornaments about half the old size | operator 2026-11-29 (A look, "그린 걸 바탕으로 장식 형태로", samples + live preview) | 2026-11-29 |
 | D40 | Also this round: keepsake photo card (me + tree, tree height, my 멍, date) and a snowball fight mode where villagers throw back | operator 2026-11-29 picked both | 2026-11-29 |
+| D41 | No 떡 anywhere the visitor reads: the title is 눈마을 크리스마스 (Snow Village Christmas in other languages); the characters only borrow the look. Villagers have no names, only "마을 주민", 10 personalities x 12 lines + situational lines in all six languages; 18 villagers in 10 body colours with knit hats, earmuffs, mufflers, bow ties, flowers; 30 ornament samples | operator 2026-11-29 | 2026-11-29 |
+| D42 | Its own address, xmas.dotconnects.kr (repo dot-connects/xmas, GitHub Pages, published by site/publish.sh); no lab button up front, the lab shows only in the ... menu, once after the first ornament, and in small type on the photo card | operator 2026-11-29 ("홍보처럼은 안 보였으면, 그래도 유입은") | 2026-11-29 |
+| D43 | Language follows where the visitor is: the device time zone (Seoul ko, Tokyo ja, China/HK/Taiwan zh, Brazil/Portugal pt, Spain/Latin America es), then the browser language, then English; ?lang= overrides | operator 2026-11-29 ("들어온 위치에 맞게") | 2026-11-29 |
 
 Open: village look x 썰떡 material (operator leans C in the mockups), district layout (mockup r3-big-village.html).
 

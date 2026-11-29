@@ -1,4 +1,4 @@
-// 떡마을 크리스마스: the loop. Tap to walk, 3 s still = sit and 멍; the shared tree grows with everyone's 멍 time.
+// Snow Village Christmas: the loop. Tap to walk, 3 s still = sit and 멍; the shared tree grows with everyone's 멍 time.
 import * as THREE from "three";
 import { buildWorld, treeMetres, sizeTree, LIMITS, DISTRICTS, ME_VIEW } from "./world.js";
 import { makeMe, makeStrangers, nearFire, hop } from "./people.js";
@@ -32,7 +32,7 @@ setTimeout(() => { document.getElementById("hint").textContent = t("why"); }, 50
   st.addEventListener("touchstart", nudge, { passive: true });
 }
 // ---------- quality (review 13-15): start cheap, step up once if the phone is clearly fast ----------
-const quality = { hq: false, shadows: false, furN: 4, strangers: 12, shells: 8 };
+const quality = { hq: false, shadows: false, furN: 4, strangers: 18, shells: 8 };   // 18 villagers (operator 2026-11-29: more of them)
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.setSize(innerWidth, innerHeight);
@@ -279,6 +279,7 @@ function tapAt(x, y) {
     net.placeOrnament(body).then(o => {
       net.store.del("mung.draft." + d.item); toast("🎄 " + phrase(d.phrase)); sound.sfx("jingle");
       const at = o && orn.popIn(o.id); if (at) { focus = { at, until: T + 2.6 }; burstAt(at, 26, 2.2); }   // the payoff: fly to it (review 4 win 3)
+      if (!net.store.get("mung.moreShown")) { net.store.set("mung.moreShown", "1"); setTimeout(showMore, 4500); }   // once, after the first ornament
     })
       .catch(err => { toast(err.message === "busy" ? "⏳" : "⚠ " + err.message); });
     return;
@@ -324,7 +325,8 @@ function walkToMeet() {
   } else if (T - meet.re > 0.4) { meet.re = T; me.goTo(tmp.set(tp.x + (p.x - tp.x) / d * 1.6, 0, tp.z + (p.z - tp.z) / d * 1.6)); }
 }
 function villagerTalk(s) {
-  const ctx = { night: clock().night, treeM: treeShown, hasMine: (S.mine || []).length > 0, newbie: myMin < 1 };
+  const c = clock(), ctx = { night: c.night, xmas: c.xmas, hour: new Date().getHours(), treeM: treeShown, hasMine: (S.mine || []).length > 0, newbie: myMin < 1,
+    santaFlying: santa.st.phase === "fly", sitting: me.sitting, snow: snowMode };
   const say = () => { s.hopT = T; talk.show(s.v.name, s.v.line(ctx), [{ label: LINES.more, fn: say }, { label: LINES.bye, main: true, fn: endMeet }], endMeet); };
   say();
 }
@@ -398,11 +400,11 @@ function takePhoto() {
     cam.lookAt(look); cam.updateMatrixWorld();
     me.root.rotation.y = Math.atan2(cam.position.x - p.x, cam.position.z - p.z); me.root.updateMatrixWorld(true);
     orn.face(cam); meRing.visible = tapRing.visible = false; ME_VIEW.value.copy(p).setY(p.y + 0.8).applyMatrix4(cam.matrixWorldInverse);   // only what stands between the lens and me dissolves
-  }, { title: t("title"), line: myMin ? t("photoLine", { m: treeShown.toFixed(2), n: myMin }) : t("photoLine", { m: treeShown.toFixed(2), n: 0 }).split(" · ")[0], date: net.localDate().replace(/-/g, "."), url: "dot-connects.github.io/dot-lab" });
+  }, { title: t("title"), line: myMin ? t("photoLine", { m: treeShown.toFixed(2), n: myMin }) : t("photoLine", { m: treeShown.toFixed(2), n: 0 }).split(" · ")[0], date: net.localDate().replace(/-/g, "."), url: "xmas.dotconnects.kr · D:OT" });
   sound.sfx("chime");
   const img = el("img", { src: card.toDataURL("image/jpeg", 0.9), style: "width:100%;border-radius:12px;display:block" });
   openSheet([img, el("p", { className: "muted", textContent: t("photoHint"), style: "text-align:center;margin:8px 0 0" }), el("div", { className: "row" }, [
-    el("button", { className: "btn", textContent: t("photoShare"), onclick: async () => { const r = await share(card, "tteok-village.jpg"); if (typeof r === "string" && r.startsWith("blob:")) { const a = el("a", { href: r, download: "tteok-village.jpg" }); document.body.append(a); a.click(); a.remove(); } } }),
+    el("button", { className: "btn", textContent: t("photoShare"), onclick: async () => { const r = await share(card, "snow-village.jpg"); if (typeof r === "string" && r.startsWith("blob:")) { const a = el("a", { href: r, download: "snow-village.jpg" }); document.body.append(a); a.click(); a.remove(); } } }),
     el("button", { className: "btn ghost", textContent: t("cancel"), onclick: closeSheet })])]);
 }
 
@@ -417,6 +419,18 @@ const setHanging = d => { hanging = d; if (d && snowMode) setSnow(false); $("han
 $("hangX").onclick = () => { if (snowMode) setSnow(false); else setHanging(null); };
 $("snowBtn").onclick = () => setSnow(!snowMode);
 $("photoBtn").onclick = takePhoto;
+$("moreBtn").onclick = showMore;
+// ---------- where this comes from (operator 2026-11-29): no lab button up front; other works only after the fun ----------
+const LAB = "https://dot-connects.github.io/dot-lab/";
+const WORKS = [["works/2026-11-04-dalgona/site/ar/", "thumbs/004.jpg", "달고나"], ["works/2026-10-26-photo-booth/site/", "thumbs/003.jpg", "따로 같이 네컷"],
+  ["works/2026-10-23-kimchi-fried-rice/site/", "thumbs/002.jpg", "김치볶음밥 한 그릇"], ["works/2026-10-21-draw-korea/site/", "thumbs/001.jpg", "한반도를 그릴 수 있나?"]];
+function showMore() {
+  if (window.__uiOpen) return;
+  openSheet([el("h3", { textContent: t("moreTitle") }), el("p", { className: "muted", textContent: t("moreNote"), style: "margin:0 0 10px" }),
+    el("div", { className: "works" }, WORKS.map(([href, img, name]) => el("a", { href: LAB + href, target: "_blank", rel: "noopener" }, [el("img", { src: LAB + img, alt: "", loading: "lazy" }), el("span", { textContent: name })]))),
+    el("div", { className: "row" }, [el("a", { className: "btn ghost", href: LAB, target: "_blank", rel: "noopener", textContent: t("moreAll"), style: "text-decoration:none" }),
+      el("button", { className: "btn ghost", textContent: t("cancel"), onclick: closeSheet })])]);
+}
 for (const b of document.querySelectorAll("[data-a]")) b.setAttribute("aria-label", t(b.dataset.a));
 function openBagNow() { $("bagBtn").classList.remove("pulse"); openBag(S.items || [], d => { setHanging(d); me.goTo(new THREE.Vector3(0, 0, 6.5)); }); }
 $("bagBtn").onclick = openBagNow;

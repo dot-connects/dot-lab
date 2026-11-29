@@ -117,7 +117,9 @@ const css = `
 #sheet .btn.ghost{background:#efe8dc;color:#3b3331}#sheet .pad{width:min(64vw,280px);aspect-ratio:1;display:block;margin:4px auto;border-radius:14px;background:#efe8dc;image-rendering:pixelated;touch-action:none}
 #sheet .sw{width:40px;height:40px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px #d8cfbf}#sheet .sw.on{box-shadow:0 0 0 3px #3b3331}
 #sheet .ph{border:2px solid #e3dccf;background:#fff;border-radius:999px;padding:7px 11px;font:inherit;font-size:13px;color:#3b3331}#sheet .ph.on{border-color:#c2463b;background:#fdeeea}
-#sheet .muted{font-size:13px;color:#6d625c;line-height:1.5}`;
+#sheet .muted{font-size:13px;color:#6d625c;line-height:1.5}
+#sheet .works{display:grid;grid-template-columns:1fr 1fr;gap:10px}#sheet .works a{display:flex;flex-direction:column;gap:5px;color:#3b3331;text-decoration:none;font-size:13px;font-weight:600}
+#sheet .works img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;background:#efe8dc}`;
 document.head.append(el("style", { textContent: css }));
 
 function icon(o, R = 96) { const c = el("canvas", { width: R, height: R }); paintTile(c.getContext("2d"), o, R); return c; }

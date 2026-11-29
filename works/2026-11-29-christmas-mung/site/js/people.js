@@ -4,7 +4,11 @@ import * as THREE from "three";
 import { makeTteok, animate } from "./tteok3d.js";
 import { R, groundY, FIRES, LIMITS, START } from "./world.js";
 
-const ACCS = [[], ["ribbon"], ["glasses"], ["hat"], [], ["glasses"], ["ribbon"], ["hat"], [], [], ["glasses"], ["ribbon"], [], ["hat"]];
+// villagers come in many kinds (operator 2026-11-29): body colour x accessories x size
+const ACCS = [[], ["beanie:#5b84c4"], ["glasses"], ["hat"], ["earmuffs:#e48fb0"], ["muffler:#3d7656"], ["ribbon"], ["bowtie:#c2463b"], ["flower:#e48fb0"],
+  ["beanie:#c2463b", "glasses"], ["muffler:#e9b949"], ["earmuffs:#9fd0e8"], ["hat", "muffler:#5b84c4"], ["flower:#f6f0e4", "bowtie:#8a63c7"], ["beanie:#3d7656"],
+  ["glasses", "muffler:#c2463b"], ["ribbon", "earmuffs:#fbf8f3"], ["bowtie:#3d7656"], ["beanie:#e9b949"], ["muffler:#8a63c7", "flower:#e9b949"]];
+const BODY = ["#fbf9f4", "#f6e3e1", "#e2efe5", "#e1eaf5", "#f6eecf", "#ebe7e1", "#eedcc8", "#f1e4f2", "#fbf9f4", "#e8f1f3"];
 export const SIT_AFTER = 3;          // seconds without input (D34)
 const v = new THREE.Vector3();
 
@@ -72,7 +76,7 @@ export function makeMe(scene, shells) {
 export function makeStrangers(scene, n, furN, me, shells) {
   const list = [];
   for (let i = 0; i < n; i++) {
-    const cfg = { color: "#fbf9f4", acc: ACCS[i % ACCS.length], belly: 0.95 + (i % 4) * 0.06, head: 0.9 + (i % 3) * 0.06, h: 0.8 + (i % 5) * 0.07 };
+    const cfg = { color: BODY[(i * 7) % BODY.length], acc: ACCS[i % ACCS.length], belly: 0.95 + (i % 4) * 0.06, head: 0.9 + (i % 3) * 0.06, h: 0.8 + (i % 5) * 0.07 };
     const fur = makeTteok({ ...cfg, look: "fur", shells }), toon = makeTteok({ ...cfg, look: "toon" });
     const root = new THREE.Group(); root.add(fur.root, toon.root); scene.add(root);
     root.position.copy(randomSpot());
