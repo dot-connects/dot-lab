@@ -243,18 +243,19 @@ private fun Listening(m: ListenModel, s: Sheet.Listening, f: Faces) = Body(gap =
         }
     }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(Modifier.clip(CircleShape).clickable(onClick = m::stop).padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically,
+        Row(Modifier.weight(1f).height(40.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+            bars.forEach { v -> Box(Modifier.weight(1f).height((4f + 36f * v).dp).clip(RoundedCornerShape(2.dp)).background(f.acc)) }
+        }
+        // 정지 on the right, under the thumb (operator 11-29)
+        Row(Modifier.clip(CircleShape).clickable(onClick = m::stop).padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.size(58.dp).clip(CircleShape).background(ACC), contentAlignment = Alignment.Center) {
-                Box(Modifier.size(18.dp).clip(RoundedCornerShape(4.dp)).background(ON_ACC))
-            }
-            Column {
+            Column(horizontalAlignment = Alignment.End) {
                 Text("정지", style = ts(15.sp, FontWeight.Bold, lh = 1.3f))
                 Text("다 말하면 눌러요", style = ts(12.sp, color = MU, lh = 1.3f))
             }
-        }
-        Row(Modifier.weight(1f).height(40.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
-            bars.forEach { v -> Box(Modifier.weight(1f).height((4f + 36f * v).dp).clip(RoundedCornerShape(2.dp)).background(f.acc)) }
+            Box(Modifier.size(58.dp).clip(CircleShape).background(ACC), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(18.dp).clip(RoundedCornerShape(4.dp)).background(ON_ACC))
+            }
         }
     }
 }

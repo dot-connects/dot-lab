@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>어디댔어 위젯 v6</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800;900&family=Big+Shoulders+Display:wght@800;900&display=swap">
+<style>
+/* One phone-width column. Every widget is drawn at true dp (1 CSS px = 1 dp) on a strip of wallpaper.
+   Widgets are built by the script at the bottom from one data set, so every direction shows the same states. */
+:root{--bg:#e9e7e3;--panel:#f6f5f2;--ink:#161616;--muted:#5d5b57;--line:#d5d2cc;--brand:#ff6a13;
+  --ui:"Noto Sans KR",system-ui,sans-serif;--num:"Inter Tight","Noto Sans KR",system-ui,sans-serif;
+  --w4:min(328px,calc(100vw - 32px));
+  --c1:#2f6be0;--c1on:#fff;--c2:#edeae4;--c2on:#161616}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141516;--panel:#1e1f21;--ink:#ecebe8;--muted:#a9abb0;--line:#35373b;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#141516;--panel:#1e1f21;--ink:#ecebe8;--muted:#a9abb0;--line:#35373b;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--ui);font-size:15px;line-height:1.6;-webkit-text-size-adjust:100%}
+.page{max-width:460px;margin:0 auto;padding-bottom:48px}
+header{padding:28px 16px 8px}
+h1{font-size:24px;line-height:1.25;margin:0 0 8px;letter-spacing:-.02em;font-weight:800}
+h2{font-size:20px;line-height:1.3;margin:0 0 6px;letter-spacing:-.02em;font-weight:800}
+h2 em{font-style:normal;color:var(--brand);margin-right:6px}
+p{margin:0 0 8px}
+.lead{color:var(--muted)}
+.tools{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:8px 16px;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.tools button{font:700 14px var(--ui);height:44px;padding:0 16px;border-radius:999px;border:0;background:var(--ink);color:var(--bg);cursor:pointer}
+.tools .pn{font-size:13px;color:var(--muted);flex:1;min-width:0}
+.tools nav{display:flex;gap:6px;width:100%}
+.tools nav a{flex:1;text-align:center;font:700 13px var(--ui);color:var(--ink);text-decoration:none;padding:8px 0;border-radius:10px;background:var(--panel);border:1px solid var(--line)}
+section{margin-top:36px;scroll-margin-top:112px}
+.txt{padding:0 16px}
+.idea{font-weight:600}
+.trade{color:var(--muted);font-size:14px}
+.trade b{color:var(--ink)}
+ol.prob{margin:8px 0 0;padding-left:20px;color:var(--muted);font-size:14px}
+ol.prob b{color:var(--ink)}
+
+/* ---------- wallpapers ---------- */
+.wp{position:relative;padding:14px 16px 18px;margin-top:10px;display:flex;flex-direction:column;gap:6px;overflow:hidden;
+  --acc:var(--p-acc,var(--dyn-acc));--on:var(--p-on,var(--dyn-on))}
+.wp-teal{background:linear-gradient(162deg,transparent 0 68%,#b9997f 68.2% 84%,#cdb39c 84.2%),linear-gradient(196deg,transparent 0 76%,#2e6470 76.2%),linear-gradient(180deg,#04090d,#0c2f39 35%,#165460 80%);
+  --sf:#152a2e;--sf2:#2a4446;--fg:#e4f0ee;--mu:#a3b9b6;--ln:#2a4446;--gl:rgba(4,14,18,.6);--gfg:#fff;--gmu:rgba(255,255,255,.8);--gln:rgba(255,255,255,.16);--dyn-acc:#84d8cb;--dyn-on:#00382f}
+.wp-light{background:radial-gradient(120px 120px at 82% 22%,#f3b58f 0 60%,transparent 62%),linear-gradient(172deg,#f6f0e6,#eadccd 55%,#d8bfae);
+  --sf:#fcf6f0;--sf2:#eedfd2;--fg:#221a14;--mu:#66584d;--ln:#e6d6c8;--gl:rgba(255,255,255,.74);--gfg:#1b1613;--gmu:rgba(27,22,19,.74);--gln:rgba(27,22,19,.12);--dyn-acc:#98441f;--dyn-on:#fff}
+.wp-photo{background:#1b1030 center/cover;
+  --sf:#1e1b24;--sf2:#37323f;--fg:#ece7f2;--mu:#b5aec2;--ln:#37323f;--gl:rgba(10,9,14,.78);--gfg:#fff;--gmu:rgba(255,255,255,.82);--gln:rgba(255,255,255,.18);--dyn-acc:#f4bd55;--dyn-on:#372700}
+.wpname{font:700 12px var(--ui);color:var(--gfg);opacity:.9;margin-bottom:2px}
+.cap{font:600 11px var(--ui);color:var(--gfg);opacity:.82;margin-top:8px}
+.pair{display:flex;gap:16px}
+.pair>div{display:flex;flex-direction:column;gap:6px}
+.icons{display:flex;justify-content:space-between;margin-top:14px;padding:0 6px}
+.icons i{width:50px;height:50px;border-radius:16px;background:var(--gl);box-shadow:inset 0 0 0 1px var(--gln)}
+
+/* ---------- shared widget parts ---------- */
+.w{position:relative;border-radius:var(--r);overflow:hidden;font-family:var(--ui);flex:none}
+.s41{width:var(--w4);height:66px;--r:24px}
+.s21{width:calc((var(--w4) - 16px)/2);height:66px;--r:24px}
+.s42{width:var(--w4);height:150px;--r:28px}
+.row{display:flex;align-items:center;min-width:0;min-height:0;flex:1}
+.w>.row{height:100%}
+.two{display:flex;flex-direction:column}
+.body{flex:1;min-width:0}
+.mic{flex:none;width:48px;height:48px;border-radius:50%;display:grid;place-items:center}
+.mic svg{width:46%;height:46%}
+.s21 .mic{width:40px;height:40px}
+.big .mic{position:absolute;right:12px;bottom:12px;width:56px;height:56px;margin:0}
+.bar{display:inline-block;vertical-align:-1px;width:4px;height:11px;border-radius:2px;background:var(--car);box-shadow:0 0 0 1px rgba(127,127,127,.5);margin-right:5px}
+.meta,.z,.say{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ---------- 지금 (current widget, redrawn) ---------- */
+.wNow{color:#fff;font-weight:700;text-shadow:0 1px 3px rgba(0,0,0,.6);overflow:visible}
+.wNow .n{position:absolute;left:2px;top:2px;font-size:13px}
+.wNow .p{position:absolute;left:8px;top:36px;font-size:14px}
+.wNow .t{position:absolute;right:62px;top:2px;font-size:13px}
+.wNow .mic{position:absolute;right:6px;top:4px;width:54px;height:54px;background:#f2722b;color:#fff;box-shadow:0 0 0 1.5px #fff}
+
+/* ---------- A: 층 타일 ---------- */
+.wA{background:var(--sf);color:var(--fg);box-shadow:0 1px 3px rgba(0,0,0,.28)}
+.wA .slab{align-self:stretch;flex:none;width:76px;background:var(--acc);color:var(--on);display:flex;flex-direction:column;align-items:center;justify-content:center;font:800 40px/1 var(--num);letter-spacing:-.03em}
+.wA .slab small{font:600 12px/1 var(--ui);letter-spacing:0;margin-top:8px;opacity:.86}
+.wA .slab.pin,.wA .slab.off{width:50px}
+.wA .slab.pin i{font:800 18px/21px var(--num);font-style:normal;width:26px;height:26px;border:2.5px solid;border-radius:8px;text-align:center;letter-spacing:0}
+.wA .slab.off{background:var(--sf2);color:var(--mu);font-size:24px}
+.wA .row+.row{border-top:1px solid var(--ln)}
+.wA .row+.row .slab:not(.off){background:color-mix(in srgb,var(--acc) 32%,var(--sf));color:var(--fg)}
+.wA .body{padding:0 8px 0 12px}
+.wA .z{font:700 22px/1.15 var(--num)}
+.wA .z.ko{font:800 21px/1.2 var(--ui)}
+.wA .z.dim{color:var(--mu)}
+.wA .memo{font:500 13px var(--ui);color:var(--mu);margin-left:8px}
+.wA .meta{font:500 12px/1.3 var(--ui);color:var(--mu);margin-top:3px}
+.wA .mic{background:var(--sf2);color:var(--fg);margin-right:9px}
+.wA .mic.cta{background:var(--acc);color:var(--on)}
+.wA.s21 .slab{width:50px;font-size:29px}
+.wA.s21 .slab.pin,.wA.s21 .slab.off{width:34px}
+.wA.s21 .body{padding:0 4px 0 8px}
+.wA.s21 .z,.wA.s21 .z.ko{font-size:16px}
+.wA.s21 .meta{font-size:11px}
+.wA.s21 .mic{margin-right:6px}
+.wA.big .row{align-items:stretch}
+.wA.big .slab,.wA.big .slab.pin,.wA.big .slab.off{width:124px}
+.wA.big .slab{font-size:86px}
+.wA.big .slab.pin i{font-size:40px;line-height:48px;width:56px;height:56px;border-width:4px;border-radius:16px}
+.wA.big .slab.off{font-size:60px}
+.wA.big .body{padding:14px 14px 12px 16px;display:flex;flex-direction:column}
+.wA.big .meta.top{margin:0;font-size:14px;font-weight:600;color:var(--fg)}
+.wA.big .z{font-size:40px;margin-top:6px}
+.wA.big .z.ko{font-size:32px}
+.wA.big .memo{margin:2px 0 0;font-size:15px}
+.wA.big .meta.bot{margin-top:auto;font-size:13px}
+
+/* ---------- B: 엘리베이터 표시판 ---------- */
+.wB{background:#0e1012;color:#f4f5f6;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12),0 1px 3px rgba(0,0,0,.4)}
+.wB .row{padding:0 9px 0 13px;gap:9px}
+.wB .row+.row{border-top:1px solid #24282d}
+.wB .rail{flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;width:13px}
+.wB .rail b{width:13px;height:2px;background:#f4f5f6;border-radius:1px}
+.wB .rail i{width:5px;height:5px;border-radius:50%;background:#555c64}
+.wB .rail i.on{width:9px;height:9px;background:var(--acc);box-shadow:0 0 0 2px #0e1012,0 0 0 3.5px var(--acc);margin:2px 0}
+.wB .fl{font:800 44px/1 var(--num);letter-spacing:-.03em;flex:none}
+.wB .z{font:700 20px/1.15 var(--num)}
+.wB .z.ko{font:800 21px/1.2 var(--ui)}
+.wB .z.dim{color:#a3a8ae}
+.wB .memo{font:500 13px var(--ui);color:#a3a8ae;margin-left:7px}
+.wB .meta{font:500 12px/1.3 var(--ui);color:#a3a8ae;margin-top:3px}
+.wB .meta b{color:#f4f5f6;font-weight:600}
+.wB .mic{background:#24282d;color:#f4f5f6;box-shadow:inset 0 0 0 1px rgba(255,255,255,.16)}
+.wB .mic.cta{background:var(--acc);color:var(--on);box-shadow:none}
+.wB.s21 .row{padding:0 6px 0 9px;gap:7px}
+.wB.s21 .rail{gap:3px;width:10px}
+.wB.s21 .rail b{width:10px}
+.wB.s21 .fl{font-size:30px}
+.wB.s21 .z.ko{font-size:17px}
+.wB.s21 .meta{font-size:11.5px;margin-top:2px}
+.wB.big .row{align-items:stretch;padding:12px;gap:12px}
+.wB.big .rail{width:46px;gap:0;align-items:stretch;justify-content:center}
+.wB.big .rail span{height:19px;display:flex;align-items:center;justify-content:flex-end;gap:5px;font:600 10px/1 var(--num);color:#8a9198}
+.wB.big .rail span::after{content:"";width:8px;height:2px;background:#555c64;border-radius:1px}
+.wB.big .rail span.g{color:#f4f5f6}
+.wB.big .rail span.g::after{background:#f4f5f6;width:14px}
+.wB.big .rail span.on{background:var(--acc);color:var(--on);border-radius:7px;justify-content:center;font-weight:800;font-size:12px;height:22px}
+.wB.big .rail span.on::after{display:none}
+.wB.big .main{flex:1;min-width:0;display:flex;flex-direction:column}
+.wB.big .meta.top{margin:0;font-size:14px}
+.wB.big .line{display:flex;align-items:baseline;gap:12px;margin-top:2px}
+.wB.big .fl{font-size:76px;line-height:1}
+.wB.big .z{font-size:28px}
+.wB.big .z.ko{font-size:32px;margin-top:10px}
+.wB.big .memo{margin:auto 0 0;font-size:14px}
+.wB.big.nofl .z.ko{font-size:44px;margin-top:14px}
+
+/* ---------- C: 한 문장 ---------- */
+.wC{background:var(--gl);color:var(--gfg);box-shadow:inset 0 0 0 1px var(--gln)}
+.wC .row{padding:0 9px 0 14px;gap:8px}
+.wC .row+.row{border-top:1px solid var(--gln)}
+.wC .say{font:800 22px/1.25 var(--ui);letter-spacing:-.02em}
+.wC .say .lat{font-family:var(--num);font-weight:700;letter-spacing:0}
+.wC .say.dim{color:var(--gmu)}
+.wC .hl{display:inline-block;background:var(--acc);color:var(--on);border-radius:8px;padding:0 7px 1px;margin-right:7px}
+.wC .meta{font:500 12px/1.3 var(--ui);color:var(--gmu);margin-top:4px}
+.wC .meta b{color:var(--gfg);font-weight:700}
+.wC .mic{box-shadow:inset 0 0 0 1.5px var(--gfg);color:var(--gfg)}
+.wC .mic.cta{background:var(--acc);color:var(--on);box-shadow:none}
+.wC.s21 .row{padding:0 6px 0 9px;gap:6px}
+.wC.s21 .say{font-size:18px}
+.wC.s21 .hl{padding:0 6px 1px;margin:0;border-radius:7px}
+.wC.s21 .meta{font-size:11.5px}
+.wC.big .row{align-items:stretch;padding:13px 14px 12px 16px}
+.wC.big .body{display:flex;flex-direction:column}
+.wC.big .meta.top{margin:0;font-size:14px;font-weight:600;color:var(--gfg)}
+.wC.big .say{font-size:36px;margin-top:5px}
+.wC.big .hl{border-radius:11px;padding:0 10px 2px}
+.wC.big.nofl .say{font-size:44px;margin-top:10px}
+.wC.big .sub{font:700 21px/1.3 var(--ui);margin-top:4px;white-space:nowrap}
+.wC.big .sub .lat{font-family:var(--num)}
+.wC.big .sub span+span{font-weight:500;font-size:15px;color:var(--gmu);margin-left:8px}
+.wC.big .meta.bot{margin-top:auto;font-size:13px}
+
+/* ---------- D: 차 색 면 ---------- */
+.wD{--bsd:"Big Shoulders Display","Inter Tight",sans-serif;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.wD .row,.wD .half{background:var(--car);color:var(--oncar);box-shadow:inset 0 0 0 1px rgba(0,0,0,.1)}
+.wD .row{padding:0 9px 0 13px;gap:10px;border-radius:var(--r)}
+.wD .fl{font:900 66px/.8 var(--bsd);flex:none}
+.wD .rule{align-self:stretch;flex:none;width:3px;margin:11px 0;border-radius:2px;background:currentColor}
+.wD .z{font:800 27px/1 var(--bsd);letter-spacing:.01em}
+.wD .z.ko{font:900 23px/1.2 var(--ui);letter-spacing:-.02em}
+.wD .memo{font:600 13px var(--ui);margin-left:8px;opacity:.86}
+.wD .meta{font:600 12px/1.3 var(--ui);opacity:.88;margin-top:4px}
+.wD .mic{background:var(--oncar);color:var(--car)}
+.wD.none .row{background:var(--gl);color:var(--gfg);box-shadow:inset 0 0 0 2px var(--car)}
+.wD.none .z.ko{font-weight:800}
+.wD.none .mic{background:var(--car);color:var(--oncar)}
+.wD.s21 .row{padding:0 6px 0 10px;gap:7px}
+.wD.s21 .fl{font-size:52px}
+.wD.s21 .z{font-size:18px}
+.wD.s21 .z.ko{font-size:17px}
+.wD.s21 .meta{font-size:11px;margin-top:3px}
+.wD.big .row{align-items:stretch;padding:0}
+.wD.big .fl{position:absolute;left:12px;bottom:-10px;font-size:140px;line-height:.8}
+.wD.big .col{position:absolute;left:186px;right:14px;top:13px;bottom:12px;display:flex;flex-direction:column}
+.wD.big.nofl .col{left:16px}
+.wD.big .meta{margin:0;font-size:14px}
+.wD.big .meta b{font-weight:800}
+.wD.big .z{font-size:42px;margin-top:8px}
+.wD.big .mic{width:52px;height:52px}
+.wD.big .z.ko{font-size:36px}
+.wD.big .memo{margin:4px 0 0;font-size:13px}
+.wD.two{flex-direction:row}
+.wD .half{flex:1;min-width:0;position:relative;padding:11px 10px 0 12px}
+.wD .half .meta{margin:0;display:flex;justify-content:space-between;font-size:12px}
+.wD .half .meta b{font-weight:800;font-size:13px}
+.wD .half .fl{font-size:80px;margin-top:7px}
+.wD .half .z{font-size:25px;margin-top:5px}
+.wD .half .mic{position:absolute;right:8px;bottom:8px;width:44px;height:44px}
+
+/* ---------- closing ---------- */
+table{border-collapse:collapse;width:100%;font-size:13px;margin-top:10px}
+th,td{border-top:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:top}
+th{font-weight:700;white-space:nowrap}
+ul.fix{margin:6px 0 0;padding-left:18px;font-size:14px}
+ul.fix li{margin-bottom:6px}
+.note{font-size:12.5px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="page">
+<header>
+  <h1>어디댔어 위젯, 네 가지 방향</h1>
+  <p class="lead">같은 데이터로 A안부터 D안까지 그렸습니다. 위젯은 실제 크기(1dp = 1px)이고, 배경화면 세 종류 위에 2x1 · 4x1 · 4x2 세 크기로 놓았습니다.</p>
+</header>
+
+<div class="tools">
+  <button id="shuf" type="button">색 조합 바꾸기</button>
+  <span class="pn" id="pname"></span>
+  <nav><a href="#A">A안</a><a href="#B">B안</a><a href="#C">C안</a><a href="#D">D안</a><a href="#end">비교</a></nav>
+</div>
+
+<section id="now">
+  <div class="txt">
+    <h2>지금 위젯이 덜 된 것처럼 보이는 이유</h2>
+    <ol class="prob">
+      <li><b>층 없이 장소만 저장하면 큰 숫자 자리가 통째로 빈다.</b> "집 앞"이 메모 크기로만 남는다.</li>
+      <li><b>카드가 없다.</b> 글자 셋과 마이크가 배경화면 위에 따로 떠 있어 한 덩어리로 안 보인다.</li>
+      <li><b>제일 눈에 띄는 게 마이크다.</b> 정작 봐야 할 "어디"는 제일 작다.</li>
+    </ol>
+  </div>
+  <div class="wp wp-teal">
+    <div class="wpname">지금 (4x1, 배경 진하기 0%)</div>
+    <div class="w s41 wNow"><span class="n"><i class="bar" style="--car:#fff"></i>펠리</span><span class="p">집 앞</span><span class="t">동찬 13:37</span><span class="mic" role="img" aria-label="말로 저장"></span></div>
+  </div>
+</section>
+
+<div id="dirs"></div>
+
+<section id="end">
+  <div class="txt">
+    <h2>어느 안이든 같이 고칠 것</h2>
+    <ul class="fix">
+      <li><b>층이 없으면 장소 글자를 큰 자리로 올린다.</b> 네 안 모두 "집 앞"이 층 숫자와 같은 급으로 나온다.</li>
+      <li><b>처음 깔았을 때 카드가 있는 상태로 시작한다.</b> 투명(0%)은 꾸미기에서 고르는 선택지로 남긴다.</li>
+      <li><b>색은 층에만 쓴다.</b> 마이크는 평소 무채색, 기록이 없을 때만 색을 입혀 "여기를 누르세요"가 된다.</li>
+    </ul>
+    <h2 style="margin-top:28px">한눈에 비교</h2>
+    <table>
+      <tr><th></th><th>층이 읽히는 방식</th><th>배경화면과</th><th>구현</th></tr>
+      <tr><th>A안</th><td>왼쪽 색 타일 속 큰 숫자</td><td>배경에서 뽑은 색으로 맞춤</td><td>중</td></tr>
+      <tr><th>B안</th><td>숫자 + 눈금 위 점 위치</td><td>늘 검정 판</td><td>중</td></tr>
+      <tr><th>C안</th><td>"지하 4층" 한글 + 색 띠</td><td>반투명, 배경이 비침</td><td>소</td></tr>
+      <tr><th>D안</th><td>카드를 넘치는 페인트 숫자</td><td>차 색으로 덮음</td><td>중~대</td></tr>
+    </table>
+    <p class="note" style="margin-top:12px">배경화면은 그림으로 흉내 낸 것입니다(어두운 청록은 지금 폰과 비슷하게). 실제 위젯은 뒤 배경을 흐리게 만들 수 없어서 반투명 카드도 흐림 없이 그렸습니다. 글꼴은 앱에 이미 들어 있는 Inter Tight, Big Shoulders Display와 시스템 한글 글꼴입니다.</p>
+  </div>
+</section>
+</div>
+
+<script>
+const MIC='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 14.5a3.2 3.2 0 0 0 3.2-3.2V6.2a3.2 3.2 0 0 0-6.4 0v5.1a3.2 3.2 0 0 0 3.2 3.2z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M6.3 11.2a5.7 5.7 0 0 0 11.4 0M12 17v3.2"/></svg>';
+const mic=(cta)=>`<span class="mic${cta?' cta':''}" role="img" aria-label="말로 저장">${MIC}</span>`;
+document.querySelector('.wNow .mic').innerHTML=MIC;
+
+// ---------- data: the same four states for every direction ----------
+const ST={
+  ok:{name:'펠리',ci:1,f:'B4',fk:'지하 4층',z:'C 156',memo:'엘리베이터 옆',who:'동찬',t:'13:37'},
+  ok2:{name:'흰 차',ci:2,f:'B2',fk:'지하 2층',z:'A 12',memo:'',who:'수진',t:'어제 21:03'},
+  place:{name:'펠리',ci:1,place:'집 앞',who:'동찬',t:'13:37'},
+  none:{name:'펠리',ci:1,none:true},
+};
+const car=s=>`--car:var(--c${s.ci});--oncar:var(--c${s.ci}on)`;
+const bar='<i class="bar"></i>';
+const hasBatchim=w=>{const c=w.charCodeAt(w.length-1)-0xAC00;return c>=0&&c<=11171&&c%28!==0};
+const eun=w=>w+(hasBatchim(w)?'은':'는'), i=w=>w+(hasBatchim(w)?'이':'가');
+const wrap=(dir,size,cls,inner)=>`<div class="w w${dir} s${size} ${cls}">${inner}</div>`;
+const big=size=>size==='42';
+const HINT='눌러서 말하기';
+
+// ---------- A: 층 타일 ----------
+function rowA(s,size){
+  const B=big(size), S=size==='21';
+  const slab=s.none?'<div class="slab off">&ndash;</div>'
+    :s.place?`<div class="slab pin"><i>P</i>${B?'<small>층 없음</small>':''}</div>`
+    :`<div class="slab">${s.f}${B?`<small>${s.fk}</small>`:''}</div>`;
+  const head=s.none?'<div class="z ko dim">아직 없음</div>'
+    :s.place?`<div class="z ko">${s.place}</div>`
+    :`<div class="z">${s.z}${!B&&!S&&s.memo?`<span class="memo">${s.memo}</span>`:''}</div>`;
+  let body;
+  if(B) body=`<div class="meta top">${bar}${s.name}</div>${head}${s.memo?`<div class="memo">${s.memo}</div>`:''}<div class="meta bot">${s.none?HINT:s.who+' '+s.t}</div>`;
+  else if(S) body=`${head}<div class="meta">${bar}${s.none?s.name:s.t}</div>`;
+  else body=`${head}<div class="meta">${bar}${s.name} · ${s.none?HINT:s.who+' '+s.t}</div>`;
+  return `<div class="row" style="${car(s)}">${slab}<div class="body">${body}</div>${mic(s.none)}</div>`;
+}
+
+// ---------- B: 엘리베이터 표시판 ----------
+function rail(s,B){
+  if(s.place) return '<div class="rail"><i class="on"></i></div>';
+  const n=s.none?0:+s.f.slice(1), start=Math.max(1,n-3);   // a window of five floors around the car
+  const fl=[0,1,2,3,4].map(k=>start+k);
+  if(B) return `<div class="rail"><span class="g">지상</span>${fl.map(k=>`<span${k===n?' class="on"':''}>B${k}</span>`).join('')}</div>`;
+  return `<div class="rail"><b></b>${fl.map(k=>`<i${k===n?' class="on"':''}></i>`).join('')}</div>`;
+}
+function rowB(s,size){
+  const B=big(size), S=size==='21';
+  const meta=s.none?HINT:`${s.who} ${s.t}`;
+  if(B){
+    const mid=s.none?'<div class="z ko dim">아직 없음</div>':s.place?`<div class="z ko">${s.place}</div>`
+      :`<div class="line"><span class="fl">${s.f}</span><span class="z">${s.z}</span></div>`;
+    return `<div class="row" style="${car(s)}">${rail(s,true)}<div class="main"><div class="meta top">${bar}<b>${s.name}</b> · ${meta}</div>${mid}${s.memo?`<div class="memo">${s.memo}</div>`:''}</div>${mic(s.none)}</div>`;
+  }
+  const spot=s.none||s.place;
+  const head=s.none?'<div class="z ko dim">아직 없음</div>':s.place?`<div class="z ko">${s.place}</div>`:'';
+  if(S){
+    const b=spot?`${head}<div class="meta">${bar}${s.none?s.name:s.t}</div>`:`<div class="fl">${s.f}</div><div class="meta"><b>${s.z}</b> · ${s.t}</div>`;
+    return `<div class="row" style="${car(s)}">${rail(s)}<div class="body">${b}</div>${mic(s.none)}</div>`;
+  }
+  const b=(spot?head:`<div class="z">${s.z}${s.memo?`<span class="memo">${s.memo}</span>`:''}</div>`)+`<div class="meta">${bar}<b>${s.name}</b> · ${meta}</div>`;
+  return `<div class="row" style="${car(s)}">${rail(s)}${spot?'':`<span class="fl">${s.f}</span>`}<div class="body">${b}</div>${mic(s.none)}</div>`;
+}
+
+// ---------- C: 한 문장 ----------
+function rowC(s,size){
+  const B=big(size), S=size==='21';
+  const say=s.none?'<div class="say dim">아직 없음</div>'
+    :s.place?`<div class="say"><span class="hl">${s.place}</span></div>`
+    :`<div class="say"><span class="hl">${s.fk}</span>${B||S?'':`<span class="lat">${s.z}</span>`}</div>`;
+  let body;
+  if(B) body=`<div class="meta top">${bar}${s.none?s.name:eun(s.name)+' 지금'}</div>${say}`
+    +(s.z?`<div class="sub"><span class="lat">${s.z}</span>${s.memo?`<span>${s.memo}</span>`:''}</div>`:'')
+    +`<div class="meta bot">${s.none?'마이크를 눌러 말로 남기기':`${i(s.who)} ${s.t}에 댔어요`}</div>`;
+  else if(S) body=`${say}<div class="meta">${bar}${s.none?s.name:(s.z?`<b>${s.z}</b> · `:'')+s.t}</div>`;
+  else body=`${say}<div class="meta">${bar}${s.name} · ${s.none?HINT:`${s.who} ${s.t}`}${s.memo?' · '+s.memo:''}</div>`;
+  return `<div class="row" style="${car(s)}"><div class="body">${body}</div>${mic(s.none)}</div>`;
+}
+
+// ---------- D: 차 색 면 ----------
+function rowD(s,size){
+  const B=big(size), S=size==='21';
+  const head=s.none?'<div class="z ko">아직 없음</div>':s.place?`<div class="z ko">${s.place}</div>`:`<div class="z">${s.z}${!B&&!S&&s.memo?`<span class="memo">${s.memo}</span>`:''}</div>`;
+  if(B) return `<div class="row" style="${car(s)}">${s.f?`<span class="fl">${s.f}</span>`:''}<div class="col"><div class="meta"><b>${s.name}</b>${s.none?'':` · ${s.who} ${s.t}`}</div>${head}${s.memo?`<div class="memo">${s.memo}</div>`:''}${s.none?`<div class="memo">${HINT}</div>`:''}</div>${mic()}</div>`;
+  const meta=S?(s.none?s.name:s.t):`${s.name} · ${s.none?HINT:`${s.who} ${s.t}`}`;
+  return `<div class="row" style="${car(s)}">${s.f?`<span class="fl">${s.f}</span>${S?'':'<i class="rule"></i>'}`:''}<div class="body">${head}<div class="meta">${meta}</div></div>${mic()}</div>`;
+}
+const halfD=s=>`<div class="half" style="${car(s)}"><div class="meta"><b>${s.name}</b><span>${s.t}</span></div><div class="fl">${s.f}</div><div class="z">${s.z}</div>${mic()}</div>`;
+
+function widget(d,size,st){
+  if(st==='two') return d.id==='D'?wrap('D',size,'two',halfD(ST.ok)+halfD(ST.ok2)):wrap(d.id,size,'two',d.row(ST.ok,'41')+d.row(ST.ok2,'41'));
+  const s=ST[st];
+  return wrap(d.id,size,(big(size)?'big ':'')+(s.none?'none ':'')+(s.f?'':'nofl'),d.row(s,size));
+}
+
+const DIRS=[
+  {id:'A',name:'층 타일',row:rowA,
+   idea:'왼쪽 끝을 색으로 꽉 채운 층 표지판. 카드 색은 배경화면에서 뽑아서, 폰에 원래 있던 위젯처럼 보인다.',
+   trade:'<b>얻는 것</b> 제일 단정하고 완성돼 보인다. 어떤 크기든 같은 틀. <b>잃는 것</b> 개성이 제일 약하고, 투명 위젯은 기본에서 빠진다.'},
+  {id:'B',name:'엘리베이터 표시판',row:rowB,
+   idea:'검정 판 위의 층 눈금. 숫자를 읽기 전에 "지상에서 몇 칸 아래"가 점 위치로 먼저 보인다.',
+   trade:'<b>얻는 것</b> 배경화면이 뭐든 똑같이 읽힌다. <b>잃는 것</b> 밝은 배경에서는 검정 덩어리가 무겁다. 건물이 몇 층까지인지 모르니 눈금은 차 주변 다섯 칸만 보여 준다.'},
+  {id:'C',name:'한 문장',row:rowC,
+   idea:'B4 대신 "지하 4층"이라고 말로 쓰고 색 띠를 친다. "집 앞"처럼 층이 없는 주차도 같은 자리에 같은 크기로 들어간다.',
+   trade:'<b>얻는 것</b> 반투명이라 배경화면이 살고, 부모님도 바로 읽는다. 지금 구조에서 제일 적게 고친다. <b>잃는 것</b> 큰 숫자만큼 멀리서 읽히지는 않는다.'},
+  {id:'D',name:'차 색 면',row:rowD,
+   idea:'카드 전체가 차 색. 기둥 페인트 숫자를 카드 밖으로 넘치게 키웠다. 두 대면 색 두 칸이라 이름을 안 읽어도 된다.',
+   trade:'<b>얻는 것</b> 제일 눈에 띄고, 층이 가장 크다. <b>잃는 것</b> 배경화면과 싸울 수 있고 배경에서 뽑은 색은 못 쓴다. 차 색이 배경과 비슷하면 묻힌다.'},
+];
+
+// which size and state goes on which wallpaper (same plan for every direction)
+const PLAN=[
+  ['teal','어두운 청록 (지금 폰과 비슷한 배경)',[['41','place','4x1 · 층 없이 장소만 (지금 폰과 같은 상황)'],['41','ok','4x1 · 한 대'],['42','two','4x2 · 두 대'],[['21','ok','2x1 · 한 대'],['21','none','2x1 · 아직 없음']]]],
+  ['light','밝은 배경',[['42','ok','4x2 · 한 대'],['42','two','4x2 · 두 대'],['41','none','4x1 · 아직 없음'],[['21','place','2x1 · 장소만'],['21','ok','2x1 · 한 대']]]],
+  ['photo','복잡한 사진 배경',[['41','ok','4x1 · 한 대'],['42','place','4x2 · 층 없이 장소만'],['42','none','4x2 · 아직 없음']]],
+];
+const one=(d,[size,st,cap])=>`<div class="cap">${cap}</div>${widget(d,size,st)}`;
+document.getElementById('dirs').innerHTML=DIRS.map(d=>`<section id="${d.id}"><div class="txt"><h2><em>${d.id}안</em>${d.name}</h2><p class="idea">${d.idea}</p><p class="trade">${d.trade}</p></div>`
+  +PLAN.map(([wp,name,items])=>`<div class="wp wp-${wp}"><div class="wpname">${name}</div>`
+    +items.map(it=>Array.isArray(it[0])?`<div class="pair">${it.map(x=>`<div>${one(d,x)}</div>`).join('')}</div>`:one(d,it)).join('')
+    +'<div class="icons"><i></i><i></i><i></i><i></i></div></div>').join('')+'</section>').join('');
+
+// ---------- busy "photo" wallpaper: a drawn night street (seeded, so it is the same every load) ----------
+(function(){
+  let seed=7; const r=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  const cols=['#ffd27a','#ff8a5c','#7fe0ff','#ffffff','#e84f8a','#3ad19a','#fff1c2','#0d0a18','#2a1a40'];
+  let s='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 520" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b1030"/><stop offset=".55" stop-color="#5a2550"/><stop offset="1" stop-color="#d0622f"/></linearGradient><filter id="b"><feGaussianBlur stdDeviation="1.6"/></filter></defs><rect width="400" height="520" fill="url(#g)"/>';
+  for(let k=0;k<14;k++){const x=r()*400,w=18+r()*46,h=120+r()*330;s+=`<rect x="${x|0}" y="${520-h|0}" width="${w|0}" height="${h|0}" fill="#120c1e" opacity=".9"/>`;
+    for(let j=0;j<16;j++)s+=`<rect x="${x+3+r()*(w-8)|0}" y="${520-h+6+r()*(h-12)|0}" width="4" height="6" fill="${cols[(r()*7)|0]}" opacity="${(.5+r()*.5).toFixed(2)}"/>`;}
+  s+='<g filter="url(#b)">';
+  for(let k=0;k<70;k++)s+=`<circle cx="${r()*400|0}" cy="${r()*520|0}" r="${4+r()*26|0}" fill="${cols[(r()*cols.length)|0]}" opacity="${(.25+r()*.55).toFixed(2)}"/>`;
+  s+='</g></svg>';
+  const url=`url("data:image/svg+xml,${encodeURIComponent(s)}")`;
+  document.querySelectorAll('.wp-photo').forEach(e=>e.style.backgroundImage=url);
+})();
+
+// ---------- 색 조합 바꾸기: accent + the two car colours ----------
+const PAL=[
+  {n:'배경에서 뽑은 색 (다이내믹 컬러)',c1:'#2f6be0',c2:'#edeae4'},
+  {n:'주황 (앱 기본)',acc:'#ff6a13',c1:'#2f6be0',c2:'#edeae4'},
+  {n:'주차장 노랑',acc:'#ffd23f',c1:'#1e7f5c',c2:'#d6d6d2'},
+  {n:'라임',acc:'#c6f24e',c1:'#b3261e',c2:'#26262a'},
+  {n:'하늘',acc:'#74b9ff',c1:'#f1ede4',c2:'#7a2fd0'},
+  {n:'토마토',acc:'#ff5a45',c1:'#1c1c20',c2:'#e9c46a'},
+];
+const lum=h=>{const v=[1,3,5].map(k=>{const s=parseInt(h.slice(k,k+2),16)/255;return s<=.03928?s/12.92:((s+.055)/1.055)**2.4});return .2126*v[0]+.7152*v[1]+.0722*v[2]};
+const on=h=>lum(h)>.3?'#161616':'#ffffff';
+let pi=0;
+function apply(){
+  const p=PAL[pi], st=document.documentElement.style;
+  if(p.acc){st.setProperty('--p-acc',p.acc);st.setProperty('--p-on',on(p.acc))}else{st.removeProperty('--p-acc');st.removeProperty('--p-on')}
+  st.setProperty('--c1',p.c1);st.setProperty('--c1on',on(p.c1));st.setProperty('--c2',p.c2);st.setProperty('--c2on',on(p.c2));
+  document.getElementById('pname').textContent=`${pi+1}/${PAL.length} · ${p.n}`;
+}
+document.getElementById('shuf').onclick=()=>{let n;do{n=Math.floor(Math.random()*PAL.length)}while(n===pi);pi=n;apply()};
+apply();
+</script>
+</body>
+</html>
