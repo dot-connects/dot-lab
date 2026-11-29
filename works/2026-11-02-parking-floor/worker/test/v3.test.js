@@ -531,3 +531,14 @@ test("photos use the car key, fall back to the legacy key, and every delete path
   await call("DELETE", `/v3/cars/${C}`, null, o.token);
   assert.deepEqual([...h.objects.keys()], ["c/c_00000009/1.jpg"], "delete");
 });
+
+test("a fresh invite (새 코드 만들기) revokes the group's earlier codes but keeps request-held ones", async () => {
+  const a = await create(), old = await invite(a), secret = "b".repeat(32);
+  await call("PUT", "/v3/requests", { req: await sha256(secret), groupId: a.groupId }, a.token);
+  const held = (await call("POST", "/v3/requests/poll", { secret })).body.code;
+  const next = await call("POST", `/v3/groups/${a.groupId}/invites?fresh=1`, null, a.token);
+  assert.equal(next.status, 200);
+  await error("POST", "/v3/peek", { code: old }, null, 404, "code");
+  assert.equal((await call("POST", "/v3/peek", { code: held })).status, 200);
+  assert.equal((await call("POST", "/v3/peek", { code: next.body.code })).status, 200);
+});

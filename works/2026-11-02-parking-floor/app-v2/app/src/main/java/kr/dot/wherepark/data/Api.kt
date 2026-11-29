@@ -151,7 +151,7 @@ object Api {
         val c = Prefs.obj(ctx, "wp_invite")
         if (!fresh && c.str("member") == member && c.optLong("expiresAt") > now + 60_000)
             return Result.success(Invite(c.getString("code"), c.getLong("expiresAt"), c.getString("link")))
-        return ok(authed(ctx, auth, "POST", "/v3/groups/$groupId/invites")).map { Invite(it.getString("code"), it.getLong("expiresAt"), it.getString("link")) }
+        return ok(authed(ctx, auth, "POST", "/v3/groups/$groupId/invites" + if (fresh) "?fresh=1" else "")).map { Invite(it.getString("code"), it.getLong("expiresAt"), it.getString("link")) }
             .onSuccess { Prefs.put(ctx, "wp_invite", JSONObject().put("member", member).put("code", it.code).put("expiresAt", it.expiresAt).put("link", it.link)) }
     }
 

@@ -1,4 +1,4 @@
-import { cleanName, fail, json, newCode, normCode, randomId, sha256 } from "./index.js";
+import { cleanName, fail, json, newCode, normCode, randomId, requestInvites, sha256 } from "./index.js";
 import { MAX_PHOTO, STATES, auth, cleanCar, cleanPark, dropCarPhotos, leaveGroup, notifyCars, notifyGroup, photo, putPark,
   sendTokens, setState, stateFor, undoPark, validParkId, viewer } from "./core.js";
 
@@ -127,6 +127,8 @@ async function route(req, env, store, ctx) {
     if (!membership) return fail(404, "group");
     if (req.method === "POST" && action === "invites") {
       const code = newCode(), expiresAt = now + DAY;
+      // codes are multi-use for their 24 h; [새 코드 만들기] (?fresh=1) revokes the group's earlier ones (a leaked link dies)
+      if (url.searchParams.get("fresh") === "1") await store.dropInvites(gid, await requestInvites(store, gid, now));
       await store.addInvite({ codeHash: await sha256(normCode(code)), groupId: gid, expires: expiresAt });
       return json({ code, expiresAt, link: `${env.LINK_BASE}#${code}` });
     }
