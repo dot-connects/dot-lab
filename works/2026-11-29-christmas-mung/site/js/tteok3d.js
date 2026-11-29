@@ -40,11 +40,13 @@ function shellGeo(g, N) {
   return out;
 }
 const furCache = new Map();
+/** Shared light tint for every fur shader (they ignore scene lights): main.js turns it blue at night (review 3 #4). */
+export const furTint = { value: new THREE.Color(1, 1, 1) };
 function furMat(color) {
   if (!furCache.has(color)) furCache.set(color, new THREE.ShaderMaterial({
-    uniforms: { tex: { value: noiseTex }, len: { value: 0.035 }, col: { value: new THREE.Color(color) } },
+    uniforms: { tex: { value: noiseTex }, len: { value: 0.035 }, col: { value: new THREE.Color(color) }, tint: furTint },
     vertexShader: "attribute float k; uniform float len; varying vec2 vUv; varying vec3 vN; varying float vK; void main(){ vUv = uv; vK = k; vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position + normal * len * k, 1.0); }",
-    fragmentShader: "uniform sampler2D tex; uniform vec3 col; varying vec2 vUv; varying vec3 vN; varying float vK; void main(){ float h = texture2D(tex, vUv * vec2(9.0, 6.0)).r; if (vK > 0.0 && h < vK) discard; float l = 0.62 + 0.38 * max(dot(vN, normalize(vec3(0.4, 1.0, 0.7))), 0.0); gl_FragColor = vec4(col * l * (0.82 + 0.18 * vK), 1.0); }",
+    fragmentShader: "uniform sampler2D tex; uniform vec3 col; uniform vec3 tint; varying vec2 vUv; varying vec3 vN; varying float vK; void main(){ float h = texture2D(tex, vUv * vec2(9.0, 6.0)).r; if (vK > 0.0 && h < vK) discard; float l = 0.62 + 0.38 * max(dot(vN, normalize(vec3(0.4, 1.0, 0.7))), 0.0); gl_FragColor = vec4(col * tint * l * (0.82 + 0.18 * vK), 1.0); }",
   }));
   return furCache.get(color);
 }

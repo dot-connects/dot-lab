@@ -4,6 +4,7 @@ import { buildWorld, treeMetres, sizeTree, LIMITS, DISTRICTS } from "./world.js"
 import { makeMe, makeStrangers, nearFire } from "./people.js";
 import { makeSanta } from "./santa.js";
 import { makeCreature, SPECS, setShells } from "./creatures.js";
+import { furTint, canvasTex } from "./tteok3d.js";
 import { t, fmtHours, phrase } from "./i18n.js";
 import { makeOrnaments, openBag, showOrnament, uvOf, surface, el, open as openSheet, closeSheet } from "./ornaments.js";
 import { specFor } from "./fluffify.js";
@@ -34,9 +35,9 @@ const stage = document.getElementById("stage");
 stage.appendChild(renderer.domElement);
 renderer.domElement.addEventListener("webglcontextlost", e => e.preventDefault());
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.1, 400);
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 400);
 addEventListener("resize", () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
-const hemi = new THREE.HemisphereLight(0xe4ecff, 0x8a7d70, 1.5), sun = new THREE.DirectionalLight(0xfff1de, 1.6);
+const hemi = new THREE.HemisphereLight(0xe4ecff, 0xc9b8a8, 1.5), sun = new THREE.DirectionalLight(0xffe9c9, 2.0);
 sun.shadow.mapSize.set(1024, 1024);
 Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 60 }); sun.shadow.bias = -0.0015;
 scene.add(hemi, sun, sun.target);
@@ -59,11 +60,26 @@ export function addCreature(spec) {
 }
 for (const id of ["monggeul", "ppiyak", "nyangsom", "meongsom", "kkulkkul", "gomsom"]) addCreature(SPECS.find(s => s.id === id));
 
+// ---------- soft blob shadows under everyone who moves (the phone tier has no shadow map, review 3 #5) ----------
+const blobs = new THREE.InstancedMesh(new THREE.CircleGeometry(0.5, 20).rotateX(-Math.PI / 2),
+  new THREE.MeshBasicMaterial({ color: "#4a5a7e", transparent: true, depthWrite: false, opacity: 0.3,
+    map: canvasTex((g, n) => { const r = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2); r.addColorStop(0, "#fff"); r.addColorStop(0.6, "rgba(255,255,255,.6)"); r.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = r; g.fillRect(0, 0, n, n); }, 32) }), 40);
+blobs.frustumCulled = false; blobs.renderOrder = -1; scene.add(blobs);
+const blobM = new THREE.Matrix4(), blobS = new THREE.Vector3(), blobQ = new THREE.Quaternion(), blobP = new THREE.Vector3();
+function placeBlobs() {
+  let n = 0;
+  const put = (o, r) => { if (!o.visible || n >= 40) return; blobP.set(o.position.x, o.position.y + 0.03, o.position.z); blobS.set(r, 1, r); blobs.setMatrixAt(n++, blobM.compose(blobP, blobQ, blobS)); };
+  put(me.root, 1.3); for (const s of strangers.list) put(s.root, 1.15); put(santa.walker.root, 1.7);
+  for (const r of roam) put(r.o, 1.4);
+  blobs.count = n; blobs.instanceMatrix.needsUpdate = true;
+}
+
 // ---------- sky: snow, stars, moon, fireworks ----------
 const SN = 500, snowGeo = new THREE.BufferGeometry(), sp = new Float32Array(SN * 3);
 for (let i = 0; i < SN; i++) { sp[i * 3] = (Math.random() - 0.5) * 30; sp[i * 3 + 1] = Math.random() * 14; sp[i * 3 + 2] = (Math.random() - 0.5) * 30; }
 snowGeo.setAttribute("position", new THREE.BufferAttribute(sp, 3));
-const snow = new THREE.Points(snowGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.09, transparent: true, opacity: 0.9, depthWrite: false })); scene.add(snow);
+const flake = canvasTex((g, n) => { const r = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2); r.addColorStop(0, "#fff"); r.addColorStop(0.5, "rgba(255,255,255,.8)"); r.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = r; g.fillRect(0, 0, n, n); }, 32);
+const snow = new THREE.Points(snowGeo, new THREE.PointsMaterial({ color: 0xffffff, map: flake, size: 0.16, transparent: true, opacity: 0.95, depthWrite: false })); scene.add(snow);   // soft round flakes (review 3 #11)
 const starGeo = new THREE.BufferGeometry(), sv = [];
 for (let i = 0; i < 900; i++) { const a = Math.random() * 6.283, e = 0.12 + Math.random() * 1.35, D = 160; sv.push(Math.cos(e) * Math.sin(a) * D, Math.sin(e) * D, Math.cos(e) * Math.cos(a) * D); }
 starGeo.setAttribute("position", new THREE.Float32BufferAttribute(sv, 3));
@@ -82,6 +98,53 @@ function burst() {
   }
 }
 
+// ---------- small life: footprints, chimney smoke, a light that flies to the tree each sitting minute (review 3 #11) ----------
+const FP = 48, steps = new THREE.InstancedMesh(new THREE.CircleGeometry(0.07, 10).scale(1, 1.6, 1).rotateX(-Math.PI / 2),
+  new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.55, depthWrite: false }), FP);
+steps.frustumCulled = false; steps.count = 0; scene.add(steps);
+const stepAge = new Float32Array(FP), stepCol = new THREE.Color(), stepFresh = new THREE.Color("#b9b2aa"), stepGone = new THREE.Color("#f4f3ef");
+for (let i = 0; i < FP; i++) steps.setColorAt(i, stepGone);
+let stepN = 0, stepSide = 1; const stepLast = new THREE.Vector3(0, -9, 0), stepM = new THREE.Matrix4(), stepQ = new THREE.Quaternion(), stepUp = new THREE.Vector3(0, 1, 0), stepS = new THREE.Vector3(1, 1, 1);
+function footprints(dt) {
+  const p = me.root.position;
+  if (!me.sitting && p.distanceTo(stepLast) > 0.42) {
+    const dir = Math.atan2(p.x - stepLast.x, p.z - stepLast.z); stepLast.copy(p); stepSide = -stepSide;
+    const i = stepN++ % FP; stepAge[i] = 0; steps.count = Math.min(FP, stepN);
+    stepQ.setFromAxisAngle(stepUp, dir);
+    steps.setMatrixAt(i, stepM.compose(new THREE.Vector3(p.x + Math.cos(dir) * 0.1 * stepSide, p.y + 0.025, p.z - Math.sin(dir) * 0.1 * stepSide), stepQ, stepS));
+    steps.instanceMatrix.needsUpdate = true;
+  }
+  for (let i = 0; i < steps.count; i++) { stepAge[i] += dt; steps.setColorAt(i, stepCol.copy(stepFresh).lerp(stepGone, Math.min(1, stepAge[i] / 14))); }
+  if (steps.instanceColor) steps.instanceColor.needsUpdate = true;
+}
+const SMK = 10, smokeGeo = new THREE.BufferGeometry(), smokeP = new Float32Array(W.chimneys.length * SMK * 3), smokeAge = new Float32Array(W.chimneys.length * SMK);
+for (let i = 0; i < smokeAge.length; i++) smokeAge[i] = Math.random() * 5;
+smokeGeo.setAttribute("position", new THREE.BufferAttribute(smokeP, 3));
+const smoke = new THREE.Points(smokeGeo, new THREE.PointsMaterial({ color: "#e9ecf2", map: flake, size: 0.55, transparent: true, opacity: 0.55, depthWrite: false })); scene.add(smoke);
+function puff(dt) {
+  W.chimneys.forEach((c, h) => {
+    for (let k = 0; k < SMK; k++) {
+      const i = h * SMK + k, a = (smokeAge[i] = (smokeAge[i] + dt) % 5);
+      smokeP[i * 3] = c.x + Math.sin(a * 1.3 + i) * 0.12 * a + a * 0.18; smokeP[i * 3 + 1] = c.y + a * 0.55; smokeP[i * 3 + 2] = c.z + Math.cos(a + i) * 0.1 * a;
+    }
+  });
+  smokeGeo.attributes.position.needsUpdate = true;
+}
+const mote = new THREE.Sprite(new THREE.SpriteMaterial({ map: flake, color: "#ffe9a8", transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+mote.scale.setScalar(0.7); mote.visible = false; scene.add(mote);
+let moteT = -1, moteFrom = new THREE.Vector3(), lastMinute = 0;
+function flyMote(dt) {
+  if (me.sitting) { const m = Math.floor((T - me.sitStart) / 60); if (m > lastMinute) { lastMinute = m; moteT = 0; moteFrom.copy(me.root.position).setY(me.root.position.y + 1.2); plusOne(); } } else lastMinute = 0;
+  if (moteT < 0) { mote.visible = false; return; }
+  moteT += dt / 2.6; const k = Math.min(1, moteT), to = W.star.getWorldPosition(tmp);
+  mote.position.lerpVectors(moteFrom, to, k * k * (3 - 2 * k)); mote.position.y += Math.sin(k * Math.PI) * 3; mote.visible = true;
+  if (k >= 1) moteT = -1;
+}
+function plusOne() {
+  const e = document.createElement("div"); e.className = "pill plus"; e.textContent = t("plusMin"); document.body.append(e);
+  setTimeout(() => e.remove(), 2200);
+}
+
 // ---------- time of day (visitor's own clock, D26) ----------
 function clock() {
   const now = new Date(), h = now.getHours(), xmas = now.getMonth() === 11 && now.getDate() === 25;
@@ -92,12 +155,21 @@ let mode = null;
 function applyTime(c) {
   const key = `${c.night}|${c.xmas}`; if (key === mode) return; mode = key;
   const night = c.night;
-  scene.background = new THREE.Color(night ? "#1b2440" : "#a9c1e6"); scene.fog = new THREE.Fog(night ? "#1b2440" : "#c9d6ea", 40, 120);
-  hemi.intensity = night ? 0.6 : 1.5; sun.intensity = night ? 0.35 : 1.6; sun.color.set(night ? "#9fb4ff" : "#fff1de");
+  // sky: a vertical gradient behind everything; fog fades the far island into its lower colour (review 3 #4, #6)
+  const [skyTop, skyLow] = night ? ["#0f1830", "#2a3560"] : ["#8fb8e6", "#f3e7dc"];
+  scene.background = canvasTex((g, n) => { const gr = g.createLinearGradient(0, 0, 0, n); gr.addColorStop(0, skyTop); gr.addColorStop(0.55, skyLow); gr.addColorStop(1, skyLow); g.fillStyle = gr; g.fillRect(0, 0, n, n); }, 128);
+  scene.background.colorSpace = THREE.SRGBColorSpace;
+  scene.fog = night ? new THREE.Fog("#1f2a4c", 30, 85) : new THREE.Fog("#eef0f4", 38, 100);
+  hemi.color.set(night ? "#6f86c9" : "#e4ecff"); hemi.groundColor.set(night ? "#2a2f4a" : "#c9b8a8"); hemi.intensity = night ? 0.75 : 1.5;
+  sun.intensity = night ? 0.55 : 2.0; sun.color.set(night ? "#a9bcff" : "#ffe9c9");
+  furTint.value.setRGB(...(night ? [0.62, 0.68, 0.95] : [1, 1, 1]));
+  W.treeMats.forEach(m => m.emissive?.set(night ? "#10301f" : "#000000"));
+  W.sky.sea.color.set(night ? "#1d2748" : "#dfe9f6"); W.sky.hills.color.set(night ? "#232d52" : "#c5d3ea");
   stars.visible = moon.visible = night;
   const lit = night || c.xmas;
-  W.windows.forEach(w => w.material.color.set(lit ? "#ffd77a" : "#cfd8e0"));
-  W.twinkles.forEach(g => g.visible = lit);
+  W.windows.forEach(w => w.material.color.set(lit ? "#ffd77a" : "#d9e2ea"));
+  W.nightOnly.visible = lit;
+  W.twinkles.forEach(g => g.visible = true);   // bulbs stay on by day; at night they blink in turn
   fireworks.visible = c.xmas;
 }
 
@@ -110,7 +182,7 @@ net.onState(st => {
   Object.assign(S, st);
   if (st.ghosts) strangers.setGhosts(st.ghosts);
   if (ornChanged) orn.set(S.ornaments || [], S.mine || []);
-  $("bagN").textContent = S.items.length;
+  $("bagN").textContent = S.items.length || "";
   // people's released creatures join the field (newest few), built on the client from the small colour spec
   if (st.creatures?.length && !shownCreatures) { st.creatures.slice(0, 4).forEach(c => { try { addCreature(creatureSpec(c)); } catch {} }); shownCreatures = 1; }
 });
@@ -120,7 +192,7 @@ window.__onGrant = g => toast(t("got", { name: t("orn." + g[0].shape) }));
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
 let hanging = null;   // a finished draft waiting for a tap on the tree
 // gestures: a tap acts on release (so a pinch never walks); two fingers pinch-zoom, a mouse wheel zooms
-const pts = new Map(), ZOOM = [0.45, 2.2];
+const pts = new Map(), ZOOM = [0.7, 1.7];   // closer loses me, further costs draw calls (review 3 #3)
 let zoom = 1, pinch = null, press = null;
 const setZoom = z => { zoom = Math.min(ZOOM[1], Math.max(ZOOM[0], z)); };
 const spread = () => { const [a, b] = [...pts.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]) || 1; };
@@ -182,6 +254,7 @@ $("inviteBtn").onclick = async () => {
   catch { try { await navigator.clipboard.writeText(link); toast(t("invited")); } catch { toast(link); } }
 };
 setTimeout(() => $("hint").style.opacity = 0, 9000);
+$("scrim").onclick = closeSheet;
 $("snd").onclick = () => { $("snd").textContent = sound.toggle() ? "🔊" : "🔈"; };
 // ---------- the fluff booth ----------
 let paused = false;
@@ -211,7 +284,7 @@ let last = performance.now(), T = 0, lookUp = 0, frames = 0, fpsT = 0, sitSent =
 let treeShown = treeMetres(0), best = Number(net.store.get("mung.best") || 0);
 function frame(now) {
   if (paused) { requestAnimationFrame(frame); return; }   // the booth is cutting a photo: give the phone to it
-  const dt = Math.min(0.05, (now - last) / 1000); last = now; T += dt;
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; T += dt; frames++;
   const c = clock(); applyTime(c);
   me.update(dt, T); strangers.update(dt, T); santa.update(dt, T, me, S.canGift);
   for (const r of roam) {
@@ -226,10 +299,14 @@ function frame(now) {
   const want = treeMetres(S.totalHours + net.pending() / 3600);   // + my seconds the Worker has not counted yet
   treeShown += (want - treeShown) * Math.min(1, dt * 0.8);
   LIMITS.treeR = sizeTree(W.tree, treeShown); orn.resize(W.tree.scale.x, W.tree.scale.y);
-  treePill.textContent = t("tree", { m: treeShown.toFixed(1), h: fmtHours(S.totalHours), n: S.live });
+  W.gifts.scale.set(W.tree.scale.x, 1, W.tree.scale.x); W.star.rotation.y = T * 0.6; W.halo.material.opacity = (c.night ? 0.75 : 0.35) + 0.15 * Math.sin(T * 2);
+  if ((frames & 7) === 0) {   // big height, quiet rest (review 3 #12)
+    const [, ...rest] = t("tree", { m: treeShown.toFixed(1), h: fmtHours(S.totalHours), n: S.live }).split(" · ");
+    const html = `<b>🎄 ${treeShown.toFixed(1)}m</b><span>${rest.join(" · ")}</span>`; if (treePill.innerHTML !== html) treePill.innerHTML = html;
+  }
   // fire + lights
   W.flames.forEach((f, i) => { const s = 1 + 0.12 * Math.sin(T * (9 + i % 3 * 3) + i); f.scale.set(1 / Math.sqrt(s), s, 1 / Math.sqrt(s)); });
-  W.fireLights.forEach((l, i) => { const f = 1 + 0.15 * Math.sin(T * 11 + i); if (l.isLight) l.intensity = (c.night ? 5 : 2.5) * f; else { l.material.opacity = (c.night ? 0.7 : 0.25) * f; } });
+  W.fireLights.forEach((l, i) => { const f = 1 + 0.15 * Math.sin(T * 11 + i); if (l.isLight) l.intensity = (c.night ? 5 : 2.5) * f; else { l.material.opacity = (c.night ? 0.85 : 0.3) * f; } });
   if (c.night || c.xmas) { const on = Math.floor(T * 1.3) % 2; W.twinkles.forEach((g, i) => g.visible = (i % 2) === on); }
   if (c.xmas) {
     if (T > fwNext) { burst(); fwNext = T + 0.8 + Math.random() * 1.5; }
@@ -238,6 +315,7 @@ function frame(now) {
   }
   // 멍 pill + the Worker beat
   mungPill.classList.toggle("on", me.sitting);
+  document.body.classList.toggle("zen", me.sitting && T - me.sitStart > 5);
   if (me.sitting) {
     const s = Math.floor(T - me.sitStart), mmss = x => `${Math.floor(x / 60)}:${String(x % 60).padStart(2, "0")}`;
     if (s > best) { best = s; if (s % 5 === 0) net.store.set("mung.best", String(best)); }   // my best sit stays on this phone
@@ -247,18 +325,20 @@ function frame(now) {
   if ((frames & 15) === 0) { const f = nearFire(me.root.position, 99); sound.setFire(f ? Math.max(0, 1 - Math.hypot(me.root.position.x - f[0], me.root.position.z - f[1]) / 8) : 0); }
   // camera: follow me; sitting lifts the view a little (more while Santa flies)
   const sky = me.sitting && santa.st.phase === "fly";
-  lookUp += ((me.sitting ? (sky ? 1 : 0.5) : 0) - lookUp) * dt * 0.6;
+  lookUp += ((me.sitting ? (sky ? 1 : 0.3) : 0) - lookUp) * dt * 0.6;
   // a grown tree: lift the view and step back so its top stays in sight (review 2 #5)
   const lift = Math.max(0, treeShown - 6), p = me.root.position, dist = ((me.sitting ? 12.5 : 14) + lift * 0.6) * zoom;
   out.set(p.x, 0, p.z); if (out.lengthSq() < 1e-4) out.set(0, 0, 1); out.normalize();
-  camPos.lerp(tmp.set(p.x + out.x * dist * 0.75, p.y + dist * 0.7 - lookUp * 1.5, p.z + out.z * dist * 0.75), dt * 1.5);
-  camLook.lerp(tmp.set(p.x - out.x * 3.5, p.y + 1 + lookUp * 3 + lift * 0.45, p.z - out.z * 3.5), dt * 2);
+  // lower and further back than before: the horizon and sky show, the village reads as a place (review 3 #3)
+  camPos.lerp(tmp.set(p.x + out.x * dist * 0.9, p.y + dist * 0.5 - lookUp * 0.6, p.z + out.z * dist * 0.9), dt * 1.5);
+  camLook.lerp(tmp.set(p.x - out.x * 3.5, p.y + 1.6 + lookUp * 1.0 + lift * 0.45, p.z - out.z * 3.5), dt * 2);
   camera.position.copy(camPos); camera.lookAt(camLook);
   if ((frames & 7) === 0) orn.face(camera);
   sun.position.copy(p).add(new THREE.Vector3(8, 18, 10)); sun.target.position.copy(p);
   snow.position.set(camLook.x, 0, camLook.z);
   for (let i = 0; i < SN; i++) { sp[i * 3 + 1] -= dt * (0.5 + (i % 7) * 0.08); if (sp[i * 3 + 1] < 0) sp[i * 3 + 1] = 14; }
   snowGeo.attributes.position.needsUpdate = true;
+  placeBlobs(); footprints(dt); if ((frames & 1) === 0) puff(dt * 2); flyMote(dt);
   renderer.render(scene, camera);
   // quality: skip the first 2 s (shader compile), then a 3 s median frame time; < 20 ms = step up once
   if (T > 2 && !quality.checked) {
@@ -282,6 +362,6 @@ net.start();
 requestAnimationFrame(frame);
 document.documentElement.classList.add("ready");
 const toScreen = v => { v.project(camera); return [Math.round((v.x + 1) / 2 * innerWidth), Math.round((1 - v.y) / 2 * innerHeight)]; };
-window.__dbg = { me, cam: camera, zoom: () => zoom, S, T: () => T, santa, quality, orn, openBooth: () => openBooth(), roamSpecs: () => roam.map(r => r.spec?.id + ":" + r.spec?.color), calls: () => renderer.info.render.calls, tris: () => renderer.info.render.triangles,
+window.__dbg = { me, scene, cam: camera, zoom: () => zoom, S, T: () => T, santa, quality, orn, openBooth: () => openBooth(), roamSpecs: () => roam.map(r => r.spec?.id + ":" + r.spec?.color), calls: () => renderer.info.render.calls, tris: () => renderer.info.render.triangles,
   treePoint: () => { const [sx, sy] = orn.scale(), u = ((Math.atan2(camera.position.x, camera.position.z) / 6.283) + 1) % 1; return toScreen(surface(u, 0.35, sx, sy).p); },
   ornPoint: () => { if (!orn.mesh.count) return null; const m = new THREE.Matrix4(); orn.mesh.getMatrixAt(0, m); return toScreen(new THREE.Vector3().setFromMatrixPosition(m)); } };

@@ -8,8 +8,9 @@ export const santaPhase = (nowMs = Date.now()) => ((nowMs / 1000) % SANTA_PERIOD
 
 export function makeSanta(scene) {
   const toon = c => new THREE.MeshToonMaterial({ color: c, gradientMap: ramp });
-  const walker = makeTteok({ color: "#c2463b", acc: ["hat", "beard"], belly: 1.1, h: 1.8, look: "toon" });
-  const sack = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 10).scale(1, 1.15, 1), toon("#a8793f")); sack.position.set(-0.55, 0.75, -0.35);
+  // fur like everyone else and only a head taller than me: he was twice my size and hid the tree (review 3 #9)
+  const walker = makeTteok({ color: "#c2463b", acc: ["hat", "beard"], belly: 1.1, h: 1.35, look: "fur", shells: 6 });
+  const sack = new THREE.Mesh(new THREE.SphereGeometry(0.34, 14, 10).scale(1, 1.15, 1), toon("#b58a55")); sack.position.set(-0.5, 0.7, -0.32);
   sack.add(new THREE.Mesh(sack.geometry, outlineMat(0.016))); walker.body.add(sack); scene.add(walker.root);
   // fat invisible tap targets: a moving 1.8 m Santa is hard to hit with a thumb
   const hitMat = new THREE.MeshBasicMaterial({ visible: false });

@@ -4,6 +4,7 @@
 // spec.height metres tall (default 0.35). It carries its own soft lights and a contact shadow disc.
 // Three looks (spec.style): "mochi" = matte toon + thin line, "fuzz" = shell-texture felt, "paper" = low-poly paper.
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js";
+import { furTint } from "./tteok3d.js";
 
 const V3 = THREE.Vector3;
 const INK = 0x3b3331;                                  // eyes, mouth, line: warm charcoal, never black
@@ -75,7 +76,7 @@ void main(){
   vP = position; vN = normalize(mat3(modelMatrix) * normal);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.);
 }`;
-const FUR_F = `uniform float uL, uDen; uniform vec3 uC, uLight; varying vec3 vP; varying vec3 vN;
+const FUR_F = `uniform float uL, uDen; uniform vec3 uC, uLight, uTint; varying vec3 vP; varying vec3 vN;
 float h(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
 // two lattices at odd rotations, each strand jittered inside its cell: an axis-aligned grid sliced by a sphere shows rings
 const mat3 R1 = mat3(.80, .36, -.48, -.48, .86, -.17, .36, .36, .86), R2 = mat3(.54, -.70, .47, .84, .46, -.29, -.01, .55, .83);
@@ -85,7 +86,7 @@ void main(){
   float w = dot(normalize(vN), uLight) * .5 + .5;
   float v = h(floor(R1 * vP * uDen)) * .07;
   vec3 col = uC * (.6 + .46 * w) * (mix(.7, 1.05, uL) - v);
-  gl_FragColor = vec4(col, 1.);
+  gl_FragColor = vec4(col * uTint, 1.);
 #include <colorspace_fragment>
 }`;
 let SHELLS = 18;
@@ -124,7 +125,7 @@ function makeLook(style) {
         const g = new THREE.Group(), len = o.len ?? 0.065;
         for (let i = 0; i <= SHELLS; i++) {
           g.add(new THREE.Mesh(geo, memo(col + ":" + i + ":" + len, () => new THREE.ShaderMaterial({ vertexShader: FUR_V, fragmentShader: FUR_F,
-            uniforms: { uL: { value: i / SHELLS }, uLen: { value: len }, uDen: { value: 90 }, uC: { value: new THREE.Color(col) }, uLight: { value: LIGHT_DIR } } }))));
+            uniforms: { uL: { value: i / SHELLS }, uLen: { value: len }, uDen: { value: 90 }, uC: { value: new THREE.Color(col) }, uLight: { value: LIGHT_DIR }, uTint: furTint } }))));
         }
         return g;
       },
