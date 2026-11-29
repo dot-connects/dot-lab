@@ -385,11 +385,18 @@ class _MakingFlowState extends State<MakingFlow> {
     return top?.key ?? '${b.from.month}월의 여행';
   }
 
-  /// 어떤 책으로 만들까요? — always between the photo review and the making.
+  /// 어떤 책으로 만들까요? for a book picked without one (an older version); else straight on to making.
   Future<void> _choose() async {
     await _settlePairs();
     if (!mounted) return;
     final b = _book!, cs = _photos, nav = Navigator.of(context);
+    // chosen before the picking (the person left it and came back from the shelf or the notice): ask once only (operator 11-29)
+    if (b.opts.theme != null) {
+      b.theme = b.opts.theme!;
+      await app.store.save(b);
+      if (mounted) _write();
+      return;
+    }
     final d = NewBookDraft()
       ..start = b.from
       ..end = b.to

@@ -2,6 +2,7 @@
 // the cover the book will have (its cover photo, the place, the dates), the day lines /pick already wrote typed in one
 // by one, the step the pipeline is actually on with the time it has taken, and the picked photos passing by.
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
@@ -109,8 +110,11 @@ class _WritingScreenState extends State<WritingScreen> with SingleTickerProvider
         const SizedBox(height: 22),
         if (w.lines.isNotEmpty) ...[
           const OptLabel('날마다 한 줄', top: 0),
+          // the last 5 typed lines only (operator 11-29): a long trip's list slides up instead of pushing the page down
           for (final (i, (day, text)) in w.lines.indexed)
+            if (i >= math.max(0, math.min(_shown, w.lines.length) - 5) && i < math.max(5, _shown))
             AnimatedOpacity(
+              key: ValueKey(i),
               opacity: i < _shown ? 1 : 0,
               duration: still ? Duration.zero : const Duration(milliseconds: 500),
               child: Padding(

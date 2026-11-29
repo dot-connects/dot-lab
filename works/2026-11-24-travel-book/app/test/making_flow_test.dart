@@ -1,4 +1,4 @@
-// The making host after the r12 flow change: review -> 어떤 책으로 만들까요? (always) -> making; [나가 있기] leaves the
+// The making host after the r12 flow change: review -> 어떤 책으로 만들까요? (only if not chosen before the picking) -> making; [나가 있기] leaves the
 // write running, reopening the book waits for the same write (no second /layout call), the shelf hears when it ends.
 import 'dart:async';
 import 'dart:io';
@@ -164,5 +164,27 @@ void main() {
     expect(app.writes, isEmpty);
     expect(shelf, 1);
     expect(pipe.writes, 1);
+  });
+
+  testWidgets('a book whose theme was chosen before the picking goes straight to making (asked once)', (t) async {
+    t.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final store = _Store(), pipe = _Pipe(store);
+    final app = App(prefs: Prefs(File('unused')), store: store, pipe: pipe, src: _Src());
+    final b = _book()..opts.theme = 'diary';
+    final nav = GlobalKey<NavigatorState>();
+    await t.pumpWidget(MaterialApp(navigatorKey: nav, theme: appTheme(), home: const Scaffold(body: Text('책장'))));
+    unawaited(nav.currentState!.push(MaterialPageRoute<void>(builder: (_) => MakingFlow(app: app, book: b))));
+    await t.pumpAndSettle();
+    await t.tap(find.text('이대로 책 만들기'));
+    await t.pumpAndSettle();
+    expect(find.text('어떤 책으로 만들까요?'), findsNothing);
+    expect(find.text('책을 만들고 있어요'), findsOneWidget);
+    expect(b.theme, 'diary');
+    expect(pipe.writes, 1);
+    await t.tap(find.text('나가 있기 · 다 되면 알려 드릴게요'));
+    await t.pumpAndSettle();
+    pipe.done.complete(AiState.ok);
+    await t.pumpAndSettle();
   });
 }
