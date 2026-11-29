@@ -274,7 +274,7 @@ function tapAt(x, y) {
     if (!h) { const g = ray.intersectObject(W.ground)[0]; if (g) me.goTo(g.point); return; }   // a ground tap still walks (review 2 #8)
     const [sx, sy] = orn.scale(), { u, v } = uvOf(h.point, sx, sy), d = hanging; setHanging(null);
     const body = { item: d.item, u, v, phrase: d.phrase };
-    if (/[1-6]/.test(d.pattern)) body.pattern = d.pattern;
+    if (/[1-9]/.test(d.pattern)) body.pattern = d.pattern;
     if (d.outline) body.outline = d.outline;
     net.placeOrnament(body).then(o => {
       net.store.del("mung.draft." + d.item); toast("🎄 " + phrase(d.phrase)); sound.sfx("jingle");

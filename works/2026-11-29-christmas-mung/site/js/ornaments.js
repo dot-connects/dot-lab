@@ -1,26 +1,13 @@
-// Ornaments on the shared tree (D11, D20, D32). Every ornament is a 64 x 64 tile in one atlas texture (shape mask +
-// painted pattern + tier rim) drawn by ONE InstancedMesh, so 400 ornaments cost one draw call.
-// Pattern = 4096 digits: 0 = the shape's base felt, 1-6 = the felt colours. Drawn shapes carry an outline polygon.
+// Ornaments on the shared tree (D11, D20, D39). Every ornament is a tile in one atlas texture drawn by ONE
+// InstancedMesh, so 400 ornaments cost one draw call. Pattern = 4096 digits (64 x 64): 0 = empty, 1-9 = palette
+// colours. The pattern is a drawing of the ornament's shape; ornstyle.js blows it into glass.
 import * as THREE from "three";
 import { TREE_Y, treeRadius } from "./world.js";
 import { t, phrase, flag, tierName } from "./i18n.js";
 import * as net from "./net.js";
-
-import { FELT, paintTile as paintStyled, maskPath } from "./ornstyle.js";
-export { FELT, maskPath };
-const N = 64, TS = 96, PER = 21, ATLAS = TS * PER, MAX = PER * PER - 1;   // 96 px tiles (smoothed looks need the room), 440 slots
-// a plain cane gets its red stripes as a drawing, so every look smooths and shades them like a drawing
-const CANE = (() => { let p = ""; for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) p += (x + y) % 10 < 4 ? "1" : "0"; return p; })();
-const withStripes = o => o.shape === "cane" && !(o.pattern && /[1-6]/.test(o.pattern)) ? { ...o, pattern: CANE } : o;
-/** A finished ornament at R px. */
-export const paintTile = (g, o, R = N) => paintStyled(g, withStripes(o), R);
-/** The drawing pad: flat cells, so people see exactly what they paint. */
-function paintPad(g, o) {
-  g.clearRect(0, 0, N, N); g.save(); maskPath(g, o.shape, o.outline); g.clip();
-  g.fillStyle = { ball: "#c2463b", star: "#e9b949", bell: "#e9b949", cane: "#fbf8f3", tteok: "#fbf8f3", fluff: "#f3e3c8" }[o.shape] || "#f6d9d4"; g.fillRect(0, 0, N, N);
-  for (let i = 0; i < 4096; i++) { const c = FELT[o.pattern.charCodeAt(i) - 48]; if (c) { g.fillStyle = c; g.fillRect(i % N, (i / N) | 0, 1, 1); } }
-  g.restore(); maskPath(g, o.shape, o.outline); g.lineWidth = 0.8; g.strokeStyle = "#3b3331"; g.stroke();
-}
+import { PALETTE, SAMPLE_KEYS, sample, startFor, toStr, fromStr, inflate, paintTile, line } from "./ornstyle.js";
+export { paintTile };
+const N = 64, TS = 96, PER = 21, ATLAS = TS * PER, MAX = PER * PER - 1;   // 96 px tiles, 440 slots
 
 // ---------- the tree surface: v (0 bottom of the foliage .. 1 top) and u (angle 0..1) ----------
 const [Y0, Y1] = TREE_Y;
@@ -122,7 +109,9 @@ const css = `
 #sheet .act{position:sticky;bottom:-16px;background:#fffaf2;margin:12px -14px -16px;padding:10px 14px calc(16px + env(safe-area-inset-bottom));box-shadow:0 -1px 0 #3b33310f}
 #sheet .act .btn{flex:1}
 #sheet .padrow{display:flex;align-items:flex-end;justify-content:center;gap:10px}
-#sheet .prev{width:76px;height:76px;border-radius:14px;background:radial-gradient(circle at 35% 30%,#4f8a66,#2c5a40);display:flex;align-items:center;justify-content:center;flex:none}#sheet .prev canvas{width:66px;height:66px}
+#sheet .prev{width:min(30vw,128px);aspect-ratio:1;border-radius:16px;background:radial-gradient(circle at 35% 30%,#4f8a66,#2c5a40);display:flex;align-items:center;justify-content:center;flex:none}#sheet .prev canvas{width:92%;height:92%}
+#sheet .padrow .pad{width:min(56vw,250px);margin:0}
+#sheet .samples .smp{flex:none;width:58px;height:58px;border:2px solid #e3dccf;border-radius:14px;background:radial-gradient(circle at 35% 30%,#4f8a66,#2c5a40);padding:3px}#sheet .samples .smp.on{border-color:#c2463b}#sheet .samples canvas{width:100%;height:100%}
 #sheet .tool{border:1.5px solid #e3dccf;background:#fff;border-radius:999px;padding:8px 12px;font:inherit;font-size:13px;font-weight:600;color:#3b3331}
 #sheet .btn{border:0;border-radius:999px;padding:11px 16px;font:inherit;font-size:14px;font-weight:700;background:#c2463b;color:#fff}
 #sheet .btn.ghost{background:#efe8dc;color:#3b3331}#sheet .pad{width:min(64vw,280px);aspect-ratio:1;display:block;margin:4px auto;border-radius:14px;background:#efe8dc;image-rendering:pixelated;touch-action:none}
@@ -132,72 +121,71 @@ const css = `
 document.head.append(el("style", { textContent: css }));
 
 function icon(o, R = 96) { const c = el("canvas", { width: R, height: R }); paintTile(c.getContext("2d"), o, R); return c; }
+const glass = (p, R, tier) => { const c = el("canvas", { width: R, height: R }); inflate(c.getContext("2d"), p, R, tier); return c; };
 
 export function openBag(items, onHang) {
   const kids = [el("h3", { textContent: t("bag") })];
   if (!items.length) kids.push(el("p", { className: "muted", textContent: t("empty") }));
   else kids.push(el("div", { className: "grid" }, items.map(it => {
-    const b = el("button", { className: "it" }, [icon({ shape: it.shape, tier: it.tier, outline: it.kind === "shape" ? [[32, 4], [58, 32], [32, 60], [6, 32]] : null }), t("orn." + it.shape), el("span", { textContent: tierName(it.tier) })]);
+    const b = el("button", { className: "it" }, [icon({ shape: it.shape, tier: it.tier }), t("orn." + it.shape), el("span", { textContent: tierName(it.tier) })]);
     b.onclick = () => edit(it, onHang); return b;
   })));
   kids.push(el("div", { className: "row" }, [el("button", { className: "btn ghost", textContent: t("cancel"), onclick: closeSheet })]));
   open(kids);
 }
 
-/** Pad that draws in 64 x 64 cells; mode "shape" collects a closed outline, "paint" sets pattern digits. */
+/** The editor: draw the ornament's shape (or start from a sample in a colour) and watch it turn to glass live. */
 function edit(it, onHang) {
-  const draft = JSON.parse(net.store.get("mung.draft." + it.id) || "null") || { item: it.id, shape: it.shape, tier: it.tier, pattern: "0".repeat(4096), outline: null, phrase: 0 };
-  const save = () => net.store.set("mung.draft." + it.id, JSON.stringify(draft));
-  const needShape = it.kind === "shape" && !draft.outline;
-  let mode = needShape ? "shape" : "paint", color = 1, size = 2;
+  const [k0, c0] = startFor(it.shape);
+  const saved = JSON.parse(net.store.get("mung.draft." + it.id) || "null");
+  const draft = saved && /[1-9]/.test(saved.pattern || "") ? saved : { item: it.id, shape: it.shape, tier: it.tier, pattern: toStr(sample(k0, c0)), phrase: 0 };
+  let pat = fromStr(draft.pattern), color = c0, size = 3, pick = saved ? null : k0;   // pick: a sample still untouched (a colour tap recolours it)
+  const undo = [];
+  const save = () => {
+    draft.pattern = toStr(pat);
+    // a drawn-shape item still needs an outline for the Worker: the drawing's bounding box
+    let x0 = 64, y0 = 64, x1 = -1, y1 = -1; for (let i = 0; i < 4096; i++) if (pat[i]) { const x = i % 64, y = i >> 6; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+    draft.outline = it.kind === "shape" && x1 >= 0 ? [[x0, y0], [x1, y0], [x1, y1], [x0, y1]] : null;
+    net.store.set("mung.draft." + it.id, JSON.stringify(draft));
+  };
   const pad = el("canvas", { className: "pad", width: N, height: N }), g = pad.getContext("2d");
+  const prev = el("canvas", { width: 160, height: 160 }), pg = prev.getContext("2d");
   for (const ev of ["touchstart", "touchmove"]) pad.addEventListener(ev, e => e.preventDefault(), { passive: false });   // README touch rule 1
-  const pat = draft.pattern.split("");
-  let stroke = [];
+  let raf = 0;
   const redraw = () => {
-    draft.pattern = pat.join("");
-    if (mode === "shape") { g.clearRect(0, 0, N, N); g.strokeStyle = "#3b3331"; g.lineWidth = 1.5; g.beginPath(); stroke.forEach(([x, y], i) => g[i ? "lineTo" : "moveTo"](x, y)); g.stroke(); }
-    else { paintPad(g, draft); paintTile(pg, draft, 128); }
+    g.clearRect(0, 0, N, N); for (let i = 0; i < 4096; i++) if (pat[i]) { g.fillStyle = PALETTE[pat[i]]; g.fillRect(i % N, i >> 6, 1, 1); }
+    if (!raf) raf = requestAnimationFrame(() => { raf = 0; inflate(pg, pat, 160, it.tier); });
   };
   const cell = e => { const r = pad.getBoundingClientRect(); return [Math.max(0, Math.min(63, Math.floor((e.clientX - r.left) / r.width * N))), Math.max(0, Math.min(63, Math.floor((e.clientY - r.top) / r.height * N)))]; };
-  const dab = ([x, y]) => { for (let dy = -size + 1; dy < size; dy++) for (let dx = -size + 1; dx < size; dx++) { const X = x + dx, Yy = y + dy; if (X >= 0 && X < N && Yy >= 0 && Yy < N) pat[Yy * N + X] = String(color); } };
-  let down = false, lastC = null;
-  const undo = [];   // the pattern before each stroke
-  const prev = el("canvas", { width: 128, height: 128 }), pg = prev.getContext("2d");
-  pad.addEventListener("pointerdown", e => { down = true; pad.setPointerCapture(e.pointerId); const c = cell(e); if (mode === "shape") stroke = [c]; else { undo.push(pat.join("")); if (undo.length > 30) undo.shift(); dab(c); lastC = c; } redraw(); });
-  pad.addEventListener("pointermove", e => {
-    if (!down) return; const c = cell(e);
-    if (mode === "shape") { const l = stroke[stroke.length - 1]; if (Math.hypot(c[0] - l[0], c[1] - l[1]) >= 2) stroke.push(c); }
-    else { const steps = Math.max(1, Math.hypot(c[0] - lastC[0], c[1] - lastC[1])); for (let s = 1; s <= steps; s++) dab([Math.round(lastC[0] + (c[0] - lastC[0]) * s / steps), Math.round(lastC[1] + (c[1] - lastC[1]) * s / steps)]); lastC = c; }
-    redraw();
-  });
-  pad.addEventListener("pointerup", () => {
-    down = false;
-    if (mode === "shape" && stroke.length >= 6) {   // keep <= 64 points
-      const k = Math.ceil(stroke.length / 64); draft.outline = stroke.filter((_, i) => i % k === 0).slice(0, 64); mode = "paint"; render();
-    }
-    save();
-  });
-  const render = () => {
-    const kids = [el("h3", { textContent: mode === "shape" ? t("shape") : t("paint") }), mode === "paint" ? el("div", { className: "padrow" }, [pad, el("div", { className: "prev" }, [prev])]) : pad];
-    if (mode === "paint") {
-      kids.push(el("div", { className: "row" }, [...FELT.map((c, i) => {
-        const b = el("button", { className: "sw" + (i === color ? " on" : "") }); b.style.background = c || "repeating-conic-gradient(#ddd 0 25%,#fff 0 50%) 0/10px 10px";
-        b.onclick = () => { color = i; render(); }; return b;
-      })]));
-      kids.push(el("div", { className: "row" }, [
-        el("button", { className: "tool", textContent: (size === 2 ? "● " : "• ") + t("brush"), onclick: () => { size = size === 2 ? 1 : 2; render(); } }),
-        el("button", { className: "tool", textContent: "↶ " + t("undo"), onclick: () => { if (undo.length) { pat.splice(0, N * N, ...undo.pop()); save(); redraw(); } } }),
-        el("button", { className: "tool", textContent: t("clear"), onclick: () => { undo.push(pat.join("")); pat.fill("0"); save(); redraw(); } })]));
-      kids.push(el("p", { className: "muted", textContent: t("phrasePick"), style: "margin:12px 0 0;font-weight:600" }));
-      kids.push(el("div", { className: "row scroll" }, [0, 1, 2, 3, 4, 5, 6, 7].map(i => el("button", { className: "ph" + (draft.phrase === i ? " on" : ""), textContent: phrase(i), onclick: e => { draft.phrase = i; save(); e.currentTarget.parentNode.querySelectorAll(".ph").forEach(b => b.classList.toggle("on", b === e.currentTarget)); } }))));
-      kids.push(el("div", { className: "row act" }, [
-        el("button", { className: "btn", textContent: t("hang"), onclick: () => { save(); closeSheet(); onHang(draft); } }),
-        el("button", { className: "btn ghost", textContent: t("cancel"), onclick: closeSheet })]));
-    } else kids.push(el("div", { className: "row" }, [el("button", { className: "btn ghost", textContent: t("cancel"), onclick: closeSheet })]));
-    open(kids); redraw();
+  let down = false, last = null;
+  pad.addEventListener("pointerdown", e => { down = true; pad.setPointerCapture(e.pointerId); undo.push(pat.slice()); if (undo.length > 30) undo.shift(); pick = null; last = cell(e); line(pat, last, last, size - 1, color); redraw(); });
+  pad.addEventListener("pointermove", e => { if (!down) return; const c = cell(e); line(pat, last, c, size - 1, color); last = c; redraw(); });
+  pad.addEventListener("pointerup", () => { down = false; save(); });
+  const setPat = p => { undo.push(pat.slice()); pat = p; save(); redraw(); };
+  // colours (a tap recolours an untouched sample), tools, samples in the current colour
+  const sws = PALETTE.map((c, i) => { if (!c) return null; const b = el("button", { className: "sw", ariaLabel: c }); b.style.background = c; b.onclick = () => { color = i; paint(); if (pick) setPat(sample(pick, color)); }; return b; }).filter(Boolean);
+  const strip = el("div", { className: "row scroll samples" });
+  const paint = () => {
+    sws.forEach((b, i) => b.classList.toggle("on", i + 1 === color));
+    strip.replaceChildren(...SAMPLE_KEYS.map(k => { const b = el("button", { className: "smp" + (k === pick ? " on" : "") }, [glass(sample(k, color), 96, 0)]); b.onclick = () => { pick = k; setPat(sample(k, color)); paint(); }; return b; }));
   };
-  render();
+  const brush = el("button", { className: "tool" }); const setBrush = () => { brush.textContent = (size === 3 ? "● " : "• ") + t("brush"); }; setBrush();
+  brush.onclick = () => { size = size === 3 ? 2 : 3; setBrush(); };
+  const kids = [
+    el("h3", { textContent: t("drawHint") }),
+    el("div", { className: "padrow" }, [pad, el("div", { className: "prev" }, [prev])]),
+    el("div", { className: "row" }, sws),
+    el("div", { className: "row" }, [brush,
+      el("button", { className: "tool", textContent: "↶ " + t("undo"), onclick: () => { if (undo.length) { pat = undo.pop(); save(); redraw(); } } }),
+      el("button", { className: "tool", textContent: t("clear"), onclick: () => { pick = null; setPat(new Uint8Array(4096)); paint(); } })]),
+    el("p", { className: "muted", textContent: t("samples"), style: "margin:12px 0 0;font-weight:600" }), strip,
+    el("p", { className: "muted", textContent: t("phrasePick"), style: "margin:12px 0 0;font-weight:600" }),
+    el("div", { className: "row scroll" }, [0, 1, 2, 3, 4, 5, 6, 7].map(i => el("button", { className: "ph" + (draft.phrase === i ? " on" : ""), textContent: phrase(i), onclick: e => { draft.phrase = i; save(); e.currentTarget.parentNode.querySelectorAll(".ph").forEach(b => b.classList.toggle("on", b === e.currentTarget)); } }))),
+    el("div", { className: "row act" }, [
+      el("button", { className: "btn", textContent: t("hang"), onclick: () => { if (!pat.some(v => v)) return; save(); closeSheet(); onHang(draft); } }),
+      el("button", { className: "btn ghost", textContent: t("cancel"), onclick: closeSheet })]),
+  ];
+  open(kids); paint(); redraw();
 }
 
 /** Ornament popup: flag + the phrase in my language + report. */

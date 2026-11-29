@@ -1,123 +1,98 @@
-// Finished-ornament looks (operator 2026-11-29: "make what I drew prettier"). The drawing stays the person's own: the
-// 64-cell pattern is smoothed into round strokes, then a material goes on top. Three looks from the design sheet
-// (design/ornament-styles.html): glass bauble, gingerbread with icing, embroidered felt. ?orn= picks one for testing.
-export const FELT = [null, "#c2463b", "#3d7656", "#e9b949", "#fbf8f3", "#5b84c4", "#7a5a40"];
-const ICING = [null, "#e0565a", "#5fa36f", "#f4cf62", "#fffaf0", "#6f9be0", "#8b5a3c"];
-const YARN = [null, "#c8403a", "#2f7a54", "#f0bd3c", "#ffffff", "#4f80cc", "#6b4a32"];
-export const BASE = { ball: "#c2463b", star: "#e9b949", bell: "#e9b949", cane: "#fbf8f3", tteok: "#fbf8f3", fluff: "#f3e3c8", drawn: "#f6d9d4" };
-const RIM = [null, "#e9b949", "#e7a9c6"];
-const q = new URLSearchParams(location.search).get("orn");
-export const STYLE = ["glass", "cookie", "stitch", "felt"].includes(q) ? q : "glass";
+// Ornaments are drawn shapes blown into glass (operator 2026-11-29, mockup design/ornament-inflate.html): the 64 x 64
+// pattern holds strokes; whatever the outside can't reach is filled with the nearest stroke's colour, the silhouette
+// is smoothed, then lit as a dome (distance to the edge = height). Samples are ready-made patterns in a chosen colour.
+export const PALETTE = [null, "#c2463b", "#3d7656", "#e9b949", "#fbf8f3", "#5b84c4", "#7a5a40", "#e48fb0", "#8a63c7", "#9fd0e8"];
+const RGB = PALETTE.map(h => h && [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)));
 
-/** The shape's outline in 64-unit space (the caller scales the context). */
-export function maskPath(g, shape, outline) {
-  g.beginPath();
-  const c = 32;
-  if (shape === "drawn" && outline?.length >= 3) { outline.forEach(([x, y], i) => g[i ? "lineTo" : "moveTo"](x, y)); g.closePath(); return; }
-  if (shape === "ball") { g.arc(c, 35, 25, 0, 6.283); }
-  else if (shape === "star") { for (let k = 0; k < 10; k++) { const a = k / 10 * 6.283, r = k % 2 ? 12 : 29; g[k ? "lineTo" : "moveTo"](c + Math.sin(a) * r, 34 - Math.cos(a) * r); } g.closePath(); }
-  else if (shape === "bell") { g.moveTo(c, 6); g.quadraticCurveTo(14, 8, 14, 34); g.lineTo(8, 50); g.lineTo(56, 50); g.lineTo(50, 34); g.quadraticCurveTo(50, 8, c, 6); g.closePath(); g.moveTo(c + 6, 54); g.arc(c, 54, 6, 0, 6.283); }
-  else if (shape === "cane") { g.moveTo(22, 60); g.lineTo(22, 22); g.arc(32, 22, 10, Math.PI, 0); g.lineTo(42, 30); g.lineTo(50, 30); g.lineTo(50, 22); g.arc(32, 22, 18, 0, Math.PI, true); g.lineTo(14, 60); g.closePath(); }
-  else if (shape === "tteok") { g.moveTo(10, 58); g.bezierCurveTo(4, 30, 14, 6, c, 6); g.bezierCurveTo(50, 6, 60, 30, 54, 58); g.closePath(); }
-  else { for (let k = 0; k <= 24; k++) { const a = k / 24 * 6.283, r = 24 + (k % 2 ? 3 : 0); g[k ? "lineTo" : "moveTo"](c + Math.sin(a) * r, 36 - Math.cos(a) * r); } g.closePath(); g.moveTo(14, 18); g.arc(16, 16, 6, 0, 6.283); g.moveTo(54, 18); g.arc(48, 16, 6, 0, 6.283); }
+// ---------- tiny raster helpers on a 64 x 64 Uint8Array ----------
+const dot = (p, x, y, r, c) => { for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { if (dx * dx + dy * dy > r * r + 0.5) continue; const X = Math.round(x + dx), Y = Math.round(y + dy); if (X >= 0 && X < 64 && Y >= 0 && Y < 64) p[Y * 64 + X] = c; } };
+export const line = (p, a, b, r, c) => { const n = Math.max(1, Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])); for (let k = 0; k <= n; k++) dot(p, a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n, r, c); };
+const disc = (p, cx, cy, rx, ry, c) => { for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) if (((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1) p[y * 64 + x] = c; };
+const poly = (p, pts, c) => { for (let y = 0; y < 64; y++) { const xs = []; for (let i = 0; i < pts.length; i++) { const [x1, y1] = pts[i], [x2, y2] = pts[(i + 1) % pts.length]; if ((y1 <= y && y < y2) || (y2 <= y && y < y1)) xs.push(x1 + (y - y1) / (y2 - y1) * (x2 - x1)); } xs.sort((a, b) => a - b); for (let i = 0; i + 1 < xs.length; i += 2) for (let x = Math.ceil(xs[i]); x <= xs[i + 1]; x++) if (x >= 0 && x < 64) p[y * 64 + x] = c; } };
+const rect = (p, x0, y0, x1, y1, c) => poly(p, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], c);
+const W = 4, GOLD = 3, RED = 1, GREEN = 2, BROWN = 6;
+const star = (cx, cy, R, r) => [...Array(10)].map((_, k) => { const a = k / 10 * 6.283, d = k % 2 ? r : R; return [cx + Math.sin(a) * d, cy - Math.cos(a) * d]; });
+
+/** Ready-made ornaments: key -> (pattern, main colour) */
+export const SAMPLES = {
+  ball(p, c) { disc(p, 32, 35, 22, 22, c); rect(p, 10, 30, 54, 34, c === GOLD ? W : GOLD); },
+  star(p, c) { poly(p, star(32, 35, 28, 12), c); },
+  bell(p, c) { poly(p, [[32, 8], [20, 14], [17, 34], [9, 48], [55, 48], [47, 34], [44, 14]], c); disc(p, 32, 52, 6, 5, GOLD); },
+  heart(p, c) { const pts = []; for (let t = 0; t < 6.283; t += 0.1) { const x = 16 * Math.sin(t) ** 3, y = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t); pts.push([32 + x * 1.4, 31 - y * 1.4]); } poly(p, pts, c); },
+  candy(p, c) { disc(p, 32, 25, 17, 17, c); for (let a = 0; a < 9; a += 0.22) dot(p, 32 + Math.cos(a) * (1 + a * 1.6), 25 + Math.sin(a) * (1 + a * 1.6), 1, W); line(p, [32, 42], [32, 61], 2, W); },
+  cane(p, c) { const pts = [[38, 60], [38, 20]]; for (let a = 0; a <= Math.PI; a += 0.2) pts.push([30 + Math.cos(a) * 8, 20 - Math.sin(a) * 8]); pts.push([22, 28]); for (let i = 0; i + 1 < pts.length; i++) line(p, pts[i], pts[i + 1], 4, W); for (let y = 24; y < 60; y += 9) line(p, [34, y + 4], [42, y - 2], 1.5, c); for (let a = 0.3; a < Math.PI; a += 0.9) dot(p, 30 + Math.cos(a) * 8, 20 - Math.sin(a) * 8, 2.5, c); },
+  snowman(p, c) { disc(p, 32, 44, 16, 15, W); disc(p, 32, 20, 11, 11, W); rect(p, 20, 29, 44, 33, c); rect(p, 36, 31, 41, 41, c); dot(p, 28, 18, 1, BROWN); dot(p, 36, 18, 1, BROWN); dot(p, 32, 22, 1.2, GOLD); },
+  gift(p, c) { rect(p, 12, 22, 52, 58, c); const r = c === GOLD ? RED : GOLD; rect(p, 29, 22, 35, 58, r); rect(p, 12, 36, 52, 41, r); disc(p, 25, 17, 7, 5, r); disc(p, 39, 17, 7, 5, r); },
+  mitten(p, c) { disc(p, 34, 30, 13, 20, c); disc(p, 20, 34, 6, 9, c); rect(p, 20, 48, 46, 58, W); },
+  tree(p, c) { poly(p, [[32, 4], [12, 30], [20, 30], [8, 50], [56, 50], [44, 30], [52, 30]], c === GREEN ? GREEN : c); rect(p, 28, 50, 36, 59, BROWN); dot(p, 32, 6, 3, GOLD); },
+  tteok(p, c) { poly(p, [[10, 58], [7, 36], [14, 14], [32, 7], [50, 14], [57, 36], [54, 58]], c === W ? W : c); dot(p, 25, 34, 1.2, BROWN); dot(p, 39, 34, 1.2, BROWN); },
+  moon(p, c) { disc(p, 32, 33, 24, 24, c); disc(p, 44, 26, 20, 20, 0); },
+};
+export const SAMPLE_KEYS = Object.keys(SAMPLES);
+// the shapes Santa's items used to be, now their starting sample + colour
+const ITEM = { ball: ["ball", 1], star: ["star", 3], bell: ["bell", 3], cane: ["cane", 1], tteok: ["tteok", 4], fluff: ["snowman", 1], drawn: ["heart", 7] };
+export function sample(key, c) { const p = new Uint8Array(4096); SAMPLES[key](p, c); return p; }
+export const startFor = shape => ITEM[shape] || ["ball", 1];
+export const toStr = p => { let s = ""; for (let i = 0; i < 4096; i++) s += p[i]; return s; };
+export const fromStr = s => { const p = new Uint8Array(4096); if (s) for (let i = 0; i < 4096; i++) p[i] = s.charCodeAt(i) - 48; return p; };
+const has = p => p.some(v => v);
+
+/** strokes -> filled: cells the outside can't reach are inside and take the nearest stroke's colour */
+function filled(pat) {
+  const out = new Uint8Array(4096), q = [];
+  for (let i = 0; i < 64; i++) for (const c of [i, 4032 + i, i * 64, i * 64 + 63]) if (!pat[c] && !out[c]) { out[c] = 1; q.push(c); }
+  const nb = (c, f) => { const x = c % 64, y = c >> 6; if (x > 0) f(c - 1); if (x < 63) f(c + 1); if (y > 0) f(c - 64); if (y < 63) f(c + 64); };
+  while (q.length) nb(q.pop(), n => { if (!pat[n] && !out[n]) { out[n] = 1; q.push(n); } });
+  const f = new Uint8Array(pat), bq = []; for (let c = 0; c < 4096; c++) if (pat[c]) bq.push(c);
+  for (let h = 0; h < bq.length; h++) { const c = bq[h]; nb(c, n => { if (!f[n] && !out[n]) { f[n] = f[c]; bq.push(n); } }); }
+  return f;
 }
-const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
-const shade = (h, k) => `rgb(${hex(h).map(v => Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k)))})`;
 function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-function seedOf(o) { let h = 7; const p = o.pattern || ""; for (let i = 0; i < p.length; i += 5) h = Math.imul(h ^ p.charCodeAt(i), 16777619); return h ^ (o.id | 0); }
 
-const scratch = new Map();   // one reusable canvas per size and slot
-function canvas(R, k) { const key = R + "|" + k; let c = scratch.get(key); if (!c) { c = document.createElement("canvas"); c.width = c.height = R; scratch.set(key, c); } const g = c.getContext("2d"); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = "source-over"; g.clearRect(0, 0, R, R); return c; }
-/** The drawing as smooth blobs at R px: per colour, upscale, blur twice, soft threshold. */
-function smooth(pattern, palette, R) {
-  const c = canvas(R, "sm"), g = c.getContext("2d");
-  if (!pattern || !/[1-6]/.test(pattern)) return c;
-  const img = g.createImageData(R, R), d = img.data, m = new Float32Array(R * R), t = new Float32Array(R * R), s = 64 / R, r = Math.max(1, Math.round(R / 64));
-  const blur = (a, b) => {
-    for (let y = 0; y < R; y++) { let acc = 0; for (let x = -r; x < R + r; x++) { acc += (x + r < R && x + r >= 0 ? a[y * R + x + r] : 0) - (x - r - 1 >= 0 && x - r - 1 < R ? a[y * R + x - r - 1] : 0); if (x >= 0 && x < R) b[y * R + x] = acc / (2 * r + 1); } }
-    for (let x = 0; x < R; x++) { let acc = 0; for (let y = -r; y < R + r; y++) { acc += (y + r < R && y + r >= 0 ? b[(y + r) * R + x] : 0) - (y - r - 1 >= 0 && y - r - 1 < R ? b[(y - r - 1) * R + x] : 0); if (y >= 0 && y < R) a[y * R + x] = acc / (2 * r + 1); } }
+/** Paint pattern p (Uint8Array) as a glass ornament into an R x R context. tier > 0 adds glitter. */
+export function inflate(g, p, R, tier = 0, seed = 1) {
+  g.clearRect(0, 0, R, R);
+  if (!has(p)) return;
+  const f = filled(p), s = 64 / R, n = R * R, col = new Float32Array(n * 3), a = new Float32Array(n), m = new Float32Array(n), t = new Float32Array(n), r = Math.max(1, Math.round(R / 50));
+  const blur = (A, B) => {
+    for (let y = 0; y < R; y++) { let acc = 0; for (let x = -r; x < R + r; x++) { acc += (x + r < R && x + r >= 0 ? A[y * R + x + r] : 0) - (x - r - 1 >= 0 && x - r - 1 < R ? A[y * R + x - r - 1] : 0); if (x >= 0 && x < R) B[y * R + x] = acc / (2 * r + 1); } }
+    for (let x = 0; x < R; x++) { let acc = 0; for (let y = -r; y < R + r; y++) { acc += (y + r < R && y + r >= 0 ? B[(y + r) * R + x] : 0) - (y - r - 1 >= 0 && y - r - 1 < R ? B[(y - r - 1) * R + x] : 0); if (y >= 0 && y < R) A[y * R + x] = acc / (2 * r + 1); } }
   };
-  for (let k = 1; k <= 6; k++) {
-    const ch = 48 + k; if (pattern.indexOf(String.fromCharCode(ch)) < 0) continue;
-    for (let y = 0; y < R; y++) { const row = ((y * s) | 0) * 64; for (let x = 0; x < R; x++) m[y * R + x] = pattern.charCodeAt(row + ((x * s) | 0)) === ch ? 1 : 0; }
-    blur(m, t); blur(m, t);
-    const [cr, cg, cb] = hex(palette[k]);
-    for (let i = 0; i < R * R; i++) { const a = Math.max(0, Math.min(1, (m[i] - 0.38) * 7)); if (a > 0) { const o = i * 4, ia = d[o + 3] / 255 * (1 - a); d[o] = cr * a + d[o] * ia; d[o + 1] = cg * a + d[o + 1] * ia; d[o + 2] = cb * a + d[o + 2] * ia; d[o + 3] = 255 * (a + ia); } }
+  for (let k = 1; k < PALETTE.length; k++) {
+    let any = 0;
+    for (let y = 0; y < R; y++) { const row = ((y * s) | 0) * 64; for (let x = 0; x < R; x++) { const v = f[row + ((x * s) | 0)] === k ? 1 : 0; m[y * R + x] = v; any |= v; } }
+    if (!any) continue; blur(m, t); blur(m, t); const c = RGB[k];
+    for (let i = 0; i < n; i++) if (m[i] > 0.01) { col[i * 3] += c[0] * m[i]; col[i * 3 + 1] += c[1] * m[i]; col[i * 3 + 2] += c[2] * m[i]; a[i] += m[i]; }
   }
-  g.putImageData(img, 0, 0); return c;
+  // chamfer distance to the edge -> dome height
+  const IN = new Uint8Array(n), D = new Float32Array(n);
+  for (let i = 0; i < n; i++) { IN[i] = a[i] > 0.45 ? 1 : 0; D[i] = IN[i] ? 1e9 : 0; }
+  for (let y = 0; y < R; y++) for (let x = 0; x < R; x++) { const i = y * R + x; if (!IN[i]) continue; if (x === 0 || y === 0 || x === R - 1 || y === R - 1) { D[i] = 1; continue; } D[i] = Math.min(D[i], D[i - 1] + 1, D[i - R] + 1, D[i - R - 1] + 1.41, D[i - R + 1] + 1.41); }
+  for (let y = R - 1; y >= 0; y--) for (let x = R - 1; x >= 0; x--) { const i = y * R + x; if (!IN[i] || x === 0 || y === 0 || x === R - 1 || y === R - 1) continue; D[i] = Math.min(D[i], D[i + 1] + 1, D[i + R] + 1, D[i + R + 1] + 1.41, D[i + R - 1] + 1.41); }
+  const RAD = R * 0.11, H = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const u = Math.min(1, D[i] / RAD); H[i] = IN[i] ? Math.sqrt(1 - (1 - u) * (1 - u)) * RAD : 0; }
+  const img = g.createImageData(R, R), d = img.data, L = [-0.5, -0.62, 0.6], Ll = Math.hypot(...L); L.forEach((v, i) => L[i] = v / Ll);
+  const hx = L[0], hy = L[1], hz = L[2] + 1, hl = Math.hypot(hx, hy, hz);
+  for (let y = 1; y < R - 1; y++) for (let x = 1; x < R - 1; x++) {
+    const i = y * R + x, al = Math.max(0, Math.min(1, (a[i] - 0.38) * 7)); if (!al) continue;
+    const nx = -(H[i + 1] - H[i - 1]) / 2, ny = -(H[i + R] - H[i - R]) / 2, nl = Math.hypot(nx, ny, 1), N0 = nx / nl, N1 = ny / nl, N2 = 1 / nl;
+    const dif = Math.max(0, N0 * L[0] + N1 * L[1] + N2 * L[2]), spec = Math.pow(Math.max(0, (N0 * hx + N1 * hy + N2 * hz) / hl), 90);
+    const w = a[i] || 1, rim = (1 - N2) * (1 - N2) * 0.5, k = 0.5 + 0.65 * dif - rim * 0.6;
+    d[i * 4] = Math.min(255, col[i * 3] / w * k + 217 * spec); d[i * 4 + 1] = Math.min(255, col[i * 3 + 1] / w * k + 217 * spec); d[i * 4 + 2] = Math.min(255, col[i * 3 + 2] / w * k + 217 * spec); d[i * 4 + 3] = 255 * al;
+  }
+  g.putImageData(img, 0, 0);
+  if (tier) { const rnd = rng(seed); for (let i = 0; i < 26 * tier; i++) { const x = (rnd() * R) | 0, y = (rnd() * R) | 0; if (!IN[y * R + x]) continue; g.fillStyle = `rgba(255,250,225,${0.5 + rnd() * 0.5})`; g.beginPath(); g.arc(x, y, (0.4 + rnd() * 0.7) * R / 64, 0, 6.283); g.fill(); } }
+  // a gold cap and ring on the top point
+  let top = -1, tx = 0; for (let y = 0; y < R && top < 0; y++) for (let x = 0; x < R; x++) if (IN[y * R + x]) { top = y; tx = x; break; }
+  if (top < 0) return;
+  let x2 = tx; while (x2 < R && IN[top * R + x2]) x2++; tx = (tx + x2) / 2; top = Math.max(top, R * 0.09);
+  const k = R / 64, gr = g.createLinearGradient(tx - 4 * k, 0, tx + 4 * k, 0); gr.addColorStop(0, "#9c6f1f"); gr.addColorStop(0.5, "#f6d77a"); gr.addColorStop(1, "#a5761f");
+  g.fillStyle = gr; g.beginPath(); g.roundRect(tx - 3.5 * k, top - 2.5 * k, 7 * k, 4.5 * k, 1.2 * k); g.fill();
+  g.strokeStyle = tier === 2 ? "#e7a9c6" : "#c9a14a"; g.lineWidth = 1.1 * k; g.beginPath(); g.arc(tx, top - 4.6 * k, 2 * k, 0, 6.283); g.stroke();
 }
-const path = (g, o, R) => { g.save(); g.scale(R / 64, R / 64); maskPath(g, o.shape, o.outline); g.restore(); };
-const stroke = (g, o, R, w, col, dash) => { g.save(); g.scale(R / 64, R / 64); maskPath(g, o.shape, o.outline); if (dash) g.setLineDash(dash); g.lineWidth = w; g.strokeStyle = col; g.stroke(); g.restore(); };
-const topOf = o => o.shape === "drawn" && o.outline?.length ? Math.min(...o.outline.map(p => p[1])) : { ball: 10, bell: 6, star: 5, cane: 4, tteok: 6, fluff: 10 }[o.shape] ?? 8;
-function cap(g, o, R) {   // a gold cap and ring on top (glass)
-  const k = R / 64, y = topOf(o) * k, gr = g.createLinearGradient(26 * k, 0, 38 * k, 0);
-  gr.addColorStop(0, "#9c6f1f"); gr.addColorStop(0.45, "#f6d77a"); gr.addColorStop(1, "#a5761f");
-  g.fillStyle = gr; g.beginPath(); g.roundRect(26 * k, y - 3 * k, 12 * k, 6 * k, 1.5 * k); g.fill();
-  g.strokeStyle = "#c9a14a"; g.lineWidth = 1.2 * k; g.beginPath(); g.arc(32 * k, y - 5.5 * k, 2.4 * k, 0, 6.283); g.stroke();
-}
-function loop(g, o, R, col) { const k = R / 64, y = topOf(o) * k + 1.5 * k; g.strokeStyle = col; g.lineWidth = 1.3 * k; g.beginPath(); g.moveTo(32 * k, y); g.bezierCurveTo(28 * k, y - 7 * k, 36 * k, y - 7 * k, 32 * k, y); g.stroke(); }
-
-function glass(g, o, R) {
-  const rnd = rng(seedOf(o)), base = BASE[o.shape] || "#f6d9d4", k = R / 64;
-  g.save(); path(g, o, R); g.clip();
-  let gr = g.createRadialGradient(24 * k, 22 * k, 3 * k, 32 * k, 35 * k, 35 * k); gr.addColorStop(0, shade(base, 0.35)); gr.addColorStop(0.6, base); gr.addColorStop(1, shade(base, -0.45));
-  g.fillStyle = gr; g.fillRect(0, 0, R, R);
-  g.globalAlpha = 0.95; g.drawImage(smooth(o.pattern, FELT, R), 0, 0); g.globalAlpha = 1;
-  gr = g.createRadialGradient(28 * k, 26 * k, 10 * k, 32 * k, 35 * k, 36 * k); gr.addColorStop(0, "rgba(0,0,0,0)"); gr.addColorStop(1, "rgba(20,8,20,.42)"); g.fillStyle = gr; g.fillRect(0, 0, R, R);
-  g.fillStyle = "rgba(255,255,255,.55)"; g.beginPath(); g.ellipse(22 * k, 20 * k, 7.5 * k, 4.5 * k, -0.6, 0, 6.283); g.fill();
-  g.fillStyle = "rgba(255,255,255,.95)"; g.beginPath(); g.ellipse(20 * k, 18.5 * k, 2.5 * k, 1.5 * k, -0.6, 0, 6.283); g.fill();
-  for (let i = 0; i < 14; i++) { g.fillStyle = `rgba(255,250,230,${0.35 + rnd() * 0.5})`; g.beginPath(); g.arc((10 + rnd() * 44) * k, (12 + rnd() * 46) * k, (0.3 + rnd() * 0.55) * k, 0, 6.283); g.fill(); }
-  g.restore();
-  stroke(g, o, R, 0.6 + (o.tier ? 0.8 : 0), o.tier ? RIM[o.tier] : shade(base, -0.6));
-  cap(g, o, R);
-}
-function cookie(g, o, R) {
-  const rnd = rng(seedOf(o)), k = R / 64;
-  g.save(); path(g, o, R); g.clip();
-  let gr = g.createRadialGradient(32 * k, 30 * k, 5 * k, 32 * k, 32 * k, 40 * k); gr.addColorStop(0, "#dba066"); gr.addColorStop(0.8, "#c98448"); gr.addColorStop(1, "#a8652f");
-  g.fillStyle = gr; g.fillRect(0, 0, R, R);
-  for (let i = 0; i < 120; i++) { g.fillStyle = rnd() < 0.5 ? "rgba(120,60,20,.18)" : "rgba(255,230,190,.18)"; g.fillRect(rnd() * R, rnd() * R, 0.8 * k, 0.8 * k); }
-  g.restore();
-  g.save(); path(g, o, R); g.clip(); g.scale(k, k); maskPath(g, o.shape, o.outline); g.setLineDash([2.2, 1.4]); g.lineCap = "round"; g.lineWidth = 5; g.shadowColor = "rgba(90,40,10,.45)"; g.shadowOffsetY = 0.5 * k; g.shadowBlur = 0.5 * k; g.strokeStyle = o.tier ? RIM[o.tier] : "#fffaf0"; g.stroke(); g.restore();
-  const ic = smooth(o.pattern, ICING, R);
-  g.save(); path(g, o, R); g.clip();
-  g.shadowColor = "rgba(90,40,10,.5)"; g.shadowOffsetY = 1.2 * k; g.shadowBlur = 1 * k; g.drawImage(ic, 0, 0); g.shadowColor = "transparent";
-  const hl = canvas(R, "hl"), h = hl.getContext("2d"); h.drawImage(ic, 0, 0); h.globalCompositeOperation = "source-in"; h.fillStyle = "rgba(255,255,255,.45)"; h.fillRect(0, 0, R, R); h.globalCompositeOperation = "destination-out"; h.drawImage(ic, 0.75 * k, 1.2 * k);
-  g.drawImage(hl, 0, 0);
-  const icd = ic.getContext("2d").getImageData(0, 0, R, R).data, cols = ["#e0565a", "#6f9be0", "#f4cf62", "#fffaf0", "#5fa36f"];
-  for (let i = 0; i < 22; i++) { const x = (8 + rnd() * 48) * k, y = (9 + rnd() * 48) * k; if (icd[((y | 0) * R + (x | 0)) * 4 + 3] > 10) continue; g.save(); g.translate(x, y); g.rotate(rnd() * 3.14); g.fillStyle = cols[i % 5]; g.beginPath(); g.roundRect(-1.3 * k, -0.5 * k, 2.6 * k, k, 0.5 * k); g.fill(); g.restore(); }
-  g.restore();
-  stroke(g, o, R, 0.5, "#7d4a22");
-  loop(g, o, R, "#c2463b");
-}
-function stitch(g, o, R) {
-  const rnd = rng(seedOf(o)), base = BASE[o.shape] || "#f6d9d4", k = R / 64;
-  g.save(); path(g, o, R); g.clip(); g.fillStyle = base; g.fillRect(0, 0, R, R);
-  for (let i = 0; i < 500; i++) { const x = rnd() * R, y = rnd() * R, a = rnd() * 6.28; g.strokeStyle = rnd() < 0.5 ? "rgba(255,255,255,.07)" : "rgba(0,0,0,.07)"; g.lineWidth = 0.35 * k; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * 1.5 * k, y + Math.sin(a) * 1.5 * k); g.stroke(); }
-  let gr = g.createRadialGradient(28 * k, 25 * k, 15 * k, 32 * k, 32 * k, 36 * k); gr.addColorStop(0, "rgba(255,255,255,.12)"); gr.addColorStop(1, "rgba(0,0,0,.22)"); g.fillStyle = gr; g.fillRect(0, 0, R, R);
-  const y = smooth(o.pattern, YARN, R);
-  g.shadowColor = "rgba(0,0,0,.35)"; g.shadowOffsetY = 0.6 * k; g.shadowBlur = 0.75 * k; g.drawImage(y, 0, 0); g.shadowColor = "transparent";
-  const th = canvas(R, "th"), t = th.getContext("2d"); t.drawImage(y, 0, 0); t.globalCompositeOperation = "source-atop"; t.lineWidth = 0.5 * k;
-  for (let x = -R; x < R * 2; x += 1.2 * k) { t.strokeStyle = ((x / (1.2 * k)) | 0) % 2 ? "rgba(0,0,0,.16)" : "rgba(255,255,255,.14)"; t.beginPath(); t.moveTo(x, 0); t.lineTo(x - R * 0.55, R); t.stroke(); }
-  g.drawImage(th, 0, 0); g.restore();
-  stroke(g, o, R, 1, "rgba(255,250,240,.95)", [1.6, 1.6]);
-  g.save(); path(g, o, R); g.clip(); g.scale(k, k); maskPath(g, o.shape, o.outline); g.setLineDash([0.8, 2.6]); g.lineWidth = 6; g.strokeStyle = "rgba(255,250,240,.9)"; g.stroke(); g.restore();
-  stroke(g, o, R, o.tier ? 1.6 : 0.8, o.tier ? RIM[o.tier] : shade(base, -0.5));
-  loop(g, o, R, "#fffaf0");
-}
-function felt(g, o, R) {   // the old look, kept for comparison (?orn=felt)
-  const k = R / 64;
-  g.save(); path(g, o, R); g.clip(); g.fillStyle = BASE[o.shape] || "#f6d9d4"; g.fillRect(0, 0, R, R);
-  g.imageSmoothingEnabled = false;
-  if (o.pattern && /[1-6]/.test(o.pattern)) for (let i = 0; i < 4096; i++) { const c = FELT[o.pattern.charCodeAt(i) - 48]; if (c) { g.fillStyle = c; g.fillRect((i % 64) * k, ((i / 64) | 0) * k, k + 0.5, k + 0.5); } }
-  g.restore();
-  stroke(g, o, R, o.tier ? 3 : 1.5, RIM[o.tier] || "#3b3331");
-}
-const LOOKS = { glass, cookie, stitch, felt };
-/** Paint a finished ornament into an R x R context (transparent outside its shape). */
+/** A hung ornament: its drawing, or (no drawing) its item's starting sample. */
 export function paintTile(g, o, R = 64) {
-  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, R, R);
-  LOOKS[STYLE](g, o, R);
-  if (o.shape === "tteok" || o.shape === "fluff") { const k = R / 64; g.fillStyle = "#3b3331"; g.fillRect(23 * k, 32 * k, 6 * k, 2 * k); g.fillRect(35 * k, 32 * k, 6 * k, 2 * k); }
-  g.restore();
+  let p = o.pattern && /[1-9]/.test(o.pattern) ? fromStr(o.pattern) : null;
+  if (!p) { const [key, c] = startFor(o.shape); p = sample(key, c); }
+  inflate(g, p, R, o.tier || 0, o.id | 0);
 }

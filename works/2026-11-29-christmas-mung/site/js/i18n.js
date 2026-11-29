@@ -1,6 +1,7 @@
 // Six languages from the browser (D25). Phrases are picked by index, so an ornament shows in each viewer's language.
 const L = {
   ko: {
+    drawHint: "선으로 모양을 그리면 유리 장식이 돼요", samples: "그리기 귀찮으면: 색을 고르고 샘플을 눌러요",
     chat: "말하기", chatPh: "20자까지, 모두에게 보여요", chatSend: "보내기", chatMute: "숨기기", chatBlocked: "그 말은 보낼 수 없어요", chatSlow: "조금 천천히 말해요", chatOff: "말하기가 막혔어요", snowPill: "탭하면 그쪽으로 눈덩이를 던져요", snowBtn: "눈싸움", photoBtn: "기념사진", photoLine: "🎄 트리 {m}m · 내 멍 {n}분", photoHint: "사진을 길게 눌러 저장해요", photoShare: "공유", photoSave: "저장",
     hangPill: "트리를 탭하면 거기에 달려요",
     why: "앉아서 멍때리면 다 같이 키우는 트리가 자라요", myMung: "내 멍 {n}분", santaHas: "🎁 산타가 선물을 들고 있어요. 산타에게 가서 말을 걸어요", grew: "🎄 지난번보다 {d}m 자랐어요", soundHint: "🔈 소리를 켜면 장작 소리와 오르골이 나와요", tapMe: "나",
@@ -21,6 +22,7 @@ const L = {
     phrases: ["메리 크리스마스!", "행복한 연말 보내요", "올해도 수고했어요", "내년엔 다 잘 될 거예요", "건강하세요", "보고 싶어요", "눈 오는 날이 좋아요", "같이 멍때려요"],
   },
   en: {
+    drawHint: "Draw a shape: it turns into a glass ornament", samples: "Or pick a colour and tap a sample",
     chat: "Say", chatPh: "Up to 20 characters, everyone sees it", chatSend: "Send", chatMute: "Hide", chatBlocked: "That can't be sent", chatSlow: "A little slower", chatOff: "Chat is off for you", snowPill: "Tap to throw a snowball there", snowBtn: "Snowball fight", photoBtn: "Photo", photoLine: "🎄 Tree {m} m · my 멍 {n} min", photoHint: "Press and hold the photo to save it", photoShare: "Share", photoSave: "Save",
     hangPill: "Tap the tree to hang it there",
     why: "Sit and zone out: the tree everyone grows gets taller", myMung: "my 멍 {n} min", santaHas: "🎁 Santa is holding a gift. Walk up and talk to him", grew: "🎄 {d} m taller since last time", soundHint: "🔈 Turn sound on for the fire and a music box", tapMe: "me",
@@ -41,6 +43,7 @@ const L = {
     phrases: ["Merry Christmas!", "Happy holidays", "You did great this year", "Next year will be good", "Stay healthy", "Miss you", "I love snowy days", "Let's zone out together"],
   },
   ja: {
+    drawHint: "線で形を描くとガラスの飾りになります", samples: "描くのが面倒なら：色を選んでサンプルをタップ",
     chat: "話す", chatPh: "20文字まで、みんなに見えます", chatSend: "送る", chatMute: "非表示", chatBlocked: "その言葉は送れません", chatSlow: "少しゆっくり話してね", chatOff: "今は話せません", snowPill: "タップした所に雪玉を投げます", snowBtn: "雪合戦", photoBtn: "記念写真", photoLine: "🎄 ツリー {m}m · わたしの멍 {n}分", photoHint: "写真を長押しして保存", photoShare: "共有", photoSave: "保存",
     hangPill: "ツリーをタップして飾る",
     why: "座ってぼーっとすると、みんなで育てるツリーが伸びます", myMung: "わたしのぼーっと {n}分", santaHas: "🎁 サンタがプレゼントを持っています。タップして", grew: "🎄 前回より{d}m伸びました", soundHint: "🔈 音をオンにすると焚き火とオルゴール", tapMe: "わたし",
@@ -61,6 +64,7 @@ const L = {
     phrases: ["メリークリスマス!", "よいお年を", "今年もおつかれさま", "来年はきっといい年", "元気でね", "会いたいな", "雪の日が好き", "いっしょにぼーっとしよう"],
   },
   zh: {
+    drawHint: "用线画出形状，就会变成玻璃装饰", samples: "懒得画？选个颜色，点一个样品",
     chat: "说话", chatPh: "最多20字，大家都能看到", chatSend: "发送", chatMute: "隐藏", chatBlocked: "这句话不能发送", chatSlow: "慢一点说", chatOff: "暂时不能说话", snowPill: "点哪里就把雪球扔到哪里", snowBtn: "打雪仗", photoBtn: "纪念照", photoLine: "🎄 树 {m}米 · 我的멍 {n}分钟", photoHint: "长按照片保存", photoShare: "分享", photoSave: "保存",
     hangPill: "点树把它挂上去",
     why: "坐下发呆,大家一起养的树就会长高", myMung: "我的发呆 {n}分钟", santaHas: "🎁 圣诞老人拿着礼物,点他", grew: "🎄 比上次长高了{d}m", soundHint: "🔈 打开声音:篝火和八音盒", tapMe: "我",
@@ -81,6 +85,7 @@ const L = {
     phrases: ["圣诞快乐!", "节日快乐", "今年辛苦了", "明年一切顺利", "保重身体", "想你了", "喜欢下雪天", "一起发呆吧"],
   },
   es: {
+    drawHint: "Dibuja una forma: se vuelve un adorno de cristal", samples: "O elige un color y toca una muestra",
     chat: "Hablar", chatPh: "Hasta 20 caracteres, todos lo ven", chatSend: "Enviar", chatMute: "Ocultar", chatBlocked: "Eso no se puede enviar", chatSlow: "Un poco más despacio", chatOff: "El chat está cerrado para ti", snowPill: "Toca para lanzar una bola de nieve", snowBtn: "Guerra de nieve", photoBtn: "Foto", photoLine: "🎄 Árbol {m} m · mi 멍 {n} min", photoHint: "Mantén pulsada la foto para guardarla", photoShare: "Compartir", photoSave: "Guardar",
     hangPill: "Toca el árbol para colgarlo",
     why: "Siéntate y desconecta: el árbol de todos crece", myMung: "mi 멍 {n} min", santaHas: "🎁 Papá Noel tiene un regalo. Tócalo", grew: "🎄 {d} m más alto que la última vez", soundHint: "🔈 Activa el sonido: fuego y caja de música", tapMe: "yo",
@@ -101,6 +106,7 @@ const L = {
     phrases: ["¡Feliz Navidad!", "Felices fiestas", "Lo hiciste genial este año", "El próximo año irá bien", "Cuídate", "Te extraño", "Me encantan los días de nieve", "Vamos a estar en la luna juntos"],
   },
   pt: {
+    drawHint: "Desenhe uma forma: ela vira um enfeite de vidro", samples: "Ou escolha uma cor e toque num modelo",
     chat: "Falar", chatPh: "Até 20 caracteres, todos veem", chatSend: "Enviar", chatMute: "Ocultar", chatBlocked: "Isso não pode ser enviado", chatSlow: "Um pouco mais devagar", chatOff: "O chat está fechado para você", snowPill: "Toque para jogar uma bola de neve", snowBtn: "Guerra de neve", photoBtn: "Foto", photoLine: "🎄 Árvore {m} m · meu 멍 {n} min", photoHint: "Segure a foto para salvar", photoShare: "Compartilhar", photoSave: "Salvar",
     hangPill: "Toque na árvore para pendurar",
     why: "Sente e relaxe: a árvore de todos cresce", myMung: "meu 멍 {n} min", santaHas: "🎁 O Papai Noel tem um presente. Toque nele", grew: "🎄 {d} m mais alta que da última vez", soundHint: "🔈 Ligue o som: fogueira e caixinha de música", tapMe: "eu",

@@ -135,7 +135,7 @@ test("ornament: spends its item once; a retry returns the same ornament; others 
 test("ornament: patterns are 4096 digits 0-6; a shape item needs an outline; bad positions refused", async () => {
   const it = await itemFor(ID(1));
   const base = { id: ID(1), item: it.id, u: 0.3, v: 0.5, phrase: 0 };
-  assert.equal((await call("/ornament", { ...base, pattern: "7".repeat(4096) })).status, 400);
+  assert.equal((await call("/ornament", { ...base, pattern: "a".repeat(4096) })).status, 400);
   assert.equal((await call("/ornament", { ...base, pattern: "data:image/png;base64,AAAA" })).status, 400);
   assert.equal((await call("/ornament", { ...base, u: 2 })).status, 400);
   assert.equal((await call("/ornament", { ...base, phrase: 8 })).status, 400);

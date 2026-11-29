@@ -54,7 +54,7 @@ async function hmac(salt, s) {
 }
 
 // ---------- validation ----------
-export const goodPattern = p => typeof p === "string" && /^[0-6]{4096}$/.test(p);
+export const goodPattern = p => typeof p === "string" && /^[0-9]{4096}$/.test(p);   // 0 = empty, 1-9 = palette (D39)
 export function cleanOutline(o) {
   if (!Array.isArray(o) || o.length < 3 || o.length > 64) return null;
   const pts = o.map(q => Array.isArray(q) && q.length === 2 && q.every(n => Number.isInteger(n) && n >= 0 && n <= 63) ? q : null);
