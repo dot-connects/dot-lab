@@ -119,9 +119,33 @@ window.__onGrant = g => toast(t("got", { name: t("orn." + g[0].shape) }));
 // ---------- input ----------
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
 let hanging = null;   // a finished draft waiting for a tap on the tree
-renderer.domElement.addEventListener("pointerdown", e => {
+// gestures: a tap acts on release (so a pinch never walks); two fingers pinch-zoom, a mouse wheel zooms
+const pts = new Map(), ZOOM = [0.45, 2.2];
+let zoom = 1, pinch = null, press = null;
+const setZoom = z => { zoom = Math.min(ZOOM[1], Math.max(ZOOM[0], z)); };
+const spread = () => { const [a, b] = [...pts.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]) || 1; };
+const cv = renderer.domElement;
+cv.addEventListener("pointerdown", e => {
   if (window.__uiOpen) return;
-  ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
+  pts.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pts.size === 1) press = { x: e.clientX, y: e.clientY, t: performance.now() };
+  else { press = null; if (pts.size === 2) pinch = { d: spread(), z: zoom }; }
+});
+cv.addEventListener("pointermove", e => {
+  if (!pts.has(e.pointerId)) return;
+  pts.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pinch && pts.size >= 2) setZoom(pinch.z * pinch.d / spread());
+});
+const lift_ = e => {
+  pts.delete(e.pointerId); if (pts.size < 2) pinch = null;
+  const p = press; press = null;
+  if (e.type === "pointerup" && p && !pts.size && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 14 && performance.now() - p.t < 700) tapAt(e.clientX, e.clientY);
+};
+cv.addEventListener("pointerup", lift_); cv.addEventListener("pointercancel", lift_);
+cv.addEventListener("wheel", e => { e.preventDefault(); setZoom(zoom * Math.exp(e.deltaY * 0.0012)); }, { passive: false });
+function tapAt(x, y) {
+  if (window.__uiOpen) return;
+  ndc.set(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
   if (hanging) {
     const h = ray.intersectObject(W.tree, true)[0];
     if (!h) { const g = ray.intersectObject(W.ground)[0]; if (g) me.goTo(g.point); toast(t("dragHint")); return; }   // a ground tap still walks (review 2 #8)
@@ -133,16 +157,18 @@ renderer.domElement.addEventListener("pointerdown", e => {
       .catch(err => { toast(err.message === "busy" ? "⏳" : "⚠ " + err.message); });
     return;
   }
-  if (santa.hits(ray)) {
-    net.claimGift().then(r => r ? toast(t("gift", { name: t("orn." + r.shape) })) : toast(t("hint")));
+  const sh = santa.hits(ray, T);
+  if (sh === "gift") {
+    net.claimGift().then(r => { if (r) { net.store.set("mung.giftDay", net.localDate()); toast(t("gift", { name: t("orn." + r.shape) })); } else toast(t("santaHi")); });
     return;
   }
+  if (sh) { toast(t(sh === "sleigh" ? "santaSky" : net.store.get("mung.giftDay") === net.localDate() ? "santaDone" : "santaHi"), 3600); return; }
   if (ray.intersectObject(W.machine, true).length) { openBooth(); return; }
   const o = orn.pick(ray);
   if (o) { showOrnament(o, new Set((S.mine || []).map(m => m.id))); return; }
   const h = ray.intersectObject(W.ground)[0];
   if (h) me.goTo(h.point); else me.wake();
-});
+}
 
 // ---------- HUD ----------
 function $(id) { return document.getElementById(id); }
@@ -223,7 +249,7 @@ function frame(now) {
   const sky = me.sitting && santa.st.phase === "fly";
   lookUp += ((me.sitting ? (sky ? 1 : 0.5) : 0) - lookUp) * dt * 0.6;
   // a grown tree: lift the view and step back so its top stays in sight (review 2 #5)
-  const lift = Math.max(0, treeShown - 6), p = me.root.position, dist = (me.sitting ? 12.5 : 14) + lift * 0.6;
+  const lift = Math.max(0, treeShown - 6), p = me.root.position, dist = ((me.sitting ? 12.5 : 14) + lift * 0.6) * zoom;
   out.set(p.x, 0, p.z); if (out.lengthSq() < 1e-4) out.set(0, 0, 1); out.normalize();
   camPos.lerp(tmp.set(p.x + out.x * dist * 0.75, p.y + dist * 0.7 - lookUp * 1.5, p.z + out.z * dist * 0.75), dt * 1.5);
   camLook.lerp(tmp.set(p.x - out.x * 3.5, p.y + 1 + lookUp * 3 + lift * 0.45, p.z - out.z * 3.5), dt * 2);
@@ -256,6 +282,6 @@ net.start();
 requestAnimationFrame(frame);
 document.documentElement.classList.add("ready");
 const toScreen = v => { v.project(camera); return [Math.round((v.x + 1) / 2 * innerWidth), Math.round((1 - v.y) / 2 * innerHeight)]; };
-window.__dbg = { me, S, T: () => T, santa, quality, orn, openBooth: () => openBooth(), roamSpecs: () => roam.map(r => r.spec?.id + ":" + r.spec?.color), calls: () => renderer.info.render.calls, tris: () => renderer.info.render.triangles,
+window.__dbg = { me, cam: camera, zoom: () => zoom, S, T: () => T, santa, quality, orn, openBooth: () => openBooth(), roamSpecs: () => roam.map(r => r.spec?.id + ":" + r.spec?.color), calls: () => renderer.info.render.calls, tris: () => renderer.info.render.triangles,
   treePoint: () => { const [sx, sy] = orn.scale(), u = ((Math.atan2(camera.position.x, camera.position.z) / 6.283) + 1) % 1; return toScreen(surface(u, 0.35, sx, sy).p); },
   ornPoint: () => { if (!orn.mesh.count) return null; const m = new THREE.Matrix4(); orn.mesh.getMatrixAt(0, m); return toScreen(new THREE.Vector3().setFromMatrixPosition(m)); } };

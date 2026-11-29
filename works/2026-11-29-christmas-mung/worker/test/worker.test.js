@@ -71,7 +71,7 @@ test("beat: two beats at the same second credit the gap once", async () => {
   assert.equal(total(), 60);
 });
 
-test("beat: one ornament per 30 min of credited 멍, at most 6 a day", async () => {
+test("beat: one ornament per 30 min of credited 멍, no daily cap", async () => {
   await hello(ID(1));
   await sitFor(ID(1), 1800);
   let items = sqlite.prepare("SELECT * FROM items WHERE device = ?").all(ID(1));
@@ -79,7 +79,7 @@ test("beat: one ornament per 30 min of credited 멍, at most 6 a day", async () 
   env.IP_MUNG_DAY_S = String(1e9);
   await sitFor(ID(1), 1800 * 8);
   items = sqlite.prepare("SELECT * FROM items WHERE device = ?").all(ID(1));
-  assert.equal(items.length, 6);
+  assert.equal(items.length, 9);
 });
 
 test("beat: per-network 멍 cap stops the shared total", async () => {

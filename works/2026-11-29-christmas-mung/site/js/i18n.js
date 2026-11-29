@@ -1,6 +1,7 @@
 // Six languages from the browser (D25). Phrases are picked by index, so an ornament shows in each viewer's language.
 const L = {
   ko: {
+    santaHi: "🎅 호호! 1분 멍때린 친구에게 하루 한 번 선물을 줘요", santaSky: "🎅 앉아서 멍때리면 썰매에서 선물이 떨어져요", santaDone: "🎅 오늘 선물은 받았어요. 내일 또 만나요",
     best: "최고",
     back: "‹ 시켜본 것들",
     boothNote: "사진 한 장(강아지·고양이·사람)으로 털뭉치를 만들어 마을에 풀어 줘요. 사진은 폰 밖으로 나가지 않고 색만 남아요.",
@@ -15,6 +16,7 @@ const L = {
     phrases: ["메리 크리스마스!", "행복한 연말 보내요", "올해도 수고했어요", "내년엔 다 잘 될 거예요", "건강하세요", "보고 싶어요", "눈 오는 날이 좋아요", "같이 멍때려요"],
   },
   en: {
+    santaHi: "🎅 Ho ho! Zone out for a minute and I give you a gift, once a day", santaSky: "🎅 Sit and zone out: a gift drops from the sleigh", santaDone: "🎅 You got today's gift. See you tomorrow",
     best: "best",
     back: "‹ More",
     boothNote: "Turn one photo (dog, cat or person) into a fluff and let it roam the village. The photo never leaves your phone; only its colours do.",
@@ -29,6 +31,7 @@ const L = {
     phrases: ["Merry Christmas!", "Happy holidays", "You did great this year", "Next year will be good", "Stay healthy", "Miss you", "I love snowy days", "Let's zone out together"],
   },
   ja: {
+    santaHi: "🎅 ほっほー!1分ぼーっとしたら1日1回プレゼント", santaSky: "🎅 座ってぼーっとするとソリからプレゼントが落ちてくるよ", santaDone: "🎅 今日のプレゼントはもう渡したよ。また明日",
     best: "最高",
     back: "‹ ほかの作品",
     boothNote: "写真1枚(犬・猫・人)からもふもふを作って村に放します。写真はスマホの外に出ず、色だけが残ります。",
@@ -43,6 +46,7 @@ const L = {
     phrases: ["メリークリスマス!", "よいお年を", "今年もおつかれさま", "来年はきっといい年", "元気でね", "会いたいな", "雪の日が好き", "いっしょにぼーっとしよう"],
   },
   zh: {
+    santaHi: "🎅 呵呵!发呆一分钟,每天送你一份礼物", santaSky: "🎅 坐下发呆,礼物会从雪橇上掉下来", santaDone: "🎅 今天的礼物已经送了,明天见",
     best: "最长",
     back: "‹ 更多",
     boothNote: "用一张照片(狗、猫或人)做一个毛球放进村子。照片不会离开手机,只留下颜色。",
@@ -57,6 +61,7 @@ const L = {
     phrases: ["圣诞快乐!", "节日快乐", "今年辛苦了", "明年一切顺利", "保重身体", "想你了", "喜欢下雪天", "一起发呆吧"],
   },
   es: {
+    santaHi: "🎅 ¡Jo jo! Desconecta un minuto y te doy un regalo, una vez al día", santaSky: "🎅 Siéntate y desconecta: cae un regalo del trineo", santaDone: "🎅 Ya tienes el regalo de hoy. Hasta mañana",
     best: "récord",
     back: "‹ Más",
     boothNote: "Convierte una foto (perro, gato o persona) en un peluche que pasea por el pueblo. La foto no sale de tu móvil; solo sus colores.",
@@ -71,6 +76,7 @@ const L = {
     phrases: ["¡Feliz Navidad!", "Felices fiestas", "Lo hiciste genial este año", "El próximo año irá bien", "Cuídate", "Te extraño", "Me encantan los días de nieve", "Vamos a estar en la luna juntos"],
   },
   pt: {
+    santaHi: "🎅 Ho ho! Fique um minuto no vazio e eu te dou um presente, uma vez por dia", santaSky: "🎅 Sente e relaxe: um presente cai do trenó", santaDone: "🎅 Você já ganhou o presente de hoje. Até amanhã",
     best: "recorde",
     back: "‹ Mais",
     boothNote: "Transforme uma foto (cachorro, gato ou pessoa) em uma pelúcia que passeia pela vila. A foto não sai do celular; só as cores.",

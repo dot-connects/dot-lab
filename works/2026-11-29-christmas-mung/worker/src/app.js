@@ -11,7 +11,6 @@ const cfg = env => ({
   beatCap: num(env.BEAT_CAP_S, 70),            // seconds credited per beat at most
   ipMungDay: num(env.IP_MUNG_DAY_S, 48 * 3600), allMungDay: num(env.ALL_MUNG_DAY_S, 2000 * 3600),   // a global ceiling too (review 2 #16)
   mungEvery: num(env.MUNG_ORNAMENT_S, 1800),
-  mungOrnDay: num(env.MUNG_ORNAMENT_DAY, 6),   // tweak to D11 (review 3): ask the operator
   newIpDay: num(env.NEW_DEVICES_IP_DAY, 30), ornIpDay: num(env.ORNAMENTS_IP_DAY, 30), giftIpDay: num(env.GIFTS_IP_DAY, 10),
   creatureIpDay: num(env.CREATURES_IP_DAY, 10), creatureDevDay: num(env.CREATURES_DEVICE_DAY, 3), reportIpDay: num(env.REPORTS_IP_DAY, 20),
   reportMung: num(env.REPORT_MUNG_S, 300), inviteDay: num(env.INVITES_DAY, 5), hideAt: num(env.HIDE_AT_REPORTS, 3), banAt: num(env.BAN_AT_HIDDEN, 2),
@@ -167,10 +166,10 @@ export async function handle(req, env, db, { now = Math.floor(Date.now() / 1000)
     if (r && r.last_delta > 0 && (await take(db, `${day}|mung|${dev.ipk}`, C.ipMungDay, r.last_delta))) {
       // the global ceiling only caps the shared tree; my own ornaments and invite pay stay per device / network (security review)
       if (await take(db, `${day}|mung|all`, C.allMungDay, r.last_delta)) await addTotal(db, "mung", r.last_delta);
-      // one ornament per mungEvery credited seconds, at most mungOrnDay a day
+      // one ornament per mungEvery credited seconds, no daily cap (operator 2026-11-29); the per-network 멍 cap still bounds it
       if (Math.floor(r.credited / C.mungEvery) > r.granted_mung) {
         const g = await one(db, "UPDATE devices SET granted_mung = granted_mung + 1 WHERE id = ?1 AND granted_mung = ?2 RETURNING granted_mung", b.id, r.granted_mung);
-        if (g && (await take(db, `${day}|mungorn|${b.id}`, C.mungOrnDay))) granted.push(await grant(db, b.id, "orn", "mung", now, rand));
+        if (g) granted.push(await grant(db, b.id, "orn", "mung", now, rand));
       }
       // the friend who invited me is paid once I have really sat a minute (review 11)
       if (r.from_code && !r.invite_paid && r.credited >= 60) {
