@@ -1,15 +1,17 @@
 // Bakes the weather action frames into mockups/next7v4/img/wx3d/ (frames as WebP q85, review sheets as JPEG in sheets/).
 // Usage (from works/2026-11-09-catch): node tools/bake-weather.mjs <port> <empty chrome profile dir> [ids] [actions]
+// Env: WX_OUT=<dir> writes to <dir>/<critter>/ instead (app download set), WX_Q=<webp quality> (default 85).
 // Needs a static server for C:/DC/DD/dot-lab on <port>. One headless Chrome (swiftshader) = one render slot.
 import { spawn, spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync, unlinkSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const [port, prof, ids = "monggeul,nyangsom", actions = ""] = process.argv.slice(2);
-const dir = new URL("../mockups/next7v4/img/wx3d/", import.meta.url), sheets = new URL("sheets/", dir);
+const perCritter = !!process.env.WX_OUT, Q = process.env.WX_Q || "85";
+const dir = perCritter ? pathToFileURL(process.env.WX_OUT.replace(/\/?$/, "/")) : new URL("../mockups/next7v4/img/wx3d/", import.meta.url), sheets = new URL("sheets/", dir);
 mkdirSync(sheets, { recursive: true });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const dbg = 9390 + Math.floor(Math.random() * 40);
+const dbg = 9300 + process.pid % 600;
 const url = `http://127.0.0.1:${port}/works/2026-11-09-catch/tools/bake-weather.html?ids=${ids}${actions ? "&actions=" + actions : ""}`;
 const p = spawn("C:/Program Files/Google/Chrome/Application/chrome.exe",
   ["--headless=new", `--remote-debugging-port=${dbg}`, `--user-data-dir=${prof}-${dbg}`, "--use-angle=swiftshader", "--enable-unsafe-swiftshader", url],
@@ -34,9 +36,11 @@ try {
   for (const [name, u] of Object.entries(out)) {
     const buf = Buffer.from(u.split(",")[1], "base64");
     if (name.endsWith("-sheet")) { writeFileSync(new URL(`${name}.jpg`, sheets), buf); continue; }
-    const png = fileURLToPath(new URL(`${name}.png`, dir));
+    const sub = perCritter ? new URL(`${name.split("-")[0]}/`, dir) : dir;
+    if (perCritter) mkdirSync(sub, { recursive: true });
+    const png = fileURLToPath(new URL(`${name}.png`, sub));
     writeFileSync(png, buf);
-    spawnSync("ffmpeg", ["-loglevel", "error", "-y", "-threads", "2", "-i", png, "-c:v", "libwebp", "-quality", "85", "-lossless", "0", png.replace(/\.png$/, ".webp")]);
+    spawnSync("ffmpeg", ["-loglevel", "error", "-y", "-threads", "2", "-i", png, "-c:v", "libwebp", "-quality", Q, "-compression_level", "6", "-lossless", "0", png.replace(/\.png$/, ".webp")]);
     unlinkSync(png);
   }
   console.log(`wrote ${Object.keys(out).length} files in ${Math.round((Date.now() - t0) / 1000)} s`);

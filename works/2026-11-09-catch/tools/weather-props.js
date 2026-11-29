@@ -34,11 +34,36 @@ const cyc = (f, n, ph = 0) => Math.sin(TAU * f / n + ph);
 
 // ---------- rig: what a prop needs to know about the pet ----------
 /** creatures.js builds root > hopper > squash > model, the first body's fur shells are model.children[0]. */
-export function rig(creature, spec) {
-  const model = creature.object3d.children[0].children[0].children[0];
-  const body = spec.body || spec.bodies[0], [a, b, c] = body.r, taper = body.taper || 0, flat = body.flat || 0;
-  const c0 = new V3(...(body.c || [0, 0, 0]));
+/** A body blob's analytic surface (same shape formula as creatures.js blob()). */
+function surface(body) {
+  const [a, b, c] = body.r, taper = body.taper || 0, flat = body.flat || 0, c0 = new V3(...(body.c || [0, 0, 0]));
   const fn = d => { const k = 1 - taper * d.y; return new V3(a * d.x * k, b * d.y * (d.y < 0 ? 1 - flat : 1), c * d.z * k); };
+  const S = {
+    a, b, c, c0, flat, fur: body.len ?? 0.065, top: c0.y + b,
+    /** A point on the skin at yaw/pitch (radians from the front), pushed `out` along the normal. */
+    at(yaw, pitch, out = 0) { return fn(dirOf(yaw, pitch)).add(c0).addScaledVector(S.nrm(yaw, pitch), out); },
+    nrm(yaw, pitch) {
+      const e = 1e-3, d = dirOf(yaw, pitch);
+      const du = fn(dirOf(yaw + e, pitch)).sub(fn(dirOf(yaw - e, pitch))), dv = fn(dirOf(yaw, pitch + e)).sub(fn(dirOf(yaw, pitch - e)));
+      const n = new V3().crossVectors(du, dv).normalize(); return n.dot(d) < 0 ? n.negate() : n;
+    },
+  };
+  return S;
+}
+const clampS = x => Math.max(0.5, Math.min(1, x));
+/** opts.frameTopWorld = the top edge of the baked frame (world y); props must stay under it. */
+export function rig(creature, spec, opts = {}) {
+  const model = creature.object3d.children[0].children[0].children[0];
+  const bodies = spec.bodies || [spec.body], surfs = bodies.map(surface);
+  // face = the first body (the face marks sit on it); the hat goes on the highest body, paws and umbrella on the biggest
+  const face = surfs[0], hatS = surfs.reduce((m, x) => x.top > m.top ? x : m), trunk = surfs.reduce((m, x) => x.a * x.b * x.c > m.a * m.b * m.c ? x : m);
+  model.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(model.matrixWorld).invert(), box = new THREE.Box3();
+  model.traverse(o => { if (o.isMesh) { o.geometry.computeBoundingBox(); box.union(o.geometry.boundingBox.clone().applyMatrix4(inv.clone().multiply(o.matrixWorld))); } });
+  // how far face parts (snout, beak, nose) stick out in front of the mouth: the mask cups over them
+  const f0 = spec.face; let snout = 0;
+  for (const e of spec.parts || []) if (e.on === "head" && Math.abs(e.on_at[0]) < 0.5 && e.on_at[1] > f0.y - 0.6 && e.on_at[1] < f0.y)
+    snout = Math.max(snout, (e.out || 0) + (e.kind === "cone" ? e.h : e.r[2]));
   const shells = model.children[0].children.map(m => m.material);
   // eye groups: setPose("caught") swaps their visibility (update() is never called, so nothing else moves)
   creature.setPose("caught"); const vis = model.children.map(o => o.visible); creature.setPose("idle");
@@ -56,14 +81,21 @@ export function rig(creature, spec) {
   if (hsl.l > 0.55) pc.lerp(new THREE.Color("#9c7c66"), 0.4);
   const mats = new Map(), junk = [];
   const r = {
-    model, eyes, happy, wob, fur: body.len ?? 0.065, face: spec.face, pawColor: "#" + pc.getHexString(), junk,
-    width: a * 2,
-    /** A point on the body's skin at yaw/pitch (radians from the front), pushed `out` along the normal. */
-    at(yaw, pitch, out = 0) { return fn(dirOf(yaw, pitch)).add(c0).addScaledVector(r.nrm(yaw, pitch), out); },
-    nrm(yaw, pitch) {
-      const e = 1e-3, d = dirOf(yaw, pitch);
-      const du = fn(dirOf(yaw + e, pitch)).sub(fn(dirOf(yaw - e, pitch))), dv = fn(dirOf(yaw, pitch + e)).sub(fn(dirOf(yaw, pitch - e)));
-      const n = new V3().crossVectors(du, dv).normalize(); return n.dot(d) < 0 ? n.negate() : n;
+    model, eyes, happy, wob, fur: face.fur, face: spec.face, pawColor: "#" + pc.getHexString(), junk,
+    faceS: face, hat: hatS, trunk, box, snout, frameTop: opts.frameTopWorld == null ? Infinity : model.worldToLocal(new V3(0, opts.frameTopWorld, 0)).y,
+    s: clampS(face.a / 0.45),    // prop size factor: 1 for a 몽글-sized face, smaller on a small head (보들, 라라)
+    sx: face.a / 0.46, sy: face.b / 0.42,
+    at: face.at, nrm: face.nrm,
+    /** The outermost body skin at height y in direction yaw, seen from the trunk's vertical axis, pushed out. */
+    ring(y, yaw, out = 0) {
+      const ax = new V3(trunk.c0.x, y, trunk.c0.z), dir = new V3(Math.sin(yaw), 0, Math.cos(yaw));
+      let best = trunk.a * 0.5;
+      for (const S of surfs) {
+        const h = y - S.c0.y, k = S.b * (h < 0 ? 1 - S.flat : 1);
+        if (Math.abs(h) >= k) continue;
+        best = Math.max(best, S.at(yaw, Math.asin(h / k)).sub(ax).dot(dir));
+      }
+      return ax.addScaledVector(dir, best + out);
     },
     /** A mesh group in the fur shader: len = pile length (0.004 smooth felt .. 0.09 fleece), den = strand density. */
     felt(geo, col, len = 0.012, den = 160) {
@@ -98,30 +130,30 @@ const paw = r => r.felt(new THREE.SphereGeometry(0.075, 20, 14).scale(1, 0.85, 0
 function reach(r, hand, side, to, t) {
   hand.visible = t > 0.02;
   if (!hand.visible) return;
-  const home = r.at(side * 1.3, -0.35, r.fur * 0.2);
+  const home = r.trunk.at(side * 1.3, -0.35, r.trunk.fur * 0.2);
   hand.position.lerpVectors(home, to, t); hand.scale.setScalar(0.55 + 0.45 * t);
 }
 
 // ---------- sun: sunglasses ----------
 const LENS = "#43302c", FRAME = "#e8694c", SPARK = "#ffc93c";
 function shades(r) {
-  const f = r.face, out = r.fur * 0.8 + 0.012, g = new THREE.Group(), c = r.at(0, f.y, out);
+  const f = r.face, out = r.fur * 0.8 + 0.012, g = new THREE.Group(), c = r.at(0, f.y, out), k = r.s;
   for (const s of [-1, 1]) {
     const yaw = s * (f.x + 0.02), L = new THREE.Group();
     L.position.copy(r.at(yaw, f.y, out)).sub(c); L.quaternion.setFromUnitVectors(new V3(0, 0, 1), r.nrm(yaw, f.y));
-    L.add(r.felt(new THREE.SphereGeometry(1, 24, 14).scale(0.105, 0.085, 0.03), LENS, 0.004, 320));
-    L.add(r.felt(new THREE.TorusGeometry(0.105, 0.019, 8, 32).scale(1, 0.82, 1), FRAME, 0.005, 260));
-    const gl = r.flat(new THREE.CircleGeometry(0.026, 14).scale(1, 0.55, 1), "#fff7e6"); gl.position.set(-0.035, 0.032, 0.034); gl.rotation.z = 0.5; L.add(gl);
+    L.add(r.felt(new THREE.SphereGeometry(1, 24, 14).scale(0.105 * k, 0.085 * k, 0.03 * k), LENS, 0.004, 320));
+    L.add(r.felt(new THREE.TorusGeometry(0.105 * k, 0.019 * k, 8, 32).scale(1, 0.82, 1), FRAME, 0.005, 260));
+    const gl = r.flat(new THREE.CircleGeometry(0.026 * k, 14).scale(1, 0.55, 1), "#fff7e6"); gl.position.set(-0.035 * k, 0.032 * k, 0.034 * k); gl.rotation.z = 0.5; L.add(gl);
     g.add(L);
     // a short temple running back over the cheek
-    g.add(r.felt(tube([r.at(s * (f.x + 0.24), f.y + 0.02, out), r.at(s * (f.x + 0.45), f.y + 0.04, out * 0.8), r.at(s * (f.x + 0.65), f.y + 0.05, out * 0.5)].map(p => p.sub(c)), 0.016, false, 16), FRAME, 0.005, 260));
+    g.add(r.felt(tube([r.at(s * (f.x + 0.24), f.y + 0.02, out), r.at(s * (f.x + 0.45), f.y + 0.04, out * 0.8), r.at(s * (f.x + 0.65), f.y + 0.05, out * 0.5)].map(p => p.sub(c)), 0.016 * k, false, 16), FRAME, 0.005, 260));
   }
-  g.add(r.felt(tube([r.at(-0.1, f.y + 0.02, out), r.at(0, f.y + 0.06, out + 0.01), r.at(0.1, f.y + 0.02, out)].map(p => p.sub(c)), 0.016, false, 16), FRAME, 0.005, 260));
-  const glint = star(r, 0.07, "#fffbe8"); glint.position.set(-0.17, 0.08, 0.06); g.add(glint);
+  g.add(r.felt(tube([r.at(-0.1, f.y + 0.02, out), r.at(0, f.y + 0.06, out + 0.01), r.at(0.1, f.y + 0.02, out)].map(p => p.sub(c)), 0.016 * k, false, 16), FRAME, 0.005, 260));
+  const glint = star(r, 0.07 * k, "#fffbe8"); glint.position.set(-0.17 * k, 0.08 * k, 0.06 * k); g.add(glint);
   return { g, c, glint };
 }
 function setupSun(r) {
-  const sh = shades(r), pivot = new THREE.Group(), hand = paw(r), sparks = [0, 1, 2].map(() => star(r, 0.06, SPARK));
+  const sh = shades(r), pivot = new THREE.Group(), hand = paw(r), sparks = [0, 1, 2].map(() => star(r, 0.06 * r.s, SPARK));
   pivot.add(sh.g);   // shades() already builds around its centre
   r.model.add(pivot, hand, ...sparks);
   return { ...sh, pivot, hand, sparks };
@@ -132,34 +164,34 @@ function placeShades(r, s, { pos = [0, 0, 0], rot = 0, scale = 1, glint = 0 }) {
   s.glint.scale.setScalar(Math.max(glint, 1e-3)); s.glint.visible = glint > 0.01; s.glint.rotation.z = glint * 0.8;
 }
 const SPARK_AT = [[-0.42, 0.52, 0.2], [0.46, 0.4, 0.2], [0.12, 0.66, 0.1]];
-function sparkle(s, f, starts) {   // each spark pops (0 -> 1.15 -> 0) over 5 frames from its start frame
+function sparkle(r, s, f, starts) {   // each spark pops (0 -> 1.15 -> 0) over 5 frames from its start frame
   s.sparks.forEach((m, i) => {
     const t = f - starts[i], k = t < 0 || t > 5 ? 0 : kf(t, [[0, 0], [2, 1.15, "b"], [5, 0, "i"]]);
-    m.visible = k > 0.01; m.scale.setScalar(Math.max(k, 1e-3)); m.position.set(...SPARK_AT[i]); m.rotation.z = t * 0.25;
+    m.visible = k > 0.01; m.scale.setScalar(Math.max(k, 1e-3)); m.position.set(SPARK_AT[i][0] * r.sx, SPARK_AT[i][1] * r.sy, SPARK_AT[i][2] * r.s).add(r.faceS.c0); m.rotation.z = t * 0.25;
   });
 }
 
 // ---------- hot: flush, sweat drop, round hand fan ----------
 const FAN = "#5fb8c9", FAN_RIM = "#fdf3df", WOOD = "#c08a5a", SWEAT = "#79c2ea";
 function fan(r) {
-  const g = new THREE.Group(), R = 0.17, H = 0.2;   // origin = the paw on the handle; the face is a disc up the +y axis
-  g.add(r.felt(new THREE.CylinderGeometry(0.016, 0.016, H + 0.02, 8).translate(0, H / 2, 0), WOOD, 0.004, 220));
+  const k = r.s, g = new THREE.Group(), R = 0.17 * k, H = 0.2 * k;   // origin = the paw on the handle; the face is a disc up the +y axis
+  g.add(r.felt(new THREE.CylinderGeometry(0.016 * k, 0.016 * k, H + 0.02, 8).translate(0, H / 2, 0), WOOD, 0.004, 220));
   const face = new THREE.Group(); face.position.y = H + R * 0.8; g.add(face);
   face.add(r.felt(new THREE.CylinderGeometry(R, R, 0.022, 36).rotateX(Math.PI / 2).scale(1, 0.92, 1), FAN, 0.006, 220));
-  face.add(r.felt(new THREE.TorusGeometry(R, 0.018, 8, 40).scale(1, 0.92, 1), FAN_RIM, 0.006, 220));
-  for (let k = -2; k <= 2; k++) face.add(r.felt(tube([new V3(0, -R * 0.85, 0.016), new V3(k * 0.06, -R * 0.2, 0.016), new V3(k * 0.1, R * 0.6, 0.016)], 0.007, false, 10), FAN_RIM, 0.004, 220));
+  face.add(r.felt(new THREE.TorusGeometry(R, 0.018 * k, 8, 40).scale(1, 0.92, 1), FAN_RIM, 0.006, 220));
+  for (let j = -2; j <= 2; j++) face.add(r.felt(tube([new V3(0, -R * 0.85, 0.016), new V3(j * 0.35 * R, -R * 0.2, 0.016), new V3(j * 0.6 * R, R * 0.6, 0.016)], 0.007 * k, false, 10), FAN_RIM, 0.004, 220));
   return g;
 }
 function sweatDrop(r) {
-  const g = new THREE.Group();
+  const g = new THREE.Group(), outer = new THREE.Group(); outer.add(g); g.scale.setScalar(r.s);
   g.add(r.felt(new THREE.SphereGeometry(0.05, 16, 12), SWEAT, 0.004, 300));
   g.add(r.felt(new THREE.ConeGeometry(0.043, 0.07, 16).translate(0, 0.055, 0), SWEAT, 0.004, 300));
   const hl = r.flat(new THREE.CircleGeometry(0.014, 10), "#ffffff"); hl.position.set(-0.016, 0.012, 0.05); g.add(hl);
-  return g;
+  return outer;
 }
 function setupHot(r) {
   const f = r.face, flush = [-1, 1].map(s => {
-    const yaw = s * (f.x + 0.18), m = r.flat(new THREE.CircleGeometry(0.11, 24).scale(1, 0.62, 1), "#f0705e", 0.7);
+    const yaw = s * (f.x + 0.18), m = r.flat(new THREE.CircleGeometry(0.11 * r.s, 24).scale(1, 0.62, 1), "#f0705e", 0.7);
     m.position.copy(r.at(yaw, f.y - 0.16, r.fur * 0.6)); m.quaternion.setFromUnitVectors(new V3(0, 0, 1), r.nrm(yaw, f.y - 0.16));
     m.renderOrder = 2; return m;
   });
@@ -167,13 +199,14 @@ function setupHot(r) {
   r.model.add(...flush, hand, fanG, drop);
   return { flush, hand, fan: fanG, drop };
 }
-const FAN_AT = () => [0.4, -0.2, 0.42];   // the paw holding the fan, at the right cheek, in front
+// the paw holding the fan: at the right cheek, in front (on 몽글: [0.4, -0.2, 0.42])
+const fanAt = r => r.at(0.95, r.face.y - 0.3).add(new V3(0.04, -0.12, 0.17).multiplyScalar(r.s));
 function placeHot(r, s, { flush, drop, dropSlide, fanT, fanRot }) {
   s.flush.forEach(m => { m.visible = flush > 0.02; m.material.opacity = 0.6 * flush; });
   s.drop.visible = drop > 0.02;
-  const pitch = lerp(0.62, 0.3, dropSlide);
+  const pitch = lerp(0.62, 0.3, dropSlide) + Math.min(0.2, r.face.y - 0.05);
   s.drop.position.copy(r.at(-0.78, pitch, r.fur * 0.9)); s.drop.scale.setScalar(Math.max(drop, 1e-3)); s.drop.rotation.z = 0.35;
-  const to = new V3(...FAN_AT());
+  const to = fanAt(r);
   reach(r, s.hand, 1, to, fanT);
   s.fan.visible = fanT > 0.02;
   s.fan.position.copy(s.hand.position); s.fan.scale.setScalar(Math.max(1e-3, s.hand.scale.x));
@@ -183,26 +216,27 @@ function placeHot(r, s, { flush, drop, dropSlide, fanT, fanRot }) {
 // ---------- cold: knit hat with a pompom, breath puffs ----------
 const HAT = "#e07656", CUFF = "#f6e7c9", BREATH = "#cfe1ee";
 function hat(r) {
-  const out = r.fur * 0.55 + 0.03, P0 = 0.42, NU = 40, NV = 10, pos = [], idx = [];
+  const H = r.hat, k = clampS(H.a / 0.45), out = H.fur * 0.55 + 0.03, NU = 40, NV = 10, pos = [], idx = [];
+  const P0 = H === r.faceS ? Math.max(0.42, r.face.y + 0.32) : 0.42;   // the cuff stays above the eyes
   const pt = (u, v) => { const yaw = u * TAU, pitch = lerp(P0 + 0.06 * Math.cos(yaw), Math.PI / 2 - 0.02, v);
-    return r.at(yaw, pitch, out + 0.05 * v * v); };
+    return H.at(yaw, pitch, out + 0.05 * k * v * v); };
   for (let j = 0; j <= NV; j++) for (let i = 0; i <= NU; i++) pos.push(...pt(i / NU, j / NV).toArray());
   for (let j = 0; j < NV; j++) for (let i = 0; i < NU; i++) { const a = j * (NU + 1) + i, b = a + 1, c = a + NU + 1, d = c + 1; idx.push(a, b, c, b, d, c); }
   const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
-  const top = r.at(0, Math.PI / 2 - 0.02, out + 0.05), base = r.at(0, P0, 0).y, g = new THREE.Group(), body = new THREE.Group();
+  const top = H.at(0, Math.PI / 2 - 0.02, out + 0.05 * k), base = H.at(0, P0, 0).y, g = new THREE.Group(), body = new THREE.Group();
   body.add(r.felt(geo, HAT, 0.016, 140));
   for (let k = 0; k < 10; k++) {   // knit ribs: faint darker lines from the cuff up
-    const u = k / 10, line = []; for (let j = 0; j <= 6; j++) line.push(pt(u, j / 6 * 0.8).addScaledVector(r.nrm(u * TAU, 0.8), 0.006));
-    body.add(r.felt(tube(line, 0.007, false, 12), "#c95f43", 0.004, 200));
+    const u = k / 10, line = []; for (let j = 0; j <= 6; j++) line.push(pt(u, j / 6 * 0.8).addScaledVector(H.nrm(u * TAU, 0.8), 0.006));
+    body.add(r.felt(tube(line, 0.007 * k, false, 12), "#c95f43", 0.004, 200));
   }
   const cuff = []; for (let i = 0; i < 48; i++) cuff.push(pt(i / 48, 0.04));
-  body.add(r.felt(tube(cuff, 0.05, true, 96), CUFF, 0.016, 140));
-  const pom = ball(r, 0.085, CUFF, 0.03, 120); pom.position.copy(top).add(new V3(0, 0.06, 0)); body.add(pom);
+  body.add(r.felt(tube(cuff, 0.05 * k, true, 96), CUFF, 0.016, 140));
+  const pom = ball(r, 0.085 * k, CUFF, 0.03, 120); pom.position.copy(top).add(new V3(0, 0.06 * k, 0)); body.add(pom);
   body.position.y = -base; g.add(body); g.position.y = base;   // pivot = the cuff line, so the hat squashes onto the head
-  return { g, pom };
+  return { g, pom, P0 };
 }
 function setupCold(r) {
-  const h = hat(r), hands = [paw(r), paw(r)], puffs = [0, 1, 2].map(() => ball(r, 0.07, BREATH, 0.02, 120));
+  const h = hat(r), hands = [paw(r), paw(r)], puffs = [0, 1, 2].map(() => ball(r, 0.07 * r.s, BREATH, 0.02, 120));
   r.model.add(h.g, ...hands, ...puffs);
   return { ...h, hands, puffs, base: h.g.position.y };
 }
@@ -210,28 +244,31 @@ function placeHat(r, s, { drop, tilt = 0, squash = 1, pull = 0, pom = 0 }) {
   s.g.visible = drop < 1.5;
   s.g.position.set(0, s.base + drop, 0); s.g.rotation.set(0, 0, tilt); s.g.scale.set(1 / Math.sqrt(squash), squash, 1 / Math.sqrt(squash));
   s.pom.rotation.z = pom; s.pom.position.x = pom * 0.04;
-  s.hands.forEach((h, i) => reach(r, h, i ? 1 : -1, r.at((i ? 1 : -1) * 1.05, 0.5 - drop * 0.3, r.fur * 0.6), pull));
+  s.hands.forEach((h, i) => reach(r, h, i ? 1 : -1, r.hat.at((i ? 1 : -1) * 1.05, s.P0 + 0.08 - drop * 0.3, r.hat.fur * 0.6), pull));
 }
 /** Breath: puffs leave the mouth, swell and drift up and out, then shrink away. t = frames since the breath. */
 function breath(r, s, t, side = 1) {
-  const m = r.at(0, r.face.y - 0.16, r.fur * 0.9);
+  const m = r.at(0, r.face.y - 0.16, Math.max(r.fur * 0.9, r.snout)), k = r.s;
   s.puffs.forEach((p, i) => {
     const u = (t - i * 1.2) / 6, k = u < 0 || u > 1 ? 0 : Math.sin(Math.PI * Math.sqrt(u)) * (1 - i * 0.18);
     p.visible = k > 0.03; p.scale.setScalar(Math.max(k, 1e-3) * (0.9 + u * 0.6));
-    p.position.copy(m).add(new V3(side * (0.12 + u * 0.42), 0.02 + u * 0.14 + i * 0.03, 0.14 + u * 0.08));
+    p.position.copy(m).add(new V3(side * (0.12 + u * 0.42), 0.02 + u * 0.14 + i * 0.03, 0.14 + u * 0.08).multiplyScalar(k));
   });
 }
 
 // ---------- snow: knit scarf wrapping round the neck, snowflakes ----------
 const RED = "#d2493f", CREAM = "#f7e0bd", FLAKE = "#8fc2ec";
 function setupScarf(r) {
-  const ring = new THREE.Group(), tail = new THREE.Group(), out = r.fur * 0.5 + 0.045, y0 = 0.42;
+  const ring = new THREE.Group(), tail = new THREE.Group(), y0 = 0.42, yn = r.at(0, r.face.y - 0.55).y - 0.24 * (1 - r.s);   // a small head (보들, 라라): down onto the neck
+  const out = Math.max(r.faceS.fur, r.trunk.fur) * 0.5 + 0.045;
+  const at = (t, o) => r.ring(yn + 0.06 * (1 - Math.cos(t)) / 2, t, o);   // under the chin in front, a little higher at the back
   const pts = [];
-  for (let i = 0; i < 48; i++) { const t = y0 + i / 48 * TAU; pts.push(r.at(t, -0.5 + 0.16 * (1 - Math.cos(t)) / 2, out)); }
+  for (let i = 0; i < 48; i++) pts.push(at(y0 + i / 48 * TAU, out));
+  const rad = pts.reduce((m, p) => m + Math.hypot(p.x - r.trunk.c0.x, p.z - r.trunk.c0.z), 0) / pts.length, k = clampS(rad / 0.5);
   const all = new THREE.CatmullRomCurve3(pts, true).getSpacedPoints(240);
   const flakes = [snowflake(r), snowflake(r)];
   r.model.add(ring, tail, ...flakes);
-  return { ring, tail, all, flakes, knot: r.at(y0, -0.5, out + 0.03), wrap: -1 };
+  return { ring, tail, all, flakes, k, knot: at(y0, out + 0.03 * k), wrap: -1 };
 }
 function placeScarf(r, s, { wrap, swing, hang }) {
   if (Math.abs(wrap - s.wrap) > 1e-4) {   // knit stripes: the first `wrap` share of the loop, one tube per band
@@ -240,27 +277,27 @@ function placeScarf(r, s, { wrap, swing, hang }) {
     for (let k = 0; k * 15 < n; k++) {
       const seg = s.all.slice(k * 15, Math.min(n, k * 15 + 15) + 1);
       if (seg.length < 2) break;
-      parts.push(r.felt(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(seg), 12, 0.06, 12, false).scale(1, 0.8, 1), k % 2 ? CREAM : RED, 0.022, 120));
+      parts.push(r.felt(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(seg), 12, 0.06 * s.k, 12, false).scale(1, 0.8, 1), k % 2 ? CREAM : RED, 0.022, 120));
     }
-    if (n > 0 && n < 240) { const cap = ball(r, 0.058, (Math.floor((n - 1) / 15)) % 2 ? CREAM : RED, 0.022, 120); cap.position.copy(s.all[n]); cap.scale.set(1, 0.8, 1); parts.push(cap); }
+    if (n > 0 && n < 240) { const cap = ball(r, 0.058 * s.k, (Math.floor((n - 1) / 15)) % 2 ? CREAM : RED, 0.022, 120); cap.position.copy(s.all[n]); cap.scale.set(1, 0.8, 1); parts.push(cap); }
     refill(s.ring, ...parts);
   }
   if (hang <= 0.01) { refill(s.tail); return; }
   // the loose end hangs from the knot over the chest; hang 0..1 lets it fall, swing moves its tip
-  const k = s.knot, w = swing * 0.06, L = hang;
-  const path = [k, k.clone().add(new V3(0.03 + w * 0.2, -0.06 * L, 0.05)), k.clone().add(new V3(0.05 + w * 0.5, -0.115 * L, 0.07)), k.clone().add(new V3(0.07 + w, -0.17 * L, 0.07 + Math.abs(w) * 0.3))];
+  const k = s.knot, w = swing * 0.06, L = hang, q = s.k, off = (x, y, z) => k.clone().add(new V3(x, y, z).multiplyScalar(q));
+  const path = [k, off(0.03 + w * 0.2, -0.06 * L, 0.05), off(0.05 + w * 0.5, -0.115 * L, 0.07), off(0.07 + w, -0.17 * L, 0.07 + Math.abs(w) * 0.3)];
   const all = new THREE.CatmullRomCurve3(path).getSpacedPoints(60), parts = [];
-  for (let b = 0; b < 4; b++) parts.push(r.felt(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(all.slice(b * 15, b * 15 + 16)), 8, 0.058, 12, false).scale(1, 1, 0.55), b % 2 ? RED : CREAM, 0.022, 120));
+  for (let b = 0; b < 4; b++) parts.push(r.felt(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(all.slice(b * 15, b * 15 + 16)), 8, 0.058 * q, 12, false).scale(1, 1, 0.55), b % 2 ? RED : CREAM, 0.022, 120));
   const end = all.at(-1), dir = all.at(-1).clone().sub(all.at(-4)).normalize();
   for (let i = 0; i < 4; i++) {   // fringe
-    const fr = r.felt(new THREE.CylinderGeometry(0.012, 0.01, 0.07, 6).translate(0, -0.035, 0), CREAM, 0.008, 200);
-    fr.position.copy(end).add(new V3((i - 1.5) * 0.03, 0.01, 0)); fr.rotation.z = -dir.x * 0.8 + (i - 1.5) * 0.08 + w; parts.push(fr);
+    const fr = r.felt(new THREE.CylinderGeometry(0.012 * q, 0.01 * q, 0.07 * q, 6).translate(0, -0.035 * q, 0), CREAM, 0.008, 200);
+    fr.position.copy(end).add(new V3((i - 1.5) * 0.03 * q, 0.01, 0)); fr.rotation.z = -dir.x * 0.8 + (i - 1.5) * 0.08 + w; parts.push(fr);
   }
-  const knot = ball(r, 0.075, RED, 0.022, 120); knot.position.copy(k); knot.scale.set(1, 0.9, 0.7); parts.push(knot);
+  const knot = ball(r, 0.075 * q, RED, 0.022, 120); knot.position.copy(k); knot.scale.set(1, 0.9, 0.7); parts.push(knot);
   refill(s.tail, ...parts);
 }
 function snowflake(r) {
-  const g = new THREE.Group();
+  const outer = new THREE.Group(), g = new THREE.Group(); outer.add(g); g.scale.setScalar(r.s);
   for (let k = 0; k < 3; k++) {
     const arm = r.felt(new THREE.BoxGeometry(0.15, 0.024, 0.02), FLAKE, 0.006, 240); arm.rotation.z = k * Math.PI / 3; g.add(arm);
   }
@@ -269,16 +306,15 @@ function snowflake(r) {
     tw.position.set(Math.cos(a) * 0.05, Math.sin(a) * 0.05, 0); tw.rotation.z = a + Math.PI / 2; g.add(tw);
   }
   g.add(ball(r, 0.022, "#d9ecfb", 0.004, 240));
-  return g;
+  return outer;
 }
 function placeFlake(fl, p, k, spin) { fl.visible = k > 0.02; if (fl.visible) { fl.position.copy(p); fl.scale.setScalar(k); fl.rotation.set(0.3, 0, spin); } }
 
 // ---------- rain: umbrella with striped panels, drops ----------
 const YELLOW = "#ffc83d", STRIPE = "#fff3d4", RIB = "#d99a22", HANDLE = "#9b6a43", DROP = "#5fa6dc";
-const SHAFT = 0.84;   // hand -> canopy apex
-/** Origin = the hand on the shaft, shaft along +y. open 0 = folded (a slim bud), 1 = open dome. */
-function umbrella(r, open) {
-  const g = new THREE.Group(), R = lerp(0.075, 0.58, open), h = lerp(0.48, 0.24, open), th = 0.03, N = 16;
+/** Origin = the hand on the shaft, shaft along +y. open 0 = folded (a slim bud), 1 = open dome. u = setupRain's fit. */
+function umbrella(r, open, u) {
+  const SHAFT = u.shaft, g = new THREE.Group(), R = lerp(0.075, u.R, open), h = lerp(0.48, 0.24, open) * u.R / 0.58, th = 0.03, N = 16;
   const pts = [];
   for (let i = 0; i <= N; i++) { const a = i / N * Math.PI / 2; pts.push(new V2(Math.max(1e-3, R * Math.sin(a)), -h * (1 - Math.cos(a)))); }
   for (let i = N; i >= 0; i--) { const a = i / N * Math.PI / 2; pts.push(new V2(Math.max(1e-3, (R - th) * Math.sin(a)), -h * (1 - Math.cos(a)) + th)); }
@@ -307,23 +343,27 @@ function umbrella(r, open) {
 const raindrop = r => { const g = new THREE.Group();
   g.add(r.felt(new THREE.SphereGeometry(0.036, 14, 10), DROP, 0.004, 300), r.felt(new THREE.ConeGeometry(0.031, 0.06, 14).translate(0, 0.045, 0), DROP, 0.004, 300));
   return g; };
+const UMB = { yaw: 0.98, pitch: -0.3 };
 function setupRain(r) {
   const holder = new THREE.Group(), hand = paw(r), drops = [0, 1, 2, 3].map(() => raindrop(r));
   r.model.add(holder, hand, ...drops);
-  return { holder, hand, drops, open: -1 };
+  // fit: canopy <= 1.3x the body width, apex a little above the head (under the frame's top edge), leaning in over it
+  const b = r.box, R = Math.min(0.58, 0.65 * (b.max.x - b.min.x)), p = r.trunk.at(UMB.yaw, UMB.pitch, r.trunk.fur * 0.45);
+  const apex = new V3((b.min.x + b.max.x) / 2 + 0.3 * R, Math.min(b.max.y + 0.27, r.frameTop - 0.06), 0);
+  const rot = Math.atan2(p.x - apex.x, apex.y - p.y), shaft = Math.hypot(p.x - apex.x, apex.y - p.y);
+  return { holder, hand, drops, open: -1, u: { R, shaft, rot } };
 }
-const UMB = { yaw: 0.98, pitch: -0.3 };
 function placeUmbrella(r, s, { yaw, pitch, rot, open, show = true }) {
   s.holder.visible = s.hand.visible = show;
   if (!show) return;
-  const p = r.at(yaw, pitch, r.fur * 0.45);
-  if (Math.abs(open - s.open) > 1e-4) { refill(s.holder, umbrella(r, open)); s.open = open; }
+  const p = r.trunk.at(yaw, pitch, r.trunk.fur * 0.45);
+  if (Math.abs(open - s.open) > 1e-4) { refill(s.holder, umbrella(r, open, s.u)); s.open = open; }
   s.holder.position.copy(p); s.holder.rotation.set(0, 0, rot); s.holder.updateMatrix();
   s.hand.position.copy(p).add(new V3(0, 0.01, 0.0)); s.hand.scale.setScalar(1);
 }
 /** A point on the open canopy (u = -1 left edge .. 1 right edge), in model space, for the current umbrella pose. */
 function canopyPoint(s, u) {
-  const R = 0.58, h = 0.24, a = Math.asin(Math.min(1, Math.abs(u))), y = SHAFT - h * (1 - Math.cos(a)) + 0.04;
+  const R = s.u.R, h = 0.24 * R / 0.58, a = Math.asin(Math.min(1, Math.abs(u))), y = s.u.shaft - h * (1 - Math.cos(a)) + 0.04;
   return new V3(u * R, y, 0.12).applyMatrix4(s.holder.matrix);
 }
 /** A drop falls onto `hit` (arrives at frame f0), then bounces off sideways and shrinks away. */
@@ -340,14 +380,15 @@ function dropAt(d, f, f0, hit, side) {
 
 // ---------- dust: cough cloud, mask ----------
 const MASK = "#bfe0ee", MASK_EDGE = "#9cc8dc", LOOP = "#86b4c9", DUST = "#b6a690";
-const MASK_W = 0.56, MASK_TOP = -0.05, MASK_BOT = -0.5;
+const MASK_W = 0.56;
 function maskShape(r) {
-  // u across (-1..1), v down (0..1): a KF94-like cup, a little deeper in the middle; no pleats (pleats read as teeth at 112 px)
-  const out = r.fur * 0.95;
+  // u across (-1..1), v down (0..1): a KF94-like cup, a little deeper in the middle; no pleats (pleats read as teeth at 112 px).
+  // It cups out over a snout or beak (r.snout) instead of cutting through it.
+  const out = r.fur * 0.95, MASK_TOP = r.face.y - 0.1, MASK_BOT = r.face.y - 0.55, bulge = Math.max(0.035, r.snout - out + 0.02);
   const pt = (u, v, lift = 0) => {
     const top = MASK_TOP - 0.08 * u * u, bot = MASK_BOT + 0.1 * u * u - 0.04 * (1 - u * u);
     const yaw = u * MASK_W * (0.85 + 0.15 * Math.sin(Math.PI * clamp01(v)));
-    const cup = 0.035 * (1 - u * u) * Math.sin(Math.PI * clamp01(v));
+    const cup = bulge * (1 - u * u) ** (bulge > 0.05 ? 2 : 1) * Math.sin(Math.PI * clamp01(v));
     return r.at(yaw, lerp(top, bot, v), out + cup + lift);
   };
   const NU = 28, NV = 18, pos = [], idx = [];
@@ -362,12 +403,12 @@ function maskShape(r) {
   const seam = []; for (let j = 0; j <= 10; j++) seam.push(pt(0, j / 10, 0.006));
   const g = new THREE.Group();
   g.add(r.felt(geo, MASK, 0.005, 260), r.felt(tube(edge, 0.012, true, 120), MASK_EDGE, 0.005, 220), r.felt(tube(seam, 0.007, false, 20), MASK_EDGE, 0.004, 220));
-  const loops = [-1, 1].map(s => [pt(s, 0.12), r.at(s * (MASK_W + 0.32), MASK_TOP - 0.02, out * 0.9), r.at(s * (MASK_W + 0.62), -0.22, out * 0.7),
+  const loops = [-1, 1].map(s => [pt(s, 0.12), r.at(s * (MASK_W + 0.32), MASK_TOP - 0.02, out * 0.9), r.at(s * (MASK_W + 0.62), r.face.y - 0.27, out * 0.7),
     r.at(s * (MASK_W + 0.36), MASK_BOT + 0.04, out * 0.9), pt(s, 0.88)]);
   return { g, loops, centre: pt(0, 0.5), corner: pt(1, 0.55) };
 }
 function setupDust(r) {
-  const m = maskShape(r), pivot = new THREE.Group(), loops = new THREE.Group(), hand = paw(r), cloud = [0, 1, 2, 3].map(() => ball(r, 0.065, DUST, 0.025, 110));
+  const m = maskShape(r), pivot = new THREE.Group(), loops = new THREE.Group(), hand = paw(r), cloud = [0, 1, 2, 3].map(() => ball(r, 0.065 * r.s, DUST, 0.025, 110));
   m.g.position.copy(m.centre).negate(); pivot.add(m.g);
   r.model.add(pivot, loops, hand, ...cloud);
   return { ...m, pivot, loopHolder: loops, hand, cloud, loopK: -1 };
@@ -384,17 +425,17 @@ function placeMask(r, s, { pos = [0, 0, 0], rot = 0, tip = 0, scale = 1, puff = 
     }) : []));
   }
   s.pivot.updateMatrix();
-  const grip = s.corner.clone().sub(s.centre).applyMatrix4(s.pivot.matrix).add(new V3(0.05, -0.03, 0.04));
+  const grip = s.corner.clone().sub(s.centre).applyMatrix4(s.pivot.matrix).add(new V3(0.05, -0.03, 0.04).multiplyScalar(r.s));
   reach(r, s.hand, 1, grip, hand);
 }
 /** The cough: dust balls burst from the mouth, roll forward and down, then shrink. t = frames since the cough. */
 function coughCloud(r, s, t) {
-  const m = r.at(0, r.face.y - 0.18, r.fur);
+  const m = r.at(0, r.face.y - 0.18, Math.max(r.fur, r.snout)), k = r.s;
   s.cloud.forEach((b, i) => {
     const u = (t - i * 0.5) / 6, k = u < 0 || u > 1 ? 0 : Math.sin(Math.PI * Math.sqrt(u)) * (1 - i * 0.12);
     b.visible = k > 0.03; b.scale.setScalar(Math.max(k, 1e-3) * (0.8 + u));
     const a = (i - 1.5) * 0.35;   // a fan of puffs to the pet's lower left (viewer's right), out past the cheek
-    b.position.copy(m).add(new V3(0.08 + u * 0.5 + Math.sin(a) * u * 0.1, -0.02 + Math.cos(a + 1.2) * u * 0.2 - u * u * 0.06, 0.16 + u * 0.1));
+    b.position.copy(m).add(new V3(0.08 + u * 0.5 + Math.sin(a) * u * 0.1, -0.02 + Math.cos(a + 1.2) * u * 0.2 - u * u * 0.06, 0.16 + u * 0.1).multiplyScalar(k));
   });
 }
 
@@ -411,15 +452,15 @@ export const ACTIONS = {
     }),
     props(f, s, r) {
       const t = kf(f, [[13, 0], [17, 1, "b"]]);
-      placeShades(r, s, { pos: kf(f, [[13, [0.36, -0.36, 0.28]], [16, [0, 0.04, 0.05], "o"], [17, [0, 0.03, 0]], [19, [0, -0.012, 0]], [20, [0, 0, 0]]]),
+      placeShades(r, s, { pos: kf(f, [[13, [0.36, -0.36, 0.28]], [16, [0, 0.04, 0.05], "o"], [17, [0, 0.03, 0]], [19, [0, -0.012, 0]], [20, [0, 0, 0]]]).map(v => v * r.s),
         rot: kf(f, [[13, -0.7], [16, 0.08, "o"], [18, -0.03], [19, 0]]), scale: f < 13 ? 0 : kf(f, [[13, 0.6], [16, 1]]),
         glint: kf(f, [[19, 0], [21, 1.2, "b"], [23, 0, "i"]]) });
-      reach(r, s.hand, 1, s.pivot.position.clone().add(new V3(0.27, -0.08, 0.1)), f <= 18 ? t : kf(f, [[18, 1], [21, 0, "i"]]));
-      sparkle(s, f, [8, 9.5, 11]);
+      reach(r, s.hand, 1, s.pivot.position.clone().add(new V3(0.27, -0.08, 0.1).multiplyScalar(r.s)), f <= 18 ? t : kf(f, [[18, 1], [21, 0, "i"]]));
+      sparkle(r, s, f, [8, 9.5, 11]);
     } },
   "sun-loop": { frames: 8, loop: true, setup: setupSun,
     body: f => ({ sq: 1 + 0.015 * cyc(f, 8, Math.PI / 2), roll: 3 * cyc(f, 8), pitch: -3, turn: 2 * cyc(f, 8) }),
-    props(f, s, r) { placeShades(r, s, {}); s.hand.visible = false; sparkle(s, -10, [0, 0, 0]); } },
+    props(f, s, r) { placeShades(r, s, {}); s.hand.visible = false; sparkle(r, s, -10, [0, 0, 0]); } },
 
   // wilts in the heat (flushed, half-lidded, a sweat drop), pulls out a hand fan and fans: relief
   "hot-act": { frames: 26, setup: setupHot,
@@ -476,7 +517,7 @@ export const ACTIONS = {
       placeScarf(r, s, { wrap, hang: kf(f, [[10, 0], [12, 1, "b"]]), swing: f < 11 ? 0 : 1.3 * Math.exp(-0.3 * (f - 11)) * Math.cos(1.4 * (f - 11)) });
       const nose = r.at(0.04, r.face.y - 0.08, r.fur + 0.04);
       const fall = kf(f, [[13, 0], [22, 1, "l"]]);
-      const p = f <= 22 ? new V3(lerp(0.35, nose.x, fall) + 0.08 * Math.sin(fall * 7), lerp(0.85, nose.y, fall), lerp(0.4, nose.z, fall)) : nose;
+      const p = f <= 22 ? new V3(lerp(nose.x + 0.31, nose.x, fall) + 0.08 * Math.sin(fall * 7), lerp(nose.y + 0.84, nose.y, fall), lerp(0.4, nose.z, fall)) : nose;
       placeFlake(s.flakes[0], p, f < 13 ? 0 : kf(f, [[22, 1], [23, 1.15, "o"], [25, 0, "i"]]), fall * 3);
       placeFlake(s.flakes[1], p, 0, 0);
     } },
@@ -485,7 +526,8 @@ export const ACTIONS = {
     props(f, s, r) {
       placeScarf(r, s, { wrap: 1, hang: 1, swing: 0.8 * cyc(f, 8, -0.8) });
       const u = f / 8;   // one flake drifting down beside the pet, fading in and out so the loop has no seam
-      placeFlake(s.flakes[0], new V3(-0.62 + 0.05 * Math.sin(u * TAU), lerp(0.62, -0.05, u), 0.25), 1.05 * Math.sin(Math.PI * (u + 0.5 / 8)), u * 2.5);
+      const b = r.box, y0 = Math.min(b.max.y + 0.17, r.frameTop - 0.1), y1 = (b.min.y + b.max.y) / 2;
+      placeFlake(s.flakes[0], new V3(b.min.x - 0.02 + 0.05 * Math.sin(u * TAU), lerp(y0, y1, u), 0.25), 1.05 * Math.sin(Math.PI * (u + 0.5 / 8)), u * 2.5);
       placeFlake(s.flakes[1], null, 0, 0);
     } },
 
@@ -502,9 +544,9 @@ export const ACTIONS = {
     props(f, s, r) {
       placeUmbrella(r, s, { show: f >= 6,
         yaw: kf(f, [[6, 2.6], [10, 0.98, "o"]]), pitch: kf(f, [[6, -0.05], [9, -0.42], [11, UMB.pitch]]),
-        rot: kf(f, [[6, -0.6], [10, 0.32, "o"], [12, 0.2], [14, 0.27], [15, 0.24]]) + spring(f, 15, 0.03),
+        rot: kf(f, [[6, -0.6], [10, s.u.rot + 0.08, "o"], [12, s.u.rot - 0.04], [14, s.u.rot + 0.03], [15, s.u.rot]]) + spring(f, 15, 0.03),
         open: kf(f, [[11, 0], [13, 1.15, "o"], [14, 0.93], [15, 1.03], [16, 1]]) });
-      const head = r.at(0.15, 1.2, r.fur);
+      const head = r.hat.at(0.15, 1.2, r.hat.fur);
       dropAt(s.drops[0], f, 3, head, -1);
       dropAt(s.drops[1], f, 3, head, 1);
       if (f >= 6) { dropAt(s.drops[2], f, 18, canopyPoint(s, -0.4), -1); dropAt(s.drops[3], f, 22, canopyPoint(s, 0.45), 1); }
@@ -514,7 +556,7 @@ export const ACTIONS = {
   "rain-loop": { frames: 8, loop: true, setup: setupRain,
     body: f => ({ sq: 0.98 + 0.012 * cyc(f, 8, Math.PI / 2), roll: 1.2 * cyc(f, 8), ear: 0.08 * cyc(f, 8, 1) }),
     props(f, s, r) {
-      placeUmbrella(r, s, { ...UMB, rot: 0.24 + 0.04 * cyc(f, 8), open: 1 });
+      placeUmbrella(r, s, { ...UMB, rot: s.u.rot + 0.04 * cyc(f, 8), open: 1 });
       dropAt(s.drops[0], f, 3, canopyPoint(s, -0.35), -1);
       s.drops[1].visible = s.drops[2].visible = s.drops[3].visible = false;
     } },
@@ -531,7 +573,7 @@ export const ACTIONS = {
     }),
     props(f, s, r) {
       const t = kf(f, [[10, 0], [14, 1, "b"]]);
-      placeMask(r, s, { pos: kf(f, [[10, [0.12, -0.22, 0.26]], [14, [0, 0, 0.06], "o"], [15, [0, 0, 0]]]), tip: kf(f, [[10, -0.55], [14, -0.05, "o"], [15, 0]]),
+      placeMask(r, s, { pos: kf(f, [[10, [0.12, -0.22, 0.26]], [14, [0, 0, 0.06], "o"], [15, [0, 0, 0]]]).map(v => v * r.s), tip: kf(f, [[10, -0.55], [14, -0.05, "o"], [15, 0]]),
         rot: kf(f, [[10, -0.3], [14, 0.04, "o"], [15, 0]]), scale: f < 10 ? 0 : kf(f, [[10, 0.8], [14, 1]]),
         puff: kf(f, [[14, 1], [15, 0.8, "o"], [17, 1]]), loop: kf(f, [[15, 0], [18, 1]]),
         hand: f <= 15 ? t : kf(f, [[15, 1], [18, 0, "i"]]) });

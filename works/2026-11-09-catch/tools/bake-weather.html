@@ -45,7 +45,7 @@ for (const id of ids) {
     holder.add(c.object3d); scene.add(holder);
     c.object3d.children.forEach(o => { if (o.isMesh && o.renderOrder === -1) o.visible = false; });
     c.setPose("idle"); for (let i = 0; i < 2; i++) c.update(0.016);
-    const r = rig(c, spec), st = act.setup(r), urls = [], N = act.frames;
+    const r = rig(c, spec, { frameTopWorld: frame.mid.y + Math.max(sz.x, sz.y) * 0.56 }), st = act.setup(r), urls = [], N = act.frames;
     const bodyAt = f => pose(act.body(act.loop ? (f + N) % N : Math.max(0, f)));
     for (let f = 0; f < N; f++) {
       const b = bodyAt(f), p1 = bodyAt(f - 1), p2 = bodyAt(f - 2);
