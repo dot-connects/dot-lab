@@ -41,11 +41,13 @@ function walk(o, a, dt, speed) {
 }
 export const clampTarget = p => { const r = Math.hypot(p.x, p.z), k = Math.min(R - 2, Math.max(LIMITS.treeR, r)) / (r || 1); return new THREE.Vector3(p.x * k, 0, p.z * k); };
 
+/** A little hop after a tap (t0 = when). Call after animate(). */
+export const hop = (P, T, t0) => { const k = T - t0; if (k >= 0 && k < 0.7) P.body.position.y += Math.abs(Math.sin(k * 9)) * 0.25 * (1 - k / 0.7); };
 export function makeMe(scene, shells) {
   const fur = makeTteok({ color: "#cfcac3", acc: ["scarf"], look: "fur", shells });
   fur.root.position.set(START[0], 0, START[1]); fur.root.rotation.y = Math.PI;
   scene.add(fur.root);
-  const me = { P: fur, root: fur.root, target: null, still: 0, sitting: false, pose: "stand", sitStart: 0, path: [], lastRec: 0 };
+  const me = { P: fur, root: fur.root, target: null, still: 0, sitting: false, pose: "stand", sitStart: 0, path: [], lastRec: 0, hopT: 1.2 };
   me.goTo = p => { me.target = clampTarget(p); me.still = 0; me.sitting = false; };
   me.wake = () => { me.still = 0; me.sitting = false; };
   me.update = (dt, T) => {
@@ -59,7 +61,7 @@ export function makeMe(scene, shells) {
         me.pose = "sit"; const f = nearFire(me.root.position) || [0, 0]; faceTo(me.root, f[0], f[1], dt, 2);
       }
     }
-    animate(me.P, me.pose, T, 0);
+    animate(me.P, me.pose, T, 0); hop(me.P, T, me.hopT);
     // my walk, sampled every 0.5 s, becomes a ghost path for others (<= 60 points)
     if (T - me.lastRec > 0.5) { me.lastRec = T; const p = me.root.position; me.path.push([+p.x.toFixed(1), +p.z.toFixed(1), me.sitting ? 1 : 0]); if (me.path.length > 60) me.path.shift(); }
   };
@@ -74,7 +76,7 @@ export function makeStrangers(scene, n, furN, me, shells) {
     const fur = makeTteok({ ...cfg, look: "fur", shells }), toon = makeTteok({ ...cfg, look: "toon" });
     const root = new THREE.Group(); root.add(fur.root, toon.root); scene.add(root);
     root.position.copy(randomSpot());
-    list.push({ root, fur, toon, target: null, wait: Math.random() * 4, pose: "stand", ph: i * 1.3, speed: 0.9 + Math.random() * 0.5, path: null, pi: 0 });
+    list.push({ root, fur, toon, hopT: -9, target: null, wait: Math.random() * 4, pose: "stand", ph: i * 1.3, speed: 0.9 + Math.random() * 0.5, path: null, pi: 0 });
   }
   let ghosts = [];
   const api = {
@@ -100,7 +102,7 @@ export function makeStrangers(scene, n, furN, me, shells) {
       }
       // fur on the nearest few, toon on the rest
       const near = [...list].sort((a, b) => a.root.position.distanceToSquared(me.root.position) - b.root.position.distanceToSquared(me.root.position));
-      near.forEach((s, i) => { const f = i < furN; s.fur.root.visible = f; s.toon.root.visible = !f; animate(f ? s.fur : s.toon, s.pose, T, s.ph); });
+      near.forEach((s, i) => { const f = i < furN; s.fur.root.visible = f; s.toon.root.visible = !f; animate(f ? s.fur : s.toon, s.pose, T, s.ph); hop(f ? s.fur : s.toon, T, s.hopT); });
     },
   };
   return api;

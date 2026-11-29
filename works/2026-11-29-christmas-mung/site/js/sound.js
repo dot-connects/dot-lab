@@ -42,3 +42,25 @@ export function toggle() {
 document.addEventListener("visibilitychange", () => { if (!ctx) return; document.hidden ? ctx.suspend() : ctx.resume(); });
 /** 0..1: how close the nearest fire is. */
 export function setFire(k) { if (crackleGain) crackleGain.gain.setTargetAtTime(0.05 + 0.6 * k, ctx.currentTime, 0.3); }
+
+/** Small synthesised effects, only while sound is on: a snow crunch per step, a chime when a minute reaches the tree,
+ *  a bell jingle when an ornament is hung (review 4 win 5). */
+export function sfx(kind) {
+  if (!ctx || !on) return;
+  const t = ctx.currentTime;
+  if (kind === "step") {
+    const n = ctx.sampleRate * 0.09, b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (n * 0.25));
+    const src = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain();
+    src.buffer = b; bp.type = "bandpass"; bp.frequency.value = 1400 + Math.random() * 600; bp.Q.value = 0.8; g.gain.value = 0.1;
+    src.connect(bp).connect(g).connect(master); src.start(t);
+    return;
+  }
+  const notes = kind === "chime" ? [[1568, 0], [2093, 0.09]] : [[1319, 0], [1568, 0.08], [1976, 0.16], [2637, 0.24]];
+  for (const [f, at] of notes) {
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.type = "sine"; o.frequency.value = f;
+    g.gain.setValueAtTime(0, t + at); g.gain.linearRampToValueAtTime(0.09, t + at + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + at + 1.1);
+    o.connect(g).connect(master); o.start(t + at); o.stop(t + at + 1.2);
+  }
+}
+export const isOn = () => on;

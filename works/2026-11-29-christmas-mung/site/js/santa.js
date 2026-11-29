@@ -9,8 +9,9 @@ export const santaPhase = (nowMs = Date.now()) => ((nowMs / 1000) % SANTA_PERIOD
 export function makeSanta(scene) {
   const toon = c => new THREE.MeshToonMaterial({ color: c, gradientMap: ramp });
   // fur like everyone else and only a head taller than me: he was twice my size and hid the tree (review 3 #9)
-  const walker = makeTteok({ color: "#c2463b", acc: ["hat", "beard"], belly: 1.1, h: 1.35, look: "fur", shells: 6 });
-  const sack = new THREE.Mesh(new THREE.SphereGeometry(0.34, 14, 10).scale(1, 1.15, 1), toon("#b58a55")); sack.position.set(-0.5, 0.7, -0.32);
+  const walker = makeTteok({ color: "#d9584a", acc: ["hat", "beard"], belly: 1.1, h: 1.35, look: "fur", shells: 6 });
+  const hem = new THREE.Mesh(new THREE.TorusGeometry(0.47, 0.06, 8, 32), toon("#fbf8f3")); hem.rotation.x = Math.PI / 2; hem.scale.y = 0.84; hem.position.y = 0.09; walker.body.add(hem);   // a white coat hem
+  const sack = new THREE.Mesh(new THREE.SphereGeometry(0.26, 14, 10).scale(1, 1.15, 1), toon("#dcc7a3")); sack.position.set(-0.46, 0.66, -0.3);
   sack.add(new THREE.Mesh(sack.geometry, outlineMat(0.016))); walker.body.add(sack); scene.add(walker.root);
   // fat invisible tap targets: a moving 1.8 m Santa is hard to hit with a thumb
   const hitMat = new THREE.MeshBasicMaterial({ visible: false });
@@ -24,6 +25,9 @@ export function makeSanta(scene) {
   const gb = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), toon("#5b84c4")); gb.add(new THREE.Mesh(gb.geometry, outlineMat(0.02))); gift.add(gb);
   gift.add(new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.52, 0.1), toon("#f4c64e")));
   const chute = new THREE.Mesh(new THREE.SphereGeometry(0.8, 14, 8, 0, 6.283, 0, 1.4), toon("#fbf9f4")); chute.position.y = 1.3; gift.add(chute);
+  // a bobbing present over his head while today's gift is waiting (review 4 win 2)
+  const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: (() => { const c = document.createElement("canvas"); c.width = c.height = 96; const g = c.getContext("2d"); g.font = "72px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("🎁", 48, 54); const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; return tx; })(), depthWrite: false }));
+  tag.scale.set(0.9, 0.9, 1); scene.add(tag);
   const st = { phase: "walk", dropping: false, landed: false, canGift: false, hop: -9 };
   const target = new THREE.Vector3();
   return {
@@ -33,10 +37,10 @@ export function makeSanta(scene) {
       st.phase = santaPhase(); st.canGift = canGift;
       walker.root.visible = st.phase === "walk"; sleigh.visible = st.phase === "fly";
       if (st.phase === "walk") {
-        // tapped: he stops, turns to me and hops twice
-        const k = T - st.hop, waving = k < 1.6;
+        // tapped: he stops, turns to me and hops twice; within 5 m he stops and faces me anyway (review 4 #8)
+        const k = T - st.hop, near = walker.root.position.distanceTo(me.root.position) < 5, waving = k < 1.6 || near;
         if (!waving) { st.walkT = (st.walkT || 0) + dt; }
-        const s = (st.walkT || 0) * 0.12, r = 8.8; walker.root.position.set(Math.sin(s) * r, waving ? Math.abs(Math.sin(k * 7.8)) * 0.35 : 0, Math.cos(s) * r);
+        const s = (st.walkT || 0) * 0.12, r = 8.8; walker.root.position.set(Math.sin(s) * r, k < 1.6 ? Math.abs(Math.sin(k * 7.8)) * 0.35 : 0, Math.cos(s) * r);
         if (waving) { const d = me.root.position; walker.root.rotation.y = Math.atan2(d.x - walker.root.position.x, d.z - walker.root.position.z); animate(walker, "stand", T); }
         else { walker.root.rotation.y = s + Math.PI / 2; animate(walker, "walk", T * 0.7); }
       } else {
@@ -50,6 +54,8 @@ export function makeSanta(scene) {
         if (gift.position.distanceTo(target) < 0.3) { st.dropping = false; st.landed = true; }
       }
       if (!canGift && gift.visible && !st.dropping) gift.visible = false;
+      chute.visible = !st.landed;   // a landed parachute read as a giant bun (review 4 #8)
+      tag.visible = canGift && walker.root.visible; if (tag.visible) tag.position.copy(walker.root.position).setY(walker.root.position.y + 2.5 + 0.15 * Math.sin(T * 3));
     },
     /** What did this ray hit? "gift" (claim it), "walker" / "sleigh" (Santa, nothing to claim) or null. */
     hits(ray, T) {

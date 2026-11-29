@@ -30,9 +30,13 @@ fibre.repeat.set(2, 2);
 const mats = new Map();
 /** Anything within a few metres of the camera dissolves (screen-door dither), so a house between the camera and me
  *  never fills the screen: the camera always sits outward of me, often behind a district. */
+/** Me in view space, set by main.js each frame. Only what stands on the camera -> me line dissolves (review 4 #1). */
+export const ME_VIEW = { value: new THREE.Vector3(0, 0, -1e4) };
 const nearFade = sh => {
-  sh.fragmentShader = sh.fragmentShader.replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>
-  { float cd = length(vViewPosition); if (cd < 12.0) { float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (n > (cd - 8.5) / 3.5) discard; } }`);
+  sh.uniforms.uMe = ME_VIEW;
+  sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec3 uMe;").replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>
+  { vec3 f = -vViewPosition; float tt = clamp(dot(f, uMe) / dot(uMe, uMe), 0.0, 1.0);
+    if (tt < 0.9) { float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (n > smoothstep(1.2, 2.8, length(f - uMe * tt))) discard; } }`);
 };
 function felt(c, hq) {
   const k = c + hq;
@@ -137,11 +141,14 @@ export function buildWorld(scene, quality) {
   bake(gifts);
 
   // ---------- campfires: stone ring, crossed logs, teardrop flames, two log benches ----------
+  const FLAME = new THREE.MeshBasicMaterial({ color: "#ff8a3d", transparent: true, opacity: 0.8, depthWrite: false });
   const tear = (r, h) => new THREE.LatheGeometry([[0, 0], [r * 0.8, h * 0.1], [r, h * 0.28], [r * 0.75, h * 0.55], [r * 0.32, h * 0.82], [0, h]].map(([x, y]) => new THREE.Vector2(x, y)), 14);
   for (const [x, z] of FIRES) {
     for (let k = 0; k < 9; k++) { const a = k / 9 * 6.283; add(new THREE.DodecahedronGeometry(0.17, 0), k % 2 ? "#a7a19a" : "#8f8983", [x + Math.sin(a) * 0.55, 0.09, z + Math.cos(a) * 0.55], { rot: [k, k * 2, 0] }); }
     for (const a of [0.4, 1.97]) add(new THREE.CylinderGeometry(0.07, 0.08, 0.8, 8), "#6e4f38", [x, 0.12, z], { rot: [0, a, Math.PI / 2] });
-    for (const [c, s] of [["#ff8a3d", 1], ["#ffd27a", 0.6]]) flames.push(add(tear(0.26 * s, 0.95 * s), c, [x, 0.12, z], { glow: true, cast: false, parent: village }));
+    // a see-through orange flame around a bright core (the core was hidden inside an opaque cone, review 4 #3)
+    flames.push(add(tear(0.26, 0.95), null, [x, 0.12, z], { cast: false, parent: village, mat: FLAME }));
+    flames.push(add(tear(0.17, 0.6), "#ffe08a", [x, 0.12, z], { glow: true, cast: false, parent: village }));
     if (quality.hq) { const l = new THREE.PointLight(0xff9a4a, 3, 6, 1.8); l.position.set(x, 0.8, z); village.add(l); fireLights.push(l); }
     const glowDisc = new THREE.Mesh(new THREE.CircleGeometry(3.2, 28), glowMat()); glowDisc.rotation.x = -Math.PI / 2; glowDisc.position.set(x, 0.04, z); village.add(glowDisc); fireLights.push(glowDisc);
     for (const a of [0.7, 2.6]) {
@@ -258,7 +265,7 @@ export function buildWorld(scene, quality) {
     const a = k / 40 * 360 + 4; if (Math.abs(((a - 240 + 540) % 360) - 180) < 16) continue;
     const [x, z] = AT(a, R - 1.7 - (k % 2) * 0.8); pine(x, z, 1 + (k % 3) * 0.3, ["#5c957c", "#6fa58a", "#86b29a"][k % 3]);
   }
-  for (let k = 0; k < 6; k++) lamp(...AT(30 + k * 60, 9.9));
+  for (let k = 0; k < 6; k++) lamp(...AT(12 + k * 60, 9.9));   // not on the start -> fire -> tree line (review 4 #4)
   { const [x, z] = AT(-32, 10.8); for (let k = 0; k < 6; k++) add(new THREE.CylinderGeometry(0.1, 0.1, 0.8, 8), "#8a6648", [x + (k % 3) * 0.21 - 0.21, 0.1 + Math.floor(k / 3) * 0.19, z], { rot: [Math.PI / 2, 0, 0] }); }
   { const [x, z] = AT(16, 11.6); add(new THREE.CylinderGeometry(0.04, 0.04, 0.9, 6), "#4a4040", [x, 0.45, z]); add(new THREE.BoxGeometry(0.34, 0.26, 0.46), "#c2463b", [x, 1.0, z]); add(new THREE.BoxGeometry(0.36, 0.06, 0.48), "#fbfaf6", [x, 1.15, z]); }
 
@@ -266,10 +273,10 @@ export function buildWorld(scene, quality) {
   village.add(statics, nightOnly, winGroup);
   bake(statics); bake(treeStatics); bake(nightOnly); bake(winGroup); [...tw, ...fw].forEach(bake); twinkles.push(...tw, ...fw);
   // far scenery: a sea of cloud below the island and soft hills on the horizon (review 3 #6)
-  const seaMat = new THREE.MeshBasicMaterial({ color: "#dfe9f6" }), hillMat = new THREE.MeshBasicMaterial({ color: "#c5d3ea", fog: false });
+  const seaMat = new THREE.MeshBasicMaterial({ color: "#dfe9f6" }), hillMat = new THREE.MeshBasicMaterial({ color: "#dde5f1", fog: false });
   const sea = new THREE.Mesh(new THREE.CircleGeometry(220, 48), seaMat); sea.rotation.x = -Math.PI / 2; sea.position.y = -2.2; village.add(sea);
   const hillGeos = [];
-  for (let k = 0; k < 7; k++) { const a = k / 7 * 6.283 + 0.4, d = 140 + (k % 3) * 16; hillGeos.push(new THREE.SphereGeometry(1, 16, 8, 0, 6.283, 0, Math.PI / 2).scale(40 + (k % 2) * 20, 5 + (k % 3) * 3, 20).translate(Math.sin(a) * d, -2.2, Math.cos(a) * d)); }
+  for (let k = 0; k < 11; k++) { const a = k / 11 * 6.283 + 0.4, d = 140 + (k % 3) * 16; hillGeos.push(new THREE.SphereGeometry(1, 16, 8, 0, 6.283, 0, Math.PI / 2).scale(34 + (k % 2) * 18, 4 + (k % 3) * 2.5, 20).translate(Math.sin(a) * d, -2.2, Math.cos(a) * d)); }
   village.add(new THREE.Mesh(mergeGeometries(hillGeos), hillMat));
   scene.add(village);
   return { village, ground, tree, star, halo, gifts, chimneys, flames, fireLights, windows: winGroup.children, twinkles, nightOnly, machine, treeMats, sky: { sea: seaMat, hills: hillMat }, signs: { market: marketSign, forest: forestSign } };
@@ -285,10 +292,10 @@ function paintGround(shadows) {
     g.fillStyle = gr; g.beginPath(); g.arc(px(x), px(z), r * m, 0, 6.283); g.fill();
   };
   for (let k = 0; k < 70; k++) { const a = Math.random() * 6.283, r = Math.random() * R; blob(Math.sin(a) * r, Math.cos(a) * r, 1.5 + Math.random() * 3, "214,224,240", 0.35); }   // cool drifts
-  const path = (pts, w) => { for (let i = 0; i < pts.length; i++) blob(pts[i][0], pts[i][1], w * (0.9 + 0.2 * Math.sin(i * 1.7)), "226,210,188", 0.5); };
+  const path = (pts, w) => { for (let i = 0; i < pts.length; i++) blob(pts[i][0], pts[i][1], w * (0.9 + 0.2 * Math.sin(i * 1.7)), "226,214,198", 0.26); };   // light trodden snow, not stains (review 4 #9)
   const ring = []; for (let k = 0; k < 240; k++) { const a = k / 240 * 6.283, r = 8.8 + 0.25 * Math.sin(a * 5); ring.push([Math.sin(a) * r, Math.cos(a) * r]); } path(ring, 0.8);
   for (const d of DISTRICTS) { const a = d.deg * Math.PI / 180, sp = []; for (let k = 0; k < 40; k++) { const r = 9.4 + k * 0.13, w = 0.3 * Math.sin(k * 0.4); sp.push([Math.sin(a) * r + Math.cos(a) * w, Math.cos(a) * r - Math.sin(a) * w]); } path(sp, 0.65); }
-  for (const [x, z] of FIRES) blob(x, z, 2.6, "222,206,186", 0.6);
+  for (const [x, z] of FIRES) blob(x, z, 2.6, "226,214,198", 0.45);
   for (const [x, z, r] of shadows) blob(x, z, r, "98,112,146", 0.28);
   { const [x, z] = DISTRICTS[5].p;   // the lake: white shore, pale ice, skate arcs
     g.fillStyle = "#ffffff"; g.beginPath(); g.ellipse(px(x), px(z), 5.1 * m, 4.7 * m, 0.4, 0, 6.283); g.fill();

@@ -43,7 +43,10 @@
   #vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(120% 90% at 50% 55%,#0000 55%,#1b244066);opacity:0;transition:opacity 3s}
   .zen #vig{opacity:1}.zen .hud .pill{opacity:.4}.zen .dock{opacity:0;pointer-events:none}.zen #hint{opacity:0!important}
   .zen #mung{font-size:17px;padding:8px 16px}
-  #hint{position:fixed;left:12px;right:150px;bottom:calc(16px + env(safe-area-inset-bottom));font-size:12.5px;line-height:1.4;color:#fffaf0;text-shadow:0 1px 3px #000a;pointer-events:none;transition:opacity 1s}
+  #hint{position:fixed;left:10px;right:150px;bottom:calc(14px + env(safe-area-inset-bottom));font-size:12.5px;line-height:1.45;background:#fffaf0eb;color:#3b3331;border:1px solid #3b33311a;border-radius:14px;padding:8px 11px;box-shadow:0 3px 10px #2b3a5e26;pointer-events:none;transition:opacity 1s;white-space:pre-line}
+  #snd.nudge{animation:nudge 1.2s ease-in-out 4}
+  @keyframes nudge{50%{transform:scale(1.18);box-shadow:0 0 0 6px #f4c64e66}}
+  .dock button.pulse{animation:nudge 1.2s ease-in-out 5}
   #sheet{position:fixed;left:0;right:0;bottom:0;max-height:78vh;overflow:auto;background:#fffaf2;border-radius:18px 18px 0 0;box-shadow:0 -4px 20px #0005;padding:14px 14px calc(16px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .3s;touch-action:pan-y}
   #sheet.on{transform:none}
   #sheet::before{content:"";display:block;width:36px;height:4px;border-radius:2px;background:#3b333126;margin:-4px auto 10px}
@@ -56,7 +59,7 @@
 <div class="hud">
   <a class="pill back" href="../../../" data-t="back">‹ 시켜본 것들</a>
   <div class="pill" id="tree">🎄</div>
-  <button class="pill" id="snd" style="pointer-events:auto;border:0;font:inherit;font-weight:700">🔈</button>
+  <button class="pill" id="snd" style="pointer-events:auto;font:inherit;display:flex;padding:6px 9px"></button>
 </div>
 <div id="vig"></div>
 <div class="pill" id="mung"></div>
@@ -68,6 +71,6 @@
 </div>
 <div id="scrim"></div>
 <div id="sheet"></div>
-<script type="module" src="./js/dist/app.js?v=1795932729"></script>
+<script type="module" src="./js/dist/app.js?v=1795934633"></script>
 </body>
 </html>

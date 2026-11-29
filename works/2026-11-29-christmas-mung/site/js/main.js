@@ -1,10 +1,11 @@
 // 떡마을 크리스마스: the loop. Tap to walk, 3 s still = sit and 멍; the shared tree grows with everyone's 멍 time.
 import * as THREE from "three";
-import { buildWorld, treeMetres, sizeTree, LIMITS, DISTRICTS } from "./world.js";
-import { makeMe, makeStrangers, nearFire } from "./people.js";
+import { buildWorld, treeMetres, sizeTree, LIMITS, DISTRICTS, ME_VIEW } from "./world.js";
+import { makeMe, makeStrangers, nearFire, hop } from "./people.js";
 import { makeSanta } from "./santa.js";
 import { makeCreature, SPECS, setShells } from "./creatures.js";
 import { furTint, canvasTex } from "./tteok3d.js";
+import { FIRES } from "./world.js";
 import { t, fmtHours, phrase } from "./i18n.js";
 import { makeOrnaments, openBag, showOrnament, uvOf, surface, el, open as openSheet, closeSheet } from "./ornaments.js";
 import { specFor } from "./fluffify.js";
@@ -16,7 +17,7 @@ const Q = new URLSearchParams(location.search);
 // page text in the visitor's language + README touch rule 2 (never rest at scroll top; the stage keeps its gestures)
 document.title = t("title");
 for (const el of document.querySelectorAll("[data-t]")) el.textContent = t(el.dataset.t);
-document.getElementById("hint").textContent = t("hint");
+document.getElementById("hint").textContent = t("hint") + "\n" + t("why");
 {
   const nudge = () => { if (scrollY < 1) scrollTo(0, 1); };
   addEventListener("load", nudge); addEventListener("scroll", nudge, { passive: true }); nudge();
@@ -100,7 +101,7 @@ function burst() {
 
 // ---------- small life: footprints, chimney smoke, a light that flies to the tree each sitting minute (review 3 #11) ----------
 const FP = 48, steps = new THREE.InstancedMesh(new THREE.CircleGeometry(0.07, 10).scale(1, 1.6, 1).rotateX(-Math.PI / 2),
-  new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.55, depthWrite: false }), FP);
+  new THREE.MeshLambertMaterial({ color: "#ffffff", transparent: true, opacity: 0.6, depthWrite: false }), FP);   // lit like the snow, so night prints are not white
 steps.frustumCulled = false; steps.count = 0; scene.add(steps);
 const stepAge = new Float32Array(FP), stepCol = new THREE.Color(), stepFresh = new THREE.Color("#b9b2aa"), stepGone = new THREE.Color("#f4f3ef");
 for (let i = 0; i < FP; i++) steps.setColorAt(i, stepGone);
@@ -117,10 +118,10 @@ function footprints(dt) {
   for (let i = 0; i < steps.count; i++) { stepAge[i] += dt; steps.setColorAt(i, stepCol.copy(stepFresh).lerp(stepGone, Math.min(1, stepAge[i] / 14))); }
   if (steps.instanceColor) steps.instanceColor.needsUpdate = true;
 }
-const SMK = 10, smokeGeo = new THREE.BufferGeometry(), smokeP = new Float32Array(W.chimneys.length * SMK * 3), smokeAge = new Float32Array(W.chimneys.length * SMK);
+const SMK = 5, smokeGeo = new THREE.BufferGeometry(), smokeP = new Float32Array(W.chimneys.length * SMK * 3), smokeAge = new Float32Array(W.chimneys.length * SMK);
 for (let i = 0; i < smokeAge.length; i++) smokeAge[i] = Math.random() * 5;
 smokeGeo.setAttribute("position", new THREE.BufferAttribute(smokeP, 3));
-const smoke = new THREE.Points(smokeGeo, new THREE.PointsMaterial({ color: "#e9ecf2", map: flake, size: 0.55, transparent: true, opacity: 0.55, depthWrite: false })); scene.add(smoke);
+const smoke = new THREE.Points(smokeGeo, new THREE.PointsMaterial({ color: "#e9ecf2", map: flake, size: 1.5, transparent: true, opacity: 0.22, depthWrite: false })); scene.add(smoke);   // soft puffs, not beads (review 4 #6)
 function puff(dt) {
   W.chimneys.forEach((c, h) => {
     for (let k = 0; k < SMK; k++) {
@@ -134,15 +135,39 @@ const mote = new THREE.Sprite(new THREE.SpriteMaterial({ map: flake, color: "#ff
 mote.scale.setScalar(0.7); mote.visible = false; scene.add(mote);
 let moteT = -1, moteFrom = new THREE.Vector3(), lastMinute = 0;
 function flyMote(dt) {
-  if (me.sitting) { const m = Math.floor((T - me.sitStart) / 60); if (m > lastMinute) { lastMinute = m; moteT = 0; moteFrom.copy(me.root.position).setY(me.root.position.y + 1.2); plusOne(); } } else lastMinute = 0;
+  if (me.sitting) { const m = Math.floor((T - me.sitStart) / 60); if (m > lastMinute) { lastMinute = m; moteT = 0; moteFrom.copy(me.root.position).setY(me.root.position.y + 1.2); myMin++; net.store.set("mung.myMin", String(myMin)); if (S.canGift && !toldGift) { toldGift = true; toast(t("santaHas"), 4200); } } } else lastMinute = 0;
   if (moteT < 0) { mote.visible = false; return; }
   moteT += dt / 2.6; const k = Math.min(1, moteT), to = W.star.getWorldPosition(tmp);
   mote.position.lerpVectors(moteFrom, to, k * k * (3 - 2 * k)); mote.position.y += Math.sin(k * Math.PI) * 3; mote.visible = true;
-  if (k >= 1) moteT = -1;
+  if (k >= 1) { moteT = -1; treePulse = T; plusOne(); sound.sfx("chime"); }   // the minute lands: the tree answers (review 4 win 1)
 }
+let myMin = Number(net.store.get("mung.myMin") || 0), toldGift = false, treePulse = -9;
 function plusOne() {
   const e = document.createElement("div"); e.className = "pill plus"; e.textContent = t("plusMin"); document.body.append(e);
   setTimeout(() => e.remove(), 2200);
+}
+
+const SPK = 12, sparkGeo = new THREE.BufferGeometry(), sparkP = new Float32Array(SPK * 4 * 3), sparkA = new Float32Array(SPK * 4);
+for (let i = 0; i < sparkA.length; i++) sparkA[i] = Math.random() * 1.6;
+sparkGeo.setAttribute("position", new THREE.BufferAttribute(sparkP, 3));
+const sparks = new THREE.Points(sparkGeo, new THREE.PointsMaterial({ color: "#ffb060", map: flake, size: 0.16, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); scene.add(sparks);
+function crackle(dt) {   // embers rising off each fire (review 4 #3)
+  FIRES.forEach(([x, z], f) => {
+    for (let k = 0; k < SPK; k++) {
+      const i = f * SPK + k, a = (sparkA[i] = (sparkA[i] + dt) % 1.6);
+      sparkP[i * 3] = x + Math.sin(i * 3.1 + a * 2) * 0.25 * a; sparkP[i * 3 + 1] = 0.4 + a * 1.4; sparkP[i * 3 + 2] = z + Math.cos(i * 1.7 + a * 2) * 0.25 * a;
+    }
+  });
+  sparkGeo.attributes.position.needsUpdate = true;
+}
+// a ring where I tap, and the first-seconds ring that says "this one is me" (review 4 #3 of part 3)
+const ringMat = new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, depthWrite: false });
+const tapRing = new THREE.Mesh(new THREE.RingGeometry(0.32, 0.42, 32).rotateX(-Math.PI / 2), ringMat); tapRing.visible = false; scene.add(tapRing);
+let tapT = -9;
+const meRing = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.74, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#c2463b", transparent: true, depthWrite: false })); scene.add(meRing);
+function rings() {
+  const k = (T - tapT) / 0.5; tapRing.visible = k < 1; if (tapRing.visible) { tapRing.scale.setScalar(1 + k * 1.6); ringMat.opacity = 0.9 * (1 - k); }
+  meRing.visible = T < 6; if (meRing.visible) { meRing.position.copy(me.root.position).setY(me.root.position.y + 0.04); meRing.scale.setScalar(1 + 0.12 * Math.sin(T * 5)); meRing.material.opacity = Math.min(1, (6 - T) / 1.5) * 0.85; }
 }
 
 // ---------- time of day (visitor's own clock, D26) ----------
@@ -171,6 +196,7 @@ function applyTime(c) {
   W.nightOnly.visible = lit;
   W.twinkles.forEach(g => g.visible = true);   // bulbs stay on by day; at night they blink in turn
   fireworks.visible = c.xmas;
+  smoke.material.color.set(night ? "#8f9cc0" : "#e9ecf2");
 }
 
 // ---------- state from the Worker ----------
@@ -186,7 +212,7 @@ net.onState(st => {
   // people's released creatures join the field (newest few), built on the client from the small colour spec
   if (st.creatures?.length && !shownCreatures) { st.creatures.slice(0, 4).forEach(c => { try { addCreature(creatureSpec(c)); } catch {} }); shownCreatures = 1; }
 });
-window.__onGrant = g => toast(t("got", { name: t("orn." + g[0].shape) }));
+window.__onGrant = g => { toast(t("got", { name: t("orn." + g[0].shape) })); $("bagBtn").classList.add("pulse"); };
 
 // ---------- input ----------
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
@@ -225,21 +251,29 @@ function tapAt(x, y) {
     const body = { item: d.item, u, v, phrase: d.phrase };
     if (/[1-6]/.test(d.pattern)) body.pattern = d.pattern;
     if (d.outline) body.outline = d.outline;
-    net.placeOrnament(body).then(() => { net.store.del("mung.draft." + d.item); toast("🎄 " + phrase(d.phrase)); })
+    net.placeOrnament(body).then(o => {
+      net.store.del("mung.draft." + d.item); toast("🎄 " + phrase(d.phrase)); sound.sfx("jingle");
+      const at = o && orn.popIn(o.id); if (at) { focus = { at, until: T + 2.6 }; burstAt(at, 26, 2.2); }   // the payoff: fly to it (review 4 win 3)
+    })
       .catch(err => { toast(err.message === "busy" ? "⏳" : "⚠ " + err.message); });
     return;
   }
   const sh = santa.hits(ray, T);
   if (sh === "gift") {
-    net.claimGift().then(r => { if (r) { net.store.set("mung.giftDay", net.localDate()); toast(t("gift", { name: t("orn." + r.shape) })); } else toast(t("santaHi")); });
+    net.claimGift().then(r => { if (r) { net.store.set("mung.giftDay", net.localDate()); toast(t("gift", { name: t("orn." + r.shape) })); sound.sfx("jingle"); $("bagBtn").classList.add("pulse"); } else toast(t("santaHi")); });
     return;
   }
   if (sh) { toast(t(sh === "sleigh" ? "santaSky" : net.store.get("mung.giftDay") === net.localDate() ? "santaDone" : "santaHi"), 3600); return; }
   if (ray.intersectObject(W.machine, true).length) { openBooth(); return; }
   const o = orn.pick(ray);
   if (o) { showOrnament(o, new Set((S.mine || []).map(m => m.id))); return; }
+  // strangers hop and say a line; creatures hop (review 4 win 4)
+  const sh2 = ray.intersectObjects(strangers.list.map(s => s.root), true)[0];
+  if (sh2) { const s = strangers.list.find(x => sh2.object.parent && x.root.getObjectById(sh2.object.id)); if (s) { s.hopT = T; toast("💬 " + phrase(Math.floor(Math.random() * 8))); return; } }
+  const ch = ray.intersectObjects(roam.map(r => r.o), true)[0];
+  if (ch) { const r = roam.find(x => x.o.getObjectById(ch.object.id)); if (r) { r.c.setPose("hop"); r.wait = 1.2; r.target = null; return; } }
   const h = ray.intersectObject(W.ground)[0];
-  if (h) me.goTo(h.point); else me.wake();
+  if (h) { me.goTo(h.point); tapRing.position.copy(h.point).setY(h.point.y + 0.05); tapT = T; } else me.wake();
 }
 
 // ---------- HUD ----------
@@ -247,7 +281,7 @@ function $(id) { return document.getElementById(id); }
 const treePill = $("tree"), mungPill = $("mung"), toastEl = $("toast");
 function toast(msg, ms = 2600) { toastEl.textContent = msg; toastEl.classList.add("on"); clearTimeout(toast.t); if (ms) toast.t = setTimeout(() => toastEl.classList.remove("on"), ms); }
 window.__toast = toast;
-$("bagBtn").onclick = () => openBag(S.items || [], d => { hanging = d; toast(t("dragHint")); me.goTo(new THREE.Vector3(0, 0, 7.5)); });
+$("bagBtn").onclick = () => { $("bagBtn").classList.remove("pulse"); }; $("bagBtn").addEventListener("click", () => openBag(S.items || [], d => { hanging = d; toast(t("dragHint")); me.goTo(new THREE.Vector3(0, 0, 7.5)); }));
 $("inviteBtn").onclick = async () => {
   const link = net.inviteLink(); if (!link) { toast(t("offline")); return; }
   try { if (navigator.share) await navigator.share({ title: t("title"), url: link }); else { await navigator.clipboard.writeText(link); toast(t("invited")); } }
@@ -255,7 +289,9 @@ $("inviteBtn").onclick = async () => {
 };
 setTimeout(() => $("hint").style.opacity = 0, 9000);
 $("scrim").onclick = closeSheet;
-$("snd").onclick = () => { $("snd").textContent = sound.toggle() ? "🔊" : "🔈"; };
+const SND = on => `<svg class="ico" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/>${on ? '<path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>' : '<path d="m16 9.5 5 5M21 9.5l-5 5"/>'}</svg>`;
+$("snd").innerHTML = SND(false);
+$("snd").onclick = () => { $("snd").classList.remove("nudge"); $("snd").innerHTML = SND(sound.toggle()); };
 // ---------- the fluff booth ----------
 let paused = false;
 const FLUFF = SPECS.filter(sp => sp.group === "fluff" || sp.group === "fluff2");
@@ -279,12 +315,23 @@ function openBooth() {
 }
 
 // ---------- loop ----------
+let focus = null;   // { at, until }: the camera visits a freshly hung ornament
+const FW_LIVE = { until: -1 };
+function burstAt(o, n, speed) {
+  const c = new THREE.Color().setHSL(0.12, 0.9, 0.7); FW_LIVE.until = T + 2.5; fireworks.visible = true;
+  for (let k = 0; k < n; k++, fwSlot = (fwSlot + 1) % FW) { const d = new THREE.Vector3().randomDirection().multiplyScalar(speed * (0.5 + Math.random() * 0.5)); fwP.set([o.x, o.y, o.z], fwSlot * 3); fwV.set([d.x, d.y + 1, d.z], fwSlot * 3); fwC.set([c.r, c.g, c.b], fwSlot * 3); }
+}
 const camPos = new THREE.Vector3(0, 10, 24), camLook = new THREE.Vector3(0, 2, 4), tmp = new THREE.Vector3(), out = new THREE.Vector3();
+const told = {}; let stepHeard = 0;
 let last = performance.now(), T = 0, lookUp = 0, frames = 0, fpsT = 0, sitSent = 0;
-let treeShown = treeMetres(0), best = Number(net.store.get("mung.best") || 0);
+// on return the tree starts where I last saw it and grows to now (review 4 win 5)
+let treeShown = Number(net.store.get("mung.lastH")) || treeMetres(0), best = Number(net.store.get("mung.best") || 0), grewTold = false;
+const seenH = Number(net.store.get("mung.lastH")) || 0;
+setInterval(() => net.store.set("mung.lastH", treeShown.toFixed(3)), 20000);
+addEventListener("pagehide", () => net.store.set("mung.lastH", treeShown.toFixed(3)));
 function frame(now) {
   if (paused) { requestAnimationFrame(frame); return; }   // the booth is cutting a photo: give the phone to it
-  const dt = Math.min(0.05, (now - last) / 1000); last = now; T += dt; frames++;
+  const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; T += dt; frames++;   // a stale first stamp must not run time backwards (review 4 #2)
   const c = clock(); applyTime(c);
   me.update(dt, T); strangers.update(dt, T); santa.update(dt, T, me, S.canGift);
   for (const r of roam) {
@@ -298,28 +345,37 @@ function frame(now) {
   // the tree eases toward the live height
   const want = treeMetres(S.totalHours + net.pending() / 3600);   // + my seconds the Worker has not counted yet
   treeShown += (want - treeShown) * Math.min(1, dt * 0.8);
-  LIMITS.treeR = sizeTree(W.tree, treeShown); orn.resize(W.tree.scale.x, W.tree.scale.y);
-  W.gifts.scale.set(W.tree.scale.x, 1, W.tree.scale.x); W.star.rotation.y = T * 0.6; W.halo.material.opacity = (c.night ? 0.75 : 0.35) + 0.15 * Math.sin(T * 2);
+  if (!grewTold && S.totalHours > 0 && seenH) { grewTold = true; const d = want - seenH; if (d >= 0.01) setTimeout(() => toast(t("grew", { d: d.toFixed(2) }), 4000), 1500); }
+  LIMITS.treeR = sizeTree(W.tree, treeShown);
+  { const k = T - treePulse; if (k < 0.9) W.tree.scale.y *= 1 + 0.05 * Math.sin(k * 14) * Math.exp(-k * 4); }   // squash-stretch when a minute lands
+  orn.resize(W.tree.scale.x, W.tree.scale.y); orn.setBadge(treeShown < 6 ? 1.3 : 1); if (orn.tick(dt)) orn.face(camera);
+  W.gifts.scale.set(W.tree.scale.x, 1, W.tree.scale.x);
+  W.star.rotation.y = Math.atan2(camera.position.x, camera.position.z) + Math.sin(T * 0.8) * 0.5;   // faces me, sways (review 4 #5)
+  { const fl = Math.max(0, 1 - (T - treePulse) / 1.2); W.halo.material.opacity = (c.night ? 0.75 : 0.35) + 0.15 * Math.sin(T * 2) + 0.5 * fl; W.halo.scale.setScalar(2.4 * (1 + fl)); }
   if ((frames & 7) === 0) {   // big height, quiet rest (review 3 #12)
     const [, ...rest] = t("tree", { m: treeShown.toFixed(1), h: fmtHours(S.totalHours), n: S.live }).split(" · ");
-    const html = `<b>🎄 ${treeShown.toFixed(1)}m</b><span>${rest.join(" · ")}</span>`; if (treePill.innerHTML !== html) treePill.innerHTML = html;
+    const html = `<b>🎄 ${treeShown.toFixed(2)}m</b><span>${rest.join(" · ")}</span>`; if (treePill.innerHTML !== html) treePill.innerHTML = html;
   }
   // fire + lights
-  W.flames.forEach((f, i) => { const s = 1 + 0.12 * Math.sin(T * (9 + i % 3 * 3) + i); f.scale.set(1 / Math.sqrt(s), s, 1 / Math.sqrt(s)); });
+  W.flames.forEach((f, i) => { const s = 1 + 0.12 * Math.sin(T * (9 + i % 3 * 3) + i); f.scale.set(1 / Math.sqrt(s), s, 1 / Math.sqrt(s)); f.rotation.set(Math.sin(T * 5 + i) * 0.08, 0, Math.cos(T * 4.3 + i) * 0.08); });
+  crackle(dt);
   W.fireLights.forEach((l, i) => { const f = 1 + 0.15 * Math.sin(T * 11 + i); if (l.isLight) l.intensity = (c.night ? 5 : 2.5) * f; else { l.material.opacity = (c.night ? 0.85 : 0.3) * f; } });
   if (c.night || c.xmas) { const on = Math.floor(T * 1.3) % 2; W.twinkles.forEach((g, i) => g.visible = (i % 2) === on); }
-  if (c.xmas) {
-    if (T > fwNext) { burst(); fwNext = T + 0.8 + Math.random() * 1.5; }
+  if (c.xmas || T < FW_LIVE.until) {
+    fireworks.visible = true;
+    if (c.xmas && T > fwNext) { burst(); fwNext = T + 0.8 + Math.random() * 1.5; }
     for (let i = 0; i < FW; i++) { fwV[i * 3 + 1] -= 4 * dt; fwP[i * 3] += fwV[i * 3] * dt; fwP[i * 3 + 1] += fwV[i * 3 + 1] * dt; fwP[i * 3 + 2] += fwV[i * 3 + 2] * dt; fwV[i * 3] *= 0.98; fwV[i * 3 + 2] *= 0.98; fwC[i * 3] *= 0.985; fwC[i * 3 + 1] *= 0.985; fwC[i * 3 + 2] *= 0.985; }
     fwGeo.attributes.position.needsUpdate = true; fwGeo.attributes.color.needsUpdate = true;
   }
   // 멍 pill + the Worker beat
   mungPill.classList.toggle("on", me.sitting);
+  if (stepN !== stepHeard) { stepHeard = stepN; sound.sfx("step"); }
   document.body.classList.toggle("zen", me.sitting && T - me.sitStart > 5);
   if (me.sitting) {
     const s = Math.floor(T - me.sitStart), mmss = x => `${Math.floor(x / 60)}:${String(x % 60).padStart(2, "0")}`;
     if (s > best) { best = s; if (s % 5 === 0) net.store.set("mung.best", String(best)); }   // my best sit stays on this phone
-    mungPill.textContent = t(nearFire(me.root.position) ? "mungFire" : "mungTree", { t: mmss(s) }) + (best > 30 ? `  ·  ${t("best")} ${mmss(best)}` : "");
+    mungPill.textContent = t(nearFire(me.root.position) ? "mungFire" : "mungTree", { t: mmss(s) }) + (best > s + 5 ? `  ·  ${t("best")} ${mmss(best)}` : "") + (myMin ? `  ·  ${t("myMung", { n: myMin })}` : "");
+    if (!told.sound && s > 4 && !sound.isOn()) { told.sound = true; $("snd").classList.add("nudge"); toast(t("soundHint"), 3800); }
   }
   net.tick(T, me);
   if ((frames & 15) === 0) { const f = nearFire(me.root.position, 99); sound.setFire(f ? Math.max(0, 1 - Math.hypot(me.root.position.x - f[0], me.root.position.z - f[1]) / 8) : 0); }
@@ -330,15 +386,22 @@ function frame(now) {
   const lift = Math.max(0, treeShown - 6), p = me.root.position, dist = ((me.sitting ? 12.5 : 14) + lift * 0.6) * zoom;
   out.set(p.x, 0, p.z); if (out.lengthSq() < 1e-4) out.set(0, 0, 1); out.normalize();
   // lower and further back than before: the horizon and sky show, the village reads as a place (review 3 #3)
-  camPos.lerp(tmp.set(p.x + out.x * dist * 0.9, p.y + dist * 0.5 - lookUp * 0.6, p.z + out.z * dist * 0.9), dt * 1.5);
-  camLook.lerp(tmp.set(p.x - out.x * 3.5, p.y + 1.6 + lookUp * 1.0 + lift * 0.45, p.z - out.z * 3.5), dt * 2);
-  camera.position.copy(camPos); camera.lookAt(camLook);
+  if (focus && T > focus.until) focus = null;
+  if (focus) {   // visit the ornament I just hung, then come back
+    const fo = tmp.set(focus.at.x, 0, focus.at.z).normalize();
+    camPos.lerp(new THREE.Vector3(focus.at.x + fo.x * 4.5, focus.at.y + 1.2, focus.at.z + fo.z * 4.5), dt * 2.5); camLook.lerp(focus.at, dt * 3);
+  } else {
+    camPos.lerp(tmp.set(p.x + out.x * dist * 0.9, p.y + dist * 0.5 - lookUp * 0.6, p.z + out.z * dist * 0.9), dt * 1.5);
+    camLook.lerp(tmp.set(p.x - out.x * 3.5, p.y + 1.6 + lookUp * 1.0 + lift * 0.45, p.z - out.z * 3.5), dt * 2);
+  }
+  camera.position.copy(camPos); camera.lookAt(camLook); camera.updateMatrixWorld();
+  ME_VIEW.value.copy(p).setY(p.y + 0.8).applyMatrix4(camera.matrixWorldInverse);
   if ((frames & 7) === 0) orn.face(camera);
   sun.position.copy(p).add(new THREE.Vector3(8, 18, 10)); sun.target.position.copy(p);
   snow.position.set(camLook.x, 0, camLook.z);
   for (let i = 0; i < SN; i++) { sp[i * 3 + 1] -= dt * (0.5 + (i % 7) * 0.08); if (sp[i * 3 + 1] < 0) sp[i * 3 + 1] = 14; }
   snowGeo.attributes.position.needsUpdate = true;
-  placeBlobs(); footprints(dt); if ((frames & 1) === 0) puff(dt * 2); flyMote(dt);
+  placeBlobs(); rings(); footprints(dt); if ((frames & 1) === 0) puff(dt * 2); flyMote(dt);
   renderer.render(scene, camera);
   // quality: skip the first 2 s (shader compile), then a 3 s median frame time; < 20 ms = step up once
   if (T > 2 && !quality.checked) {

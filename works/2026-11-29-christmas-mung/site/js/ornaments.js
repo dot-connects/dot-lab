@@ -8,7 +8,7 @@ import * as net from "./net.js";
 
 export const FELT = [null, "#c2463b", "#3d7656", "#e9b949", "#fbf8f3", "#5b84c4", "#7a5a40"];
 const BASE = { ball: "#c2463b", star: "#e9b949", bell: "#e9b949", cane: "#fbf8f3", tteok: "#fbf8f3", fluff: "#f3e3c8", drawn: "#f6d9d4" };
-const RIM = [null, "#e9b949", "#ff7ad9"];
+const RIM = [null, "#e9b949", "#e7a9c6"];
 const N = 64, ATLAS = 2048, PER = ATLAS / N, MAX = PER * PER - 1;   // 1023 tiles
 
 /** Draw the shape's mask (white = inside) on a 64 x 64 context. */
@@ -75,10 +75,13 @@ export function makeOrnaments(scene) {
   const slotOf = new Map(), free = [];   // ornament id -> atlas tile: paint each ornament once (review 2 #2)
   let nextSlot = 0;
   const P0 = new THREE.Vector3(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s1 = new THREE.Vector3(1, 1, 1), Y = new THREE.Vector3(0, 1, 0);
+  let badge = 1, pop = null;   // pop: { id, t } the ornament I just hung grows in
+  const sc = new THREE.Vector3();
+  const sizeOf = i => { const k = pop && list[i]?.id === pop.id ? Math.min(1, pop.t / 0.5) : 1; const b = k < 1 ? badge * (k < 0.7 ? k / 0.7 * 1.2 : 1.2 - (k - 0.7) / 0.3 * 0.2) : badge; return sc.set(b, b, b); };
   function place(i, o) {
     const { p, a } = surface(o.u, o.v, sx, sy);
     p.x += Math.sin(a) * 0.18; p.z += Math.cos(a) * 0.18;
-    q.setFromAxisAngle(Y, a); m4.compose(p, q, s1); mesh.setMatrixAt(i, m4);
+    q.setFromAxisAngle(Y, a); m4.compose(p, q, sizeOf(i)); mesh.setMatrixAt(i, m4);
   }
   const api = {
     mesh,
@@ -105,13 +108,18 @@ export function makeOrnaments(scene) {
     },
     /** The tree's current scale (width, height): re-seat every ornament. */
     resize(w, h) { if (Math.abs(w - sx) < 0.003 && Math.abs(h - sy) < 0.003) return; sx = w; sy = h; list.forEach((o, i) => place(i, o)); mesh.instanceMatrix.needsUpdate = true; mesh.boundingSphere = null; },
+    /** Badges read bigger while the tree is small (review 4 win 3). */
+    setBadge(b) { badge = b; },
+    /** The one I just hung pops in; returns its world position (or null). */
+    popIn(id) { pop = { id, t: 0 }; const i = list.findIndex(o => o.id === id); if (i < 0) return null; mesh.getMatrixAt(i, m4); return new THREE.Vector3().setFromMatrixPosition(m4); },
+    tick(dt) { if (pop && (pop.t += dt) > 0.6) pop = null; return !!pop; },
     pick(ray) { const h = ray.intersectObject(mesh)[0]; return h ? list[h.instanceId] : null; },
     scale: () => [sx, sy],
     /** Turn every ornament to face the camera around the vertical (felt badges read best face-on). */
     face(cam) {
       for (let i = 0; i < list.length; i++) {
         mesh.getMatrixAt(i, m4); const p = P0.setFromMatrixPosition(m4);
-        q.setFromAxisAngle(Y, Math.atan2(cam.position.x - p.x, cam.position.z - p.z)); m4.compose(p, q, s1); mesh.setMatrixAt(i, m4);
+        q.setFromAxisAngle(Y, Math.atan2(cam.position.x - p.x, cam.position.z - p.z)); m4.compose(p, q, sizeOf(i)); mesh.setMatrixAt(i, m4);
       }
       mesh.instanceMatrix.needsUpdate = true; mesh.boundingSphere = null;
     },

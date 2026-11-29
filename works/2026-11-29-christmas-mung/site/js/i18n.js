@@ -1,6 +1,7 @@
 // Six languages from the browser (D25). Phrases are picked by index, so an ornament shows in each viewer's language.
 const L = {
   ko: {
+    why: "앉아서 멍때리면 다 같이 키우는 트리가 자라요", myMung: "내 멍 {n}분", santaHas: "🎁 산타가 선물을 들고 있어요. 산타를 탭해요", grew: "🎄 지난번보다 {d}m 자랐어요", soundHint: "🔈 소리를 켜면 장작 소리와 오르골이 나와요", tapMe: "나",
     plusMin: "+1분 🎄",
     undo: "되돌리기", clear: "지우기", brush: "붓",
     santaHi: "🎅 호호! 1분 멍때린 친구에게 하루 한 번 선물을 줘요", santaSky: "🎅 앉아서 멍때리면 썰매에서 선물이 떨어져요", santaDone: "🎅 오늘 선물은 받았어요. 내일 또 만나요",
@@ -11,13 +12,14 @@ const L = {
     hoursUnit: "시간", gift: "🎁 산타 선물: {name}", got: "🎁 장식을 받았어요: {name}", bag: "장식함", invite: "친구 초대",
     invited: "링크를 복사했어요. 친구가 들어와 1분 멍때리면 장식 + 모양 그리기를 받아요", sound: "소리", hint: "땅을 탭하면 걸어가요. 3초 가만있으면 앉아서 멍때려요",
     paint: "손가락으로 무늬를 그려요", shape: "장식 모양을 그려요", phrasePick: "한마디 고르기", hang: "트리에 달기", dragHint: "트리를 탭하면 거기에 달려요",
-    cancel: "닫기", report: "신고", reported: "신고했어요", empty: "아직 장식이 없어요. 앉아서 30분 멍때리거나, 산타를 만나거나, 친구를 초대해요",
+    cancel: "닫기", report: "신고", reported: "신고했어요", empty: "아직 장식이 없어요. 1분 멍때린 뒤 산타를 탭하면 하나 받아요. 30분 멍, 친구 초대로도 받아요",
     soon: "곧 열려요", opens: "12-12 오픈", booth: "털뭉치 뽑기", boothGo: "카메라로 뽑기", boothRandom: "그냥 하나 뽑기", released: "마을에 풀어 줬어요",
     tier: ["흔함", "드묾", "아주 드묾"], offline: "연결이 안 돼서 혼자 마을에 있어요",
     "orn.ball": "방울", "orn.star": "별", "orn.bell": "종", "orn.cane": "사탕 지팡이", "orn.tteok": "미니 떡", "orn.fluff": "미니 털뭉치", "orn.drawn": "내가 그린 모양",
     phrases: ["메리 크리스마스!", "행복한 연말 보내요", "올해도 수고했어요", "내년엔 다 잘 될 거예요", "건강하세요", "보고 싶어요", "눈 오는 날이 좋아요", "같이 멍때려요"],
   },
   en: {
+    why: "Sit and zone out: the tree everyone grows gets taller", myMung: "my 멍 {n} min", santaHas: "🎁 Santa is holding a gift. Tap him", grew: "🎄 {d} m taller since last time", soundHint: "🔈 Turn sound on for the fire and a music box", tapMe: "me",
     plusMin: "+1 min 🎄",
     undo: "Undo", clear: "Clear", brush: "Brush",
     santaHi: "🎅 Ho ho! Zone out for a minute and I give you a gift, once a day", santaSky: "🎅 Sit and zone out: a gift drops from the sleigh", santaDone: "🎅 You got today's gift. See you tomorrow",
@@ -28,13 +30,14 @@ const L = {
     hoursUnit: "h", gift: "🎁 From Santa: {name}", got: "🎁 New ornament: {name}", bag: "Ornaments", invite: "Invite",
     invited: "Link copied. When a friend comes and zones out for a minute, you get an ornament + a draw-your-shape", sound: "Sound", hint: "Tap the ground to walk. Stay still 3 s to sit and zone out",
     paint: "Paint a pattern with your finger", shape: "Draw the ornament's shape", phrasePick: "Pick a line", hang: "Hang it", dragHint: "Tap the tree to hang it there",
-    cancel: "Close", report: "Report", reported: "Reported", empty: "No ornaments yet. Sit for 30 min, meet Santa, or invite a friend",
+    cancel: "Close", report: "Report", reported: "Reported", empty: "No ornaments yet. Zone out for a minute, then tap Santa for one. 30 min of sitting or a friend's visit gives more",
     soon: "Opening soon", opens: "Opens Dec 12", booth: "Fluff catcher", boothGo: "Catch with camera", boothRandom: "Just give me one", released: "Released into the village",
     tier: ["common", "rare", "very rare"], offline: "Offline: you're in the village alone",
     "orn.ball": "bauble", "orn.star": "star", "orn.bell": "bell", "orn.cane": "candy cane", "orn.tteok": "mini tteok", "orn.fluff": "mini fluff", "orn.drawn": "your own shape",
     phrases: ["Merry Christmas!", "Happy holidays", "You did great this year", "Next year will be good", "Stay healthy", "Miss you", "I love snowy days", "Let's zone out together"],
   },
   ja: {
+    why: "座ってぼーっとすると、みんなで育てるツリーが伸びます", myMung: "わたしのぼーっと {n}分", santaHas: "🎁 サンタがプレゼントを持っています。タップして", grew: "🎄 前回より{d}m伸びました", soundHint: "🔈 音をオンにすると焚き火とオルゴール", tapMe: "わたし",
     plusMin: "+1分 🎄",
     undo: "戻す", clear: "消す", brush: "筆",
     santaHi: "🎅 ほっほー!1分ぼーっとしたら1日1回プレゼント", santaSky: "🎅 座ってぼーっとするとソリからプレゼントが落ちてくるよ", santaDone: "🎅 今日のプレゼントはもう渡したよ。また明日",
@@ -52,6 +55,7 @@ const L = {
     phrases: ["メリークリスマス!", "よいお年を", "今年もおつかれさま", "来年はきっといい年", "元気でね", "会いたいな", "雪の日が好き", "いっしょにぼーっとしよう"],
   },
   zh: {
+    why: "坐下发呆,大家一起养的树就会长高", myMung: "我的发呆 {n}分钟", santaHas: "🎁 圣诞老人拿着礼物,点他", grew: "🎄 比上次长高了{d}m", soundHint: "🔈 打开声音:篝火和八音盒", tapMe: "我",
     plusMin: "+1分钟 🎄",
     undo: "撤销", clear: "清除", brush: "笔刷",
     santaHi: "🎅 呵呵!发呆一分钟,每天送你一份礼物", santaSky: "🎅 坐下发呆,礼物会从雪橇上掉下来", santaDone: "🎅 今天的礼物已经送了,明天见",
@@ -69,6 +73,7 @@ const L = {
     phrases: ["圣诞快乐!", "节日快乐", "今年辛苦了", "明年一切顺利", "保重身体", "想你了", "喜欢下雪天", "一起发呆吧"],
   },
   es: {
+    why: "Siéntate y desconecta: el árbol de todos crece", myMung: "mi 멍 {n} min", santaHas: "🎁 Papá Noel tiene un regalo. Tócalo", grew: "🎄 {d} m más alto que la última vez", soundHint: "🔈 Activa el sonido: fuego y caja de música", tapMe: "yo",
     plusMin: "+1 min 🎄",
     undo: "Deshacer", clear: "Borrar", brush: "Pincel",
     santaHi: "🎅 ¡Jo jo! Desconecta un minuto y te doy un regalo, una vez al día", santaSky: "🎅 Siéntate y desconecta: cae un regalo del trineo", santaDone: "🎅 Ya tienes el regalo de hoy. Hasta mañana",
@@ -86,6 +91,7 @@ const L = {
     phrases: ["¡Feliz Navidad!", "Felices fiestas", "Lo hiciste genial este año", "El próximo año irá bien", "Cuídate", "Te extraño", "Me encantan los días de nieve", "Vamos a estar en la luna juntos"],
   },
   pt: {
+    why: "Sente e relaxe: a árvore de todos cresce", myMung: "meu 멍 {n} min", santaHas: "🎁 O Papai Noel tem um presente. Toque nele", grew: "🎄 {d} m mais alta que da última vez", soundHint: "🔈 Ligue o som: fogueira e caixinha de música", tapMe: "eu",
     plusMin: "+1 min 🎄",
     undo: "Desfazer", clear: "Limpar", brush: "Pincel",
     santaHi: "🎅 Ho ho! Fique um minuto no vazio e eu te dou um presente, uma vez por dia", santaSky: "🎅 Sente e relaxe: um presente cai do trenó", santaDone: "🎅 Você já ganhou o presente de hoje. Até amanhã",
