@@ -168,7 +168,10 @@ class ListenActivity : ComponentActivity() {
     /** Leaving mid-listen saves any heard text; camera and settings trips keep the sheet. */
     override fun onStop() {
         super.onStop()
-        if (!isChangingConfigurations && model.state is Sheet.Listening) model.dismiss()
+        if (!isChangingConfigurations && model.state is Sheet.Listening) {
+            model.dismiss()  // saves synchronously when something was heard
+            if (!isFinishing) finish()  // a hidden leftover sheet would otherwise come back on the next widget tap
+        }
     }
 
     override fun onDestroy() {

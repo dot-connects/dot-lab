@@ -81,7 +81,7 @@ device (key `state:<deviceId>`, 429 → app retries later); other authenticated 
 | `POST /v3/groups` `{name?, groupName}` | optional | no auth: new device (name required) + group, me = 방장 → `{deviceId, secret, groupId, state}`; auth: membership only. 409 `groups`. §2.6 |
 | `POST /v3/peek` `{code}` | none | `{groupName, count}` (unchanged) |
 | `POST /v3/join` `{code, name?}` | optional | no auth → new device; auth → membership. 409 `member` (invite kept), `full`, `groups`. Atomic (§2.6). Push `members` |
-| `POST /v3/groups/{gid}/invites` | member | as v2 (older invites closed except request-held) |
+| `POST /v3/groups/{gid}/invites` | member | new 24 h code, multi-use (2026-11-29); `?fresh=1` ([새 코드 만들기]) closes older invites except request-held. Kicking a member closes them too |
 | `PUT /v3/requests` `{req, groupId}` | member of groupId | accept into the **chosen** group; else as v2 (`taken`, `many`) |
 | `POST /v3/requests/poll`, `/cancel` | none | as v2; poll also returns `groupName` |
 | `PUT /v3/token` `{fcmToken}` | device | also clears that token from other device rows |
@@ -154,10 +154,10 @@ next pull removes them.
 - **Create car:** `INSERT INTO cars3 SELECT … WHERE (SELECT count(*) FROM cars3 WHERE owner_id=me) < 4 ON CONFLICT(id)
   DO NOTHING`; 0 rows → re-read: other owner → 409 `id`, else 409 `cars`.
 - **Join / create group** (one batch): `INSERT devices` (new device only) → `INSERT memberships SELECT … WHERE
-  members(g) < 8 AND groups(me) < 3 AND EXISTS(live invite)` (create: only the 3-group condition) → `DELETE invites
-  WHERE code_hash=? AND EXISTS(that membership)` → same for `requests` with that code → `DELETE devices WHERE id=? AND
+  members(g) < 8 AND groups(me) < 3 AND EXISTS(live invite)` (create: only the 3-group condition) → (invites are no longer
+  deleted on join: multi-use for 24 h, 2026-11-29) → `DELETE requests WHERE code=? AND EXISTS(that membership)` with that code → `DELETE devices WHERE id=? AND
   NOT EXISTS(any membership)` (undo a new device on failure). One read afterwards classifies `full`/`groups`/`code`/
-  `member`; the invite is consumed only when the membership exists.
+  `member`.
 - **Accept request:** the 5-per-group cap is a condition on the `requests` insert (fixes today's count-then-insert note).
 
 ## 3. Migration (one family → one group)

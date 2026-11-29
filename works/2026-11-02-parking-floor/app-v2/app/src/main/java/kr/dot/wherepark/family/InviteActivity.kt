@@ -112,7 +112,7 @@ class InviteActivity : ComponentActivity() {
             val groupId = intent.getStringExtra("groupId") ?: kr.dot.wherepark.data.GroupStore.groups(app).firstOrNull()?.id.orEmpty()
             val cached = Api.invite(app, groupId, fresh)
             val result = cached.getOrNull()?.takeIf { !fresh }?.let {
-                if ((Api.peek(it.code).exceptionOrNull() as? ApiException)?.status == 404) Api.invite(app, groupId, true) else cached
+                if ((Api.peek(it.code).exceptionOrNull() as? ApiException)?.status == 404) Api.invite(app, groupId, fresh = true, revoke = false) else cached
             } ?: cached
             runOnUiThread { if (!isFinishing && !isDestroyed) result.fold({ invite = it }, { failed = true }) }
         }.start()

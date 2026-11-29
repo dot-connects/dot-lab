@@ -542,3 +542,10 @@ test("a fresh invite (새 코드 만들기) revokes the group's earlier codes bu
   assert.equal((await call("POST", "/v3/peek", { code: held })).status, 200);
   assert.equal((await call("POST", "/v3/peek", { code: next.body.code })).status, 200);
 });
+
+test("kicking a member revokes the group's open invite links", async () => {
+  const a = await create(), code = await invite(a);
+  const b = (await call("POST", "/v3/join", { code, name: "Kicked" })).body;
+  assert.equal((await call("DELETE", `/v3/groups/${a.groupId}/members/${b.deviceId}`, null, a.token)).status, 200);
+  await error("POST", "/v3/peek", { code }, null, 404, "code");
+});

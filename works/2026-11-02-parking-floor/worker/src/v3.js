@@ -146,6 +146,8 @@ async function route(req, env, store, ctx) {
       if (!victim) return fail(404, "member");
       if (id !== me.id && !membership.owner && (victim.owner || now - (victim.lastSeen ?? victim.created) <= 30 * DAY)) return fail(403, "owner");
       const result = await leaveGroup(env, store, gid, id, me.id);
+      // a kicked member must not walk back in on the still-valid multi-use link
+      if (id !== me.id) await store.dropInvites(gid, await requestInvites(store, gid, now));
       return json(action === "me" ? { ok: true, device: result.deviceGone ? "gone" : "kept" } : { ok: true });
     }
   }

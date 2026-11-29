@@ -145,7 +145,7 @@ object Push {
                 ParkState.DRIVING -> if (enabled(ctx, "drive:${car.id}"))
                     post(ctx, CH_DRIVE, "d${car.id}".hashCode(), if (p.drivingOther) "다른 그룹에서 ${car.name}를 가져갔어요" else "${p.drivingBy ?: p.byName}가 운행을 시작했어요", car.id)
                 ParkState.PARKED -> if (enabled(ctx, "park:${car.id}"))
-                    post(ctx, CH_PARK, "p${car.id}".hashCode(), (if (p.byOther) "다른 그룹에서 ${car.name}를 댔어요" else "${p.byName}가 ${car.name}를 댔어요") + " · ${p.spot.short()}" + (p.spot.memo?.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""), car.id)
+                    post(ctx, CH_PARK, "p${car.id}".hashCode(), listOf(if (p.byOther) "다른 그룹에서 ${car.name}를 댔어요" else "${p.byName}가 ${car.name}를 댔어요", p.spot.short(), p.spot.memo.orEmpty()).filter { it.isNotBlank() }.joinToString(" · "), car.id)
                 ParkState.LEFT -> {}
             }
         }

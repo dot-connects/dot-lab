@@ -143,15 +143,15 @@ object Api {
 
     /**
      * The current code is kept in prefs (per member) and reused until a minute before it expires;
-     * [fresh] = the explicit [새 코드 만들기].
+     * [fresh] = the explicit [새 코드 만들기]; [revoke] (default = fresh) also kills the group's earlier codes on the server.
      */
-    fun invite(ctx: Context, groupId: String, fresh: Boolean = false, now: Long = System.currentTimeMillis()): Result<Invite> {
+    fun invite(ctx: Context, groupId: String, fresh: Boolean = false, now: Long = System.currentTimeMillis(), revoke: Boolean = fresh): Result<Invite> {
         val auth = GroupStore.auth(ctx) ?: return Result.failure(ApiException(401, "no family"))
         val member = "$auth|$groupId"
         val c = Prefs.obj(ctx, "wp_invite")
         if (!fresh && c.str("member") == member && c.optLong("expiresAt") > now + 60_000)
             return Result.success(Invite(c.getString("code"), c.getLong("expiresAt"), c.getString("link")))
-        return ok(authed(ctx, auth, "POST", "/v3/groups/$groupId/invites" + if (fresh) "?fresh=1" else "")).map { Invite(it.getString("code"), it.getLong("expiresAt"), it.getString("link")) }
+        return ok(authed(ctx, auth, "POST", "/v3/groups/$groupId/invites" + if (revoke) "?fresh=1" else "")).map { Invite(it.getString("code"), it.getLong("expiresAt"), it.getString("link")) }
             .onSuccess { Prefs.put(ctx, "wp_invite", JSONObject().put("member", member).put("code", it.code).put("expiresAt", it.expiresAt).put("link", it.link)) }
     }
 
