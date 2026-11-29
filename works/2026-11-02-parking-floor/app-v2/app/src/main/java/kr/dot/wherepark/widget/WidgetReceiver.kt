@@ -30,7 +30,7 @@ import kr.dot.wherepark.ui.AssetFonts
 import kr.dot.wherepark.ui.ListenActivity
 import org.json.JSONObject
 
-/** Per-widget settings (spec 8.1): shape, which car, strength, shuffled colours + one undo step. */
+/** Per-widget settings (spec 8.1): design (A/C), which car, strength, shuffled colours + one undo step. */
 object WidgetSpecs {
     private const val KEY = "wp_widgets"
     private const val NEXT = "next"
@@ -43,12 +43,16 @@ object WidgetSpecs {
     private fun style(j: JSONObject) = Style(j.getInt("bg"), j.getInt("fg"), j.getInt("mu"), j.getInt("acc"), j.getInt("onAcc"), j.getInt("fl1"),
         j.getInt("fl2"), j.getInt("r"), j.getString("family"), j.getString("material"), j.getString("font").takeIf(AssetFonts::has) ?: "Inter Tight")
 
-    fun default(id: Int) = WidgetSpec(id, Shape.ROW, null, 100, Palette.default(Shape.ROW), null)
+    /** New widgets: A 층 타일 on a full card (v6: start as a card; 0 % stays a choice in 위젯 꾸미기). */
+    fun default(id: Int) = WidgetSpec(id, Shape.ROW, null, 100, Palette.default(Shape.ROW), null, design = Design.TILE)
+
+    /** No design stored (widgets set up before v6) or an unknown one: A 층 타일. */
+    private fun design(j: JSONObject) = runCatching { Design.valueOf(j.optString("design", Design.TILE.name)) }.getOrDefault(Design.TILE)
 
     private fun spec(id: Int, j: JSONObject?): WidgetSpec? = j?.let {
         runCatching {
             WidgetSpec(id, Shape.valueOf(j.getString("shape").let { if (it == "POSTER") "ROW" else it }), if (j.isNull("carId")) null else j.getString("carId"), j.getInt("strength"),
-                style(j.getJSONObject("style")), j.optJSONObject("prev")?.let(::style), j.optString("text", "auto"))
+                style(j.getJSONObject("style")), j.optJSONObject("prev")?.let(::style), j.optString("text", "auto"), design(j))
         }.getOrNull()
     }
 
@@ -75,7 +79,8 @@ object WidgetSpecs {
     fun put(ctx: Context, s: WidgetSpec, key: String = s.appWidgetId.toString()) = synchronized(this) {
         val all = Prefs.obj(ctx, KEY)
         all.put(key, JSONObject().put("shape", s.shape.name).put("carId", s.carId ?: JSONObject.NULL).put("strength", s.strength)
-            .put("style", styleJson(s.style)).put("prev", s.prevStyle?.let(::styleJson) ?: JSONObject.NULL).put("text", s.text))
+            .put("style", styleJson(s.style)).put("prev", s.prevStyle?.let(::styleJson) ?: JSONObject.NULL).put("text", s.text)
+            .put("design", s.design.name))
         Prefs.put(ctx, KEY, all)
     }
 
@@ -169,6 +174,11 @@ class WidgetReceiver : AppWidgetProvider() {
             return listOfNotNull(wc.primaryColor, wc.secondaryColor, wc.tertiaryColor).map { it.toArgb() }
         }
 
+        /** The system accent (Android 12+ dynamic colour) for a dark card and a light card: the A tile and the C band. */
+        fun systemAccent(ctx: Context): IntArray? = runCatching {
+            intArrayOf(ctx.getColor(android.R.color.system_accent1_200), ctx.getColor(android.R.color.system_accent1_600))
+        }.getOrNull()
+
         /** System font scale x the app's 글자 크게 (x1.3, as WpTheme), for the widget's small text. */
         fun textScale(ctx: Context): Float = ctx.resources.configuration.fontScale * (if (AppPrefs.bigText(ctx)) 1.3f else 1f)
 
@@ -211,10 +221,11 @@ class WidgetReceiver : AppWidgetProvider() {
             val wall = wallpaper(ctx); val mic = micReady(ctx); val now = System.currentTimeMillis()
             val main = AppPrefs.mainCar(ctx)
             val ts = textScale(ctx)
+            val acc = systemAccent(ctx)?.toList()
             val limit = (1.5 * dm.widthPixels * dm.heightPixels * 4).toLong()
             val describe = { car: kr.dot.wherepark.core.Car -> WidgetRenderer.describe(car, parks[car.id], car.id in pend, now, left[car.id]) }
             // everything the pixels and click slots depend on; time labels are in the lines, so a new minute/day/state changes the key
-            val key = listOf(spec, reported, dm.density, limit, wall, mic, ts, main,
+            val key = listOf(spec, reported, dm.density, limit, wall, acc, mic, ts, main,
                 cars.map { WidgetRenderer.line(it, parks[it.id], it.id in pend, now, left[it.id]) }, cars.map(describe))
             if (lastDrawn[id] == key) return
             drawWithFallback(reported, dm.density) { sizes, density ->
@@ -223,7 +234,7 @@ class WidgetReceiver : AppWidgetProvider() {
                 try {
                     drawCount.incrementAndGet()
                     val views = sizes.mapIndexed { i, size ->
-                        val out = WidgetRenderer.draw(ctx, spec, cars, parks, size, density * scale[i], wall, now, mic, pend, main, ts, left)
+                        val out = WidgetRenderer.draw(ctx, spec, cars, parks, size, density * scale[i], wall, now, mic, pend, main, ts, left, acc?.toIntArray())
                         bitmaps += out.rendered.bitmap
                         size to views(ctx, id, size, out.rendered, cars) { car -> describe(car) }
                     }.toMap()

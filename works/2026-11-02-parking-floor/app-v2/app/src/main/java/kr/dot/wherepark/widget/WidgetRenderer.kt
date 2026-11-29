@@ -26,9 +26,10 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 
-/** [text] = 글자 색: "auto" | "white" | "black". */
+/** [text] = 글자 색: "auto" | "white" | "black"; [design] = A 층 타일 / C 한 문장 (what is drawn; [shape] is kept from older settings). */
 data class WidgetSpec(
     val appWidgetId: Int, val shape: Shape, val carId: String?, val strength: Int, val style: Style, val prevStyle: Style?, val text: String = "auto",
+    val design: Design = Design.TILE,
 )
 data class Hit(val carId: String, val rectDp: RectF, val kind: String)   // kind = "MIC" | "ROW"
 data class Rendered(val bitmap: Bitmap, val hits: List<Hit>)
@@ -45,7 +46,8 @@ object WidgetRenderer {
 
     fun render(ctx: Context, spec: WidgetSpec, cars: List<Car>, parks: Map<String, Park?>, sizeDp: SizeF,
                density: Float, wallpaperColor: Int, now: Long, micReady: Boolean): Rendered =
-        draw(ctx, spec, cars, parks, sizeDp, density, listOf(wallpaperColor), now, micReady, pending(ctx), AppPrefs.mainCar(ctx), left = left(ctx, cars)).rendered
+        draw(ctx, spec, cars, parks, sizeDp, density, listOf(wallpaperColor), now, micReady, pending(ctx), AppPrefs.mainCar(ctx), left = left(ctx, cars),
+            accent = WidgetReceiver.systemAccent(ctx)).rendered
 
     /** Cars whose latest park is still in the send queue while a family exists ("저장 중"). */
     internal fun left(ctx: Context, cars: List<Car>): Map<String, Long> =
@@ -88,21 +90,26 @@ object WidgetRenderer {
 
     internal fun line(car: Car, park: Park?, pending: Boolean, now: Long, leftAt: Long? = null): Line {
         if (park == null) return Line(car, "", "", "", St.NONE, "", "")
-        val (f, s) = park.spot.big()
-        val memo = park.spot.restAfterFloor()   // the floor is already big beside it
+        val (f0, s) = park.spot.big()
+        val memo0 = park.spot.restAfterFloor()   // the floor is already big beside it
+        // no floor and no zone: the memo ("집 앞") takes the big spot instead of leaving it empty
+        val place = f0.isEmpty() && memo0.isNotEmpty()
+        val f = if (place) memo0 else f0
+        val memo = if (place) "" else memo0
+        val fw = park.spot.floor?.let(::floorWords).orEmpty()
         return when {
-            park.state == ParkState.LEFT -> Line(car, f, s, "", St.LEFT, "", ParkRules.whenLabel(park.leftAt ?: park.atMs, now))
-            park.state == ParkState.DRIVING -> Line(car, f, s, "", St.GONE, park.drivingBy ?: park.byName, "")
-            failed(park, pending, now) -> Line(car, f, s, memo, St.FAIL, park.byName, ParkRules.whenLabel(park.atMs, now))
-            pending -> Line(car, f, s, memo, St.PEND, park.byName, ParkRules.whenLabel(park.atMs, now))
-            else -> Line(car, f, s, memo, St.OK, park.byName, ParkRules.whenLabel(park.atMs, now), staleLabel(park.atMs, now))
+            park.state == ParkState.LEFT -> Line(car, f, s, "", St.LEFT, "", ParkRules.whenLabel(park.leftAt ?: park.atMs, now), fw = fw, place = place)
+            park.state == ParkState.DRIVING -> Line(car, f, s, "", St.GONE, park.drivingBy ?: park.byName, "", fw = fw, place = place)
+            failed(park, pending, now) -> Line(car, f, s, memo, St.FAIL, park.byName, ParkRules.whenLabel(park.atMs, now), fw = fw, place = place)
+            pending -> Line(car, f, s, memo, St.PEND, park.byName, ParkRules.whenLabel(park.atMs, now), fw = fw, place = place)
+            else -> Line(car, f, s, memo, St.OK, park.byName, ParkRules.whenLabel(park.atMs, now), staleLabel(park.atMs, now), fw, place)
         }
     }
 
-    /** [textScale] = font scale x 글자 크게 (1..1.3), small text only. */
+    /** [textScale] = font scale x 글자 크게 (1..1.3), small text only; [accent] = system accent for a dark / light card (null: from [samples]). */
     internal fun draw(ctx: Context, spec: WidgetSpec, cars: List<Car>, parks: Map<String, Park?>, sizeDp: SizeF, density: Float,
                       samples: List<Int>, now: Long, micReady: Boolean, pending: Set<String>, mainId: String? = null,
-                      textScale: Float = 1f, left: Map<String, Long> = emptyMap()): Out {
+                      textScale: Float = 1f, left: Map<String, Long> = emptyMap(), accent: IntArray? = null): Out {
         val w = sizeDp.width; val h = sizeDp.height
         val (shown, more) = carsFor(cars, mainId, twoRow(h), GroupStore.me(ctx)?.id)
         val lines = shown.map { line(it, parks[it.id], it.id in pending, now, left[it.id]) }
@@ -110,10 +117,10 @@ object WidgetRenderer {
         val bmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         c.scale(density, density)
-        val look = Look.pick(spec.style, spec.strength, samples, spec.text)
-        val sh = Shapes(ctx, c, spec.style, look, spec.shape, micReady, textScale.coerceIn(1f, 1.3f))
-        sh.draw(lines, more, w, h)
-        return Out(Rendered(bmp, sh.hits.map { Hit(it.carId, RectF(it.rectDp), it.kind) }), sh.texts.toList(), sh.mics.toList(), sh.cardRadius)
+        val tone = Tone.of(spec.design, spec.strength, samples, spec.text, spec.style, accent)
+        val fc = Faces(ctx, c, spec.design, tone, micReady, textScale.coerceIn(1f, 1.3f))
+        fc.draw(lines, more, w, h)
+        return Out(Rendered(bmp, fc.hits.map { Hit(it.carId, RectF(it.rectDp), it.kind) }), fc.texts.toList(), fc.mics.toList(), fc.cardRadius)
     }
 
     /** Steps below each reported size (fine near 1 for launcher padding, down to ~0.5): a launcher that lays the widget out smaller than it reports still finds a layout. */
@@ -155,7 +162,8 @@ object WidgetRenderer {
 
     // ---------- talkback ----------
 
-    private fun floorWords(f: Floor) = if (f is Floor.Under) "지하 ${f.label().drop(1)}층" else f.label()
+    /** "지하 4층", "3층", "중2층": the floor as said (talkback, and C 한 문장's band). */
+    internal fun floorWords(f: Floor) = if (f is Floor.Under) "지하 ${f.label().drop(1)}층" else f.label()
 
     internal fun spotWords(s: Spot): String = listOfNotNull(
         s.floor?.let(::floorWords), s.zone?.let { "${it}구역" }, s.number?.let { "${it}번" }, s.pillar?.let { "기둥 $it" },

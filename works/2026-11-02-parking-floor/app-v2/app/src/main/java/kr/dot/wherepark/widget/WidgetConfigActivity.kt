@@ -47,12 +47,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
@@ -74,8 +71,6 @@ import androidx.compose.ui.unit.sp
 import java.util.Random
 import kr.dot.wherepark.core.Car
 import kr.dot.wherepark.core.Palette
-import kr.dot.wherepark.core.Shape
-import kr.dot.wherepark.core.Style
 import kr.dot.wherepark.data.CarStore
 import kr.dot.wherepark.data.ParkStore
 import kr.dot.wherepark.ui.AppPrefs
@@ -84,21 +79,11 @@ import kr.dot.wherepark.ui.AssetFonts
 private val BG = Color(0xFFE9E7E3); private val SF = Color(0xFFF6F5F2); private val FG = Color(0xFF161616)
 private val MU = Color(0xFF6C6A66); private val ACC = Color(0xFFFF6A13); private val ON_ACC = Color(0xFF1A0F06)
 
-/** Shape names and the combo line words (mockup "위젯 꾸미기"). */
-internal val SHAPE_NAMES = mapOf(Shape.ROW to "줄 목록", Shape.PILLAR to "기둥 띠", Shape.DOT to "점 행렬", Shape.TICKET to "주차권")
-private val FAMILY_NAMES = mapOf("pastel" to "파스텔", "bold" to "원색", "deep" to "깊은 색", "mono" to "무채색", "comp" to "보색")
-private val MATERIAL_NAMES = mapOf("matte" to "무광", "gloss" to "유광", "paper" to "종이", "metal" to "금속", "soft" to "소프트")
-private val FONT_NAMES = mapOf("Inter Tight" to "고딕", "Big Shoulders Display" to "좁은 고딕", "IBM Plex Mono" to "고정폭", "Doto" to "점 숫자(고정)",
-    "Playfair Display" to "세리프", "Chakra Petch" to "각진 고딕")
-
-/** 글자 색: auto = white with a halo under 50 %, the better of white/black from 50 %. */
+/** 글자 색: auto = from the wallpaper (white on a dark card), white = dark card, black = light card. */
 private val TEXT_COLORS = listOf("auto" to "자동", "white" to "흰", "black" to "검정")
 
-internal fun comboLine(s: Style): String? = if (s.family == "default") null else
-    "지금: ${FAMILY_NAMES[s.family] ?: s.family} · ${MATERIAL_NAMES[s.material] ?: s.material} · ${FONT_NAMES[s.font] ?: s.font}"
-
 /**
- * Widget settings (spec 8.1, mockup section 3 "위젯 꾸미기"): what to show, shape, live preview from the real renderer,
+ * Widget settings (spec 8.1, mockup section 3 "위젯 꾸미기"; looks from mockups/v6-widget): design A/C with small previews, live preview from the real renderer,
  * colour shuffle with one undo, background strength, place. Opened by the launcher on reconfigure, or from the app.
  */
 class WidgetConfigActivity : ComponentActivity() {
@@ -125,9 +110,9 @@ class WidgetConfigActivity : ComponentActivity() {
     }
 }
 
-/** "위젯 1 · 줄 목록" for the settings picker; no cell count — launcher cell sizes vary (foldables read 4x2 as 5x3), the thumbnail shows the size. */
+/** "위젯 1 · 층 타일" for the settings picker; no cell count — launcher cell sizes vary (foldables read 4x2 as 5x3), the thumbnail shows the size. */
 internal fun widgetLabel(ctx: Context, n: Int, id: Int): String =
-    "위젯 $n · ${SHAPE_NAMES.getValue(WidgetSpecs.get(ctx, id).shape)}"
+    "위젯 $n · ${WidgetSpecs.get(ctx, id).design.label}"
 
 /** 위젯 꾸미기 picker: the widget as drawn now, with its own settings at its launcher size (first reported, as the label reads it). */
 internal fun widgetThumb(ctx: Context, id: Int, density: Float, wall: List<Int>): android.graphics.Bitmap =
@@ -156,18 +141,16 @@ internal fun WidgetConfig(start: WidgetSpec, cars: List<Car>, samples: List<Int>
     ) {
         Text("위젯 꾸미기", style = TextStyle(fontFamily = gro, fontSize = 22.sp, letterSpacing = (-.01).em, color = FG), modifier = Modifier.padding(vertical = 2.dp))
         Sect("모양")
-        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            Shape.values().forEach { sh ->
-                val on = spec.shape == sh
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Design.values().forEach { d ->
+                val on = spec.design == d
                 Column(
-                    Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(SF).border(BorderStroke(2.dp, if (on) FG else Color.Transparent), RoundedCornerShape(14.dp))
-                        .semantics { selected = on }.clickable(role = Role.RadioButton) {
-                            if (!on) spec = spec.copy(shape = sh, style = Palette.default(sh), prevStyle = null)
-                        }.padding(top = 7.dp, bottom = 6.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp),
+                    Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(SF).border(BorderStroke(2.dp, if (on) FG else Color.Transparent), RoundedCornerShape(16.dp))
+                        .semantics { selected = on }.clickable(role = Role.RadioButton) { if (!on) spec = spec.copy(design = d) }.padding(6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
-                    Thumb(sh, if (on) FG else MU)
-                    Text(SHAPE_NAMES.getValue(sh), fontSize = 12.sp, color = if (on) FG else MU, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
+                    DesignThumb(spec.copy(design = d, strength = strength.toInt()), cars, wall)
+                    Text(d.label, fontSize = 13.sp, color = if (on) FG else MU, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
                 }
             }
         }
@@ -189,7 +172,6 @@ internal fun WidgetConfig(start: WidgetSpec, cars: List<Car>, samples: List<Int>
                 contentAlignment = Alignment.Center,
             ) { Text("되돌리기", fontSize = 14.sp, color = MU) }
         }
-        comboLine(spec.style)?.let { Text(it, fontSize = 12.sp, color = MU, modifier = Modifier.padding(horizontal = 4.dp).padding(top = 0.dp)) }
         Column(Modifier.fillMaxWidth().lift(18).background(SF, RoundedCornerShape(18.dp)).padding(horizontal = 14.dp, vertical = 12.dp)) {
             Row(Modifier.fillMaxWidth()) {
                 Text("배경 진하기", fontSize = 14.5.sp, color = FG, modifier = Modifier.weight(1f))
@@ -256,39 +238,33 @@ private fun Preview(spec: WidgetSpec, cars: List<Car>, wall: List<Int>) {
     }
 }
 
+/** A design option: the real 2x1 drawing over the wallpaper colours, scaled to the option's width. */
+@Composable
+private fun DesignThumb(spec: WidgetSpec, cars: List<Car>, wall: List<Int>) {
+    val ctx = LocalContext.current
+    val density = LocalDensity.current.density
+    val grad = Brush.verticalGradient(wall.map { Color(it) }.let { if (it.size == 1) it + it else it })
+    BoxWithConstraints(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(grad).padding(6.dp), contentAlignment = Alignment.Center) {
+        val size = THUMB_SIZE
+        val k = minOf(1f, maxWidth.value / size.width)
+        val bmp = remember(spec, cars, wall) { preview(ctx, spec, cars, size, density, wall) }
+        Image(bmp.asImageBitmap(), contentDescription = "${spec.design.label} 미리 보기", modifier = Modifier.size((size.width * k).dp, (size.height * k).dp))
+    }
+}
+
+private val THUMB_SIZE = SizeF(164f, 100f)
+
 /** Preview sizes: cells of the smallest 4-column phone (82x100 dp), drawn at their true dp size and scaled down only to fit. */
 private val PREVIEW_SIZES = listOf("2×1" to SizeF(164f, 100f), "4×1" to SizeF(328f, 100f), "4×2" to SizeF(328f, 200f))
 
 internal fun preview(ctx: Context, spec: WidgetSpec, cars: List<Car>, size: SizeF, density: Float, wall: List<Int>): android.graphics.Bitmap {
     val parks = cars.associate { it.id to ParkStore.latest(ctx, it.id) }
     return WidgetRenderer.draw(ctx, spec, cars, parks, size, density, wall, System.currentTimeMillis(), true, emptySet(),
-        AppPrefs.mainCar(ctx), WidgetReceiver.textScale(ctx)).rendered.bitmap
+        AppPrefs.mainCar(ctx), WidgetReceiver.textScale(ctx), accent = WidgetReceiver.systemAccent(ctx)).rendered.bitmap
 }
 
 private const val SHUFFLE = "M3.5 7.5h3.2c2.2 0 3.3 1 4.6 3.1l1.4 2.8c1.3 2.1 2.4 3.1 4.6 3.1h3M3.5 16.5h3.2c1.4 0 2.4-.4 3.2-1.2M14.2 8.7c.8-.8 1.8-1.2 3.2-1.2h2.9M18 5l2.5 2.5L18 10M18 14l2.5 2.5L18 19"
 
 private fun DrawScope.icon(d: String, color: Color) = scale(size.width / 24f, size.height / 24f, Offset.Zero) {
     drawPath(PathParser().parsePathString(d).toPath(), color, style = Stroke(1.7f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-}
-
-/** 48x32 shape thumbs (mockup TH_SVG). */
-@Composable
-private fun Thumb(sh: Shape, col: Color) = Canvas(Modifier.size(48.dp, 32.dp)) {
-    scale(size.width / 48f, size.height / 32f, Offset.Zero) {
-        fun rr(x: Float, y: Float, w: Float, h: Float, r: Float, stroke: Boolean = false) =
-            drawRoundRect(col, Offset(x, y), Size(w, h), CornerRadius(r), style = if (stroke) Stroke(1.6f) else androidx.compose.ui.graphics.drawscope.Fill)
-        when (sh) {
-            Shape.ROW -> { rr(5f, 6f, 20f, 7f, 2f); drawCircle(col, 3.5f, Offset(41f, 9.5f)); rr(5f, 19f, 20f, 7f, 2f); drawCircle(col, 3.5f, Offset(41f, 22.5f)) }
-            Shape.PILLAR -> listOf(6f, 26f).forEach { x -> rr(x, 4f, 16f, 24f, 2f, true); rr(x, 4f, 16f, 6f, 2f) }
-            Shape.DOT -> {
-                rr(4f, 5f, 30f, 22f, 3f, true)
-                listOf(12f, 20f).forEach { y -> drawLine(col, Offset(8f, y), Offset(30f, y), 2.6f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(1.8f, 2.2f))) }
-                drawCircle(col, 3f, Offset(41f, 11f)); drawCircle(col, 3f, Offset(41f, 21f))
-            }
-            Shape.TICKET -> listOf(5f, 17.5f).forEach { y ->
-                rr(4f, y, 40f, 9.5f, 2f)
-                drawLine(SF, Offset(29f, y), Offset(29f, y + 9.5f), 1.6f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(2f, 1.6f)))
-            }
-        }
-    }
 }

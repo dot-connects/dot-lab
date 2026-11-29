@@ -31,10 +31,10 @@ class WidgetLayoutTest {
     private val cars = (0 until 4).map { Car("c$it", listOf("흰 차", "회색 차", "검정 차", "파란 차")[it], 0xFF8E9399.toInt(), null, it) }
     private val parks = cars.associate { it.id to Park(now - 60_000, it.id, Spot(Floor.Under(2), "C", 37, "12", "엘리베이터 옆 기둥 뒤 두번째 칸"), now - 60_000, "m", "아빠", null, false, ParkState.PARKED) }
 
-    private fun out(shape: Shape, n: Int, size: SizeF, mic: Boolean = true, strength: Int = 100, main: String? = null, scale: Float = 1f,
-                    parks: Map<String, Park?> = this.parks) =
-        WidgetRenderer.draw(ctx, WidgetSpec(7, shape, null, strength, Palette.default(shape), null), cars.take(n), parks, size, 2f,
-            listOf(0xFFA9CDE6.toInt()), now, mic, emptySet(), main, scale)
+    private fun out(design: Design, n: Int, size: SizeF, mic: Boolean = true, strength: Int = 100, main: String? = null, scale: Float = 1f,
+                    parks: Map<String, Park?> = this.parks, wall: Int = 0xFFA9CDE6.toInt()) =
+        WidgetRenderer.draw(ctx, WidgetSpec(7, Shape.ROW, null, strength, Palette.default(Shape.ROW), null, design = design), cars.take(n), parks, size, 2f,
+            listOf(wall), now, mic, emptySet(), main, scale)
 
     private fun overlap(a: RectF, b: RectF) = maxOf(0f, minOf(a.right, b.right) - maxOf(a.left, b.left)) * maxOf(0f, minOf(a.bottom, b.bottom) - maxOf(a.top, b.top))
 
@@ -85,10 +85,10 @@ class WidgetLayoutTest {
     @Test fun slotsPerSize() {
         val sizes = listOf(SizeF(164f, 100f), SizeF(246f, 100f), SizeF(328f, 100f), SizeF(164f, 200f), SizeF(246f, 200f), SizeF(328f, 200f),
             SizeF(200f, 80f), SizeF(400f, 230f), SizeF(180f, 150f), SizeF(110f, 50f), SizeF(164f, 60f), SizeF(420f, 150f), SizeF(600f, 600f))
-        for (shape in Shape.values()) for (n in 1..4) for (size in sizes) for (mic in listOf(true, false)) for (st in listOf(0, 100)) for (scale in listOf(1f, 1.3f)) {
-            val o = out(shape, n, size, mic, st, scale = scale)
+        for (d in Design.values()) for (n in 1..4) for (size in sizes) for (mic in listOf(true, false)) for (st in listOf(0, 100)) for (scale in listOf(1f, 1.3f)) {
+            val o = out(d, n, size, mic, st, scale = scale)
             val h = o.rendered.hits
-            val tag = "$shape n=$n $size mic=$mic st=$st scale=$scale"
+            val tag = "$d n=$n $size mic=$mic st=$st scale=$scale"
             val shown = if (WidgetRenderer.twoRow(size.height) && n <= 2) n else 1
             assertEquals(tag, shown, h.count { it.kind == "MIC" }); assertEquals(tag, shown, h.count { it.kind == "ROW" })
             h.forEach { assertTrue("$tag ${it.rectDp} in bounds", it.rectDp.left >= -.01f && it.rectDp.top >= -.01f && it.rectDp.right <= size.width + .01f && it.rectDp.bottom <= size.height + .01f) }
@@ -96,6 +96,11 @@ class WidgetLayoutTest {
             mics.forEach { assertTrue("$tag mic ${it.rectDp}", it.rectDp.width() >= 47.99f && it.rectDp.height() >= 47.99f) }
             for (i in mics.indices) for (j in i + 1 until mics.size) assertTrue("$tag mics overlap", overlap(mics[i].rectDp, mics[j].rectDp) < 1f)
             o.texts.forEach { assertTrue("$tag text '${it.text}' ${it.rect} out of the widget", it.rect.left >= -1f && it.rect.right <= size.width + 1f) }
+            // nothing runs under the mic or into another text ("켜기" belongs to the off mic)
+            o.texts.filter { it.text != "켜기" }.forEach { t -> o.mics.forEach { m -> assertTrue("$tag text '${t.text}' ${t.rect} under the mic $m", overlap(t.rect, m) < 1f) } }
+            for (i in o.texts.indices) for (j in i + 1 until o.texts.size)
+                assertTrue("$tag '${o.texts[i].text}' ${o.texts[i].rect} on '${o.texts[j].text}' ${o.texts[j].rect}", overlap(o.texts[i].rect, o.texts[j].rect) < 2f)
+            o.texts.forEach { assertTrue("$tag text '${it.text}' ${it.rect} out of the widget", it.rect.top >= -1f && it.rect.bottom <= size.height + 1f) }
         }
     }
 
@@ -105,16 +110,14 @@ class WidgetLayoutTest {
         return (x - cx) * (x - cx) + (y - cy) * (y - cy) <= r * r + .01f
     }
 
-    /** Max corner radius (34 dp): the radius is capped by the short side, and no text box corner or mic edge enters the corner curve. */
+    /** The radius is capped by the short side, and no text box corner or mic edge enters the corner curve. */
     @Test fun contentStaysOutOfTheCorners() {
         val sizes = listOf(SizeF(164f, 100f), SizeF(246f, 100f), SizeF(328f, 100f), SizeF(164f, 200f), SizeF(246f, 200f), SizeF(328f, 200f),
             SizeF(164f, 150f), SizeF(110f, 50f), SizeF(164f, 60f), SizeF(420f, 150f))
         val bad = ArrayList<String>()
-        for (shape in Shape.values()) for (n in 1..3) for (size in sizes) for (mic in listOf(true, false)) for (st in listOf(30, 100)) for (scale in listOf(1f, 1.3f)) {
-            val spec = WidgetSpec(7, shape, null, st, Palette.default(shape).copy(radiusDp = 34), null)
-            val o = WidgetRenderer.draw(ctx, spec, cars.take(n), parks, size, 2f, listOf(0xFFA9CDE6.toInt()), now, mic, emptySet(), null, scale)
-            val tag = "$shape n=$n $size mic=$mic st=$st scale=$scale"
-            if (shape == Shape.TICKET) continue   // tickets round their own cell corners (<= 14 dp) and are not a widget-wide card
+        for (d in Design.values()) for (n in 1..3) for (size in sizes) for (mic in listOf(true, false)) for (st in listOf(30, 100)) for (scale in listOf(1f, 1.3f)) {
+            val o = out(d, n, size, mic, st, scale = scale)
+            val tag = "$d n=$n $size mic=$mic st=$st scale=$scale"
             val r = o.radius
             assertTrue("$tag radius $r", r <= Shapes.R_MAX * minOf(size.width, size.height) + .01f)
             o.texts.forEach { t ->
@@ -132,13 +135,52 @@ class WidgetLayoutTest {
         assertTrue("${bad.size} in the curve, e.g.\n" + bad.distinctBy { it.substringBefore(" n=") + it.substringAfter("text").take(12) }.take(25).joinToString("\n"), bad.isEmpty())
     }
 
-    /** 2x1 with a long pillar: the memo still gets drawn next to it (pillar capped at 55 % of the line). */
-    @Test fun memoShowsAtTwoByOne() {
-        for (shape in Shape.values()) for (scale in listOf(1f, 1.3f)) {
-            val o = out(shape, 1, SizeF(164f, 100f), scale = scale)
-            val m = o.texts.firstOrNull { it.text.startsWith("엘리") }
-            assertTrue("$shape scale=$scale memo drawn: ${o.texts.map { it.text }}", m != null && m.rect.width() > 30f)
+    /** 4x1 and 4x2 with a long memo: the memo still gets drawn (shortened). */
+    @Test fun memoShowsOnWideSizes() {
+        for (d in Design.values()) for (size in listOf(SizeF(328f, 100f), SizeF(328f, 200f))) for (scale in listOf(1f, 1.3f)) {
+            val o = out(d, 1, size, scale = scale)
+            val m = o.texts.firstOrNull { it.text.contains("엘리") }
+            assertTrue("$d $size scale=$scale memo drawn: ${o.texts.map { it.text }}", m != null && m.rect.width() > 30f)
         }
+    }
+
+    /** No floor and no zone: the memo ("집 앞") takes the big spot, bigger than the small text, at every size and in both designs. */
+    @Test fun memoOnlyIsPromoted() {
+        val home = parks.mapValues { (_, p) -> p!!.copy(spot = Spot(null, null, null, null, "집 앞")) }
+        val l = WidgetRenderer.line(cars[0], home.getValue("c0"), false, now)
+        assertEquals("집 앞", l.f); assertEquals("", l.memo); assertTrue(l.place); assertEquals("", l.fw)
+        val floored = WidgetRenderer.line(cars[0], parks.getValue("c0"), false, now)
+        assertFalse(floored.place); assertEquals("지하 2층", floored.fw); assertEquals("B2", floored.f)
+        for (d in Design.values()) for (size in listOf(SizeF(164f, 100f), SizeF(328f, 100f), SizeF(328f, 200f), SizeF(164f, 200f), SizeF(164f, 60f))) {
+            val o = out(d, 1, size, parks = home)
+            val big = o.texts.firstOrNull { it.text == "집 앞" }
+            val small = o.texts.filter { it.text != "집 앞" }.minOf { it.rect.height() }
+            assertTrue("$d $size: ${o.texts.map { it.text }}", big != null && big.rect.height() > small * 1.3f)
+        }
+    }
+
+    @Test fun floorWords() {
+        assertEquals("지하 4층", WidgetRenderer.floorWords(Floor.Under(4)))
+        assertEquals("지하 1.5층", WidgetRenderer.floorWords(Floor.Under(1, half = true)))
+        assertEquals("3층", WidgetRenderer.floorWords(Floor.Above(3)))
+        assertEquals("중2층", WidgetRenderer.floorWords(Floor.Named("MZ2")))
+    }
+
+    /** Card and text colours from the wallpaper (or the system accent), readable both ways; C is see-through glass. */
+    @Test fun toneFromWallpaper() {
+        val st = Palette.default(Shape.ROW)
+        val ratio = kr.dot.wherepark.core.Contrast::ratio
+        val dark = Tone.of(Design.TILE, 100, listOf(0xFF04141A.toInt(), 0xFF17404B.toInt()), "auto", st)
+        val light = Tone.of(Design.TILE, 100, listOf(0xFFF8F9FB.toInt()), "auto", st)
+        assertTrue(dark.dark); assertFalse(light.dark)
+        assertTrue(ratio(dark.fg, dark.sf) >= 7); assertTrue(ratio(light.fg, light.sf) >= 7)
+        assertTrue(ratio(dark.on, dark.acc) >= 4.5); assertTrue(ratio(light.on, light.acc) >= 4.5)
+        assertEquals("system accent for a dark card", 0xFF84D8CB.toInt(),
+            Tone.of(Design.TILE, 100, listOf(0xFF04141A.toInt()), "auto", st, intArrayOf(0xFF84D8CB.toInt(), 0xFF98441F.toInt())).acc)
+        assertFalse("black text forces a light card", Tone.of(Design.TILE, 100, listOf(0xFF04141A.toInt()), "black", st).dark)
+        val glass = Tone.of(Design.SENTENCE, 100, listOf(0xFF04141A.toInt(), 0xFF5A8391.toInt(), 0xFFC9AE96.toInt()), "auto", st)
+        assertTrue("C is translucent: ${glass.cardA}", glass.cardA in .5f..0.95f)
+        assertEquals(0f, Tone.of(Design.SENTENCE, 0, listOf(0xFF04141A.toInt()), "auto", st).cardA)
     }
 
     @Test fun oldPendingIsFailed() {

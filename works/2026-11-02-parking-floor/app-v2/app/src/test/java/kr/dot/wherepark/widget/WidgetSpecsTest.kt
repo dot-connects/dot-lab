@@ -28,6 +28,22 @@ class WidgetSpecsTest {
         assertFalse(Prefs.obj(ctx, "wp_widgets").has("42"))
     }
 
+    /** New widgets start as A 층 타일 on a card; a widget saved before v6 (no design) reads as A; C survives a save. */
+    @Test fun designDefaultsToTile() {
+        assertEquals(Design.TILE, WidgetSpecs.get(ctx, 42).design)
+        assertEquals(Design.TILE, WidgetSpecs.default(1).design)
+        assertTrue("starts as a card, not bare text", WidgetSpecs.default(1).strength >= 50)
+        WidgetSpecs.put(ctx, WidgetSpec(3, Shape.ROW, null, 60, Palette.default(Shape.ROW), null, design = Design.SENTENCE))
+        assertEquals(Design.SENTENCE, WidgetSpecs.get(ctx, 3).design)
+        val all = Prefs.obj(ctx, "wp_widgets")
+        all.getJSONObject("3").remove("design")
+        Prefs.put(ctx, "wp_widgets", all)
+        assertEquals(Design.TILE, WidgetSpecs.get(ctx, 3).design); assertEquals(60, WidgetSpecs.get(ctx, 3).strength)
+        all.getJSONObject("3").put("design", "GONE")
+        Prefs.put(ctx, "wp_widgets", all)
+        assertEquals(Design.TILE, WidgetSpecs.get(ctx, 3).design)
+    }
+
     @Test fun claimNextMovesOnce() {
         WidgetSpecs.putNext(ctx, WidgetSpec(0, Shape.TICKET, "w", 30, Palette.default(Shape.TICKET), null))
         assertEquals(Shape.ROW, WidgetSpecs.get(ctx, 7).shape)          // an older default widget does not take it
