@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="ko" data-pal="a" data-mode="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>스탠드 스크린 설정 라이트 시안</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=IBM+Plex+Sans+KR:wght@300;400;500;600;700&family=Nunito:wght@800&family=Noto+Serif+KR:wght@500&display=swap" rel="stylesheet">
+<style>
+/* ---------- tokens ---------- */
+:root{
+  /* page chrome (outside the phones) — fixed */
+  --page:#E7E3DC; --page-ink:#1B2238; --page-ink2:#4E5468; --page-card:#FBF9F5; --page-line:#D3CDC2;
+  /* the real stand screen stays black */
+  --stage:#000000; --stage-ink:#FFFFFF; --stage-ink2:#98989F; --stage-acc:#FFAB5E; --stage-night:#B9A58B;
+  --plate:#1C1C1E;
+  /* shape */
+  --r-card:22px; --r-tile:16px; --r-pill:999px; --pad:14px;
+  --font:"IBM Plex Sans KR",system-ui,sans-serif; --font-num:"Barlow Condensed","IBM Plex Sans KR",sans-serif;
+}
+/* A — icon colours as measured from icon-512.png */
+[data-pal="a"]{
+  --bg:#F4EEE3; --surface:#FFFCF6; --surface2:#EAE2D3; --line:#E4DBCB;
+  --ink:#1B2238; --ink2:#5B6176;
+  --accent:#FF6F59; --accent-ink:#1B2238; --accent-text:#BC3319; --accent-soft:#FFE4DC;
+  --sel-bg:#1B2238; --sel-ink:#F4EEE3; --stage-ring:#1B2238; --ring-w:3px;
+  --shadow:0 1px 2px rgba(27,34,56,.05),0 6px 18px rgba(27,34,56,.05);
+}
+/* B — warmer paper */
+[data-pal="b"]{
+  --bg:#EDE3D0; --surface:#FAF3E5; --surface2:#E0D4BD; --line:#D9CCB4;
+  --ink:#1E2238; --ink2:#4F5166;
+  --accent:#F2643F; --accent-ink:#1E2238; --accent-text:#A93014; --accent-soft:#F8DCCB;
+  --sel-bg:#1E2238; --sel-ink:#FAF3E5; --stage-ring:#1E2238; --ring-w:3px;
+  --shadow:0 1px 2px rgba(60,40,10,.06),0 6px 18px rgba(60,40,10,.06);
+}
+/* C — cooler white */
+[data-pal="c"]{
+  --bg:#F2F3F6; --surface:#FFFFFF; --surface2:#E6E8EE; --line:#E1E3EA;
+  --ink:#1B2238; --ink2:#5A6078;
+  --accent:#FF6F59; --accent-ink:#1B2238; --accent-text:#BC3319; --accent-soft:#FFE6E0;
+  --sel-bg:#1B2238; --sel-ink:#FFFFFF; --stage-ring:#1B2238; --ring-w:3px;
+  --shadow:0 1px 2px rgba(27,34,56,.05),0 6px 18px rgba(27,34,56,.06);
+}
+/* D — cream, coral also marks the selected segment */
+[data-pal="d"]{
+  --bg:#F4EEE3; --surface:#FFFCF6; --surface2:#EAE2D3; --line:#E4DBCB;
+  --ink:#1B2238; --ink2:#5B6176;
+  --accent:#FF6F59; --accent-ink:#1B2238; --accent-text:#BC3319; --accent-soft:#FFE4DC;
+  --sel-bg:#FF6F59; --sel-ink:#1B2238; --stage-ring:#1B2238; --ring-w:3px;
+  --shadow:0 1px 2px rgba(27,34,56,.05),0 6px 18px rgba(27,34,56,.05);
+}
+/* now — colours of the current build */
+[data-mode="dark"]{
+  --bg:#0F1014; --surface:#17181D; --surface2:#212228; --line:#2A2B31;
+  --ink:#F2F2F4; --ink2:#9A9BA3;
+  --accent:#FFAB5E; --accent-ink:#1A1206; --accent-text:#FFAB5E; --accent-soft:#3A2C22;
+  --sel-bg:#FFAB5E; --sel-ink:#1A1206; --stage-ring:#2A2B31; --ring-w:1px;
+  --shadow:none;
+}
+
+/* ---------- page ---------- */
+*{box-sizing:border-box;margin:0}
+body{background:var(--page);color:var(--page-ink);font-family:var(--font);font-size:15px;line-height:1.45;-webkit-font-smoothing:antialiased}
+.head{max-width:1180px;margin:0 auto;padding:28px 16px 8px}
+.head h1{font-size:24px;font-weight:700;letter-spacing:-.02em}
+.head p{color:var(--page-ink2);margin-top:6px;max-width:60ch}
+.bar{position:sticky;top:0;z-index:5;background:var(--page);border-bottom:1px solid var(--page-line)}
+.bar-in{max-width:1180px;margin:0 auto;padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.pbtn{font:600 15px var(--font);color:var(--page-ink);background:var(--page-card);border:1px solid var(--page-line);border-radius:var(--r-pill);padding:10px 16px;display:flex;align-items:center;gap:10px;cursor:pointer;min-height:44px}
+.pbtn i{display:flex;gap:3px}
+.pbtn i b{width:14px;height:14px;border-radius:50%;border:1px solid var(--page-line)}
+.pbtn small{font:500 13px var(--font);color:var(--page-ink2)}
+.mode{display:flex;background:var(--page-card);border:1px solid var(--page-line);border-radius:var(--r-pill);padding:3px}
+.mode button{font:600 14px var(--font);color:var(--page-ink2);background:none;border:0;border-radius:var(--r-pill);padding:8px 14px;cursor:pointer;min-height:38px}
+.mode button[aria-pressed="true"]{background:var(--page-ink);color:var(--page-card)}
+.grid{max-width:1180px;margin:0 auto;padding:20px 16px 60px;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(360px,100%),360px));justify-content:center;gap:32px 28px;align-items:start}
+.cell{min-width:0}
+.cap{font-size:13px;font-weight:600;color:var(--page-ink2);margin:0 0 8px 4px}
+.cap b{color:var(--page-ink);margin-right:6px}
+
+/* ---------- phone ---------- */
+.phone{background:var(--bg);color:var(--ink);border-radius:30px;padding:18px var(--pad) 30px;overflow:hidden;border:1px solid var(--page-line);box-shadow:0 14px 34px rgba(27,34,56,.14);transition:background .25s,color .25s}
+.phone *{transition:background-color .25s,color .25s,border-color .25s}
+.top{display:flex;align-items:center;gap:14px;padding:6px 4px 20px}
+.top h2{font-size:21px;font-weight:700;letter-spacing:-.02em}
+.top svg{width:22px;height:22px}
+.brand{font-size:30px;font-weight:700;letter-spacing:-.03em;padding:8px 6px 22px}
+.tools{display:flex;justify-content:flex-end;gap:8px;margin-bottom:10px}
+.seg-s{display:inline-flex;background:var(--surface2);border-radius:var(--r-pill);padding:3px}
+.seg-s span{font-size:13px;font-weight:500;color:var(--ink2);padding:5px 13px;border-radius:var(--r-pill)}
+.seg-s .on{background:var(--sel-bg);color:var(--sel-ink);font-weight:600}
+
+/* real stand screen preview: stays black */
+.stage{container-type:inline-size;background:var(--stage);border-radius:22px;aspect-ratio:19/12;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--stage-ink);outline:var(--ring-w) solid var(--stage-ring);outline-offset:-1px;overflow:hidden;position:relative}
+.dig{font:600 50cqw/.8 var(--font-num);color:var(--stage-acc);letter-spacing:-.01em;margin-top:2cqw}
+.sub{font-size:6.2cqw;font-weight:500;margin-top:3.5cqw;white-space:nowrap}
+.sub .al{width:.95em;height:.95em;vertical-align:-.1em;margin-right:.25em}
+.sub b{color:var(--stage-acc);font-weight:500}
+.sub i{color:var(--stage-ink2);font-style:normal;margin:0 .25em}
+.stage.night .dig,.stage.night .sub,.stage.night .sub b{color:var(--stage-night)}
+.stage.row{flex-direction:row;gap:5%;justify-content:flex-start;padding-left:7%}
+.stage svg:not(.al){width:54cqw;height:54cqw;flex:none}
+.stage.row svg{width:50cqw;height:50cqw}
+.stage .side{font-size:4.3cqw;line-height:1.25;color:var(--stage-ink2);white-space:nowrap}
+.stage .side b{display:block;color:var(--stage-acc);font-weight:500}
+.stage .side strong{display:block;color:var(--stage-ink);font-size:7.4cqw;font-weight:600}
+.dots{display:flex;justify-content:center;gap:7px;padding:14px 0 4px}
+.dots i{width:6px;height:6px;border-radius:50%;background:var(--ink2);opacity:.35}
+.dots .on{background:var(--accent);opacity:1;width:8px;height:8px;margin-top:-1px}
+
+/* surfaces */
+.card{background:var(--surface);border-radius:var(--r-card);box-shadow:var(--shadow);margin-top:18px;overflow:hidden}
+.row{display:flex;align-items:center;gap:14px;min-height:56px;padding:10px 16px;position:relative}
+.row+.row::before,.blk+.row::before,.row+.blk::before,.blk+.blk::before{content:"";position:absolute;left:16px;right:0;top:0;height:1px;background:var(--line)}
+.row .t{font-size:16px;font-weight:500;flex:1;min-width:0}
+.row .t small{display:block;font-size:13px;font-weight:400;color:var(--ink2);margin-top:1px}
+.row .v{font-size:14px;color:var(--ink2);white-space:nowrap}
+.row .ic{width:24px;height:24px;color:var(--accent);flex:none}
+.chev{width:16px;height:16px;color:var(--ink2);flex:none;opacity:.7}
+.badge{font-size:12.5px;font-weight:600;color:var(--accent-text);background:var(--accent-soft);padding:5px 11px;border-radius:var(--r-pill);white-space:nowrap}
+.blk{padding:14px 16px 16px;position:relative}
+.blk h3,.lab{font-size:16px;font-weight:500}
+.lab{display:block;margin-bottom:12px}
+.sec{font-size:13px;font-weight:600;color:var(--ink2);margin:26px 6px -8px;letter-spacing:.01em}
+.h-sec{font-size:16px;font-weight:700;margin:24px 4px -6px}
+.hint{font-size:13px;color:var(--ink2);padding:10px 8px 0}
+.hint b{color:var(--ink);font-weight:600}
+.more{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:500;color:var(--ink2);padding:22px 8px 0}
+.more svg{width:14px;height:14px}
+
+/* controls */
+.cta{display:block;width:100%;margin-top:14px;font:600 16px var(--font);color:var(--accent-ink);background:var(--accent);border:0;border-radius:var(--r-pill);padding:16px}
+.cta.sm{width:auto;margin:0;padding:11px 16px;font-size:14px;white-space:nowrap;flex:none}
+.notice{display:flex;align-items:center;gap:12px;padding:14px 14px 14px 16px}
+.notice p{flex:1;font-size:14px;font-weight:500;line-height:1.4}
+.notice .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none}
+.seg{display:flex;background:var(--surface2);border-radius:14px;padding:3px}
+.seg span{flex:1;text-align:center;font-size:14px;color:var(--ink2);padding:10px 2px;border-radius:11px;white-space:nowrap}
+.seg .on{background:var(--sel-bg);color:var(--sel-ink);font-weight:600}
+.btns{display:flex;gap:8px;margin-top:14px}
+.btns span{flex:1;text-align:center;font-size:14px;font-weight:500;color:var(--ink2);background:var(--surface);box-shadow:var(--shadow);border-radius:14px;padding:12px 4px;white-space:nowrap}
+.btns span:first-child{flex:1.35;color:var(--ink);font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font-size:14px;font-weight:500;color:var(--ink);background:var(--surface2);padding:9px 15px;border-radius:var(--r-pill);white-space:nowrap}
+.chip.on{background:var(--sel-bg);color:var(--sel-ink);font-weight:600}
+.slider{height:28px;position:relative;margin:2px 4px 0}
+.slider::before{content:"";position:absolute;left:0;right:0;top:11px;height:6px;border-radius:3px;background:var(--surface2)}
+.slider i{position:absolute;left:0;top:11px;height:6px;border-radius:3px;background:var(--accent);width:var(--p)}
+.slider b{position:absolute;left:var(--p);top:2px;width:24px;height:24px;margin-left:-12px;border-radius:50%;background:var(--surface);border:2px solid var(--accent);box-shadow:0 2px 6px rgba(27,34,56,.18)}
+.ends{display:flex;justify-content:space-between;font-size:13px;color:var(--ink2);margin-top:6px}
+.radio{width:22px;height:22px;border-radius:50%;border:2px solid var(--ink2);flex:none;opacity:.75}
+.radio.on{border-color:var(--accent);opacity:1;background:radial-gradient(circle,var(--accent) 0 5px,transparent 5.5px)}
+.sw{display:grid;grid-template-columns:repeat(7,1fr);gap:12px 0;justify-items:center}
+.sw i,.dotc{width:28px;height:28px;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 1px rgba(27,34,56,.14);flex:none}
+.sw .on{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--ink)}
+.sw .any{background:conic-gradient(#f44,#fd4,#6d8,#3cd,#49e,#a8f,#f69,#f44)}
+.now{font-size:12.5px;font-weight:600;color:var(--accent-text);background:var(--accent-soft);width:36px;height:36px;border-radius:50%;display:grid;place-items:center}
+
+/* tiles */
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:18px}
+.tiles.two{grid-template-columns:repeat(2,1fr)}
+.tile{background:var(--surface);border-radius:var(--r-tile);box-shadow:var(--shadow);padding:7px 7px 10px;min-width:0;border:1.5px solid transparent}
+.tile .stage{border-radius:10px;outline:0}
+.tile span{display:block;font-size:13px;font-weight:500;margin:8px 3px 0;white-space:nowrap}
+.tile.on{background:var(--accent-soft);border-color:var(--accent)}
+.tile.on span{color:var(--accent-text);font-weight:600}
+.scroll{display:flex;gap:10px;overflow-x:auto;margin:0 -16px;padding:2px 16px 4px;scrollbar-width:none}
+.scroll .tile{flex:0 0 132px;box-shadow:none;background:var(--surface2)}
+.scroll .tile.on{background:var(--accent-soft)}
+.scroll.big{margin:14px calc(-1*var(--pad)) 0;padding:2px var(--pad) 4px}
+.scroll.big .tile{flex-basis:128px;background:var(--surface);box-shadow:var(--shadow)}
+.scroll.big .tile.on{background:var(--accent-soft)}
+.scroll.big .tile span{text-align:center}
+.fonts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.fonts div{background:var(--surface2);border-radius:14px;text-align:center;padding:12px 2px 10px;border:1.5px solid transparent}
+.fonts b{display:block;font-size:30px;line-height:1.1;font-weight:700}
+.fonts span{font-size:12.5px;color:var(--ink2)}
+.fonts .on{background:var(--accent-soft);border-color:var(--accent)}
+.fonts .on b,.fonts .on span{color:var(--accent-text)}
+.fonts .on span{font-weight:600}
+/* tiny clock faces inside tiles (black, like the real screen) */
+.han{font:500 13cqw/1.3 "Noto Serif KR",serif;color:var(--stage-acc);align-self:flex-start;margin-left:10cqw}
+.flip{display:flex;gap:3cqw;align-items:center;font:600 34cqw/1 var(--font-num)}
+.flip b{background:var(--plate);border-radius:4cqw;padding:3cqw 4cqw}
+.flip i{font-style:normal;font-size:18cqw;color:var(--stage-ink2)}
+.stage.paper{background:#EDE6D6}.stage.t-radio{background:#D9D8D2}
+.stage.pair{flex-direction:row;gap:4%;padding:6%}
+.stage.pair svg:not(.al){width:40cqw;height:40cqw}
+.stage.pair .cal{flex:1;align-self:stretch;border-radius:3cqw;background:radial-gradient(circle,currentColor 0 .9cqw,transparent 1.1cqw) 0 0/5.6cqw 6.4cqw;opacity:.75;margin:4cqw 0}
+.stage.paper,.stage.t-radio{color:#3A3630}
+.stage.paper svg,.stage.t-radio svg{--stage-ink:#2A2620;--stage-ink2:#8A8478}
+.foot{margin-top:26px;padding-top:18px;border-top:1px dashed var(--line)}
+.foot .sec{margin:0 6px 10px}
+.use{display:flex;align-items:center;gap:10px;margin-top:14px}
+.use p{flex:1;font-size:15px;font-weight:700}
+.use p small{font-size:13px;font-weight:400;color:var(--ink2);margin-left:6px}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="chev" viewBox="0 0 16 16"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="back" viewBox="0 0 22 22"><path d="M13.5 4.5L7 11l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="down" viewBox="0 0 14 14"><path d="M3 5l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 2M4.5 5.5l2-2M19.5 5.5l-2-2"/></g></symbol>
+  <symbol id="i-theme" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 4a8 8 0 010 16z" fill="currentColor"/></symbol>
+  <symbol id="i-pages" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></g></symbol>
+  <symbol id="i-card" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/></g></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19 14.5A8 8 0 019.5 5a8 8 0 109.5 9.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3l-7 11h5l-1 7 7-11h-5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+  <symbol id="alarm" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 2M4.5 5.5l2-2M19.5 5.5l-2-2"/></g></symbol>
+  <symbol id="analog" viewBox="0 0 100 100">
+    <circle cx="50" cy="50" r="45" fill="none" stroke="var(--stage-ink2)" stroke-width="2.4" stroke-dasharray=".5 4.212" stroke-dashoffset=".25" opacity=".7"/>
+    <circle cx="50" cy="50" r="44" fill="none" stroke="var(--stage-ink)" stroke-width="5" stroke-dasharray="1.1 21.938" stroke-dashoffset=".55"/>
+    <g fill="var(--stage-ink)" font-family="Barlow Condensed,sans-serif" font-weight="600" font-size="8.5" text-anchor="middle"><text x="50" y="18.5">12</text><text x="84.5" y="53">3</text><text x="50" y="87.5">6</text><text x="15.5" y="53">9</text></g>
+    <g stroke-linecap="round"><path d="M50 50L28 42" stroke="var(--stage-ink)" stroke-width="3"/><path d="M50 50L17 64" stroke="var(--stage-ink)" stroke-width="2.2"/><path d="M50 50L84 30" stroke="var(--stage-acc)" stroke-width=".9"/></g>
+    <circle cx="50" cy="50" r="1.8" fill="var(--stage)" stroke="var(--stage-acc)" stroke-width="1"/>
+  </symbol>
+</svg>
+
+<div class="head">
+  <h1>스탠드 스크린 설정 · 라이트 시안</h1>
+  <p>화면 구성과 문구는 지금 앱 그대로, 색과 모양만 앱 아이콘(크림 · 남색 · 코랄)에 맞췄어요. 검은 시계 미리보기는 실제 화면이라 그대로 검정입니다.</p>
+</div>
+<div class="bar"><div class="bar-in">
+  <button class="pbtn" id="pal" type="button"><i><b></b><b></b><b></b></i>색 조합 바꾸기 <small id="palname"></small></button>
+  <div class="mode" role="group" aria-label="비교">
+    <button type="button" data-m="dark" aria-pressed="false">다크(지금)</button>
+    <button type="button" data-m="light" aria-pressed="true">라이트(새)</button>
+  </div>
+</div></div>
+
+<div class="grid">
+
+<!-- 1 홈 -->
+<div class="cell"><p class="cap"><b>1</b>홈</p>
+<div class="phone">
+  <div class="brand">Stand Screen</div>
+  <div class="tools"><div class="seg-s"><span class="on">가로</span><span>세로</span></div></div>
+  <div class="stage"><div class="dig">9:41</div><div class="sub">오후<i>·</i><b>월</b> 9<i>·</i>7°<i>·</i><svg class="al"><use href="#alarm"/></svg>6:30</div></div>
+  <div class="dots"><i></i><i></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i></div>
+  <button class="cta" type="button">지금 보기</button>
+  <div class="card notice"><i class="dot"></i><p>충전할 때 자동으로 켜지게 하려면 한 가지만 더 해 주세요</p><button class="cta sm" type="button">켜러 가기</button></div>
+  <div class="card">
+    <div class="row"><svg class="ic"><use href="#i-clock"/></svg><span class="t">시계</span><span class="v">디지털</span><svg class="chev"><use href="#chev"/></svg></div>
+    <div class="row"><svg class="ic"><use href="#i-theme"/></svg><span class="t">테마</span><span class="v">기본</span><svg class="chev"><use href="#chev"/></svg></div>
+    <div class="row"><svg class="ic"><use href="#i-pages"/></svg><span class="t">페이지</span><span class="v">8개</span><svg class="chev"><use href="#chev"/></svg></div>
+    <div class="row"><svg class="ic"><use href="#i-card"/></svg><span class="t">카드</span><span class="badge">설정 필요</span><svg class="chev"><use href="#chev"/></svg></div>
+    <div class="row"><svg class="ic"><use href="#i-moon"/></svg><span class="t">밤 화면</span><span class="v">방이 어두워지면</span><svg class="chev"><use href="#chev"/></svg></div>
+    <div class="row"><svg class="ic"><use href="#i-bolt"/></svg><span class="t">자동으로 켜기·끄기</span><span class="badge">설정 필요</span><svg class="chev"><use href="#chev"/></svg></div>
+  </div>
+</div></div>
+
+<!-- 2 시계 -->
+<div class="cell"><p class="cap"><b>2</b>시계 — 내 시계 + 고르기</p>
+<div class="phone">
+  <div class="top"><svg><use href="#back"/></svg><h2>시계</h2></div>
+  <div class="tools"><div class="seg-s"><span class="on">가로</span><span>세로</span></div></div>
+  <div class="stage"><div class="dig">9:41</div><div class="sub">오후<i>·</i><b>월</b> 9<i>·</i>7°<i>·</i><svg class="al"><use href="#alarm"/></svg>6:30</div></div>
+  <p class="h-sec">내 시계</p>
+  <div class="tiles">
+    <div class="tile on"><div class="stage"><div class="dig">9:41</div><div class="sub">오후<i>·</i><b>월</b> 9<i>·</i>7°</div></div><span>디지털</span></div>
+    <div class="tile"><div class="stage"><div class="han">아홉 시<br>사십일 분</div></div><span>한글 시계</span></div>
+    <div class="tile"><div class="stage"><div class="flip"><b>9</b><i>:</i><b>4</b><b>1</b></div></div><span>플립</span></div>
+    <div class="tile"><div class="stage"><svg><use href="#analog"/></svg></div><span>아날로그</span></div>
+  </div>
+  <div class="card">
+    <div class="row"><span class="t">시계 추가하기</span><svg class="chev"><use href="#chev"/></svg></div>
+    <div class="row"><span class="t">꾸미기<small>디지털</small></span><span class="v">색 · 글꼴 · 크기</span><svg class="chev"><use href="#chev"/></svg></div>
+  </div>
+  <div class="card">
+    <div class="blk"><span class="lab">시간 표시</span><div class="seg"><span class="on">폰 설정 따라</span><span>12시간</span><span>24시간</span></div></div>
+    <div class="row"><span class="t">날씨 지역<small>날씨 카드와 시계의 날씨 줄에 써요.</small></span><span class="v">서울</span><svg class="chev"><use href="#chev"/></svg></div>
+  </div>
+  <p class="hint">시계 화면을 <b>위아래로 넘기면</b> 다음 시계가 나와요.</p>
+  <span class="more">자세히 <svg><use href="#down"/></svg></span>
+
+  <div class="foot">
+    <p class="sec">↓ “시계 추가하기”를 누르면 · 모든 시계</p>
+    <div class="use"><p>전광판<small>둘러보는 중</small></p><button class="cta sm" type="button">이 시계 쓰기</button></div>
+    <div class="scroll" style="margin-top:14px"><span class="chip" style="flex:none">전체</span><span class="chip" style="flex:none">심플</span><span class="chip" style="flex:none">팝</span><span class="chip on" style="flex:none">레트로</span><span class="chip" style="flex:none">클래식</span><span class="chip" style="flex:none">계기</span></div>
+    <div class="tiles two" style="margin-top:12px">
+      <div class="tile"><div class="stage"><div class="flip"><b>9</b><i>:</i><b>4</b><b>1</b></div></div><span>플립 시계</span></div>
+      <div class="tile on"><div class="stage"><div class="dig" style="color:#FFB300;font-size:40cqw;letter-spacing:.04em">9:41</div></div><span>전광판</span></div>
+    </div>
+  </div>
+</div></div>
+
+<!-- 3 아날로그 꾸미기 -->
+<div class="cell"><p class="cap"><b>3</b>시계 꾸미기 — 아날로그</p>
+<div class="phone">
+  <div class="top"><svg><use href="#back"/></svg><h2>아날로그 꾸미기</h2></div>
+  <div class="tools"><div class="seg-s"><span class="on">가로</span><span>세로</span></div></div>
+  <div class="stage row"><svg viewBox="0 0 100 100"><use href="#analog"/></svg><div class="side"><b>월요일</b><strong>11월 9일</strong>대체로 흐림 7° · 알람 6:30</div></div>
+  <div class="btns"><span>색 조합 바꾸기</span><span>이전 조합</span><span>기본으로</span></div>
+  <div class="card">
+    <div class="blk"><span class="lab">모양</span>
+      <div class="scroll">
+        <div class="tile on"><div class="stage row"><svg viewBox="0 0 100 100"><use href="#analog"/></svg><div class="side"><b>월요일</b><strong>11월 9일</strong></div></div><span>둥근 판</span></div>
+        <div class="tile"><div class="stage"><svg style="width:60cqw;height:60cqw"><use href="#analog"/></svg></div><span>네모 판</span></div>
+        <div class="tile"><div class="stage"><svg style="width:120cqw;height:120cqw"><use href="#analog"/></svg></div><span>큰 숫자 4개</span></div>
+      </div>
+    </div>
+    <div class="blk"><span class="lab">바늘 색</span>
+      <div class="sw">
+        <i style="--c:#76A6F3"></i><i style="--c:#4D9BEF"></i><i style="--c:#AA88FE"></i><i style="--c:#FD6890"></i><i style="--c:#E162B6"></i><i style="--c:#FF453A"></i><i style="--c:#FE7F7A"></i>
+        <i style="--c:#FF9C56"></i><i style="--c:#FFD74B"></i><i style="--c:#6FDC86"></i><i style="--c:#30CEDA"></i><i style="--c:#D5D9DF"></i><i style="--c:#FFFFFF"></i><i class="any on"></i>
+      </div>
+    </div>
+    <div class="row"><span class="t">초침 색</span><i class="dotc" style="--c:#FFAB5E"></i></div>
+    <div class="blk"><span class="lab">숫자</span><div class="seg"><span class="on">12·3·6·9</span><span>1~12 모두</span><span>로마 숫자</span><span>없음</span></div></div>
+  </div>
+  <span class="more">자세히 <svg style="transform:rotate(180deg)"><use href="#down"/></svg></span>
+  <div class="card">
+    <div class="row"><span class="t">눈금 색</span><i class="dotc" style="--c:#98989F"></i></div>
+    <div class="row"><span class="t">숫자 색</span><i class="dotc" style="--c:#F4EEE3"></i></div>
+    <div class="row"><span class="t">요일 색</span><i class="dotc" style="--c:#FFAB5E"></i></div>
+    <div class="blk"><span class="lab">눈금</span><div class="seg"><span class="on">기본</span><span>짧게</span><span>정시만</span><span>없음</span></div></div>
+    <div class="blk"><span class="lab">시계판 숫자 글꼴</span>
+      <div class="fonts">
+        <div class="on"><b style="font-family:var(--font-num);font-weight:600">12</b><span>테마 글꼴</span></div>
+        <div><b>12</b><span>굵게</span></div>
+        <div><b style="font-weight:300">12</b><span>가늘게</span></div>
+        <div><b style="font-family:Nunito;font-weight:800">12</b><span>둥글게</span></div>
+        <div><b style="font-family:'Noto Serif KR',serif;font-weight:500">12</b><span>명조</span></div>
+        <div><b style="font-family:var(--font-num);font-weight:600;transform:scaleX(.8)">12</b><span>좁게</span></div>
+      </div>
+      <p class="hint" style="padding-left:2px">시안에서는 19개 중 6개만 그렸어요.</p>
+    </div>
+    <div class="blk"><span class="lab">크기</span><div class="slider" style="--p:57%"><i></i><b></b></div><div class="ends"><span>작게</span><span>크게</span></div></div>
+  </div>
+</div></div>
+
+<!-- 4 카드 목록 -->
+<div class="cell"><p class="cap"><b>4</b>카드 목록</p>
+<div class="phone">
+  <div class="top"><svg><use href="#back"/></svg><h2>카드</h2></div>
+  <div class="card" style="margin-top:4px">
+    <div class="row"><span class="t">알림</span><span class="v">켜짐</span><svg class="chev"><use href="#chev"/></svg></div>
+    <div class="row"><span class="t">알람</span><span class="v">스탠바이 화면</span><svg class="chev"><use href="#chev"/></svg></div>
+    <div class="row"><span class="t">시계</span><span class="v">내 시계 4개</span><svg class="chev"><use href="#chev"/></svg></div>
+    <div class="row"><span class="t">날씨</span><span class="v">서울</span><svg class="chev"><use href="#chev"/></svg></div>
+    <div class="row"><span class="t">수면 소리</span><span class="v">빗소리 · 45분</span><svg class="chev"><use href="#chev"/></svg></div>
+    <div class="row"><span class="t">오늘 일정 · 달력</span><span class="v">모든 캘린더</span><svg class="chev"><use href="#chev"/></svg></div>
+    <div class="row"><span class="t">D-day</span><span class="v">없음</span><svg class="chev"><use href="#chev"/></svg></div>
+    <div class="row"><span class="t">타이머·뽀모도로</span><span class="v">집중 25분 · 휴식 5분</span><svg class="chev"><use href="#chev"/></svg></div>
+  </div>
+  <p class="hint">폰 위젯은 페이지에서 그 카드의 [설정]을 눌러요.</p>
+</div></div>
+
+<!-- 5 테마 -->
+<div class="cell"><p class="cap"><b>5</b>테마</p>
+<div class="phone">
+  <div class="top"><svg><use href="#back"/></svg><h2>테마</h2></div>
+  <div class="tools"><div class="seg-s"><span class="on">가로</span><span>세로</span></div></div>
+  <div class="stage"><div class="dig">9:41</div><div class="sub">오후<i>·</i><b>월</b> 9<i>·</i>7°<i>·</i><svg class="al"><use href="#alarm"/></svg>6:30</div></div>
+  <div class="dots"><i></i><i></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i></div>
+  <p class="sec">테마</p>
+  <div class="scroll big">
+    <div class="tile on"><div class="stage pair"><svg viewBox="0 0 100 100"><use href="#analog"/></svg><div class="cal"></div></div><span>기본</span></div>
+    <div class="tile"><div class="stage pair paper"><svg viewBox="0 0 100 100"><use href="#analog"/></svg><div class="cal"></div></div><span>종이</span></div>
+    <div class="tile"><div class="stage pair t-radio"><svg viewBox="0 0 100 100"><use href="#analog"/></svg><div class="cal"></div></div><span>라디오</span></div>
+  </div>
+  <p class="hint">쓰는 중에는 화면을 <b>위에서 끌어내려</b> 바로 바꿀 수 있어요.</p>
+  <p class="sec">배경</p>
+  <div class="card"><div class="blk"><div class="chips">
+    <span class="chip on">테마 기본</span><span class="chip">검정</span><span class="chip">진회색</span><span class="chip">남색빛</span><span class="chip">호박빛</span><span class="chip">오로라</span><span class="chip">시간에 따라</span><span class="chip">내 사진 흐리게</span>
+  </div></div></div>
+  <p class="hint">배경을 고르면 카드가 비쳐 보여요. 밤에는 늘 검정이에요.</p>
+</div></div>
+
+<!-- 6 밤 화면 -->
+<div class="cell"><p class="cap"><b>6</b>밤 화면</p>
+<div class="phone">
+  <div class="top"><svg><use href="#back"/></svg><h2>밤 화면</h2></div>
+  <div class="tools"><div class="seg-s"><span class="on">가로</span><span>세로</span></div><div class="seg-s"><span>낮</span><span class="on">밤</span></div></div>
+  <div class="stage night"><div class="dig">9:41</div><div class="sub">오후<i>·</i><b>월</b> 9<i>·</i>7°<i>·</i><svg class="al"><use href="#alarm"/></svg>6:30</div></div>
+  <div class="dots"><i></i><i></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="card" style="margin-top:10px">
+    <div class="row"><i class="radio"></i><span class="t">끔<small>밤에도 낮과 같은 화면이에요.</small></span></div>
+    <div class="row"><i class="radio on"></i><span class="t">방이 어두워지면<small>불을 끄면 알아서 밤 화면으로 바뀌어요.</small></span></div>
+    <div class="row"><i class="radio"></i><span class="t">정한 시간에<small>밤 10시~아침 7시</small></span></div>
+  </div>
+  <p class="hint">밤에는 눈이 편하게 화면이 붉고 어두워져요.</p>
+  <div class="card">
+    <div class="blk"><span class="lab">밤 밝기</span><div class="slider" style="--p:26%"><i></i><b></b></div><div class="ends"><span>어둡게</span><span>밝게</span></div><p class="hint" style="padding-left:0">밤에는 이보다 밝아지지 않아요.</p></div>
+    <div class="row"><span class="t">지금 방 밝기</span><span class="now">밤</span></div>
+    <div class="blk"><span class="lab">얼마나 어두우면 밤으로 볼까요</span><div class="slider" style="--p:63%"><i></i><b></b></div><div class="ends"><span>조금만 어두워도</span><span>캄캄할 때만</span></div></div>
+  </div>
+</div></div>
+
+</div>
+<script>
+const R=document.documentElement,P=[["a","아이콘 그대로"],["b","따뜻한 종이"],["c","맑은 흰색"],["d","코랄 듬뿍"]];
+let k=0;const h=location.hash.slice(1).split(",");if(h.includes("dark"))R.dataset.mode="dark";k=Math.max(0,P.findIndex(p=>h.includes(p[0])));
+function paint(){
+  R.dataset.pal=P[k][0];
+  const dark=R.dataset.mode==="dark",cs=getComputedStyle(R);
+  document.getElementById("palname").textContent=dark?"지금 색":(k+1)+"/"+P.length+" "+P[k][1];
+  document.querySelectorAll("#pal b").forEach((b,i)=>b.style.background=cs.getPropertyValue(["--bg","--ink","--accent"][i]));
+  document.querySelectorAll(".mode button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.m===R.dataset.mode));
+}
+document.getElementById("pal").onclick=()=>{if(R.dataset.mode==="dark")R.dataset.mode="light";else k=(k+1)%P.length;paint()};
+document.querySelectorAll(".mode button").forEach(b=>b.onclick=()=>{R.dataset.mode=b.dataset.m;paint()});
+paint();
+</script>
+</body>
+</html>

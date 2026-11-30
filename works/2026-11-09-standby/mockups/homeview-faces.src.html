@@ -1,0 +1,424 @@
+<title>스탠드 스크린 새 시계 시안</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=DM+Serif+Display&family=Space+Mono:wght@700&family=Barlow+Condensed:wght@600&family=Inter+Tight:wght@500;700&family=Noto+Sans+KR:wght@500;700&family=Nunito:wght@200..900&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f3f2ef;--fg:#18181a;--muted:#6b6a70;--line:#dddbd6;--card:#fff;--chip:#eae8e3}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#121214;--fg:#ececef;--muted:#9998a0;--line:#2a2a2e;--card:#1b1b1e;--chip:#27272b;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#121214;--fg:#ececef;--muted:#9998a0;--line:#2a2a2e;--card:#1b1b1e;--chip:#27272b;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:"IBM Plex Sans KR",system-ui,sans-serif;line-height:1.55}
+.wrap{max-width:980px;margin:0 auto;padding-block:28px 72px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:34px}
+h1{font-size:1.5rem;margin:0;text-wrap:balance;letter-spacing:-.01em}
+.lead{margin:6px 0 0;color:var(--muted);max-width:70ch}
+.bar{display:flex;flex-wrap:wrap;gap:8px;position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding-block:8px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+button{font:inherit;font-size:.9rem;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:999px;padding:7px 14px;cursor:pointer}
+button[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.item{display:flex;flex-direction:column;gap:10px}
+.cap{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline}
+.cap h2{font-size:1.08rem;margin:0}
+.cap span{color:var(--muted);font-size:.86rem}
+.note{color:var(--muted);font-size:.86rem;margin:0;max-width:70ch}
+
+.phone{position:relative;aspect-ratio:20/9;max-width:100%;border-radius:clamp(14px,3vw,28px);border:clamp(4px,.8vw,7px) solid #161618;box-shadow:0 1px 0 #3a3a3e inset,0 14px 30px -18px rgba(0,0,0,.5);overflow:hidden;container-type:size;font-family:"Nunito","IBM Plex Sans KR",sans-serif;background:#000;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+.phone *{box-sizing:border-box}
+.abs{position:absolute}
+svg.full{position:absolute;inset:0;width:100%;height:100%}
+/* film grain over coloured faces: keeps big flat fields from looking like a web page */
+.grain::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.16;mix-blend-mode:overlay;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")}
+/* one drawn icon set: 24 grid, 1.7 round stroke, a single accent (--ia) on .ia strokes / .fa fills */
+.ic{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.ic .ia{stroke:var(--ia,currentColor)}.ic .fa{fill:var(--ia,currentColor);stroke:none}
+
+/* night (design-system 2.2): red on black. Ground #000 (#1A0000 at most), hero ink #FC0000, secondary #A80000,
+   non-text #3A0000 / #1A0000. Each face swaps its own tokens — see the .night block after the faces. */
+
+/* 1 모듈 — three columns on a shared top (9cqh) and bottom (91cqh) line: date + month | weather | dial */
+.mod{--h:78;--ink:hsl(var(--h) 40% 9%);--ink2:var(--ink);--ia:hsl(calc(var(--h) - 10) 85% 70%);--lite:hsl(var(--h) 30% 90%);--inl:hsl(var(--h) 30% 22%);--pl1:hsl(var(--h) 24% 19%);--pl2:hsl(var(--h) 32% 8%);--rim:hsl(var(--h) 45% 80%);--cap:hsl(var(--h) 32% 8%);--line:hsl(var(--h) 40% 9% / .28);--ground:hsl(var(--h) 30% 31%);background:radial-gradient(130% 120% at 18% 0%,hsl(var(--h) 27% 43%),var(--ground) 58%,hsl(var(--h) 34% 22%));color:var(--ink)}
+.mod #mMo,.mod .cal,.mod .wx .c{color:var(--ink2)}
+.mod .acc{color:var(--ia)}
+.mod .wd{left:6cqw;top:8cqh;font-size:7.4cqh;font-weight:600;line-height:1;letter-spacing:-.01em}
+.mod .day{left:5.5cqw;top:15cqh;font-size:33cqh;font-weight:800;letter-spacing:-.02em;line-height:1}
+.mod .sep{left:38.6cqw;top:9cqh;bottom:9cqh;width:max(1px,.14cqw);background:linear-gradient(180deg,transparent,var(--line) 14%,var(--line) 86%,transparent)}
+.mod .calt{left:6cqw;top:49.4cqh;font-size:4.2cqh;font-weight:700;line-height:1}
+.mod .cal{--rh:5.8cqh;left:4.5cqw;bottom:9cqh;display:grid;grid-template-columns:repeat(7,4.2cqw);font-size:3.7cqh;font-weight:700;line-height:var(--rh);text-align:center}
+.mod .cal .h{font-family:"IBM Plex Sans KR",sans-serif;font-size:3.1cqh;font-weight:600;opacity:.55}
+.mod .cal .su{opacity:.55}
+.mod .cal .t{background:var(--ia);border-radius:50%;width:calc(var(--rh)*.9);height:calc(var(--rh)*.9);line-height:calc(var(--rh)*.9);margin:calc(var(--rh)*.05) auto;font-weight:800;color:var(--cap);box-shadow:0 .5cqh 1.2cqh rgba(0,0,0,.2)}
+.mod .wx{left:42.4cqw;top:8cqh;bottom:9cqh;width:17cqw;display:flex;flex-direction:column;justify-content:space-between}
+.mod .wx .city{font-size:4.6cqh;font-weight:600;line-height:1.2;display:flex;align-items:center;gap:1.3cqh;white-space:nowrap}
+.mod .wx .city svg{width:6.4cqh;height:6.4cqh;flex:none}
+.mod .wx .t{font-size:30cqh;font-weight:700;letter-spacing:-.03em;line-height:.8;margin-left:-.04em}
+.mod .wx .c{font-size:4.2cqh;font-weight:600;line-height:1.2;display:flex;justify-content:space-between;flex-wrap:wrap;white-space:nowrap}
+.mod .wx .rng{flex:0 0 100%;position:relative;height:1.1cqh;border-radius:1cqh;background:var(--line);margin-bottom:2.6cqh}
+.mod .wx .rng i{position:absolute;left:83%;top:50%;width:2.6cqh;height:2.6cqh;margin:-1.3cqh;border-radius:50%;background:var(--ia);box-shadow:0 0 0 .5cqh var(--ground)}
+
+/* 2 흐려지는 숫자 */
+.fade{--h:22;--n1:#fffaf0;--n2:#51483f;--n3:#b0a89c;--hand:#2e241e;--inl:#6b5a4e;--acc:hsl(var(--h) 82% 48%);--d1:hsl(var(--h) 78% 40%);--d2:#4c443d;background:radial-gradient(95% 125% at 42% 30%,#d8d2c8 0%,#c3bcb1 55%,#a9a195 100%)}
+.fade .date{right:6.5cqw;top:50%;transform:translateY(-50%);text-align:right;color:var(--d2)}
+.fade .date b{display:block;font-size:5.6cqh;font-weight:600;color:var(--d1);line-height:1.2}
+.fade .date span{display:block;font-size:19cqh;font-weight:300;letter-spacing:-.02em;line-height:1;margin-right:-.03em}
+
+/* 3 날씨 — sky and sun are the picture; the four readings sit on one ruled line */
+.wx3{--ia:#a9e4ff;background:linear-gradient(180deg,#0a3a84 0%,#1a5db2 48%,#3d83cf 100%);color:#fff}
+.wx3 .sun{left:75cqw;top:43cqh;width:136cqh;height:136cqh;margin:-68cqh;border-radius:50%;background:radial-gradient(closest-side,#fffdf0 0,#ffefb4 12%,#ffdc7a 17.5%,rgba(255,220,130,.5) 19%,rgba(255,224,150,.2) 36%,rgba(255,232,180,.07) 66%,transparent 100%)}
+.wx3 .c1{left:6cqw;top:8cqh;font-size:6cqh;font-weight:600;line-height:1.25}
+.wx3 .c1 small{display:block;font-size:4.6cqh;font-weight:500;opacity:.82;margin-top:.6cqh}
+.wx3 .tm{right:6cqw;top:6.4cqh;font-size:12cqh;font-weight:700;line-height:1;text-shadow:0 .4cqh 2cqh rgba(8,40,100,.35)}
+.wx3 .t{left:5.2cqw;top:22.5cqh;font-size:54cqh;font-weight:200;line-height:1;letter-spacing:-.03em;background:linear-gradient(180deg,#fff 20%,#9fe0ff 82%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 .8cqh 2.2cqh rgba(6,34,90,.38))}
+.wx3 .row{left:6cqw;right:6cqw;bottom:9cqh;display:grid;grid-template-columns:repeat(4,1fr);border-top:max(1px,.12cqw) solid rgba(255,255,255,.3);padding-top:4.2cqh}
+.wx3 .row div{display:grid;grid-template-columns:auto 1fr;column-gap:1.8cqh;align-items:center;font-size:3.9cqh;font-weight:500;line-height:1.25;color:rgba(255,255,255,.84);padding-left:2.2cqw;border-left:max(1px,.12cqw) solid rgba(255,255,255,.2)}
+.wx3 .row div:first-child{padding-left:0;border-left:0}
+.wx3 .row b{display:block;font-size:6.6cqh;font-weight:700;line-height:1.1;color:#fff;align-self:end}
+.wx3 .row svg{width:9.4cqh;height:9.4cqh;grid-row:1/3;color:#fff}
+
+/* 4 달력 · 큰 날짜 배경 */
+.cal4{--h:203;background:linear-gradient(180deg,#f8f9fb,#e8ecf1);color:#24242a}
+.cal4 .big{left:50%;top:51%;transform:translate(-50%,-50%);padding:0 .12em;font-size:106cqh;font-weight:900;letter-spacing:-.045em;line-height:1;color:transparent;background:linear-gradient(180deg,hsl(var(--h) 88% 88%),hsl(var(--h) 80% 77%));-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 1cqh 1.6cqh hsl(var(--h) 50% 45% / .16))}
+.cal4 .hd{left:24cqw;right:24cqw;top:6.4cqh;padding:0 1.6cqw;display:flex;justify-content:space-between;align-items:baseline;font-size:6.6cqh;font-weight:700;line-height:1.2}
+.cal4 .hd b{font-weight:700}
+.cal4 .hd #cYr{font-weight:600;color:hsl(var(--h) 65% 40%);margin-left:.15em}
+.cal4 .g{--rh:13.2cqh;left:24cqw;right:24cqw;bottom:8cqh;display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:6.5cqh;font-weight:700;line-height:var(--rh)}
+.cal4 .g .h{font-family:"IBM Plex Sans KR",sans-serif;font-size:4cqh;font-weight:600;line-height:7cqh;color:#6d727a}
+.cal4 .g .su{color:#d0382d}.cal4 .g .sa{color:hsl(212 72% 40%)}
+.cal4 .g .h.su,.cal4 .g .h.sa{opacity:.8}
+.cal4 .g .o{color:rgba(36,36,42,.26)}
+.cal4 .g .t{background:#d0382d;color:#fff;border-radius:50%;width:10.2cqh;height:10.2cqh;line-height:10.2cqh;margin:calc((var(--rh) - 10.2cqh)/2) auto;font-weight:800;box-shadow:0 .7cqh 1.8cqh rgba(208,56,45,.38)}
+
+/* 5 큰 숫자 아날로그 */
+.ana{--h:208;--n1:hsl(var(--h) 70% 30%);--n2:hsl(var(--h) 74% 22%);--hand:#f6f8fb;--inl:#cfd8e3;--acc:#ffb347;--cap:#5a3a12;background:radial-gradient(120% 140% at 50% 8%,hsl(var(--h) 68% 59%),hsl(var(--h) 66% 46%) 62%,hsl(var(--h) 68% 39%));color:#fff}
+.ana .dg,.ana .wd{bottom:8cqh;font-size:5.8cqh;font-weight:700;line-height:1;color:rgba(255,255,255,.94);text-shadow:0 .3cqh 1.2cqh hsl(var(--h) 70% 22% / .45)}
+.ana .dg{left:6cqw}
+.ana .wd{right:6cqw;font-weight:600}
+
+/* 6 사진 */
+.pho{background:#222}
+.pho::before{content:"";position:absolute;inset:0 0 62%;z-index:1;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.34),transparent)}
+.pho .date{z-index:2;left:6cqw;top:8cqh;color:#fff;font-size:6cqh;font-weight:600;line-height:1;text-shadow:0 .3cqh 1.4cqh rgba(0,0,0,.45)}
+
+
+/* 카드 배경 모드: the face drops its own ground and takes the board card's; ink is re-picked for contrast */
+.bgmode .phone{--board:#141416}
+.bg-paper .phone{--board:#EFE7D8}
+.bgmode .grain::after{display:none}
+.bg-dark .mod{background:var(--board);--ink:#f1f0ec;--ink2:#c9c8c2;--ia:hsl(calc(var(--h) - 10) 85% 66%);--lite:#f1f0ec;--inl:#3a3a40;--pl1:#222226;--pl2:#0c0c0e;--rim:hsl(var(--h) 40% 62%);--cap:#141416;--line:rgba(255,255,255,.16);--ground:#141416}
+.bg-paper .mod{background:var(--board);--ink:#1B2238;--ink2:#3d4460;--ia:hsl(calc(var(--h) - 10) 62% 34%);--lite:#fffaf0;--inl:#8a90a8;--pl1:#2b3352;--pl2:#1B2238;--rim:#c9bea9;--cap:#fffaf0;--line:rgba(27,34,56,.2);--ground:#EFE7D8}
+.bg-dark .fade{background:var(--board);--n1:#3c3c42;--n2:#000;--n3:#d6d2ca;--hand:#efeae2;--inl:#8a8178;--d1:hsl(var(--h) 82% 62%);--d2:#d6d2ca}
+.bg-paper .fade{background:var(--board);--hand:#1B2238;--inl:#5a6282;--d2:#1B2238;--d1:hsl(var(--h) 75% 40%)}
+.bg-dark .ana{background:var(--board);--n1:hsl(var(--h) 62% 58%);--n2:hsl(var(--h) 62% 46%);--hand:#f6f8fb;--inl:#9aa4b2}
+.bg-paper .ana{background:var(--board);--n1:hsl(var(--h) 52% 52%);--n2:hsl(var(--h) 56% 40%);--hand:#1B2238;--inl:#6b7390;--cap:#fffaf0}
+.bg-paper .ana .dg,.bg-paper .ana .wd{color:#1B2238;text-shadow:none}
+.bg-dark .ana .dg,.bg-dark .ana .wd{text-shadow:none}
+.bg-dark .cal4{background:var(--board);color:#f1f0ec}
+.bg-dark .cal4 .big{background:linear-gradient(180deg,hsl(var(--h) 60% 34%),hsl(var(--h) 62% 26%));-webkit-background-clip:text;background-clip:text;filter:none}
+.bg-dark .cal4 .hd #cYr{color:hsl(var(--h) 75% 70%)}
+.bg-dark .cal4 .g .h{color:#9a9aa2}.bg-dark .cal4 .g .o{color:rgba(255,255,255,.24)}
+.bg-dark .cal4 .g .sa{color:hsl(212 85% 72%)}.bg-dark .cal4 .g .su{color:#ff6b5e}
+.bg-paper .cal4{background:var(--board);color:#1B2238}
+.bg-paper .cal4 .big{background:linear-gradient(180deg,hsl(var(--h) 70% 84%),hsl(var(--h) 62% 72%));-webkit-background-clip:text;background-clip:text;filter:none}
+.bg-paper .cal4 .g .o{color:rgba(27,34,56,.28)}
+.night.bgmode .phone{background:#000}
+/* 기본 달력 카드 · 숫자 글꼴 */
+.fonts{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.fpick{all:unset;cursor:pointer;display:flex;flex-direction:column;gap:6px;border-radius:16px;padding:8px;background:var(--card,#fff);border:2px solid transparent}
+.fpick[aria-pressed="true"]{border-color:#FF6F59}
+.fpick span{font-size:.85rem;color:var(--muted)}
+.mcal{aspect-ratio:16/10;background:#000;border-radius:12px;color:#fff;container-type:size;position:relative;overflow:hidden}
+.mcal.big{aspect-ratio:20/9;max-width:100%}
+.mcal .dl{position:absolute;left:7cqw;top:9cqh;font-family:"IBM Plex Sans KR",sans-serif;font-weight:700;font-size:7cqh;line-height:1}
+.mcal .dl b{color:#FF453A}.mcal .dl span{color:#8e8e93;margin-left:.3em}
+.mcal .dd{position:absolute;left:6cqw;bottom:5cqh;font-size:48cqh;line-height:.9;color:#fff}
+.mcal .gg{position:absolute;left:50cqw;right:5cqw;top:9cqh;bottom:7cqh;display:grid;grid-template-columns:repeat(7,1fr);text-align:center;align-content:space-between;font-family:"Noto Sans KR",sans-serif;font-weight:600;font-size:5.6cqh}
+.mcal .gg .h{color:#8e8e93;font-weight:500;font-size:.85em}
+.mcal .gg .t{background:#FF453A;border-radius:50%;width:1.75em;height:1.75em;line-height:1.75em;margin:-.38em auto}
+.mcal.big .dl{left:6cqw;font-size:6.6cqh}.mcal.big .dd{font-size:70cqh;left:5cqw}.mcal.big .gg{left:46cqw;right:6cqw;font-size:5.8cqh}
+
+/* night tokens, face by face */
+.night .mod{background:#000;--ink:#FC0000;--ink2:#A80000;--ia:#FC0000;--lite:#FC0000;--inl:#3A0000;--pl1:#1A0000;--pl2:#000;--rim:#3A0000;--cap:#000;--line:#3A0000;--ground:#000}
+.night .fade{background:#000;--n1:#3A0000;--n2:#000;--n3:#A80000;--hand:#FC0000;--inl:#A80000;--acc:#FC0000;--d1:#A80000;--d2:#FC0000}
+.night .wx3{background:linear-gradient(180deg,#000 40%,#1A0000);--ia:#FC0000;color:#FC0000}
+.night .wx3 .sun{background:radial-gradient(closest-side,#A80000 0,#A80000 17.5%,rgba(168,0,0,.3) 19%,rgba(168,0,0,.1) 42%,transparent 100%)}
+.night .wx3 .c1 small{color:#A80000;opacity:1}
+.night .wx3 .tm{text-shadow:none}
+.night .wx3 .t{background:#FC0000;-webkit-background-clip:text;background-clip:text;filter:none}
+.night .wx3 .row,.night .wx3 .row div{border-color:#3A0000;color:#A80000}
+.night .wx3 .row b{color:#FC0000}
+.night .wx3 .row svg{color:#A80000}
+.night .cal4{background:#000;color:#FC0000}
+.night .cal4 .big{background:#3A0000;-webkit-background-clip:text;background-clip:text;filter:none}
+.night .cal4 .hd #cYr,.night .cal4 .g .h,.night .cal4 .g .su,.night .cal4 .g .sa{color:#A80000;opacity:1}
+.night .cal4 .g .o{color:#A80000;opacity:.45}
+.night .cal4 .g .t{background:#FC0000;color:#000;box-shadow:none}
+.night .ana{background:#000;--n1:#A80000;--n2:#A80000;--hand:#FC0000;--inl:#A80000;--acc:#FC0000;--cap:#000}
+.night .ana .dg,.night .ana .wd{color:#FC0000;text-shadow:none}
+.night .ana .wd{color:#A80000}
+/* photo: luminance to red at half strength (#nPhoto); the glass digits keep full strength (#nRed) so they stay the hero */
+.night .pho svg>image{filter:url(#nPhoto)}
+.night .pho #pClip{filter:url(#glass) url(#nRed)}
+.night .pho #pSheen{filter:url(#nRed)}
+.night .pho .date{color:#FC0000}
+.night .grain::after{display:none}
+.credit{font-size:.78rem;color:var(--muted);margin:0}
+</style>
+
+<div class="wrap" id="page">
+  <header>
+    <h1>스탠드 스크린 — 새 시계 5종 (우리 판)</h1>
+    <p class="lead">HomeView 영상 7:50~9:20 의 시계를 바탕으로, 한글 문구·둥근 숫자(Nunito)·스탠드 스크린 색 규칙에 맞게 다듬었어요. 바늘엔 축과 그림자, 판엔 질감, 사진 시계엔 진짜 유리처럼 비치는 둥근 숫자를 넣었어요. 시각은 지금 시간으로 움직여요.</p>
+  </header>
+
+  <div class="bar" role="group" aria-label="시안 조작">
+    <button id="shuffle" type="button">색 바꾸기 (판·강조색)</button>
+    <span role="group" aria-label="배경" style="display:inline-flex;gap:6px;flex-wrap:wrap"><button type="button" class="bgb" data-bg="" aria-pressed="true">원래 판</button><button type="button" class="bgb" data-bg="bg-dark" aria-pressed="false">카드 배경 · 어두운 보드</button><button type="button" class="bgb" data-bg="bg-paper" aria-pressed="false">카드 배경 · 종이 테마</button></span>
+    <button id="night" type="button" aria-pressed="false">밤 모드(빨강)</button>
+  </div>
+
+  <section class="item">
+    <div class="cap"><h2>모듈</h2><span>원본 MODULAR · 날짜와 이달 · 날씨 · 시계를 세 칸에</span></div>
+    <div class="phone mod grain">
+      <div class="abs wd"><span class="acc" id="mWd">월요일</span> <span id="mMo">11월</span></div>
+      <div class="abs day" id="mDay">30</div>
+      <div class="abs sep"></div>
+      <svg class="full" viewBox="0 0 200 90" aria-label="아날로그 시계"><g id="mDial"></g></svg>
+      <div class="abs calt acc" id="mCalT">11월</div>
+      <div class="abs cal" id="mCal"></div>
+      <div class="abs wx"><div class="city acc"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.1"/><path d="M12 2.6v2.3M12 19.1v2.3M2.6 12h2.3M19.1 12h2.3M5.35 5.35l1.6 1.6M17.05 17.05l1.6 1.6M18.65 5.35l-1.6 1.6M6.95 17.05l-1.6 1.6"/></svg>서울 · 맑음</div><div class="t">2°</div><div class="c"><i class="rng"><i></i></i><span>최저 −3°</span><span>최고 3°</span></div></div>
+    </div>
+  </section>
+
+  <section class="item">
+    <div class="cap"><h2>흐려지는 숫자</h2><span>원본 FADE · 아래쪽에 새긴 숫자가 위로 갈수록 사라짐</span></div>
+    <div class="phone fade grain">
+      <svg class="full" viewBox="0 0 200 90" aria-label="흐려지는 숫자 시계"><g id="fDial"></g></svg>
+      <div class="abs date"><b id="fWd">월요일</b><span id="fD">30</span></div>
+    </div>
+  </section>
+
+  <section class="item">
+    <div class="cap"><h2>달력과 시계 — 스타일 '큰 날짜'</h2><span>원본 CALENDAR · 새 시계가 아니라 기존 '달력과 시계'의 스타일 옵션</span></div>
+    <div class="phone cal4 grain">
+      <div class="abs big" id="cBig">30</div>
+      <div class="abs hd"><span><b id="cMon">11월</b> <span id="cYr">2026</span></span><span id="cTm">10:09</span></div>
+      <div class="abs g" id="cGrid"></div>
+    </div>
+    <p class="note">달력은 하나로 둬요 — '달력과 시계' 안에서 스타일을 <b>기본</b> / <b>큰 날짜</b> 중에 고르게 하면 시계 목록이 늘지 않아요.</p>
+  </section>
+
+  <section class="item">
+    <div class="cap"><h2>큰 숫자 아날로그</h2><span>원본 ANALOG · 판보다 큰 12·3·6·9 위를 가는 흰 바늘이 지남</span></div>
+    <div class="phone ana grain">
+      <svg class="full" viewBox="0 0 200 90" aria-label="큰 숫자 아날로그"><g id="aDial"></g></svg>
+      <div class="abs dg" id="aDg">10:09:30</div>
+      <div class="abs wd" id="aWd">11월 30일 월</div>
+    </div>
+  </section>
+
+  <section class="item">
+    <div class="cap"><h2>사진 위 유리 시계</h2><span>원본 Photos · 내 사진 위로 유리처럼 비치는 큰 숫자</span></div>
+    <div class="phone pho">
+      <!-- Thick glass numerals in Nunito 900 (rounded: fat strokes give the bevel room). Layers bottom to top, and how each ports to Android Compose:
+           1 photo            Image(photo, ContentScale.Crop)
+           2 cast shadow      pShadow + #gShadow: text path drawn black twice, offset down-right — tight (blur .8, +.8/+1.1) + wide (blur 3, +1.4/+2.4);
+                              Paint.setShadowLayer or BlurMaskFilter on drawPath
+           3 refracted body   pClip + #glass: the photo again, scaled 1.16 about the digits and nudged up, blurred (RenderEffect.createBlurEffect),
+                              toned (ColorMatrix: contrast .68, lift .25, saturation 1.25), clipped to the text path (clipPath).
+                              The edge bending (feDisplacementMap, scale 18 red / 14.5 green-blue) is a RuntimeShader on API 33+; below that skip it — scale + blur carry it
+           4 bevel            inside the clip: white band on the top-left inner edge, dark band bottom-right
+                              = path stroked wide with BlurMaskFilter (blur 1.15), shifted (+.75,+.75) for the light and (-.75,-.75) for the dark
+           5 rim              crisp hairline, same trick with no blur (path minus itself shifted by .3)
+           6 sheen            pSheen: diagonal linear-gradient fill over the digits (Brush.linearGradient), clipped to the path
+           Colon: lifted 3.4 units (.074 em) so its dots centre on the digit height, not the x-height; tick() writes it as tspans.
+           Units are the 200 x 90 viewBox; font size 46, baseline y 83, tracking 1. Light comes from the top-left everywhere. -->
+      <svg class="full" viewBox="0 0 200 90" preserveAspectRatio="xMidYMid slice" aria-label="사진 위 유리 숫자 시계">
+        <defs>
+          <!-- what you see through the glass: the photo magnified and shifted, like a thick lens -->
+          <pattern id="pRefr" patternUnits="userSpaceOnUse" width="200" height="90">
+            <image href="__PHOTO__" x="0" y="0" width="200" height="90" preserveAspectRatio="xMidYMid slice" transform="translate(100 64) scale(1.16) translate(-100 -67)"/>
+          </pattern>
+          <linearGradient id="sheen" gradientUnits="userSpaceOnUse" x1="60" y1="48" x2="120" y2="90">
+            <stop offset="0" stop-color="#fff" stop-opacity=".30"/><stop offset=".34" stop-color="#fff" stop-opacity=".10"/>
+            <stop offset=".46" stop-color="#fff" stop-opacity=".0"/><stop offset=".8" stop-color="#fff" stop-opacity="0"/>
+            <stop offset="1" stop-color="#fff" stop-opacity=".12"/>
+          </linearGradient>
+          <filter id="nPhoto" color-interpolation-filters="sRGB"><feColorMatrix values=".15 .295 .055 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0"/></filter>
+          <filter id="nRed" x="0" y="0" width="200" height="90" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feColorMatrix values=".3 .59 .11 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0"/></filter>
+          <filter id="gShadow" x="0" y="0" width="200" height="90" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+            <feGaussianBlur in="SourceAlpha" stdDeviation="3"/><feOffset dx="1.4" dy="2.4"/>
+            <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .55 0" result="far"/>
+            <feGaussianBlur in="SourceAlpha" stdDeviation=".8"/><feOffset dx=".8" dy="1.1"/>
+            <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .5 0" result="near"/>
+            <feMerge><feMergeNode in="far"/><feMergeNode in="near"/></feMerge>
+          </filter>
+          <filter id="glass" x="0" y="0" width="200" height="90" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+            <!-- height map of the glass: white digits on black, edges rounded off -->
+            <feColorMatrix in="SourceAlpha" values="0 0 0 1 0  0 0 0 1 0  0 0 0 1 0  0 0 0 0 1"/>
+            <feGaussianBlur stdDeviation="1.15" result="h"/>
+            <feColorMatrix in="h" values="-1 0 0 0 1  0 -1 0 0 1  0 0 -1 0 1  0 0 0 0 1" result="hi"/>
+            <!-- slope of that height, .5 = flat: gx > .5 on left-facing edges, gy > .5 on top-facing edges -->
+            <feOffset in="h" dx="-.75" result="a"/><feOffset in="hi" dx=".75" result="b"/>
+            <feComposite in="a" in2="b" operator="arithmetic" k2=".5" k3=".5" result="gx"/>
+            <feOffset in="h" dy="-.75" result="a"/><feOffset in="hi" dy=".75" result="b"/>
+            <feComposite in="a" in2="b" operator="arithmetic" k2=".5" k3=".5" result="gy"/>
+            <feColorMatrix in="gx" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0 1" result="mr"/>
+            <feColorMatrix in="gy" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 0 1" result="mg"/>
+            <feBlend in="mr" in2="mg" mode="lighten" result="map"/>
+            <!-- refraction: the rounded edge bends the view inward -->
+            <feDisplacementMap in="SourceGraphic" in2="map" scale="18" xChannelSelector="R" yChannelSelector="G"/>
+            <feColorMatrix values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="cr"/>
+            <feDisplacementMap in="SourceGraphic" in2="map" scale="14.5" xChannelSelector="R" yChannelSelector="G"/>
+            <feColorMatrix values="0 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0"/>
+            <feBlend in2="cr" mode="lighten"/>
+            <feGaussianBlur stdDeviation=".95"/>
+            <feComponentTransfer><feFuncA type="linear" slope="8"/></feComponentTransfer>
+            <feColorMatrix type="saturate" values="1.25"/>
+            <feColorMatrix values=".68 0 0 0 .25  0 .68 0 0 .25  0 0 .68 0 .27  0 0 0 1 0"/>
+            <feComposite in2="SourceAlpha" operator="in" result="body"/>
+            <!-- bevel: slope toward the light = bright, away = dark -->
+            <feComposite in="gx" in2="gy" operator="arithmetic" k2=".5" k3=".5" result="gd"/>
+            <feColorMatrix in="gd" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  5 0 0 0 -2.5"/>
+            <feComponentTransfer><feFuncA type="gamma" exponent="1.7" amplitude=".9"/></feComponentTransfer>
+            <feComposite in2="SourceAlpha" operator="in" result="lit"/>
+            <feColorMatrix in="gd" values="0 0 0 0 0  0 0 0 0 .02  0 0 0 0 .06  -3 0 0 0 1.5"/>
+            <feComposite in2="SourceAlpha" operator="in" result="shade"/>
+            <!-- light collected near every edge -->
+            <feColorMatrix in="hi" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  .34 0 0 0 0"/>
+            <feComposite in2="SourceAlpha" operator="in" result="glow"/>
+            <!-- crisp rim: hairline of light top-left, of dark bottom-right -->
+            <feOffset in="SourceAlpha" dx=".32" dy=".32"/><feComposite in="SourceAlpha" operator="out"/>
+            <feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .95 0" result="rimL"/>
+            <feOffset in="SourceAlpha" dx="-.3" dy="-.3"/><feComposite in="SourceAlpha" operator="out"/>
+            <feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .5 0" result="rimD"/>
+            <feMerge><feMergeNode in="body"/><feMergeNode in="glow"/><feMergeNode in="shade"/><feMergeNode in="lit"/><feMergeNode in="rimD"/><feMergeNode in="rimL"/></feMerge>
+          </filter>
+        </defs>
+        <image href="__PHOTO__" x="0" y="0" width="200" height="90" preserveAspectRatio="xMidYMid slice"/>
+        <text id="pShadow" filter="url(#gShadow)" x="100" y="83" text-anchor="middle" font-family="Nunito" font-weight="900" font-size="46" letter-spacing="1">10:09</text>
+        <text id="pClip" filter="url(#glass)" fill="url(#pRefr)" x="100" y="83" text-anchor="middle" font-family="Nunito" font-weight="900" font-size="46" letter-spacing="1">10:09</text>
+        <text id="pSheen" fill="url(#sheen)" x="100" y="83" text-anchor="middle" font-family="Nunito" font-weight="900" font-size="46" letter-spacing="1">10:09</text>
+      </svg>
+      <div class="abs date" id="pDate">11월 30일 월요일</div>
+    </div>
+    <p class="credit">시안 사진: Nesnad, "Puppiesplaying-tokyoarea-jan7-2020" (Wikimedia Commons, CC BY 4.0) 한 장면. 앱에선 '추억'에 고른 내 사진.</p>
+  </section>
+
+  <section class="item" id="fontsec">
+    <div class="cap"><h2>달력 카드 — 오늘 날짜 큰 숫자 글꼴 고르기</h2><span>지금 달력 카드의 "월요일 11월 + 큰 9" 부분. 하나 골라 주시면 그 글꼴로 고정해요(설정 옵션 없음). 눌러서 위 큰 화면에 적용</span></div>
+    <div class="mcal big" id="fBig"></div>
+    <div class="fonts" id="fList"></div>
+  </section>
+  <section class="item">
+    <div class="cap"><h2>원본에서 바꾼 점</h2></div>
+    <p class="note">영어 문구 → 한글(요일·날씨·체감·미세먼지). 애플 기본 글꼴 → 숫자는 전부 둥근 Nunito, 한글은 IBM Plex Sans KR. 단색 판 → 은은한 빛·질감(종이결). 바늘은 가는 축 + 굵은 몸통 + 가운데 홈 + 그림자, 초침엔 균형추. 날씨 그림은 한 벌로 그린 선 아이콘. 사진 숫자는 사진을 흐리게 비춰 담는 진짜 유리. 모든 색 판은 '색 조합 바꾸기'로 강조색을 바꾸고, 밤엔 스탠드 스크린 규칙대로 빨강만 남아요.</p>
+  </section>
+</div>
+
+<script>
+const WD=["일","월","화","수","목","금","토"];
+const pad=n=>String(n).padStart(2,'0');
+const $=id=>document.getElementById(id);
+// static dial parts are built once per colour, only the hands are redrawn each frame
+const memo={};const once=(k,f)=>memo[k]??(memo[k]=f());
+const put=(el,v)=>{if(el.textContent!==v)el.textContent=v};
+// a watch hand: thin stem from the centre, then a rounded bar; optional inlay line down the middle.
+// Colours are CSS values (usually var(--token)) so night mode and 색 조합 restyle the dials without JS.
+function hand(cx,cy,deg,o){const a=deg*Math.PI/180,sx=Math.sin(a),sy=-Math.cos(a);
+  const pt=r=>[cx+sx*r,cy+sy*r];let s='';
+  if(o.stem){const [x1,y1]=pt(0),[x2,y2]=pt(o.stem);s+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" style="stroke:${o.c}" stroke-width="${o.sw}" stroke-linecap="round"/>`}
+  const [x1,y1]=pt(o.from||0),[x2,y2]=pt(o.len);s+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" style="stroke:${o.c}" stroke-width="${o.w}" stroke-linecap="round"/>`;
+  if(o.lume){const [a1,b1]=pt((o.from||0)+o.w*.7),[a2,b2]=pt(o.len-o.w*.7);s+=`<line x1="${a1}" y1="${b1}" x2="${a2}" y2="${b2}" style="stroke:${o.lume}" stroke-width="${o.w*.3}" stroke-linecap="round"/>`}
+  return s}
+// second hand: hairline with a short thick counterweight behind the centre
+function sec(cx,cy,deg,len,tail,c,w){const a=deg*Math.PI/180,sx=Math.sin(a),sy=-Math.cos(a);
+  return `<line x1="${cx-sx*tail}" y1="${cy-sy*tail}" x2="${cx+sx*len}" y2="${cy+sy*len}" style="stroke:${c}" stroke-width="${w}" stroke-linecap="round"/>`+
+    `<line x1="${cx-sx*tail}" y1="${cy-sy*tail}" x2="${cx-sx*tail*.5}" y2="${cy-sy*tail*.5}" style="stroke:${c}" stroke-width="${w*2.6}" stroke-linecap="round"/>`}
+const dot=(cx,cy,r,c)=>`<circle cx="${cx}" cy="${cy}" r="${r}" style="fill:${c}"/>`;
+// light comes from the top-left on every face, so hands throw their shadow down-right
+const SHADOW=id=>`<filter id="${id}" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx=".7" dy="1.3" stdDeviation=".9" flood-color="#000" flood-opacity=".34"/></filter>`;
+function angles(n){const h=n.getHours()%12+n.getMinutes()/60,m=n.getMinutes()+n.getSeconds()/60,s=n.getSeconds()+n.getMilliseconds()/1000;return [h*30,m*6,s*6]}
+
+function modular(n){
+  const cx=156.5,cy=45,R=32.5,[H,M,S]=angles(n),lite='var(--lite)';
+  let s=once('m',()=>{
+    // recessed dark dial: plate, rim that is dark on the lit side and bright on the far side, track, numerals
+    let d=`<defs>${SHADOW('hsm')}<radialGradient id="mPl" cx=".36" cy=".28" r=".85"><stop offset="0" style="stop-color:var(--pl1)"/><stop offset="1" style="stop-color:var(--pl2)"/></radialGradient>`+
+      `<linearGradient id="mRim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".6"/><stop offset=".5" stop-color="#000" stop-opacity=".15"/><stop offset="1" style="stop-color:var(--rim)" stop-opacity=".75"/></linearGradient></defs>`+
+      `<circle cx="${cx}" cy="${cy}" r="${R}" fill="url(#mPl)"/><circle cx="${cx}" cy="${cy}" r="${R+.3}" fill="none" stroke="url(#mRim)" stroke-width=".6"/>`;
+    for(let i=0;i<60;i++){const a=i*6*Math.PI/180,big=i%5===0,r1=big?R-6.2:R-4,r2=R-2.6;
+      d+=`<line x1="${cx+Math.sin(a)*r1}" y1="${cy-Math.cos(a)*r1}" x2="${cx+Math.sin(a)*r2}" y2="${cy-Math.cos(a)*r2}" style="stroke:${lite}" stroke-width="${big?.85:.32}" stroke-linecap="round" opacity="${big?.95:.45}"/>`}
+    for(let i=1;i<=12;i++){const a=i*30*Math.PI/180,r=R-11.2;d+=`<text x="${cx+Math.sin(a)*r}" y="${cy-Math.cos(a)*r+2.2}" text-anchor="middle" font-size="6.2" font-weight="700" style="fill:${lite}" font-family="Nunito">${i}</text>`}
+    return d});
+  s+=`<g filter="url(#hsm)">${hand(cx,cy,H,{stem:4.5,sw:.9,from:4.5,len:15.5,w:2.8,c:lite,lume:'var(--inl)'})}${hand(cx,cy,M,{stem:4.5,sw:.9,from:4.5,len:24.5,w:2.3,c:lite,lume:'var(--inl)'})}`+
+    `${dot(cx,cy,1.7,lite)}${sec(cx,cy,S,26.5,6.5,'var(--ia)',.45)}</g>${dot(cx,cy,1,'var(--ia)')}${dot(cx,cy,.35,'var(--cap)')}`;
+  $('mDial').innerHTML=s}
+
+function fade(n){
+  const cx=86,cy=41,[H,M,S]=angles(n),ink='var(--hand)',acc='var(--acc)';
+  // numerals pressed into the plate along the lower arc; the arc's ends fade to nothing.
+  // Three draws per numeral: lit lip (down-right), shaded wall (up-left), then the floor of the groove.
+  let s=once('f',()=>{let d=`<defs>${SHADOW('hs')}</defs>`;
+    for(const [i,o] of [[9,.1],[8,.4],[7,.78],[6,1],[5,.78],[4,.4],[3,.1]]){const a=i*30*Math.PI/180,x=cx+Math.sin(a)*48,y=cy-Math.cos(a)*34;
+      const t=(dx,dy,fill,op)=>`<text x="${x+dx}" y="${y+4.8+dy}" text-anchor="middle" font-family="Nunito" font-weight="700" font-size="13.5" style="fill:${fill}" opacity="${op}">${i}</text>`;
+      d+=t(.3,.36,'var(--n1)',o*.8)+t(-.2,-.24,'var(--n2)',o*.8)+t(.05,.07,'var(--n3)',o)}
+    return d});
+  s+=`<g filter="url(#hs)">${hand(cx,cy,H,{stem:5.5,sw:1,from:5.5,len:21,w:3.2,c:ink,lume:'var(--inl)'})}${hand(cx,cy,M,{stem:5.5,sw:1,from:5.5,len:33,w:3.2,c:ink,lume:'var(--inl)'})}`+
+    `${dot(cx,cy,2,ink)}${sec(cx,cy,S,38,8.5,acc,.5)}</g>${dot(cx,cy,1.25,acc)}${dot(cx,cy,.42,'var(--n2)')}`;
+  $('fDial').innerHTML=s}
+
+function analog(n){
+  const cx=100,cy=45,[H,M,S]=angles(n),lite='var(--hand)',acc='var(--acc)';
+  // four numerals as big as the frame allows, all fully inside it: 12 and 6 nearly meet at the centre,
+  // 9 and 3 use the wide screen; the hands sweep over them
+  let s=once('a',()=>{const big=(t,x,y)=>`<text x="${x}" y="${y}" text-anchor="middle" font-family="Nunito" font-weight="800" font-size="50" letter-spacing="-1.5" fill="url(#aNum)">${t}</text>`;
+    return `<defs>${SHADOW('hsa')}<linearGradient id="aNum" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--n1)"/><stop offset="1" style="stop-color:var(--n2)"/></linearGradient></defs>`+
+      big('12',99,42)+big('9',45,63.5)+big('3',155,63.5)+big('6',100,85.5)});
+  s+=`<g filter="url(#hsa)">${hand(cx,cy,H,{stem:5,sw:1,from:5,len:23,w:3.2,c:lite,lume:'var(--inl)'})}${hand(cx,cy,M,{stem:5,sw:1,from:5,len:36,w:3.2,c:lite,lume:'var(--inl)'})}`+
+    `${dot(cx,cy,2,lite)}${sec(cx,cy,S,40,8.5,acc,.5)}</g>${dot(cx,cy,1.2,acc)}${dot(cx,cy,.4,'var(--cap)')}`;
+  $('aDial').innerHTML=s}
+
+// glass digits: same string in all three layers; the colon is lifted so it centres on the digit height
+function glassTime(el,h,mm){const t=`${h}:${mm}`;if(el.dataset.t!==t)el.dataset.t=t,el.innerHTML=`${h}<tspan dy="-3.4">:</tspan><tspan dy="3.4">${mm}</tspan>`}
+
+function months(n){const y=n.getFullYear(),mo=n.getMonth(),d=n.getDate();return {y,mo,d,first:new Date(y,mo,1).getDay(),days:new Date(y,mo+1,0).getDate(),prev:new Date(y,mo,0).getDate()}}
+function head(){return WD.map((w,i)=>`<div class="h${i===0?' su':i===6?' sa':''}">${w}</div>`).join('')}
+function modCal(n){const {mo,d,first,days}=months(n);let h=head();for(let i=0;i<first;i++)h+='<div></div>';
+  for(let i=1;i<=days;i++){const wd=(first+i-1)%7;h+=`<div class="${i===d?'t':wd===0?'su':''}">${i}</div>`}
+  const g=$('mCal');g.innerHTML=h;g.style.setProperty('--rh',Math.ceil((first+days)/7)>5?'5cqh':'5.8cqh');$('mCalT').textContent=`${mo+1}월`}
+function bigCal(n){const {y,mo,d,first,days,prev}=months(n);let h=head();
+  for(let i=first-1;i>=0;i--)h+=`<div class="o">${prev-i}</div>`;
+  for(let i=1;i<=days;i++){const wd=(first+i-1)%7;h+=`<div class="${i===d?'t':wd===0?'su':wd===6?'sa':''}">${i}</div>`}
+  const tail=(7-(first+days)%7)%7;for(let i=1;i<=tail;i++)h+=`<div class="o">${i}</div>`;
+  const g=$('cGrid');g.innerHTML=h;g.style.setProperty('--rh',Math.ceil((first+days)/7)>5?'11cqh':'13.2cqh');
+  $('cMon').textContent=`${mo+1}월`;$('cYr').textContent=y;$('cBig').textContent=d}
+
+let day=-1;
+function tick(){const n=new Date(),h12=n.getHours()%12||12,mm=pad(n.getMinutes()),t=`${h12}:${mm}`;
+  put($('cTm'),t);
+  put($('aDg'),`${pad(h12)}:${mm}:${pad(n.getSeconds())}`);
+  for(const id of ['pClip','pShadow','pSheen'])glassTime($(id),h12,mm);
+  if(n.getDate()!==day){day=n.getDate();const w=WD[n.getDay()],mo=n.getMonth()+1;
+    $('mWd').textContent=w+'요일';$('mMo').textContent=mo+'월';$('mDay').textContent=day;
+    $('fWd').textContent=w+'요일';$('fD').textContent=day;
+    $('aWd').textContent=`${mo}월 ${day}일 ${w}`;
+    $('pDate').textContent=`${mo}월 ${day}일 ${w}요일`;modCal(n);bigCal(n)}
+  modular(n);fade(n);analog(n);requestAnimationFrame(tick)}
+
+// 색 조합: [모듈 판, 달력 큰 날짜, 아날로그 판, 흐려지는 숫자 강조색]
+const HUES=[[78,203,208,22],[150,265,262,348],[200,160,168,200],[30,38,226,150],[268,322,14,262]];let hi=0;
+$('shuffle').onclick=()=>{hi=(hi+1)%HUES.length;['.mod','.cal4','.ana','.fade'].forEach((q,i)=>document.querySelector(q).style.setProperty('--h',HUES[hi][i]))};
+$('night').onclick=e=>{const on=$('page').classList.toggle('night');e.currentTarget.setAttribute('aria-pressed',on)};
+// 배경 모드
+document.querySelectorAll('.bgb').forEach(b=>b.onclick=()=>{const pg=$('page');pg.classList.remove('bg-dark','bg-paper','bgmode');
+  if(b.dataset.bg)pg.classList.add(b.dataset.bg,'bgmode');document.querySelectorAll('.bgb').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+// 기본 달력 카드 숫자 글꼴
+const FONTS=[["지금 글꼴","'Noto Sans KR',sans-serif",600],["둥근 (Nunito)","Nunito,sans-serif",800],["단정한 (Inter Tight)","'Inter Tight',sans-serif",600],["좁고 높은 (Barlow Condensed)","'Barlow Condensed',sans-serif",600],["세리프 (DM Serif)","'DM Serif Display',serif",400],["타자기 (Space Mono)","'Space Mono',monospace",700],["부드러운 (고운돋움)","'Gowun Dodum',sans-serif",400]];
+function mcal(el,f){const n=new Date(),{mo,d,first,days}=months(n);let h=WD.map(w=>`<div class="h">${w}</div>`).join('');
+  for(let i=0;i<first;i++)h+='<div></div>';for(let i=1;i<=days;i++)h+=`<div${i===d?' class="t"':''}>${i}</div>`;
+  el.innerHTML=`<div class="dl"><b>${WD[n.getDay()]}요일</b><span>${mo+1}월</span></div><div class="dd" style="font-family:${f[1]};font-weight:${f[2]}">${d}</div><div class="gg">${h}</div>`}
+let fi=0;
+function fonts(){$('fList').innerHTML=FONTS.map((f,i)=>`<button type="button" class="fpick" data-i="${i}" aria-pressed="${i===fi}"><div class="mcal"></div><span>${f[0]}</span></button>`).join('');
+  document.querySelectorAll('.fpick').forEach(b=>{mcal(b.querySelector('.mcal'),FONTS[+b.dataset.i]);b.onclick=()=>{fi=+b.dataset.i;fonts()}});mcal($('fBig'),FONTS[fi])}
+fonts();
+
+tick();
+</script>
