@@ -86,7 +86,13 @@ private fun Avatar(name: String) = Box(Modifier.size(38.dp).clip(CircleShape).ba
 /** 이/가 · 은/는 · 와/과: the particle that follows [word] (Hangul with a final consonant takes the first form). */
 internal fun josa(word: String, withBatchim: String, without: String): String {
     val c = word.lastOrNull()
-    return word + if (c != null && c in '가'..'힣' && (c - '가') % 28 != 0) withBatchim else without
+    // Latin letters and digits are read aloud: 엘/엠/엔/알 and 영/일/삼/육/칠/팔 end in a consonant ("K8이", "GV80을", "아반떼 N이")
+    val batchim = when {
+        c == null -> false
+        c in '가'..'힣' -> (c - '가') % 28 != 0
+        else -> c.uppercaseChar() in "LMNR013678"
+    }
+    return word + if (batchim) withBatchim else without
 }
 
 /** The lines of the "그룹에서 나가기" dialog (mockup B-6), built from local `car.groups`; a line only appears when it applies. */

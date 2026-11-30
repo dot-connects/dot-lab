@@ -144,7 +144,7 @@ class WidgetReceiver : AppWidgetProvider() {
         }
 
         internal fun hasSize(o: Bundle): Boolean =
-            !o.getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES, SizeF::class.java).isNullOrEmpty() ||
+            !androidx.core.os.BundleCompat.getParcelableArrayList(o, AppWidgetManager.OPTION_APPWIDGET_SIZES, SizeF::class.java).isNullOrEmpty() ||
                 o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) > 0
 
         /** WidgetRefresh hook: queued on the receiver's worker (never draws on the caller's thread, keeps draw order). */
@@ -195,7 +195,7 @@ class WidgetReceiver : AppWidgetProvider() {
 
         fun sizes(mgr: AppWidgetManager, id: Int): List<SizeF> {
             val o: Bundle = mgr.getAppWidgetOptions(id)
-            o.getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES, SizeF::class.java)?.takeIf { it.isNotEmpty() }?.let { return it }
+            androidx.core.os.BundleCompat.getParcelableArrayList(o, AppWidgetManager.OPTION_APPWIDGET_SIZES, SizeF::class.java)?.takeIf { it.isNotEmpty() }?.let { return it }
             val minW = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH); val maxH = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
             val maxW = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH); val minH = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
             return if (minW > 0 && maxH > 0) listOf(SizeF(minW.toFloat(), maxH.toFloat()), SizeF(maxW.toFloat(), minH.toFloat())).distinct()

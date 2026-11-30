@@ -553,6 +553,10 @@ class MainActivity : ComponentActivity() {
                 if (!ko) { if (fetch) { runCatching { r.triggerModelDownload(i) }; carStep.packDownloading = true } }
                 else if (s.pendingOnDeviceLanguages.any { it.lowercase().startsWith("ko") }) carStep.packDownloading = true
                 packInstalled = s.installedOnDeviceLanguages.any { it.replace('_', '-').lowercase().startsWith("ko") }
+                // a pack fetched with [지금 받기] clears the "no pack" mark a failed listen left (practice row + widget mic)
+                if (packInstalled == true && Prefs.sp(this@MainActivity).getString("wp_no_pack", null) != null) {
+                    Prefs.put(this@MainActivity, "wp_no_pack", null); kr.dot.wherepark.data.WidgetRefresh.request(applicationContext)
+                }
                 runOnUiThread { if (!isFinishing && !isDestroyed && top is Nav.Onb) practice = practiceNow(practice.raw) }
             }
             override fun onError(error: Int) {}
