@@ -96,7 +96,7 @@ fun SettingsScreen(a: SettingsActions) {
         WList {
             cars.forEach { c ->
                 val names = groups.filter { it.id in c.groups }.joinToString(" · ") { it.name }
-                Li(c.name, lead = { Swatch(c.color) }, sub = names.ifEmpty { null }, right = if (CarLinkStore.address(ctx, c.id) != null) "차 블루투스 연결됨" else "연결 안 함",
+                Li(c.name, sub = names.ifEmpty { null }, right = if (CarLinkStore.address(ctx, c.id) != null) "차 블루투스 연결됨" else "연결 안 함",
                     last = cars.size >= 4 && c == cars.last(), onClick = { a.editCar(c.id) })
             }
             if (cars.size < 4) Li("＋ 차 추가", last = true, onClick = { a.editCar(null) })
@@ -115,7 +115,7 @@ fun SettingsScreen(a: SettingsActions) {
             ToggleLi("글자 크게", v >= 0 && AppPrefs.bigText(ctx)) { AppPrefs.setBigText(ctx, it); v++; a.bigText(it) }
             if (all.size > 1) {
                 val main = all.firstOrNull { it.id == AppPrefs.mainCar(ctx) } ?: cars.firstOrNull() ?: all.first()
-                Li("위젯 메인 차량", lead = { Swatch(main.color) }, right = "${main.name} ›", onClick = { pickMain = true })
+                Li("위젯 메인 차량", right = "${main.name} ›", onClick = { pickMain = true })
             }
             Li("위젯 꾸미기", last = true, right = "›", onClick = {
                 val ids = WidgetReceiver.realIds(ctx).sorted()
@@ -133,10 +133,10 @@ fun SettingsScreen(a: SettingsActions) {
         onDismissRequest = { pickMain = false },
         title = { Text("위젯 메인 차량") },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 val main = all.firstOrNull { it.id == AppPrefs.mainCar(ctx) } ?: cars.firstOrNull() ?: all.firstOrNull()
                 all.forEach { c ->
-                    Li(c.name, lead = { Swatch(c.color) }, sub = if (c.isMine(meId)) null else "${c.ownerName.orEmpty()}님 차", right = if (c == main) "✓" else null, last = c == all.last(),
+                    Li(c.name, sub = if (c.isMine(meId)) null else "${c.ownerName.orEmpty()}님 차", right = if (c == main) "✓" else null, last = c == all.last(),
                         onClick = { AppPrefs.setMainCar(ctx, c.id); v++; pickMain = false })
                 }
             }

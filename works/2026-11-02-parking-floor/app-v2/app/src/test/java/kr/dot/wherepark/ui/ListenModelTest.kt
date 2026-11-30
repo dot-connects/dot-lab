@@ -86,6 +86,36 @@ class ListenModelTest {
         assertEquals("지하 2층 C 37", s.park.spot.memo); assertEquals("C", s.park.spot.zone); assertEquals("지하 2층 C 37", s.park.raw)
     }
 
+    private var clock = 0L
+    private fun clocked() = ListenModel(ctx, "a", null, "widget", now = { clock }).also { m -> m.close = { closed++ }; m.relisten = { relistened++ }; m.halt = { halted++ } }
+
+    @Test fun autoStopsFourSecondsAfterAFloor() {
+        val m = clocked()
+        m.partial("지하 2층"); clock += 3_900; m.tick()
+        assertTrue(m.state is Sheet.Listening)
+        m.result("지하 2층"); m.listening(); m.partial("C 37")   // spoke again: the wait starts over
+        clock += 3_900; m.tick()
+        assertTrue((m.state as Sheet.Listening).quiet > .9f)
+        clock += 200; m.tick()
+        assertEquals("C", (m.state as Sheet.Saved).park.spot.zone)
+    }
+
+    @Test fun autoStopsSevenSecondsWithoutAFloor() {
+        val m = clocked()
+        m.partial("흰 차 주차했어"); clock += 6_900; m.tick()
+        assertTrue(m.state is Sheet.Listening)
+        m.partial("흰 차 주차했어 엘리베이터 옆"); clock += 4_100; m.tick()
+        assertTrue(m.state is Sheet.Listening)   // still no floor: 7 s, not 4
+        clock += 3_000; m.tick()
+        assertFalse(m.state is Sheet.Listening)
+    }
+
+    @Test fun neverAutoStopsBeforeAnything() {
+        val m = clocked()
+        clock += 30_000; m.tick()
+        assertTrue(m.state is Sheet.Listening); assertEquals(0f, (m.state as Sheet.Listening).quiet)
+    }
+
     @Test fun silenceKeepsListeningStopWithNothingGoesManual() {
         val m = model("a")
         repeat(3) { m.error(SpeechRecognizer.ERROR_NO_MATCH) }

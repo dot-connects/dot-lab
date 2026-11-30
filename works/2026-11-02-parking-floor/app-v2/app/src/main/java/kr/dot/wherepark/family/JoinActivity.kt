@@ -11,6 +11,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
@@ -156,7 +158,8 @@ class JoinModel(private val ctx: Context, private val bg: (() -> Unit) -> Unit =
 internal fun JoinScreen(m: JoinModel, clip: String?, ask: () -> Unit = {}, share: (PendingRequest) -> Unit = {}, tapJoin: () -> Unit) = WScreen(null, gap = 18.dp) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val needName = !GroupStore.joined(ctx)
-    Column(Modifier.fillMaxWidth().weight(1f), Arrangement.spacedBy(18.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+    // WScreen pads for the keyboard; the scroll keeps the focused field and the button under it reachable above it
+    Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(18.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
         Brand(88.dp, 24.dp)
         val w = m.waiting
         val rp = m.peek

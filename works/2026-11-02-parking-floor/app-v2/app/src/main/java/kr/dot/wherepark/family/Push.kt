@@ -72,6 +72,8 @@ object Push {
 
     /** Background thread only (blocks on the token). Uploads the token, or falls back to the 15-minute pull when there is none. */
     fun start(ctx: Context) {
+        // not in a group: nothing to pull, so no 15-minute wake-ups (joining calls start again)
+        if (GroupStore.auth(ctx) == null) { WorkManager.getInstance(ctx).cancelUniqueWork(PULL_WORK); return }
         val token = token(ctx)
         // same token for the same member as last time: the server already has it, no PUT on every app open
         val stamp = token?.let { t -> GroupStore.auth(ctx)?.let { "$t|$it" } }
@@ -80,7 +82,7 @@ object Push {
         if (token != null && Api.setFcmToken(ctx, token)) {
             stamp?.let { sp.edit().putString(SENT_KEY, it).putLong(SENT_AT_KEY, System.currentTimeMillis()).apply() }
             schedulePull(ctx, slow = true)
-        } else schedulePull(ctx)
+        } else schedulePull(ctx, slow = token != null)   // a token whose PUT failed keeps the 3-hour pull; 15 min only without push
     }
 
     fun token(ctx: Context): String? {

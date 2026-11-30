@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -192,9 +191,12 @@ fun SpotLine(a: String, b: String, big: Boolean = true, color: Color = Wp.FG, tr
     val fs = if (big) 64.sp else 44.sp
     val ss = if (big) 32.sp else 24.sp
     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(a, Modifier.alignByBaseline().trimLine(fs * .95f), style = ts(fs, FontWeight.Black, color, lh = .95f, family = gro(900), ls = (-0.03).em), maxLines = 1)
-        if (b.isNotEmpty()) Text(b, Modifier.alignByBaseline(), style = ts(ss, FontWeight.ExtraBold, color, family = gro(800), ls = (-0.02).em), maxLines = 1)
-        if (trailing != null) { Spacer(Modifier.weight(1f)); Box(Modifier.align(Alignment.CenterVertically)) { trailing() } }
+        // the readout takes what the trailing pill leaves; a long zone/number shrinks to fit instead of clipping
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(a, Modifier.alignByBaseline().fitWidth().trimLine(fs * .95f), style = ts(fs, FontWeight.Black, color, lh = .95f, family = gro(900), ls = (-0.03).em), maxLines = 1)
+            if (b.isNotEmpty()) Text(b, Modifier.alignByBaseline().weight(1f, fill = false).fitWidth(), style = ts(ss, FontWeight.ExtraBold, color, family = gro(800), ls = (-0.02).em), maxLines = 1)
+        }
+        if (trailing != null) Box(Modifier.align(Alignment.CenterVertically)) { trailing() }
     }
 }
 
@@ -209,7 +211,6 @@ fun WhoLine(who: String?, whenText: String?) = Text(buildAnnotatedString {
 fun HomeCard(car: Car, park: Park?, ui: CardUi, acts: AppActions, big: Boolean = true, chips: Boolean = true, label: String? = null) {
     WCard(onClick = { acts.openCar(car.id) }) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Swatch(car.color)
             Text(label ?: car.name, Modifier.weight(1f), style = ts(13.5.sp, color = Wp.MU), maxLines = 1)
             ui.tag?.let { t -> Tag(t, if (ui.kind == CardKind.OK) Wp.OK else Wp.MU, icon = if (ui.kind == CardKind.PENDING) "up" else null) }
         }
@@ -246,7 +247,21 @@ fun Band(text: String, sub: String?, actions: List<Pair<String, () -> Unit>>) = 
 
 /** Mockup section 3 "홈 (확정 · 카드 목록)": one card per car, a big orange mic, "흰 차에 저장" under it. */
 @Composable
-fun HomeScreen(d: HomeData, acts: AppActions) = WScreen(null, gap = 10.dp) {
+fun HomeScreen(d: HomeData, acts: AppActions) = WScreen(null, gap = 10.dp, footer = {
+    val to = d.sayTo
+    Box(
+        Modifier.align(Alignment.CenterHorizontally).size(84.dp).shadow(5.dp, CircleShape, ambientColor = Wp.ACC, spotColor = Color(0x55000000))
+            .clip(CircleShape).background(Wp.ACC).clickable { acts.speak(null) }
+            .semantics { contentDescription = "${to?.name ?: "내 차"}에 말로 저장" },
+        Alignment.Center,
+    ) { Ic("micw", 30.dp, Color.White) }
+    Row(Modifier.align(Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(buildAnnotatedString {
+            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(to?.name ?: "내 차") }
+            append(" 에 저장")
+        }, style = ts(13.5.sp))
+    }
+}) {
     TopBar("어디댔어", null, action = { RoundIcon("gear", "설정", onClick = acts.settings) }, lead = { Brand(34.dp, 10.dp) })
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (d.removed) Band("그룹에서 나가게 됐어요", "내 차와 기록은 이 폰에 남아 있어요", listOf("그룹 추가" to acts.addGroup))
@@ -266,19 +281,5 @@ fun HomeScreen(d: HomeData, acts: AppActions) = WScreen(null, gap = 10.dp) {
             HomeCard(c, p, HomeCards.of(p, c.id in d.pending, d.micReady, c.id in d.linked, d.now, false), acts, label = label)
         }
         if (!all && d.others.size > 3) Btn("${d.others.size - 3}대 더 보기", BtnKind.GHOST, h = 44.dp, size = 14.sp, onClick = { all = true })
-    }
-    val to = d.sayTo
-    Box(
-        Modifier.align(Alignment.CenterHorizontally).size(84.dp).shadow(5.dp, CircleShape, ambientColor = Wp.ACC, spotColor = Color(0x55000000))
-            .clip(CircleShape).background(Wp.ACC).clickable { acts.speak(null) }
-            .semantics { contentDescription = "${to?.name ?: "내 차"}에 말로 저장" },
-        Alignment.Center,
-    ) { Ic("micw", 30.dp, Color.White) }
-    Row(Modifier.align(Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Swatch(to?.color ?: 0xFFF4F1EA.toInt())
-        Text(buildAnnotatedString {
-            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(to?.name ?: "내 차") }
-            append(" 에 저장")
-        }, style = ts(13.5.sp))
     }
 }

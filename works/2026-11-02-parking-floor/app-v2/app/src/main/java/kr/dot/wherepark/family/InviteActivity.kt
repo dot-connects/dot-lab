@@ -47,7 +47,6 @@ import kr.dot.wherepark.ui.WScreen
 import kr.dot.wherepark.ui.Wp
 import kr.dot.wherepark.ui.WpTheme
 import kr.dot.wherepark.ui.gro
-import kr.dot.wherepark.ui.trimLine
 import kr.dot.wherepark.ui.ts
 
 /** 그룹 초대 (mockup section 6, sender side): KakaoTalk, other apps, QR, code with [복사]. */
@@ -55,7 +54,7 @@ import kr.dot.wherepark.ui.ts
 internal fun InviteScreen(group: String, inv: Invite?, failed: Boolean, back: () -> Unit, kakao: (Invite) -> Unit, other: (Invite) -> Unit, copy: (Invite) -> Unit, renew: () -> Unit = {}) =
     WScreen("그룹 초대", onBack = back) {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("'$group'에 부를 사람에게 보내요", Modifier.trimLine(26.4.sp), style = ts(22.sp, FontWeight.ExtraBold, lh = 1.2f, family = gro(800), ls = (-0.02).em))
+            Text("'$group'에 부를 사람에게 보내요", style = ts(22.sp, FontWeight.ExtraBold, lh = 1.2f, family = gro(800), ls = (-0.02).em))
             Text("받은 사람은 링크만 누르면 돼요. 가입은 없어요.", style = ts(15.sp, color = Wp.MU))
             if (inv == null) {
                 Text(if (failed) "초대를 만들지 못했어요. 인터넷 연결을 확인하고 다시 열어 주세요" else "초대를 만드는 중이에요", style = ts(14.sp, color = Wp.MU))

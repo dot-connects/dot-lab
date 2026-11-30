@@ -42,7 +42,6 @@ import kr.dot.wherepark.data.Group
 import kr.dot.wherepark.data.SyncEngine
 import kr.dot.wherepark.ui.RoundIcon
 import kr.dot.wherepark.ui.Sect
-import kr.dot.wherepark.ui.Swatch
 import kr.dot.wherepark.data.Api
 import kr.dot.wherepark.data.GroupStore
 import kr.dot.wherepark.data.Member
@@ -158,13 +157,13 @@ internal fun GroupScreen(group: Group, cars: List<Car>, groups: List<Group>, meI
             if (mine.isEmpty()) Li("아직 없어요", last = true)
             mine.forEachIndexed { i, c ->
                 val also = groups.filter { it.id != group.id && it.id in c.groups }.joinToString("·") { it.name }
-                Li(c.name, last = i == mine.lastIndex, lead = { Swatch(c.color) }, sub = if (also.isEmpty()) null else "${also}에도 보여요", right = "›", onClick = { a.openCar(c.id) })
+                Li(c.name, last = i == mine.lastIndex, sub = if (also.isEmpty()) null else "${also}에도 보여요", right = "›", onClick = { a.openCar(c.id) })
             }
         }
         Text("내 차를 넣고 빼는 건 차 화면에서 해요", Modifier.padding(horizontal = 4.dp), style = ts(13.sp, color = Wp.MU))
         if (others.isNotEmpty()) {
             Sect("다른 사람 차")
-            WList { others.forEachIndexed { i, c -> Li("${c.name} · ${c.ownerName.orEmpty()}님 차", last = i == others.lastIndex, lead = { Swatch(c.color) }, right = "›", onClick = { a.openCar(c.id) }) } }
+            WList { others.forEachIndexed { i, c -> Li("${c.name} · ${c.ownerName.orEmpty()}님 차", last = i == others.lastIndex, right = "›", onClick = { a.openCar(c.id) }) } }
             Text("다른 사람 차는 차 주인만 넣고 뺄 수 있어요.", Modifier.padding(horizontal = 4.dp), style = ts(13.sp, color = Wp.MU))
         }
         error?.let { Text(it, style = ts(13.sp, color = Wp.DANGER)) }

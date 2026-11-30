@@ -35,7 +35,7 @@ enum class ManualWhy { FAILED, EDIT, NO_MIC, NO_PACK, NO_RECOGNIZER }
 
 sealed interface Sheet {
     /** [heard] = finished recognizer sessions joined, [partial] = the one still running (grey tail). */
-    data class Listening(val partial: String = "", val rms: Float = -2f, val heard: String = "") : Sheet
+    data class Listening(val partial: String = "", val rms: Float = -2f, val heard: String = "", val quiet: Float = 0f) : Sheet
     data class AskMic(val denied: Int) : Sheet
     /** [ask] = one gentle question about the saved default; [options] = its one-tap answers. */
     data class Saved(val park: Park, val sent: String?, val photo: Boolean = false, val ask: Ask = Ask.NONE, val options: List<Spot> = emptyList()) : Sheet
@@ -58,6 +58,9 @@ class ListenModel(
         const val SENT = "그룹에 보냈어요"
         const val PENDING = "신호가 잡히면 그룹에 보내요"
         const val UNDO_MS = 8_000L
+        /** Auto stop: quiet this long after the last new words saves (operator 11-30: 4 s once a floor was heard, else 7 s). */
+        const val QUIET_FLOOR_MS = 4_000L
+        const val QUIET_MS = 7_000L
 
         /** Task 7 points this at the car's widget Style; null = the ROW default. */
         @Volatile var styleOf: (Context, String) -> Style? = { _, _ -> null }
@@ -88,13 +91,32 @@ class ListenModel(
 
     /** A recognizer session (re)started: what was heard so far stays. */
     fun listening() { state = (state as? Sheet.Listening)?.copy(partial = "") ?: Sheet.Listening() }
-    fun partial(text: String?) { (state as? Sheet.Listening)?.let { state = it.copy(partial = text.orEmpty()) } }
+    fun partial(text: String?) {
+        val s = state as? Sheet.Listening ?: return
+        val t = text.orEmpty()
+        if (t.isNotBlank() && t != s.partial) voice(join(s.heard, t))
+        state = s.copy(partial = t)
+    }
+
+    /** When the last new words came, and whether everything said so far already holds a floor. */
+    private var voiceAt = 0L
+    private var hasFloor = false
+    private fun voice(said: String) { voiceAt = now(); hasFloor = SpotParser.parse(said, cars.map { it.name }).spot?.floor != null }
+
+    /** Called about every 100 ms while listening: fills the ring around 정지 and saves once the quiet wait is over. */
+    fun tick() {
+        val s = state as? Sheet.Listening ?: return
+        if (voiceAt == 0L) return
+        val q = (now() - voiceAt).toFloat() / (if (hasFloor) QUIET_FLOOR_MS else QUIET_MS)
+        if (q >= 1f) stop() else state = s.copy(quiet = q.coerceAtLeast(0f))
+    }
     fun rms(db: Float) { (state as? Sheet.Listening)?.let { state = it.copy(rms = db) } }
 
     /** The on-device recognizer ends on silence: keep its text and start the next session at once (listen until 정지). */
     fun result(raw: String) {
         val s = state as? Sheet.Listening ?: return
         fails = 0
+        if (raw.isNotBlank() && raw.trim() != s.partial.trim()) voice(join(s.heard, raw))
         state = s.copy(heard = join(s.heard, raw), partial = "")
         relisten()
     }
@@ -145,7 +167,7 @@ class ListenModel(
 
     // user actions
 
-    fun again() { fails = 0; held = false; undoOver = false; state = Sheet.Listening(); relisten() }
+    fun again() { fails = 0; voiceAt = 0L; held = false; undoOver = false; state = Sheet.Listening(); relisten() }
 
     fun manual() { state = Sheet.Manual(ManualWhy.FAILED, null, floors()) }
 

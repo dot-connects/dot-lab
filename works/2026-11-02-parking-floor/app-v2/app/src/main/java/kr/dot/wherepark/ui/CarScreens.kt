@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -65,7 +64,13 @@ class DetailActions(
 
 @Composable
 fun DetailScreen(car: Car, park: Park?, photo: File?, now: Long, a: DetailActions, driver: Boolean = true) =
-    WScreen(car.name, onBack = a.back, action = { RoundIcon("gear", "차 편집", 19.dp, a.edit) }) {
+    WScreen(car.name, onBack = a.back, action = { RoundIcon("gear", "차 편집", 19.dp, a.edit) }, scroll = true, footer = {
+        Btn("새 자리 말하기", BtnKind.DARK, onClick = a.speak)
+        if (park != null && park.state != ParkState.LEFT) {   // LEFT: [새 자리 말하기] already answers "어디 댔어요"
+            val driving = park.state == ParkState.DRIVING
+            Btn(if (driving) "운행 중이에요" else "가져갔어요", BtnKind.GHOST, enabled = !driving, onClick = a.took)
+        }
+    }) {
         WCard {
             if (park == null) {
                 SpotLine("–", "", color = Wp.MU)
@@ -97,12 +102,6 @@ fun DetailScreen(car: Car, park: Park?, photo: File?, now: Long, a: DetailAction
             if (park != null) Btn(if (photo != null) "사진 바꾸기" else "사진 넣기", BtnKind.NT, Modifier.weight(1f), onClick = a.photo)
         }
         WList { Li("내 기록", last = true, right = "나만 보여요 ›", onClick = a.history) }
-        Spacer(Modifier.weight(1f))
-        Btn("새 자리 말하기", BtnKind.DARK, onClick = a.speak)
-        if (park != null && park.state != ParkState.LEFT) {   // LEFT: [새 자리 말하기] already answers "어디 댔어요"
-            val driving = park.state == ParkState.DRIVING
-            Btn(if (driving) "운행 중이에요" else "가져갔어요", BtnKind.GHOST, enabled = !driving, onClick = a.took)
-        }
     }
 
 /** Mockup .spot .edit: 44 dp pill on the page colour. */
@@ -122,18 +121,21 @@ fun plateTail(plate: String): String = plate.filter(Char::isDigit).takeLast(4)
 @Composable
 fun PlateScreen(car: Car, copied: Boolean, copy: () -> Unit) {
     val plate = car.plate.orEmpty()
-    WScreen(null, bg = Color.White, gap = 18.dp) {
-        Spacer(Modifier.weight(1f))
-        Text("${car.name} · 기계에 이 번호를 넣으세요", Modifier.fillMaxWidth(), style = ts(15.sp, color = Color(0xFF555555)), textAlign = TextAlign.Center)
-        Text(plate, Modifier.fillMaxWidth().border(3.dp, Color(0xFF111111), RoundedCornerShape(12.dp)).padding(vertical = 10.dp),
-            style = ts(46.sp, FontWeight.ExtraBold, Color(0xFF111111), family = gro(800), ls = .02.em), textAlign = TextAlign.Center, maxLines = 1)
-        Text(plateTail(plate), Modifier.fillMaxWidth().trimLine(99.sp), style = ts(110.sp, FontWeight.Black, lh = .9f, family = gro(900), ls = (-0.03).em), textAlign = TextAlign.Center, maxLines = 1)
-        Text("뒤 네 자리만 넣는 기계가 많아요", Modifier.fillMaxWidth(), style = ts(14.sp, color = Color(0xFF555555)), textAlign = TextAlign.Center)
+    WScreen(null, bg = Color.White, gap = 18.dp, footer = {
         Box(Modifier.fillMaxWidth().height(52.dp).clip(CircleShape).background(Color(0xFF111111)).clickable(onClick = copy), Alignment.Center) {
             Text(if (copied) "복사했어요" else "번호 복사", style = ts(15.5.sp, FontWeight.SemiBold, Color.White))
         }
         Text("화면이 꺼지지 않게 밝게 켜 둘게요", Modifier.fillMaxWidth(), style = ts(13.sp, color = Color(0xFF777777)), textAlign = TextAlign.Center)
-        Spacer(Modifier.weight(1f))
+    }) {
+        // centred while it fits, scrolls when the window is short; both numbers shrink to the width they get
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), Arrangement.spacedBy(18.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+            Text("${car.name} · 기계에 이 번호를 넣으세요", Modifier.fillMaxWidth(), style = ts(15.sp, color = Color(0xFF555555)), textAlign = TextAlign.Center)
+            Box(Modifier.fillMaxWidth().border(3.dp, Color(0xFF111111), RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 10.dp), Alignment.Center) {
+                Text(plate, Modifier.fitWidth(), style = ts(46.sp, FontWeight.ExtraBold, Color(0xFF111111), family = gro(800), ls = .02.em), maxLines = 1)
+            }
+            Text(plateTail(plate), Modifier.fitWidth().trimLine(99.sp), style = ts(110.sp, FontWeight.Black, lh = .9f, family = gro(900), ls = (-0.03).em), maxLines = 1)
+            Text("뒤 네 자리만 넣는 기계가 많아요", Modifier.fillMaxWidth(), style = ts(14.sp, color = Color(0xFF555555)), textAlign = TextAlign.Center)
+        }
     }
 }
 
@@ -171,27 +173,14 @@ fun CarEditScreen(draft: CarDraft, car: Car, isNew: Boolean, linked: Boolean, a:
     WScreen(if (isNew) "차 추가" else if (mine) draft.name.ifBlank { "차" } else "${car.ownerName.orEmpty()}님 차", onBack = a.back, scroll = true) {
         if (mine) {
             FieldCard("별명", draft.name, { draft.name = it.take(10) }, placeholder = "흰 차", underline = false)
-            WCard {
-                Text("색", Modifier.padding(bottom = 8.dp), style = ts(13.sp, color = Wp.MU))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Wp.CAR_COLORS.forEach { c ->
-                        val on = c == draft.color
-                        Box(Modifier.weight(1f).aspectRatio(1f).semantics { selected = on; role = Role.RadioButton; contentDescription = Wp.colorName(c) }
-                            .clickable { draft.color = c }, Alignment.Center) {
-                            if (on) Box(Modifier.fillMaxSize().border(2.dp, Wp.FG, CircleShape))
-                            Box(Modifier.fillMaxSize().padding(if (on) 4.dp else 0.dp).clip(CircleShape).background(Color(c)).border(1.dp, Color(0x33000000), CircleShape))
-                        }
-                    }
-                }
-            }
             FieldCard("차량번호 (선택)", draft.plate, { draft.plate = it.take(12) }, placeholder = "12가 3456", underline = false,
                 keyboard = KeyboardOptions(keyboardType = KeyboardType.Text))
         } else {
             WList {
-                Li(car.name, lead = { Swatch(car.color) }, sub = "${car.ownerName.orEmpty()}님 차")
+                Li(car.name, sub = "${car.ownerName.orEmpty()}님 차")
                 Li("차량번호", last = true, right = car.plate ?: "없음")
             }
-            Text("${shown.joinToString("·") { it.name }} 그룹에서 같이 봐요. 이름·색·번호는 차 주인만 바꿀 수 있어요.", Modifier.padding(horizontal = 4.dp), style = ts(13.sp, color = Wp.MU))
+            Text("${shown.joinToString("·") { it.name }} 그룹에서 같이 봐요. 이름·번호는 차 주인만 바꿀 수 있어요.", Modifier.padding(horizontal = 4.dp), style = ts(13.sp, color = Wp.MU))
         }
         WCard {
             Text("이 차의 블루투스", style = ts(13.sp, color = Wp.MU))

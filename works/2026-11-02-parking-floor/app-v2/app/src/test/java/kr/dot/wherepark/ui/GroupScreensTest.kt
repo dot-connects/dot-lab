@@ -108,7 +108,7 @@ class GroupScreensTest {
         GroupStore.setState(ctx, me, listOf(grp("g1", "회사 주차")))
         val car = theirs("b", "검은 차", "김대리", "g1")
         rule.setContent { CarEditScreen(CarDraft(car), car, isNew = false, linked = false, a = EditActions()) }
-        rule.onNodeWithText("회사 주차 그룹에서 같이 봐요. 이름·색·번호는 차 주인만 바꿀 수 있어요.").assertExists()
+        rule.onNodeWithText("회사 주차 그룹에서 같이 봐요. 이름·번호는 차 주인만 바꿀 수 있어요.").assertExists()
         rule.onNodeWithText("차 블루투스 연결").performScrollTo().assertExists()
         rule.onNodeWithText("그룹에서 가져갔을 때").performScrollTo().assertExists()
         rule.onNodeWithText("차에서 내리면 물어보기").assertDoesNotExist()  // only once linked

@@ -9,6 +9,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -125,7 +127,7 @@ internal fun Group.full() = members.size >= 8
 /** [own] = the link is this phone's own request (no [받기]). One group: [받기]; 2+: pick the group; none: make one first. */
 @Composable
 internal fun AcceptScreen(name: String, groups: List<Group>, own: Boolean, state: AcceptState, accept: (String) -> Unit, no: () -> Unit, create: () -> Unit = {}) = WScreen("그룹 요청", onBack = no) {
-    Column(Modifier.fillMaxWidth().weight(1f), Arrangement.spacedBy(18.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(18.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
         val head = when {
             own -> "내가 보낸 요청이에요. 그룹 사람이 링크를 누르면 들어가요"
             groups.isEmpty() -> "먼저 그룹을 만들어야 받을 수 있어요"

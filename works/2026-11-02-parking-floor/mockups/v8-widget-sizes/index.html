@@ -1,0 +1,137 @@
+<title>어디댔어 위젯 크기별 시안</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;500;700;800&display=swap">
+<style>
+/* layout: sticky controls, then one row per widget size with 층 타일 (A) and 한 문장 (C) side by side; then the 위젯 꾸미기 screen */
+:root{
+  --bg:#f2f3f1; --fg:#17191a; --mu:#666d70; --line:#d9dcda; --panel:#ffffff; --acc:#ff6a13;
+  --ui:"Gothic A1",system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141617;--fg:#eceeed;--mu:#9aa1a4;--line:#2c3133;--panel:#1d2022;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#141617;--fg:#eceeed;--mu:#9aa1a4;--line:#2c3133;--panel:#1d2022;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--ui);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 56px}
+.wrap{max-width:980px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+h1{font-size:22px;margin:0;font-weight:800;text-wrap:balance}
+h2{font-size:18px;margin:14px 0 0;font-weight:800}
+p{margin:0;line-height:1.6;color:var(--mu);font-size:14px}
+.bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);padding-block:8px;z-index:5;border-bottom:1px solid var(--line)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
+.lab{font-size:12px;color:var(--mu);font-weight:700}
+.seg{display:flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.seg button{font:600 13px var(--ui);padding:7px 12px;border:0;background:transparent;color:var(--fg);cursor:pointer}
+.seg button.on{background:var(--fg);color:var(--bg)}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.size{display:flex;flex-direction:column;gap:8px;padding-block:10px;border-bottom:1px solid var(--line)}
+.size h3{margin:0;font:800 15px var(--ui)}
+.size h3 span{font-weight:500;color:var(--mu);font-size:13px;margin-left:6px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:720px){.pair{grid-template-columns:1fr}}
+figure{margin:0;display:flex;flex-direction:column;gap:5px;min-width:0}
+figcaption{font:700 12px var(--ui);color:var(--mu)}
+figure img{display:block;max-width:100%;height:auto;border-radius:10px}
+.note{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.note b{color:var(--fg)}
+
+/* 위젯 꾸미기 screen (the app's own palette) */
+.screens{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.phone{background:#e9e7e3;border-radius:28px;padding:16px;display:flex;flex-direction:column;gap:10px;color:#161616;max-width:360px;width:100%;box-sizing:border-box}
+.phone .ttl{font:800 21px var(--ui)}
+.phone .tag{font:800 12px var(--ui);color:#6c6a66}
+.prev{border-radius:18px;overflow:hidden}
+.prev img{display:block;width:100%}
+.row{display:flex;gap:8px;align-items:center}
+.pill{height:44px;border-radius:999px;display:flex;align-items:center;justify-content:center;gap:6px;font:600 14px var(--ui);padding:0 16px;border:0;box-sizing:border-box}
+.pill.sf{background:#f6f5f2;color:#161616;box-shadow:0 1px 3px rgba(0,0,0,.16)}
+.pill.ghost{background:transparent;color:#6c6a66}
+.pill.line{background:transparent;color:#161616;border:1.5px solid #cfccc6}
+.pill.grow{flex:1}
+.pill.dim{opacity:.4}
+.card{background:#f6f5f2;border-radius:18px;padding:12px 14px;display:flex;flex-direction:column;gap:10px;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.card .r{display:flex;justify-content:space-between;font:500 14px var(--ui)}
+.track{height:4px;background:#d5d2cc;border-radius:2px;position:relative}
+.track i{position:absolute;left:0;top:0;bottom:0;width:62%;background:#ff6a13;border-radius:2px}
+.track b{position:absolute;left:62%;top:50%;width:20px;height:20px;margin:-10px 0 0 -10px;background:#ff6a13;border-radius:50%}
+.tc{display:flex;background:#e9e7e3;border-radius:999px;padding:3px}
+.tc span{padding:7px 13px;border-radius:999px;font:500 13px var(--ui)}
+.tc span.on{background:#161616;color:#f6f5f2;font-weight:700}
+.bottom{display:flex;gap:8px;margin-top:6px}
+.done{flex:2;height:52px;border-radius:999px;background:#ff6a13;color:#1a0f06;font:700 15.5px var(--ui);display:grid;place-items:center}
+.cancel{flex:1;height:52px;border-radius:999px;background:#f6f5f2;color:#161616;font:600 15px var(--ui);display:grid;place-items:center;box-shadow:0 1px 3px rgba(0,0,0,.14)}
+.callout{font:700 11.5px var(--ui);color:#c2410c}
+ul{margin:0;padding-left:18px;color:var(--mu);font-size:14px;line-height:1.7}
+</style>
+
+<div class="wrap">
+  <div>
+    <h1>어디댔어 · 위젯 크기별 시안 (1.1.6)</h1>
+    <p>그림은 앱의 실제 위젯 그리는 코드가 1.1.6 변경을 넣은 상태로 직접 만든 거예요(손으로 그린 그림이 아니에요). 녹음 버튼은 층 칸 색을 따르고, 배경 투명도와 상관없이 또렷해요.</p>
+  </div>
+
+  <div class="bar">
+    <span class="lab">배경화면</span>
+    <div class="seg" id="wall">
+      <button type="button" data-v="dark" class="on">어두운 사진</button>
+      <button type="button" data-v="lightdune">밝은 사진</button>
+      <button type="button" data-v="light">흰 배경</button>
+    </div>
+    <span class="lab">배경 투명도</span>
+    <div class="seg" id="alpha">
+      <button type="button" data-v="100">0%</button>
+      <button type="button" data-v="50">50%</button>
+      <button type="button" data-v="0" class="on">100%</button>
+    </div>
+    <span class="lab">차</span>
+    <div class="seg" id="cars">
+      <button type="button" data-v="1" class="on">1대</button>
+      <button type="button" data-v="2">2대</button>
+    </div>
+  </div>
+
+  <div class="note"><p><b>차 2대</b>는 세로 2칸 이상(2×2, 3×2, 4×2, 5×2)에만 있어요. 가로 1줄 크기는 주 차 한 대만 보여요.</p></div>
+
+  <div id="sizes"></div>
+
+  <h2>위젯 꾸미기 화면</h2>
+  <p>바꾼 것은 [완료]를 눌러야 위젯에 적용돼요. [취소]나 뒤로 가기는 아무것도 바꾸지 않고 닫아요.</p>
+  <div class="screens">
+    <div class="phone" aria-label="지금 화면">
+      <span class="tag">지금 (1.1.5)</span>
+      <span class="ttl">위젯 꾸미기</span>
+      <div class="prev"><img src="img/a-4x1-dark-0.webp" alt="위젯 미리보기"></div>
+      <div class="row"><span class="pill sf grow">⇄ 색 바꿔 보기</span><span class="pill ghost">되돌리기</span></div>
+      <div class="card"><div class="r"><span>배경 투명도</span><b>38%</b></div><div class="track"><i></i><b></b></div>
+        <div class="r" style="align-items:center"><span>글자 색</span><div class="tc"><span class="on">자동</span><span>흰</span><span>검정</span></div></div></div>
+      <div class="bottom"><span class="done">완료</span></div>
+    </div>
+    <div class="phone" aria-label="바꿀 화면">
+      <span class="tag">1.1.6</span>
+      <span class="ttl">위젯 꾸미기</span>
+      <div class="prev"><img src="img/a-4x1-dark-0.webp" alt="위젯 미리보기"></div>
+      <div class="row"><span class="pill sf grow">⇄ 색 바꿔 보기</span><span class="pill line">원래대로</span></div>
+      <span class="callout">↑ 원래대로 = 이 화면을 열었을 때 색으로. 처음 연 상태면 흐리게</span>
+      <div class="card"><div class="r"><span>배경 투명도</span><b>38%</b></div><div class="track"><i></i><b></b></div>
+        <div class="r" style="align-items:center"><span>글자 색</span><div class="tc"><span class="on">자동</span><span>흰</span><span>검정</span></div></div></div>
+      <div class="bottom"><span class="cancel">취소</span><span class="done">완료</span></div>
+      <span class="callout">↑ 완료를 눌러야 적용. 취소·뒤로 가기는 그대로 닫기</span>
+    </div>
+  </div>
+  <ul>
+    <li>한 단계 [되돌리기]는 [원래대로]로 바꿔요. 여러 번 섞다가 처음 색으로 돌아가는 쪽이 더 자주 쓰여서요.</li>
+    <li>[원래대로]는 색만 되돌려요. 투명도·글자 색은 [취소]로 한꺼번에 되돌리면 돼요.</li>
+  </ul>
+</div>
+
+<script>
+const SIZES=[["1x1","작은 정사각"],["2x1","가로 2칸"],["3x1","가로 3칸"],["4x1","가로 4칸 · 흔한 크기"],["5x1","가로 5칸 · 큰 화면"],["2x2","정사각"],["3x2",""],["4x2","큰 위젯"],["5x2","큰 화면"]];
+let wall="dark",alpha="0",cars="1";
+function src(d,s){const two=cars==="2"&&s.endsWith("x2")&&wall!=="lightdune";return `img/${d}-${s}-${wall}-${alpha}${two?"-2car":""}.webp`}
+function render(){
+  document.getElementById("sizes").innerHTML=SIZES.map(([s,n])=>`<section class="size"><h3>${s.replace("x","×")}<span>${n}</span></h3><div class="pair">`+
+    [["a","층 타일"],["c","한 문장"]].map(([d,l])=>`<figure><figcaption>${l}</figcaption><img loading="lazy" src="${src(d,s)}" alt="${l} ${s}" width="${0}"></figure>`).join("")+`</div></section>`).join("");
+  document.querySelectorAll("#sizes img").forEach(i=>{i.removeAttribute("width");i.onload=()=>{i.style.width=(i.naturalWidth/2)+"px"}});
+}
+function seg(id,set){document.getElementById(id).addEventListener("click",e=>{const t=e.target.closest("button");if(!t)return;
+  document.querySelectorAll(`#${id} button`).forEach(x=>x.classList.toggle("on",x===t));set(t.dataset.v);render();})}
+seg("wall",v=>wall=v);seg("alpha",v=>alpha=v);seg("cars",v=>cars=v);
+render();
+</script>

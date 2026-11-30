@@ -93,7 +93,7 @@ class WidgetConfigActivity : ComponentActivity() {
         val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
         setResult(RESULT_CANCELED, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id))
         val start = if (id != AppWidgetManager.INVALID_APPWIDGET_ID) WidgetSpecs.get(this, id) else WidgetSpecs.default(id)
-        setContent { WidgetConfig(start, CarStore.cars(this)) { done(it) } }
+        setContent { WidgetConfig(start, CarStore.cars(this), onCancel = ::finish) { done(it) } }
     }
 
     private fun done(spec: WidgetSpec) {
@@ -129,7 +129,7 @@ fun pinWidget(ctx: Context, spec: WidgetSpec = WidgetSpecs.default(AppWidgetMana
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun WidgetConfig(start: WidgetSpec, cars: List<Car>, samples: List<Int>? = null, onPlace: (WidgetSpec) -> Unit) {
+internal fun WidgetConfig(start: WidgetSpec, cars: List<Car>, samples: List<Int>? = null, onCancel: () -> Unit = {}, onPlace: (WidgetSpec) -> Unit) {
     val ctx = LocalContext.current
     var spec by remember { mutableStateOf(start) }
     var strength by remember { mutableFloatStateOf(start.strength.toFloat()) }
@@ -165,12 +165,14 @@ internal fun WidgetConfig(start: WidgetSpec, cars: List<Car>, samples: List<Int>
                 Spacer(Modifier.width(6.dp))
                 Text("색 바꿔 보기", fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, color = FG)
             }
-            val canUndo = spec.prevStyle != null
+            // 원래대로 = the colours this screen opened with (operator 11-30; was a one-step 되돌리기)
+            val changed = spec.style != start.style
             Box(
-                Modifier.height(44.dp).clip(RoundedCornerShape(999.dp)).alpha(if (canUndo) 1f else .4f)
-                    .clickable(enabled = canUndo, role = Role.Button) { spec = spec.copy(style = spec.prevStyle!!, prevStyle = null) }.padding(horizontal = 16.dp),
+                Modifier.height(44.dp).alpha(if (changed) 1f else .4f).clip(RoundedCornerShape(999.dp))
+                    .border(1.5.dp, Color(0xFFCFCCC6), RoundedCornerShape(999.dp))
+                    .clickable(enabled = changed, role = Role.Button) { spec = spec.copy(style = start.style, prevStyle = start.prevStyle) }.padding(horizontal = 16.dp),
                 contentAlignment = Alignment.Center,
-            ) { Text("되돌리기", fontSize = 14.sp, color = MU) }
+            ) { Text("원래대로", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = FG) }
         }
         Column(Modifier.fillMaxWidth().lift(18).background(SF, RoundedCornerShape(18.dp)).padding(horizontal = 14.dp, vertical = 12.dp)) {
             Row(Modifier.fillMaxWidth()) {
@@ -199,11 +201,18 @@ internal fun WidgetConfig(start: WidgetSpec, cars: List<Car>, samples: List<Int>
             }
         }
         Spacer(Modifier.weight(1f))
-        Box(
-            Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(999.dp)).background(ACC)
-                .clickable(role = Role.Button) { onPlace(spec.copy(carId = null, strength = strength.toInt())) },
-            contentAlignment = Alignment.Center,
-        ) { Text("완료", fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold, color = ON_ACC) }
+        // nothing reaches the widget until 완료; 취소 (or back) closes with the widget as it was
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(
+                Modifier.weight(1f).height(52.dp).lift(999).clip(RoundedCornerShape(999.dp)).background(SF).clickable(role = Role.Button, onClick = onCancel),
+                contentAlignment = Alignment.Center,
+            ) { Text("취소", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = FG) }
+            Box(
+                Modifier.weight(2f).height(52.dp).clip(RoundedCornerShape(999.dp)).background(ACC)
+                    .clickable(role = Role.Button) { onPlace(spec.copy(carId = null, strength = strength.toInt())) },
+                contentAlignment = Alignment.Center,
+            ) { Text("완료", fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold, color = ON_ACC) }
+        }
     }
 }
 

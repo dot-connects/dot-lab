@@ -15,13 +15,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.ui.layout.AlignmentLine
+import androidx.compose.ui.layout.FirstBaseline
+import androidx.compose.ui.layout.LastBaseline
 import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -42,6 +45,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -54,12 +59,14 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 
 /** App colours: plan-v2 global constraints = mockups/v2/final --app-* tokens. */
 object Wp {
@@ -117,20 +124,54 @@ fun WCard(modifier: Modifier = Modifier, pad: Dp = 16.dp, onClick: (() -> Unit)?
     )
 }
 
-/** Mockup .scr under .sb: back arrow + h3 + optional round icon button. [scroll] for the long settings page. */
+/** Widest a page or sheet gets on tablets and landscape; wider windows centre it. */
+val MAX_PAGE = 560.dp
+
+/** Under this window height (landscape phone, split screen) a pinned footer would eat the page. */
+private const val SHORT_DP = 480
+
+/**
+ * One line that shrinks to the width it is given instead of clipping (big spot text, plate digits).
+ * Measured at its natural width and scaled down as a whole, so it settles in one pass and keeps its baseline.
+ */
+fun Modifier.fitWidth() = layout { m, c ->
+    val p = m.measure(c.copy(minWidth = 0, maxWidth = Constraints.Infinity))
+    val s = if (c.hasBoundedWidth && p.width > c.maxWidth) c.maxWidth / p.width.toFloat() else 1f
+    val lines = listOf<AlignmentLine>(FirstBaseline, LastBaseline).filter { p[it] != AlignmentLine.Unspecified }.associateWith { (p[it] * s).roundToInt() }
+    layout((p.width * s).roundToInt(), (p.height * s).roundToInt(), lines) {
+        p.placeWithLayer(0, 0) { scaleX = s; scaleY = s; transformOrigin = TransformOrigin(0f, 0f) }
+    }
+}
+
+/**
+ * Mockup .scr under .sb: back arrow + h3 + optional round icon button. [scroll] for pages taller than the screen.
+ * [footer] = the bottom buttons: pinned under the body, so a tall body never pushes them off screen.
+ * On a short window a scrolling page takes the footer into its scroll instead (all reachable, nothing squeezed).
+ * Insets: system bars, cutouts and the keyboard (safeDrawing), so a pinned footer rides above the keyboard.
+ */
 @Composable
 fun WScreen(
     title: String?, onBack: (() -> Unit)? = null, action: (@Composable RowScope.() -> Unit)? = null, gap: Dp = 12.dp,
-    scroll: Boolean = false, bg: Color = Wp.BG, content: @Composable ColumnScope.() -> Unit,
+    scroll: Boolean = false, bg: Color = Wp.BG, footer: (@Composable ColumnScope.() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(Modifier.fillMaxSize().background(bg).statusBarsPadding().navigationBarsPadding()) {
-        Column(
-            Modifier.weight(1f).fillMaxWidth().then(if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier)
-                .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(gap),
-        ) {
-            if (title != null) TopBar(title, onBack, action)
-            content()
+    val inline = footer != null && scroll && LocalConfiguration.current.screenHeightDp < SHORT_DP
+    val pinned = footer != null && !inline
+    Box(Modifier.fillMaxSize().background(bg).safeDrawingPadding(), Alignment.TopCenter) {
+        Column(Modifier.widthIn(max = MAX_PAGE).fillMaxSize()) {
+            Column(
+                Modifier.weight(1f).fillMaxWidth().then(if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                    .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = if (pinned) 0.dp else 16.dp),
+                verticalArrangement = Arrangement.spacedBy(gap),
+            ) {
+                if (title != null) TopBar(title, onBack, action)
+                content()
+                if (inline) footer?.invoke(this)
+            }
+            // scrolls by itself only when the footer alone is taller than the window
+            if (pinned) Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = gap, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(gap),
+            ) { footer?.invoke(this) }
         }
     }
 }

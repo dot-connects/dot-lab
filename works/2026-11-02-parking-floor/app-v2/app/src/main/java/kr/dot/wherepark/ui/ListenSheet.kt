@@ -1,10 +1,18 @@
 package kr.dot.wherepark.ui
 
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,6 +31,8 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -138,8 +148,9 @@ fun ListenSheet(m: ListenModel, acts: SheetActions, behind: @Composable () -> Un
     Box(Modifier.fillMaxSize()) {
         behind()
         Box(Modifier.fillMaxSize().background(SCRIM).clickable(remember { MutableInteractionSource() }, null) { m.dismiss() })
+        // never taller than the space under the status bar (manual entry + keyboard); centred at MAX_PAGE on wide windows
         Column(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+            Modifier.align(Alignment.BottomCenter).statusBarsPadding().widthIn(max = MAX_PAGE).fillMaxWidth()
                 .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)).background(BG)
                 .clickable(remember { MutableInteractionSource() }, null) {}
                 .navigationBarsPadding().imePadding(),
@@ -160,7 +171,8 @@ private class Faces(val wnum: FontFamily, val wnum8: FontFamily, val gro9: FontF
 
 @Composable
 private fun Body(top: Dp = 12.dp, bottom: Dp = 20.dp, gap: Dp = 12.dp, content: @Composable ColumnScope.() -> Unit) =
-    Column(Modifier.padding(start = 16.dp, end = 16.dp, top = top, bottom = bottom), verticalArrangement = Arrangement.spacedBy(gap), content = content)
+    // scrolls when the keyboard or a short window leaves less room than the content needs ([저장] stays reachable)
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = top, bottom = bottom), verticalArrangement = Arrangement.spacedBy(gap), content = content)
 
 @Composable
 private fun Ic(@DrawableRes id: Int, size: Dp, tint: Color) = Icon(painterResource(id), null, Modifier.size(size), tint = tint)
@@ -211,6 +223,7 @@ private fun Listening(m: ListenModel, s: Sheet.Listening, f: Faces) = Body(gap =
         while (sec < LISTEN_MAX_SEC) { delay(1000); sec++ }
         m.stop()
     }
+    LaunchedEffect(Unit) { while (true) { delay(100); m.tick() } }
     Header {
         CarTo(m)
         Spacer(Modifier.weight(1f))
@@ -251,10 +264,17 @@ private fun Listening(m: ListenModel, s: Sheet.Listening, f: Faces) = Body(gap =
             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(horizontalAlignment = Alignment.End) {
                 Text("정지", style = ts(15.sp, FontWeight.Bold, lh = 1.3f))
-                Text("다 말하면 눌러요", style = ts(12.sp, color = MU, lh = 1.3f))
+                Text(if (s.quiet > 0f) "곧 저장해요" else "말이 끝나면 저장돼요", style = ts(12.sp, color = MU, lh = 1.3f))
             }
-            Box(Modifier.size(58.dp).clip(CircleShape).background(ACC), contentAlignment = Alignment.Center) {
-                Box(Modifier.size(18.dp).clip(RoundedCornerShape(4.dp)).background(ON_ACC))
+            // the ring fills while it is quiet; new words empty it (auto stop, mockups/v7-mic)
+            Box(Modifier.size(70.dp).drawBehind {
+                val w = 3.dp.toPx()
+                if (s.quiet > 0f) drawArc(ACC, -90f, 360f * s.quiet, false, topLeft = Offset(w / 2, w / 2),
+                    size = Size(size.width - w, size.height - w), style = Stroke(w, cap = StrokeCap.Round))
+            }, contentAlignment = Alignment.Center) {
+                Box(Modifier.size(58.dp).clip(CircleShape).background(ACC), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(18.dp).clip(RoundedCornerShape(4.dp)).background(ON_ACC))
+                }
             }
         }
     }
@@ -280,9 +300,10 @@ private fun AskMic(m: ListenModel, s: Sheet.AskMic, acts: SheetActions) = Body {
 @Composable
 private fun BigSpot(spot: Spot, f: Faces) {
     val (a, b) = spot.big()
+    // a long zone/number shrinks to the width that is left instead of clipping
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(fsplit(a, f, 84.sp), Modifier.alignByBaseline().tight(75.6.sp), style = ts(84.sp, FontWeight.Black, lh = 0.9f, family = f.wnum, ls = (-0.03).em), maxLines = 1)
-        if (b.isNotEmpty()) Text(fsplit(b, f, 40.sp), Modifier.alignByBaseline(), style = ts(40.sp, FontWeight.ExtraBold, family = f.wnum8, ls = (-0.02).em), maxLines = 1)
+        Text(fsplit(a, f, 84.sp), Modifier.alignByBaseline().fitWidth().tight(75.6.sp), style = ts(84.sp, FontWeight.Black, lh = 0.9f, family = f.wnum, ls = (-0.03).em), maxLines = 1)
+        if (b.isNotEmpty()) Text(fsplit(b, f, 40.sp), Modifier.alignByBaseline().weight(1f, fill = false).fitWidth(), style = ts(40.sp, FontWeight.ExtraBold, family = f.wnum8, ls = (-0.02).em), maxLines = 1)
     }
 }
 
@@ -306,14 +327,16 @@ private fun Saved(m: ListenModel, s: Sheet.Saved, f: Faces, acts: SheetActions) 
         Header {
             Ic(R.drawable.ic_check, 20.dp, OK)
             Text("저장했어요", style = ts(17.sp, FontWeight.Bold))
-            Spacer(Modifier.weight(1f))
             val cars = m.cars
-            if (cars.size >= 2) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                cars.forEach { c ->
-                    val on = c.id == s.park.carId
-                    Box(Modifier.heightIn(min = 36.dp).clip(CircleShape).background(if (on) FG else SF).clickable { m.switchCar(c.id) }.padding(horizontal = 12.dp),
-                        contentAlignment = Alignment.Center) {
-                        Text(c.name, style = ts(13.sp, if (on) FontWeight.SemiBold else FontWeight.Normal, if (on) SF else MU))
+            // right-aligned; with many or long car names the pills scroll sideways instead of squeezing
+            if (cars.size >= 2) Box(Modifier.weight(1f), Alignment.CenterEnd) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    cars.forEach { c ->
+                        val on = c.id == s.park.carId
+                        Box(Modifier.heightIn(min = 36.dp).clip(CircleShape).background(if (on) FG else SF).clickable { m.switchCar(c.id) }.padding(horizontal = 12.dp),
+                            contentAlignment = Alignment.Center) {
+                            Text(c.name, style = ts(13.sp, if (on) FontWeight.SemiBold else FontWeight.Normal, if (on) SF else MU), maxLines = 1)
+                        }
                     }
                 }
             }

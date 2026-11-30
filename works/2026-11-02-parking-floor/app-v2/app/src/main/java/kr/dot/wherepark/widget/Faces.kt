@@ -109,8 +109,8 @@ internal data class Tone(
 /**
  * Canvas drawing of the widget looks: A 층 타일 = an inset colour tile holding the big floor, the spot beside it; C 한 문장 = glass,
  * the floor said in words ("지하 4층") on a colour band. One row per car (two cars stack). Every size bucket has its own layout:
- * one big value, one quiet second line, the rest dropped (never shrunk) when it does not fit. Colour sits on the floor only:
- * the mic is a quiet circle, accented only with no record.
+ * one big value, one quiet second line, the rest dropped (never shrunk) when it does not fit. Colour sits on the floor and the mic:
+ * the mic wears the floor tile's colours and stays solid at any card opacity (operator 11-30, mockups/v7-mic).
  * [textScale] = system font scale x 글자 크게, already clamped to 1..1.3; it grows small text only. [corner] = the system's widget
  * corner radius in dp.
  */
@@ -153,6 +153,8 @@ internal class Faces(
         /** Letter spacing of the big value (numerals and Korean alike): tight, not cramped. */
         private const val LS = -.015f
         const val HINT = "눌러서 말하기"
+        /** Line height of the C floor band, as a share of its text size: the band is 1.5x the letters (operator 11-30: was too thin). */
+        private const val BAND = 1.58f
     }
 
     private fun num(w: Int): Typeface = synchronized(tfCache) { tfCache.getOrPut(w) { AssetFonts.typeface(ctx, "Inter Tight", w) } }
@@ -253,7 +255,7 @@ internal class Faces(
         if (bar) {
             val d = z * .58f; val cy = top + lh / 2 + z * .04f
             c.drawCircle(x + d / 2, cy, d / 2 + .75f, fill(t.fg.alpha(.3f)))
-            c.drawCircle(x + d / 2, cy, d / 2, fill(l.car.color or (0xFF shl 24)))
+            c.drawCircle(x + d / 2, cy, d / 2, fill(t.acc))   // the floor tile's colour (operator 11-30: no car colours)
             x0 += d + z * .42f
         }
         var right = x + w
@@ -293,13 +295,20 @@ internal class Faces(
         c.restore()
     }
 
-    /** 말하기: a quiet circle, accent only when there is no record yet ("press here"); off = dimmed and slashed. */
-    private fun mic(l: Line, r: RectF) {
-        val d = r.width(); val cx = r.centerX(); val cy = r.centerY()
-        val first = micOn && l.st == St.NONE
-        c.drawOval(r, fill(if (first) t.acc else quiet))
-        val ink = if (first) t.on else if (micOn) t.fg else t.mu
-        micGlyph(cx, cy, d * .5f, ink, micOn && l.st == St.PEND)
+    /** 말하기: a circle (a pill on 1x1) in the floor tile's colours, solid over any card; off = quiet, dimmed and slashed. */
+    private fun mic(l: Line, r: RectF, i: Int) {
+        val d = min(r.width(), r.height()); val cx = r.centerX(); val cy = r.centerY()
+        val (bg, ink) = when {
+            !micOn -> quiet to t.mu
+            i == 0 || design != Design.TILE -> t.acc to t.on
+            else -> Contrast.blend(t.acc, .34, t.sf or (0xFF shl 24)) to t.fg   // like the second row's tile
+        }
+        c.drawRoundRect(r, d / 2, d / 2, fill(bg))
+        // a breath of an edge, so a light mic does not melt into a light card or wallpaper
+        if (micOn) c.drawRoundRect(RectF(r).apply { inset(.5f, .5f) }, d / 2 - .5f, d / 2 - .5f,
+            fill(t.fg.alpha(.1f)).apply { style = Paint.Style.STROKE; strokeWidth = 1f })
+        val g = if (r.width() > r.height() * 1.3f) r.height() * .6f else d * .5f
+        micGlyph(cx, cy, g, ink, micOn && l.st == St.PEND)
         if (!micOn) {
             c.save(); c.rotate(-45f, cx, cy)
             c.drawRoundRect(RectF(cx - d * .3f, cy - 1f, cx + d * .3f, cy + 1f), 1f, 1f, fill(ink))
@@ -350,7 +359,7 @@ internal class Faces(
             val cl = Cell(l, more, r, i, if (i == 0) cin else 0f, if (i == n - 1) cin else 0f, cin)
             if (design == Design.TILE) tile(cl) else sentence(cl)
             mics += RectF(cl.mic)
-            mic(l, cl.mic)
+            mic(l, cl.mic, i)
             hits += Hit(l.car.id, RectF(r), "ROW")
             hits += Hit(l.car.id, hitOf(cl.mic, r), "MIC")
         }
@@ -360,6 +369,9 @@ internal class Faces(
     /** Width left for a line spanning [top]..[bottom] from [x] to [right] that must not run under the mic. */
     private fun room(cl: Cell, x: Float, right: Float, top: Float, bottom: Float) =
         (if (bottom > cl.mic.top && top < cl.mic.bottom) min(right, cl.mic.left - 8f) else right) - x
+
+    /** A one-line row's mic: 52 dp on a full-width 4x1, 44 on a smaller wide row, 40 on narrow rows; smaller only when the row is too short. */
+    private fun micD(rh: Float, pad: Float, w: Float) = min(if (w < NARROW) 40f else if (w >= 340f) 52f else 44f, max(min(28f, rh - 8f), rh - 2 * pad))
 
     private fun midMic(cl: Cell, right: Float, d: Float) = RectF(right - d, cl.r.centerY() - d / 2, right, cl.r.centerY() + d / 2)
 
@@ -377,11 +389,11 @@ internal class Faces(
     private fun memoAfterHead(l: Line) = if (shown(l) && l.fw.isNotEmpty() && l.s.isNotEmpty()) l.memo else ""
 
     /** The head in a [lh]-tall line at [top], shrunk a little before it is cut. */
-    private fun head(l: Line, x: Float, top: Float, w: Float, lh: Float, zLatin: Float, zKo: Float, minK: Float = .72f) {
+    private fun head(l: Line, x: Float, top: Float, w: Float, lh: Float, zLatin: Float, zKo: Float, minK: Float = .72f): Float {
         val (s, latin) = headA(l)
         val tf = if (latin) num(700) else KO700
         val z = fitZ(s, if (latin) zLatin else zKo, tf, w, minK, LS)
-        text(clip(s, z, tf, w, LS), x, midBase(top, lh, z, tf), z, tf, if (l.st == St.NONE) t.mu else t.fg, LS)
+        return text(clip(s, z, tf, w, LS), x, midBase(top, lh, z, tf), z, tf, if (l.st == St.NONE) t.mu else t.fg, LS)
     }
 
     /**
@@ -454,10 +466,29 @@ internal class Faces(
         val r = cl.r; val rh = r.height(); val w = r.width(); val l = cl.l
         val narrow = w < NARROW
         val pad = padOf(w, rh); val px = max(pad, cl.cin)
-        if (w < 120f && rh >= STACK) {   // 1x1: the floor, the mic under it
-            val bottom = r.bottom - max(pad, cl.pb); val d = 32f
-            cl.mic = RectF(r.centerX() - d / 2, bottom - d, r.centerX() + d / 2, bottom)
-            slab(cl, RectF(r.left + px, r.top + max(pad, cl.pt), r.right - px, cl.mic.top - 6f), false)
+        if (w < 120f && rh >= STACK) {   // 1x1: the floor on top, a pill mic as wide as the tile under it
+            val top = r.top + max(pad, cl.pt); val bottom = r.bottom - max(pad, cl.pb)
+            val sh = (bottom - top - 5f) * .54f
+            slab(cl, RectF(r.left + px, top, r.right - px, top + sh), false)
+            cl.mic = RectF(r.left + px, top + sh + 5f, r.right - px, bottom)
+            return
+        }
+        if (narrow && rh >= STACK) {   // 2x1: tile, name and mic on the top line; the spot and the time under them, full width
+            val top = r.top + max(pad, cl.pt); val bottom = r.bottom - max(pad, cl.pb)
+            val sd = min(44f, (bottom - top) * .56f)
+            val tl = RectF(r.left + px, top, r.left + px + sd, top + sd)
+            slab(cl, tl, false)
+            val right = r.right - px
+            cl.mic = RectF(right - sd, top, right, top + sd)
+            val nx = tl.right + 8f; val cz = 13f * k
+            meta(l, nx, top + sd / 2 - cz * .65f, cl.mic.left - 6f - nx, cz, listOf(nameMore(l, cl.more), l.car.name), t.fg, KO600, bar = false)
+            val x0 = r.left + px; val lh = bottom - tl.bottom - 4f
+            if (lh < 12f) return
+            val bz = min(16f, lh / 1.15f); val tz = 12f * k
+            val tm = if (shown(l) && chipOf(l) == null) l.time.substringAfterLast(' ') else ""
+            val tmW = if (tm.isEmpty()) 0f else measure("· $tm", tz, KO500) + 6f
+            val hw = head(l, x0, bottom - lh, right - x0 - tmW, lh, bz * 1.1f, bz, .8f)
+            if (tm.isNotEmpty() && hw > 0f) text("· $tm", x0 + hw + 6f, midBase(bottom - lh, lh, tz, KO500), tz, KO500, t.mu)
             return
         }
         val side = min(min(rh - 2 * pad, 76f), w * .44f)
@@ -466,17 +497,7 @@ internal class Faces(
         val x0 = tr.right + if (side >= 60f) 12f else 8f
         val right = r.right - px
         val tall = rh >= STACK
-        if (narrow && tall) {   // 2x1: the spot and the time above, the mic in the corner under them
-            val d = 32f
-            cl.mic = RectF(right - d, tr.bottom - d, right, tr.bottom)
-            val tw = right - x0; val mz = 11.5f * k
-            column(tr.top - 1f, cl.mic.top - 1f, false, 0f, listOf(
-                Ln(22f, 2) { y -> head(l, x0, y, tw, 22f, 19f, 17f) },
-                Ln(mz * 1.3f, 1) { y -> meta(l, x0, y, tw, mz, subA(l, cl.more, true, false), bar = false) },
-            ))
-            return
-        }
-        cl.mic = midMic(cl, right, if (narrow || !tall) min(32f, rh - 8f) else 40f)
+        cl.mic = midMic(cl, right, micD(rh, pad, w))
         val tw = cl.mic.left - (if (narrow) 6f else 10f) - x0
         if (tw < 24f) return
         val zl = if (tall) 25f else 18f; val lh = zl * 1.2f
@@ -497,7 +518,7 @@ internal class Faces(
         val tr = RectF(r.left + px, top, r.left + px + (w * .34f).coerceIn(64f, 132f), bottom)
         slab(cl, tr, true)
         val x0 = tr.right + 16f; val right = r.right - px
-        val d = if (rh >= 160f) 44f else 40f
+        val d = if (rh >= 160f) 52f else 48f
         cl.mic = RectF(right - d, bottom - d, right, bottom)
         val mz = 13f * k; val botTop = bottom - mz * 1.3f + 2f
         meta(l, x0, botTop, cl.mic.left - 10f - x0, mz, foot(l), bar = false)
@@ -522,7 +543,7 @@ internal class Faces(
         val tr = RectF(r.left + px, top, r.left + px + side, top + side)
         slab(cl, tr, false)
         val x0 = r.left + px; val right = r.right - px
-        val d = 40f
+        val d = 48f
         cl.mic = RectF(right - d, bottom - d, right, bottom)
         val cx = tr.right + 10f; val cz = 13f * k; val wz = 12f * k
         column(tr.top, tr.bottom, true, 1f, listOfNotNull(
@@ -534,8 +555,8 @@ internal class Faces(
         val zl = 28f * kb; val lh = zl * 1.2f; val memoZ = 13f * k
         val m = memoAfterHead(l)
         column(tr.bottom + 9f * kb, min(botTop, cl.mic.top) - 3f, false, 1f, listOfNotNull(
-            Ln(lh, 2) { y -> head(l, x0, y, right - x0, lh, zl, zl * .82f, .6f) },
-            if (m.isEmpty()) null else Ln(memoZ * 1.3f, 1) { y -> text(clip(m, memoZ, KO500, right - x0), x0, midBase(y, memoZ * 1.3f, memoZ, KO500), memoZ, KO500, t.mu) },
+            Ln(lh, 2) { y -> head(l, x0, y, room(cl, x0, right, y, y + lh), lh, zl, zl * .82f, .6f) },
+            if (m.isEmpty()) null else Ln(memoZ * 1.3f, 1) { y -> text(clip(m, memoZ, KO500, room(cl, x0, right, y, y + memoZ * 1.3f)), x0, midBase(y, memoZ * 1.3f, memoZ, KO500), memoZ, KO500, t.mu) },
         ))
     }
 
@@ -551,7 +572,7 @@ internal class Faces(
     /** The say line: the band (or the plain state words) at [z0], then the Latin zone when [withLat] and it fits. */
     private fun say(l: Line, x: Float, top: Float, w: Float, z0: Float, withLat: Boolean) {
         val (band, plain, lat) = sayOf(l)
-        val lh = z0 * 1.3f
+        val lh = z0 * BAND
         if (band.isEmpty()) {
             val z = fitZ(plain, z0, KO700, w, .7f, LS)
             text(clip(plain, z, KO700, w, LS), x, midBase(top, lh, z, KO700), z, KO700, if (l.st == St.NONE) t.mu else t.fg, LS)
@@ -563,7 +584,7 @@ internal class Faces(
         if (s.isEmpty()) return
         val bw = measure(s, z, KO700, LS) + 2 * pad
         val base = midBase(top, lh, z, KO700)
-        val bh = min(lh, z * 1.24f)
+        val bh = min(lh, z * 1.5f)
         val br = RectF(x, top + lh / 2 - bh / 2, x + bw, top + lh / 2 + bh / 2)
         c.drawRoundRect(br, bh * .3f, bh * .3f, fill(t.acc))
         text(s, x + pad, base, z, KO700, t.on, LS, halo = false)
@@ -589,30 +610,38 @@ internal class Faces(
                 St.LEFT -> if (tall) emptyList() else listOf(l.car.name)
                 else -> if (chip) emptyList() else listOfNotNull(if (l.s.isNotEmpty() && l.fw.isNotEmpty()) "${l.s} · ${l.time}" else null, l.time, "")
             }
-            if (tall) {   // 2x1: the car, the floor band, then spot · time beside the corner mic
+            if (tall && w < 120f) {   // 1x1: the floor band on top, a pill mic as wide as the cell under it
                 val top = r.top + max(pad, cl.pt); val bottom = r.bottom - max(pad, cl.pb)
-                val d = 32f
-                cl.mic = RectF(right - d, bottom - d, right, bottom)
+                val sh = (bottom - top - 5f) * .54f
+                cl.mic = RectF(x0, top + sh + 5f, right, bottom)
+                val z = min(20f, sh / BAND)
+                say(l, x0, top + (sh - z * BAND) / 2, right - x0, z, false)
+                return
+            }
+            if (tall) {   // 2x1: the car and the floor band beside the mic at the top right, spot · time full width under them
+                val top = r.top + max(pad, cl.pt); val bottom = r.bottom - max(pad, cl.pb)
+                val d = min(40f, (bottom - top) * .56f)
+                cl.mic = RectF(right - d, top, right, top + d)
                 val mz = 11.5f * k; val botTop = bottom - mz * 1.3f + 1f
-                meta(l, x0, botTop, cl.mic.left - 6f - x0, mz, narrowMeta, bar = false)
+                meta(l, x0, botTop, right - x0, mz, narrowMeta, bar = false)
                 val cz = 12f * k; val z = 20f
                 column(top - 2f, botTop - 2f, false, 3f, listOf(
-                    Ln(cz * 1.3f, 1) { y -> meta(l, x0, y, right - x0, cz, listOf(nm, l.car.name), tf = KO600, chip = null) },
-                    Ln(z * 1.3f, 2) { y -> say(l, x0, y, room(cl, x0, right, y, y + z * 1.3f), z, false) },
+                    Ln(cz * 1.3f, 1) { y -> meta(l, x0, y, room(cl, x0, right, y, y + cz * 1.3f), cz, listOf(nm, l.car.name), tf = KO600, chip = null) },
+                    Ln(z * BAND, 2) { y -> say(l, x0, y, room(cl, x0, right, y, y + z * BAND), z, false) },
                 ))
             } else {
-                cl.mic = midMic(cl, right, min(32f, rh - 8f))
+                cl.mic = midMic(cl, right, micD(rh, pad, w))
                 val bw = cl.mic.left - 6f - x0
                 if (bw < 24f) return
                 val z = if (rh >= 64f) 17f else 15f; val mz = 11.5f * k
                 column(r.top + pad - 2f, r.bottom - pad + 2f, true, 1f, listOf(
-                    Ln(z * 1.3f, 2) { y -> say(l, x0, y, bw, z, false) },
+                    Ln(z * BAND, 2) { y -> say(l, x0, y, bw, z, false) },
                     Ln(mz * 1.3f, 1) { y -> meta(l, x0, y, bw, mz, narrowMeta, bar = false) },
                 ))
             }
             return
         }
-        cl.mic = midMic(cl, right, if (tall) 40f else min(32f, rh - 8f))
+        cl.mic = midMic(cl, right, micD(rh, pad, w))
         val bw = cl.mic.left - 10f - x0
         val z = if (tall) 24f else 18f; val mz = (if (tall) 12.5f else 11.5f) * k
         val memo = if (shown(l) && l.memo.isNotEmpty()) " · ${l.memo}" else ""
@@ -625,7 +654,7 @@ internal class Faces(
             else listOf("$nm · ${l.who} ${l.time}", "$nm · ${l.time}", nm, l.car.name)
         }
         column(r.top + pad - 2f, r.bottom - pad + 2f, true, 4f, listOf(
-            Ln(z * 1.3f, 2) { y -> say(l, x0, y, bw, z, true) },
+            Ln(z * BAND, 2) { y -> say(l, x0, y, bw, z, true) },
             Ln(mz * 1.3f, 1) { y -> meta(l, x0, y, bw, mz, cands, soft = softOf(l, if (shown(l)) l.memo else "")) },
         ))
     }
@@ -638,7 +667,7 @@ internal class Faces(
         val pad = if (r.width() >= 150f) 16f else 12f
         val px = max(pad, cl.cin); val top = r.top + max(pad, cl.pt); val bottom = r.bottom - max(pad, cl.pb)
         val x0 = r.left + px; val right = r.right - px
-        val d = if (rh >= 160f && !narrow) 44f else 40f
+        val d = if (rh >= 160f && !narrow) 52f else 48f
         cl.mic = RectF(right - d, bottom - d, right, bottom)
         val mz = (if (narrow) 12f else 13f) * k; val botTop = bottom - mz * 1.3f + 2f
         val who = l.who.trim()
@@ -653,7 +682,7 @@ internal class Faces(
         val headLine = if (shown(l)) listOf("${josa(l.car.name, "은", "는")} 지금", l.car.name) else listOf(nameMore(l, cl.more), l.car.name)
         val (band, _, lat) = sayOf(l)
         val z0 = (if (narrow) 27f else if (band.isNotEmpty() && l.fw.isEmpty() || !shown(l)) 40f else 36f) * kb
-        val sayH = z0 * 1.3f
+        val sayH = z0 * BAND
         val subZ = (if (narrow) 18f else 21f) * kb; val memoZ = (if (narrow) 13f else 15f) * k
         val memo = if (shown(l)) l.memo else ""
         column(top - 2f, (if (narrow) min(botTop, cl.mic.top) else botTop) - 4f, false, 5f * kb, listOfNotNull(

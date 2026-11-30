@@ -10,10 +10,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -96,21 +97,25 @@ private fun Caption(text: String, color: Color = Wp.MU, size: Float = 13f) =
     Text(text, Modifier.fillMaxWidth(), style = ts(size.sp, color = color), textAlign = TextAlign.Center)
 
 @Composable
-fun Step1(start: () -> Unit) = WScreen(null, gap = 18.dp) {
-    Steps(1)
-    Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Brand(120.dp, 32.dp)
-            Text("차를 대고\n말로 남기면", Modifier.padding(top = 22.dp).trimLine(31.2.sp, 2), style = ts(26.sp, FontWeight.ExtraBold, lh = 1.2f, family = gro(800), ls = (-0.02).em), textAlign = TextAlign.Center)
-            Para("가족 폰 위젯에도 바로 떠요.\n\"지하 2층 C37\" 한마디면 돼요.", Modifier.padding(top = 10.dp), center = true)
-        }
-    }
+fun Step1(start: () -> Unit) = WScreen(null, gap = 18.dp, footer = {
     Btn("시작하기", BtnKind.ACC, onClick = start)
     Caption("차에서 내리면 물어볼 수 있게 알림을 허용해 주세요", size = 12.5f)
+}) {
+    Steps(1)
+    // centred while it fits, scrolls when the window is short
+    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), Arrangement.Center, Alignment.CenterHorizontally) {
+        Brand(120.dp, 32.dp)
+        Text("차를 대고\n말로 남기면", Modifier.padding(top = 22.dp).trimLine(31.2.sp, 2), style = ts(26.sp, FontWeight.ExtraBold, lh = 1.2f, family = gro(800), ls = (-0.02).em), textAlign = TextAlign.Center)
+        Para("가족 폰 위젯에도 바로 떠요.\n\"지하 2층 C37\" 한마디면 돼요.", Modifier.padding(top = 10.dp), center = true)
+    }
 }
 
 @Composable
-fun StepCar(s: CarStep, link: () -> Unit, skip: () -> Unit, next: () -> Unit) = WScreen(null, gap = 14.dp) {
+fun StepCar(s: CarStep, link: () -> Unit, skip: () -> Unit, next: () -> Unit) = WScreen(null, gap = 14.dp, scroll = true, footer = {
+    Btn("다음", BtnKind.ACC, enabled = s.ready, onClick = next)
+    Btn("다음에 하기", BtnKind.GHOST, onClick = skip)
+    Caption("차는 나중에 더 넣을 수 있어요")
+}) {
     Steps(3)
     Head("어느 차예요?")
     FieldCard("별명", s.car, { s.car = it.take(10) }, placeholder = "흰 차")
@@ -128,10 +133,6 @@ fun StepCar(s: CarStep, link: () -> Unit, skip: () -> Unit, next: () -> Unit) = 
         Box(Modifier.size(10.dp).clip(CircleShape).background(Wp.OK))
         Text("지하에서도 알아듣게 음성팩 받는 중 · Wi-Fi", style = ts(13.sp, color = Wp.OK))
     }
-    Spacer(Modifier.weight(1f))
-    Btn("다음", BtnKind.ACC, enabled = s.ready, onClick = next)
-    Btn("다음에 하기", BtnKind.GHOST, onClick = skip)
-    Caption("차는 나중에 더 넣을 수 있어요")
 }
 
 @Composable
@@ -141,7 +142,15 @@ private fun OkRow(ok: Boolean?, text: String, right: String, last: Boolean, fix:
     }, trail = if (ok != true && fix != null) ({ Chip(fix, onFix) }) else null)
 
 @Composable
-fun StepPractice(p: Practice, speak: () -> Unit, pin: () -> Unit, next: () -> Unit, askMic: () -> Unit = {}, getPack: () -> Unit = {}) = WScreen(null, gap = 12.dp) {
+fun StepPractice(p: Practice, speak: () -> Unit, pin: () -> Unit, next: () -> Unit, askMic: () -> Unit = {}, getPack: () -> Unit = {}) = WScreen(null, gap = 12.dp, scroll = true, footer = {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.size(60.dp).shadow(3.dp, CircleShape).clip(CircleShape).background(Wp.ACC).clickable(onClick = speak)
+            .semantics { contentDescription = "말해 보기" }, Alignment.Center) { Ic("micw", 24.dp, Color.White) }
+        Text(if (p.raw == null) "말해 보기" else "다시 말해 보기", style = ts(13.5.sp, color = Wp.MU))
+    }
+    Btn("위젯 놓고 끝내기", BtnKind.ACC, onClick = pin)
+    Btn("끝내기", BtnKind.GHOST, onClick = next)
+}) {
     Steps(4)
     Head("한번 말해 보세요")
     Para("주차장에 가기 전에 여기서 한 번만요. \"지하 2층 C37\"처럼 말하면 돼요.")
@@ -162,29 +171,23 @@ fun StepPractice(p: Practice, speak: () -> Unit, pin: () -> Unit, next: () -> Un
         } else Text("잘 못 알아들었어요. 층과 칸을 또박또박 말해 보세요", style = ts(14.sp, FontWeight.SemiBold))
     }
     Text("말소리는 폰 안에서 글자로 바꿔요. 음성팩을 못 받았거나 잘 안 들리면 층·구역을 손으로 골라 넣을 수 있어요.", style = ts(13.sp, color = Wp.MU))
-    Spacer(Modifier.weight(1f))
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(Modifier.size(60.dp).shadow(3.dp, CircleShape).clip(CircleShape).background(Wp.ACC).clickable(onClick = speak)
-            .semantics { contentDescription = "말해 보기" }, Alignment.Center) { Ic("micw", 24.dp, Color.White) }
-        Text(if (p.raw == null) "말해 보기" else "다시 말해 보기", style = ts(13.5.sp, color = Wp.MU))
-    }
-    Btn("위젯 놓고 끝내기", BtnKind.ACC, onClick = pin)
-    Btn("끝내기", BtnKind.GHOST, onClick = next)
 }
 
 private val SKY = Brush.linearGradient(listOf(Color(0xFFA9CDE6), Color(0xFFCFE3F2), Color(0xFFE7D2B4), Color(0xFFD8A978)))
 
 /** "같이 볼까요?": nothing is created unless a button is used; [나중에] (or [다음] once in a group) moves on. */
 @Composable
-fun StepGroups(joined: Boolean, create: () -> Unit, join: () -> Unit, ask: () -> Unit, next: () -> Unit) = WScreen(null, gap = 14.dp) {
-    Steps(2)
-    Head("같이 볼까요?")
-    Para("누가 차를 댔든 내 위젯에 떠요.")
-    Spacer(Modifier.weight(1f))
-    Btn("그룹 만들기", BtnKind.ACC, onClick = create)
-    Btn("초대 코드로 들어가기", BtnKind.GHOST, onClick = join)
+fun StepGroups(joined: Boolean, create: () -> Unit, join: () -> Unit, ask: () -> Unit, next: () -> Unit) {
     var noInvite by remember { mutableStateOf(false) }
-    if (noInvite) Btn("그룹에게 요청하기", BtnKind.GHOST, onClick = ask)
-    else Btn("초대를 못 받았어요", BtnKind.GHOST, onClick = { noInvite = true })
-    Btn(if (joined) "다음" else "나중에", BtnKind.GHOST, onClick = next)
+    WScreen(null, gap = 14.dp, scroll = true, footer = {
+        Btn("그룹 만들기", BtnKind.ACC, onClick = create)
+        Btn("초대 코드로 들어가기", BtnKind.GHOST, onClick = join)
+        if (noInvite) Btn("그룹에게 요청하기", BtnKind.GHOST, onClick = ask)
+        else Btn("초대를 못 받았어요", BtnKind.GHOST, onClick = { noInvite = true })
+        Btn(if (joined) "다음" else "나중에", BtnKind.GHOST, onClick = next)
+    }) {
+        Steps(2)
+        Head("같이 볼까요?")
+        Para("누가 차를 댔든 내 위젯에 떠요.")
+    }
 }

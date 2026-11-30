@@ -1,0 +1,188 @@
+<title>어디댔어 녹음 버튼 시안</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;500;700;800&display=swap">
+<style>
+/* layout: one vertical column — controls, widget sizes on a wallpaper, then the auto-stop listen sheet */
+:root{
+  --bg:#f3f4f2; --fg:#17191a; --mu:#666d70; --line:#d9dcda; --panel:#ffffff; --acc:#2f6fd6;
+  --ui:"Gothic A1",system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141617;--fg:#eceeed;--mu:#9aa1a4;--line:#2c3133;--panel:#1d2022;--acc:#6b9cf0;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#141617;--fg:#eceeed;--mu:#9aa1a4;--line:#2c3133;--panel:#1d2022;--acc:#6b9cf0;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--ui);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 48px}
+.wrap{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:22px}
+h1{font-size:22px;margin:0;font-weight:800;text-wrap:balance}
+h2{font-size:17px;margin:0;font-weight:800}
+p{margin:0;line-height:1.6;color:var(--mu);font-size:14px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);padding-block:8px;z-index:5}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
+.seg{display:flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.seg button,.btn{font:600 13px var(--ui);padding:8px 14px;border:0;background:transparent;color:var(--fg);cursor:pointer}
+.seg button.on{background:var(--fg);color:var(--bg)}
+.btn{border:1px solid var(--line);border-radius:999px}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.lab{font-size:12px;font-weight:600;letter-spacing:.02em;opacity:.8}
+.bar .lab{color:var(--mu);opacity:1}
+
+/* wallpaper (phone home screen) */
+.wall{border-radius:14px;padding:18px 12px;display:flex;flex-direction:column;gap:12px;overflow:hidden;color:#fff}
+.w0{background:linear-gradient(180deg,#07141a 0%,#123540 38%,#3d5c66 55%,#c9a98a 70%,#d8bea2 100%)}
+.w1{background:linear-gradient(160deg,#f4d9c6 0%,#e9b8a8 40%,#a9c4de 100%);color:#222}
+.w2{background:linear-gradient(200deg,#0d0d10 0%,#272a33 60%,#40434d 100%)}
+.w3{background:linear-gradient(170deg,#e8efe9 0%,#cfdcd2 50%,#9fb7a7 100%);color:#222}
+.row2{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start}
+
+/* widget — 1 dp = 1 px. --tb/--ti = the floor tile's colours, shared by the mic */
+.wg{--card:255,255,255;--ink:#15181a;--sub:#5d6468;position:relative;border-radius:24px;box-sizing:border-box;max-width:100%;background:rgba(var(--card),var(--a));color:var(--ink)}
+.wg.dk{--card:26,28,30;--ink:#f1f2f2;--sub:#b5bbbe}
+.wg.halo{--ink:#fff;--sub:rgba(255,255,255,.88)}
+.wg.halo .txt,.wg.halo .who{text-shadow:0 1px 3px rgba(0,0,0,.55)}
+.w1 .wg.halo,.w3 .wg.halo{--ink:#16191b;--sub:#2f3538}
+.w1 .wg.halo .txt,.w3 .wg.halo .txt,.w1 .wg.halo .who,.w3 .wg.halo .who{text-shadow:0 1px 3px rgba(255,255,255,.6)}
+.tile{flex:none;border-radius:12px;background:var(--tb);color:var(--ti);display:grid;place-items:center;font:800 30px/1 var(--ui);letter-spacing:-.03em;box-shadow:0 1px 6px rgba(0,0,0,.16)}
+.mic{flex:none;border:0;padding:0;border-radius:50%;background:var(--tb);color:var(--ti);display:grid;place-items:center;box-shadow:0 1px 6px rgba(0,0,0,.16);cursor:pointer}
+.mic svg{width:24px;height:24px;fill:currentColor;stroke:currentColor}
+.txt{min-width:0;display:flex;flex-direction:column;gap:2px}
+.who{font:700 12px var(--ui);display:flex;gap:5px;align-items:center;white-space:nowrap;overflow:hidden}
+.who i{flex:none;width:7px;height:7px;border-radius:50%;background:currentColor}
+.sp{font:800 19px var(--ui);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.02em}
+.mt{font:500 12px var(--ui);color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* 4x1: tile | text | mic */
+.s41{width:360px;height:84px;display:flex;align-items:center;gap:12px;padding:12px}
+.s41 .tile{width:60px;height:60px}.s41 .txt{flex:1}.s41 .mic{width:52px;height:52px}
+/* 4x2 two cars: two 4x1 lines */
+.s42{width:360px;height:176px;display:flex;flex-direction:column;justify-content:center;gap:8px;padding:12px}
+.s42 .line{display:flex;align-items:center;gap:12px;flex:1}
+.s42 .tile{width:62px;height:62px}.s42 .txt{flex:1}.s42 .mic{width:52px;height:52px}
+/* 2x1: top line = tile, name, mic (all fixed width); bottom line = spot · time, full width */
+.s21{width:176px;height:84px;padding:10px 10px 9px;display:grid;grid-template-columns:auto 1fr auto;grid-template-rows:40px 1fr;column-gap:8px;row-gap:5px;align-items:center}
+.s21 .tile{width:40px;height:40px;font-size:20px;border-radius:10px}
+.s21 .mic{width:40px;height:40px}.s21 .mic svg{width:20px;height:20px}
+.s21 .who{font-size:13px}
+.s21 .foot{grid-column:1/-1;font:800 14px var(--ui);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.02em}
+.s21 .foot span{font-weight:500;font-size:12px;color:var(--sub)}
+/* 1x1: tile on top, a pill-shaped mic below — the whole lower half is the button */
+.s11{width:84px;height:84px;padding:7px;display:flex;flex-direction:column;gap:5px}
+.s11 .tile{height:37px;font-size:22px;border-radius:10px}
+.s11 .mic{flex:1;border-radius:999px}.s11 .mic svg{width:18px;height:18px}
+
+/* listen sheet */
+.frames{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.ph{background:#0f1113;border-radius:22px;padding:14px;color:#f2f3f3;display:flex;flex-direction:column;gap:12px;min-height:300px}
+.ph .st{font:700 12px var(--ui);color:#9fb0b8}
+.ph .heard{font:700 18px/1.45 var(--ui);min-height:78px}
+.ph .heard em{font-style:normal;color:#7d8a90}
+.ph .bot{margin-top:auto;display:flex;flex-direction:column;align-items:center;gap:8px}
+.ring{width:78px;height:78px;position:relative;display:grid;place-items:center}
+.ring svg{position:absolute;inset:0;transform:rotate(-90deg)}
+.ring .core{width:58px;height:58px;border-radius:50%;background:#e5484d;display:grid;place-items:center}
+.ring .core i{width:18px;height:18px;border-radius:4px;background:#fff}
+.ph .cap{font:600 12px var(--ui);color:#b9c3c7;text-align:center;line-height:1.5}
+.wave{display:flex;gap:4px;height:22px;align-items:center}
+.wave b{width:4px;height:6px;border-radius:2px;background:#6b9cf0;animation:w 1s ease-in-out infinite}
+.wave.still b{animation:none;height:4px;opacity:.35}
+.wave b:nth-child(2){animation-delay:.15s}.wave b:nth-child(3){animation-delay:.3s}.wave b:nth-child(4){animation-delay:.45s}.wave b:nth-child(5){animation-delay:.6s}
+@keyframes w{0%,100%{height:6px}50%{height:22px}}
+@media (prefers-reduced-motion:reduce){.wave b{animation:none;height:12px}}
+.saved{background:#1f6f43;border-radius:14px;padding:12px;font:700 15px var(--ui)}
+table{border-collapse:collapse;width:100%;font-size:13px}
+td,th{border-bottom:1px solid var(--line);padding:9px 6px;text-align:left;vertical-align:top;line-height:1.5}
+th{font-size:12px;color:var(--mu);font-weight:700}
+.tbl{overflow-x:auto}
+.tl{font:600 12px/1.9 ui-monospace,Consolas,monospace;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;overflow-x:auto;white-space:pre;color:var(--fg)}
+</style>
+
+<div class="wrap">
+  <div>
+    <h1>어디댔어 · 녹음 버튼 시안 (B 다듬음)</h1>
+    <p>녹음 버튼은 층 칸과 같은 색이에요. 층 칸 색을 바꾸면 버튼도 같이 바뀌고, 배경 투명도와는 상관없이 항상 또렷해요. 폰과 같은 크기(1dp = 1px)예요.</p>
+  </div>
+
+  <div class="bar">
+    <span class="lab">배경 투명도</span>
+    <div class="seg" id="alpha">
+      <button type="button" data-a="1">0%</button>
+      <button type="button" data-a=".5">50%</button>
+      <button type="button" data-a="0" class="on">100%</button>
+    </div>
+    <div class="seg" id="mode">
+      <button type="button" data-m="lt" class="on">밝게</button>
+      <button type="button" data-m="dk">어둡게</button>
+    </div>
+    <button type="button" class="btn" id="tilec">층 칸 색 바꾸기</button>
+    <button type="button" class="btn" id="shuffle">배경화면 바꾸기</button>
+  </div>
+
+  <div class="wall w0" id="wall"></div>
+  <p>2×1은 위 줄에 층 칸·차 이름·녹음 버튼, 아래 줄에 자리·시간을 둬서 겹치지 않아요. 1×1은 아래 절반 전체가 녹음 버튼이에요.</p>
+
+  <div>
+    <h2>녹음: 말이 끝나면 알아서 멈추기</h2>
+    <p style="margin-top:6px">조용해지면 정지 버튼 테두리가 차오르고, 다 차면 저장해요. 그 사이 다시 말하면 테두리가 사라지고 계속 들어요.</p>
+  </div>
+
+  <div class="frames">
+    <div class="ph">
+      <span class="st">듣는 중</span>
+      <div class="heard">펠리 지하 3층 <em>확장형…</em></div>
+      <div class="bot"><div class="wave"><b></b><b></b><b></b><b></b><b></b></div>
+        <div class="ring"><div class="core"><i></i></div></div>
+        <span class="cap">말하는 동안은 계속 들어요</span></div>
+    </div>
+    <div class="ph">
+      <span class="st">조용해짐 · 2.4초 / 4초</span>
+      <div class="heard">펠리 지하 3층 확장형 자리</div>
+      <div class="bot"><div class="wave still"><b></b><b></b><b></b><b></b><b></b></div>
+        <div class="ring"><svg viewBox="0 0 78 78"><circle cx="39" cy="39" r="36" fill="none" stroke="#3a3f43" stroke-width="4"/><circle cx="39" cy="39" r="36" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-dasharray="226" stroke-dashoffset="90"/></svg><div class="core"><i></i></div></div>
+        <span class="cap">테두리가 다 차면 저장돼요.<br>다시 말하면 테두리가 사라져요</span></div>
+    </div>
+    <div class="ph">
+      <span class="st">저장</span>
+      <div class="saved">B3 · 확장형자리<br><span style="font-weight:500;font-size:13px;opacity:.85">펠리 · 방금</span></div>
+      <div class="bot"><span class="cap">평소처럼 8초 안에 [되돌리기]를 누를 수 있어요</span></div>
+    </div>
+  </div>
+
+  <div class="tbl"><table>
+    <tr><th>들은 말</th><th>조용해진 뒤 기다리는 시간</th></tr>
+    <tr><td>층까지 들림 ("펠리 지하 3층 확장형")</td><td><b>4초</b> 뒤 저장</td></tr>
+    <tr><td>그 외 (층이 아직 없음, "펠리 주차했어")</td><td><b>7초</b> 뒤 저장</td></tr>
+    <tr><td>아직 아무 말도 없음</td><td>지금처럼 계속 들음 (최대 60초)</td></tr>
+  </table></div>
+
+  <div class="tl">시간 →   0s        2s        4s        6s        8s       10s
+말       ████펠리 지하 3층██        ███기둥 옆███
+조용함                      ↑ 2초 쉼 (층 있음, 4초 안 됨 → 계속)
+                                                ↑ 4초 조용 → 저장</div>
+  <p>[정지]는 그대로 있어서, 기다리기 싫으면 바로 눌러도 돼요.</p>
+</div>
+
+<script>
+const WALLS=["w0","w1","w2","w3"];let wi=0,alpha="0",mode="lt",ti=0;
+const TILES=[["#ffffff","#121416"],["#121416","#ffffff"],["#2f6fd6","#ffffff"],["#f4c430","#1b1b1b"],["#1f8a5b","#ffffff"],["#e8505b","#ffffff"]];
+const cars=[{n:"펠리",f:"B3",sp:"확장형자리",mt:"정원 어제 16:23",t:"16:23"},{n:"모닝",f:"B2",sp:"C-14 기둥 옆",mt:"엄마 오늘 09:10",t:"09:10",o:2}];
+const mic='<svg viewBox="0 0 24 24"><rect x="8.8" y="2.8" width="6.4" height="11.7" rx="3.2" stroke="none"/><path d="M6.3 11.2a5.7 5.7 0 0 0 11.4 0M12 17v3.2" fill="none" stroke-width="2" stroke-linecap="round"/></svg>';
+const col=c=>{const [b,i]=TILES[(ti+(c.o||0))%TILES.length];return `--tb:${b};--ti:${i}`};
+const tile=c=>`<div class="tile" style="${col(c)}">${c.f}</div>`;
+const btn=c=>`<button type="button" class="mic" style="${col(c)}" aria-label="${c.n} 자리 말하기">${mic}</button>`;
+const who=c=>`<span class="who"><i></i>${c.n}</span>`;
+const txt=c=>`<div class="txt">${who(c)}<span class="sp">${c.sp}</span><span class="mt">${c.mt}</span></div>`;
+function wg(size,body){const cls=["wg",size,mode==="dk"?"dk":"",alpha==="0"?"halo":""].join(" ");return `<div class="${cls}" style="--a:${alpha}">${body}</div>`}
+function render(){
+  const w=document.getElementById("wall"),a=cars[0],b=cars[1];
+  w.className="wall "+WALLS[wi];
+  w.innerHTML=
+    `<span class="lab">4×1</span>`+wg("s41",tile(a)+txt(a)+btn(a))+
+    `<span class="lab">2×1 · 1×1</span><div class="row2">`+
+      wg("s21",tile(a)+who(a)+btn(a)+`<div class="foot">${a.sp} <span>· ${a.t}</span></div>`)+
+      wg("s11",tile(a)+btn(a))+`</div>`+
+    `<span class="lab">4×2 · 차 두 대</span>`+wg("s42",[a,b].map(c=>`<div class="line">${tile(c)}${txt(c)}${btn(c)}</div>`).join(""));
+}
+function seg(id,attr,set){document.getElementById(id).addEventListener("click",e=>{const t=e.target.closest("button");if(!t)return;
+  document.querySelectorAll(`#${id} button`).forEach(x=>x.classList.toggle("on",x===t));set(t.dataset[attr]);render();})}
+seg("alpha","a",v=>alpha=v);seg("mode","m",v=>mode=v);
+document.getElementById("shuffle").addEventListener("click",()=>{wi=(wi+1)%WALLS.length;render()});
+document.getElementById("tilec").addEventListener("click",()=>{ti=(ti+1)%TILES.length;render()});
+render();
+</script>
