@@ -58,6 +58,14 @@ export function sfx(kind) {
     src.connect(bp).connect(g).connect(master); src.start(t);
     return;
   }
+  if (kind === "boom" || kind === "crackle" || kind === "whistle") {   // the firework show (D44)
+    if (kind === "whistle") { if (t - lastWhistle < 0.3) return; lastWhistle = t; const o = ctx.createOscillator(), g = ctx.createGain(); o.type = "sine"; o.frequency.setValueAtTime(900, t); o.frequency.exponentialRampToValueAtTime(2400, t + 1.1); g.gain.setValueAtTime(0.015, t); g.gain.linearRampToValueAtTime(0, t + 1.1); o.connect(g).connect(master); o.start(t); o.stop(t + 1.15); return; }
+    if (t - lastBoom < 0.08) return; lastBoom = t;
+    const src = ctx.createBufferSource(), lp = ctx.createBiquadFilter(), g = ctx.createGain(), boom = kind === "boom";
+    src.buffer = bufs()[1]; src.playbackRate.value = boom ? 0.18 + Math.random() * 0.06 : 1.6; lp.type = "lowpass"; lp.frequency.value = boom ? 380 : 5000;
+    g.gain.setValueAtTime(boom ? 0.9 : 0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + (boom ? 1.2 : 0.3));
+    src.connect(lp).connect(g).connect(master); src.start(t, 0); return;
+  }
   if (kind === "thump" || kind === "talk") {   // a snowball landing (low, soft) / a blip when someone starts talking
     const thump = kind === "thump";
     if (thump) {
@@ -77,7 +85,7 @@ export function sfx(kind) {
   }
 }
 export const isOn = () => on;
-let lastStep = 0, stepBufs = null, stepI = 0;
+let lastStep = 0, stepBufs = null, stepI = 0, lastBoom = 0, lastWhistle = 0;
 const bufs = () => stepBufs ||= [0, 1].map(() => { const n = Math.floor(ctx.sampleRate * 0.09), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (n * 0.25)); return b; });
 // iOS suspends a context it did not start inside a gesture: resume on the next touch
 addEventListener("pointerdown", () => { if (ctx && on && ctx.state === "suspended" && !document.hidden) ctx.resume(); }, { passive: true });

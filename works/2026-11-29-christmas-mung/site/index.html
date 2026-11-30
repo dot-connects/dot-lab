@@ -88,6 +88,7 @@
   #splat.on{opacity:.92;transition:none}
   #bignum{position:fixed;left:0;right:0;top:30%;text-align:center;font-size:140px;font-weight:800;color:#fff;text-shadow:0 6px 30px #1b244099;opacity:0;pointer-events:none;font-variant-numeric:tabular-nums;transition:opacity .2s}
   #bignum.on{opacity:1}
+  #flash{position:fixed;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 30%,#fff7d6,#ffe08a00 70%);opacity:0;transition:opacity 1.4s ease-out}#flash.on{opacity:.85;transition:none}
   #banner{position:fixed;left:50%;top:calc(56px + env(safe-area-inset-top));transform:translateX(-50%);opacity:0;pointer-events:none;font-variant-numeric:tabular-nums;font-size:14px;padding:8px 16px}
   #banner.on{opacity:1}#banner.big{font-size:20px;padding:12px 22px;top:calc(110px + env(safe-area-inset-top))}
   #scrim{position:fixed;inset:0;background:#1b244055;opacity:0;pointer-events:none;transition:opacity .3s}#scrim.on{opacity:1;pointer-events:auto}
@@ -110,6 +111,7 @@
 <div class="pill" id="nametag"></div>
 <div id="splat"></div>
 <div id="bignum"></div>
+<div id="flash"></div>
 <div class="pill" id="banner"></div>
 <div class="dockL"><button id="chatBtn"><svg class="ico" viewBox="0 0 24 24"><path d="M4 5.5h16a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 3.5V17.5H4A1.5 1.5 0 0 1 2.5 16V7A1.5 1.5 0 0 1 4 5.5z"/></svg><span data-t="chat"></span><i id="chatDot" hidden></i></button></div>
 <div class="dock">
@@ -124,6 +126,6 @@
 <div id="chatBar"><div id="chatLog"></div><div class="chatRow"><button id="chatX">✕</button><input id="chatIn" enterkeyhint="send" autocomplete="off"><button id="chatSend"></button></div></div>
 <div id="scrim"></div>
 <div id="sheet"></div>
-<script type="module" src="./js/dist/app.js?v=1796007886"></script>
+<script type="module" src="./js/dist/app.js?v=1796014838"></script>
 </body>
 </html>
