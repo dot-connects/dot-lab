@@ -328,6 +328,9 @@ enum class Layout(val ko: String, val slots: Int) {
     ONE("한 칸", 1), TWO("두 칸", 2), BIG2("큰 칸 + 작은 칸 2", 3), TWO2("작은 칸 2 + 큰 칸", 3), FOUR("네 칸", 4), THREE("세 칸", 3)
 }
 
+/** 달력 card looks (11-30): the theme's month / events card, or the paper month over a huge day number. Card arrows switch them. */
+enum class CalendarStyle(val ko: String) { BASIC("기본"), BIG_DATE("큰 날짜") }
+
 enum class CardType(val ko: String) {
     /** Any of 내 시계: every clock card uses [AppConfig.clockCardFace]. */
     CLOCK("시계"), MUSIC("미디어"), TIMER("집중 타이머"), SLEEP("수면 소리"),
@@ -413,6 +416,8 @@ data class AppConfig(
     val appsCard: SlotOptions = SlotOptions(),
     /** null keeps the legacy DIGITAL fallback; fresh installs start with the analog card. */
     val clockCardFace: FaceId? = FaceId.ANALOG,
+    /** Every 달력 card's look (the card's arrows and its settings row write it). */
+    val calendarStyle: CalendarStyle = CalendarStyle.BASIC,
     /** A ringing alarm shows StandBy's own alarm screen (off = only the clock app's screen). */
     val alarmScreen: Boolean = true,
     /** A ringing alarm lights the fold's inner screen (foldables only). */

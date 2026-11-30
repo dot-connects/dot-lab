@@ -322,6 +322,8 @@ interface StandbyActions {
     fun setQuickAlarm(at: java.time.LocalDateTime) {}
     /** Clock card arrows (11-14 #7): card [index] of stack [slot] on board [boardId] now shows [face]. */
     fun setCardFace(boardId: String, slot: Int, index: Int, face: kr.dot.sb.model.FaceId) {}
+    /** 달력 card arrows (11-30): every calendar card now draws [style]. */
+    fun setCalendarStyle(style: kr.dot.sb.model.CalendarStyle) {}
     /** plan-r15 F10: a one-time tip was shown; it never shows again. */
     fun tipSeen(name: String) {}
     /** 배터리 card: 소리 / 진동 / 무음 (무음 needs 방해 금지 access). */

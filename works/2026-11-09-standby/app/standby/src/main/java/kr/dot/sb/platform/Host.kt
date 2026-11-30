@@ -94,6 +94,8 @@ class HostActions(
     }
     override fun setCardFace(boardId: String, slot: Int, index: Int, face: kr.dot.sb.model.FaceId) =
         kr.dot.sb.settings.ConfigStore.update(ctx) { kr.dot.sb.settings.BoardOps.setFace(it, face) }
+    override fun setCalendarStyle(style: kr.dot.sb.model.CalendarStyle) =
+        kr.dot.sb.settings.ConfigStore.update(ctx) { it.copy(calendarStyle = style) }
     override fun timerToggle(id: String) = holder.timerToggle(id)
     override fun timerReset(id: String) = holder.timerReset(id)
     override fun timerSwitch(id: String) = holder.timerSwitch(id)

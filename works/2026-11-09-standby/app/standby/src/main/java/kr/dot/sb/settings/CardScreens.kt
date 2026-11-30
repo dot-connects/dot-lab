@@ -113,7 +113,16 @@ fun CardScreen(type: CardType, config: AppConfig, update: Update, nav: Nav, env:
             }
             CardType.TIMER -> FocusSection(config, update)
             CardType.DDAY -> DDaySection(config, update, env, date) { picking = true }
-            CardType.CALENDAR, CardType.AGENDA -> CalendarSection(config, update, env)
+            CardType.CALENDAR, CardType.AGENDA -> {
+                // 11-30: the card arrows on the board switch this too
+                if (type == CardType.CALENDAR) Section(null, footer = "화면에서 달력을 누르면 나오는 화살표로도 바꿀 수 있어요.") {
+                    item {
+                        val styles = kr.dot.sb.model.CalendarStyle.entries
+                        ControlRow("달력 모양") { Segmented(styles.map { it.ko }, config.calendarStyle.ordinal, { i -> update { it.copy(calendarStyle = styles[i]) } }) }
+                    }
+                }
+                CalendarSection(config, update, env)
+            }
             CardType.USAGE -> UsageSection(config, update)
             CardType.SLEEP -> SoundSection(config, update, env)
             CardType.WEATHER -> Section(null, footer = "시계의 날씨 줄과 하루 막대의 해 뜨는 시간에도 쓰여요.") {

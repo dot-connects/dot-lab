@@ -12,7 +12,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import kr.dot.sb.Device
@@ -155,4 +157,56 @@ class HomeShots {
     @Test fun slotsMidNight() = sheets("mid-night", mid, 1500, night = true)
     @Test fun slotsSmallNight() = sheets("small-night", small, 1500, night = true)
     @Test fun slotsMidClear() = sheets("mid-clear", mid, 1500, clear = true)
+
+    // ---- 달력 card, 큰 날짜 style: every slot size by day and at night, and the arrows
+
+    private fun calendarSheet(sizes: List<Pair<Int, Int>>, width: Int, state: StandbyState): Pair<Int, @Composable () -> Unit> {
+        val gap = 12
+        var x = gap; var y = gap; var row = 0
+        val at = sizes.sortedByDescending { it.second }.map { (w, h) ->
+            if (x + w + gap > width) { x = gap; y += row + gap; row = 0 }
+            val p = Triple(x, y, w to h); x += w + gap; row = maxOf(row, h); p
+        }
+        val config = AppConfig(theme = theme, calendarStyle = kr.dot.sb.model.CalendarStyle.BIG_DATE)
+        return (y + row + gap) to {
+            Box(Modifier.fillMaxSize().background(Color(0xFF101114))) {
+                at.forEach { (px, py, wh) ->
+                    Box(Modifier.offset(px.dp, py.dp).size(wh.first.dp, wh.second.dp)) { CardView(CardType.CALENDAR, state, config, StandbyActions.NONE) }
+                }
+            }
+        }
+    }
+
+    private fun calendarSheets(tag: String, sizes: List<Pair<Int, Int>>, state: StandbyState = Fixtures.full()) {
+        if (only.isNotEmpty() && "CALENDAR" !in only) return
+        val (h, content) = calendarSheet(sizes, 1500, state)
+        shots("w1500dp-h${h}dp-land-mdpi", tag, listOf("calendar-bigdate" to content))
+    }
+
+    @Test fun calendarBigA() = calendarSheets("big-a", big.take(4))
+    @Test fun calendarBigB() = calendarSheets("big-b", big.drop(4))
+    @Test fun calendarMid() = calendarSheets("mid", mid)
+    @Test fun calendarSmall() = calendarSheets("small", small)
+    @Test fun calendarMidNight() = calendarSheets("mid-night", mid, Fixtures.full(night = 1f))
+    @Test fun calendarSmallNight() = calendarSheets("small-night", small, Fixtures.full(night = 1f))
+    /** A six-week month whose today is a one-digit Sunday with an event. */
+    @Test fun calendarSixWeeks() = calendarSheets("six-weeks", listOf(695 to 419, 337 to 419, 419 to 317, 320 to 236), Fixtures.full().let { s ->
+        val d = java.time.LocalDateTime.of(2026, 8, 2, 9, 5)
+        s.copy(now = d, upcoming = listOf(kr.dot.sb.ui.state.AgendaItem("종일", "휴가", 0xFF30D158, d.toLocalDate().plusDays(3)), kr.dot.sb.ui.state.AgendaItem("종일", "말일", 0xFF30D158, d.toLocalDate().withDayOfMonth(30))))
+    })
+
+    /** On a board at xhdpi: the card beside a clock, and its arrows after a tap. */
+    @Test fun calendarBoard() {
+        if (only.isNotEmpty() && "CALENDAR" !in only) return
+        val b = kr.dot.sb.model.Board("cal", "달력", kr.dot.sb.model.Layout.TWO, listOf(listOf(CardType.CLOCK), listOf(CardType.CALENDAR)))
+        val config = AppConfig(theme = theme, calendarStyle = kr.dot.sb.model.CalendarStyle.BIG_DATE)
+        RuntimeEnvironment.setQualifiers(Device.FOLD_COVER_L.qualifiers)
+        rule.setContent { kr.dot.sb.ui.board.BoardView(b, Fixtures.full(), config, object : StandbyActions {}) }
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("build/shots/iphone/home/calendar-bigdate-board-fold-cover-land.png")
+        rule.mainClock.autoAdvance = false
+        rule.onRoot().performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.75f, height * 0.5f)) }
+        rule.mainClock.advanceTimeBy(200)
+        rule.onRoot().captureRoboImage("build/shots/iphone/home/calendar-bigdate-arrows-fold-cover-land.png")
+    }
 }

@@ -136,18 +136,12 @@ fun CardView(
     val saved = if (type == CardType.CLOCK) kr.dot.sb.ui.clock.ClockRegistry.cardFace(config.clockCardFace ?: FaceId.DIGITAL, config.myClocks) else look.clockFace
     val sw = rememberFaceSwitch(saved)
     @Suppress("NAME_SHADOWING") val look = (sw.face ?: sw.pending ?: saved).let { if (it != look.clockFace) look.copy(clockFace = it) else look }
-    if (type == CardType.CLOCK && onFace != null) {
-        val commit by androidx.compose.runtime.rememberUpdatedState(onFace)
-        // 3 s without a tap: the arrows go and the browsed face is saved to this card
-        LaunchedEffect(sw.touches) {
-            val f = sw.face ?: return@LaunchedEffect
-            delay(FACE_ARROWS_MS)
-            sw.face = null
-            if (f != saved) { sw.pending = f; commit(f) }
-        }
-        // until the saved config comes back with it (or 2 s), keep showing the pick: no flash of the old face
-        LaunchedEffect(sw.pending, saved) { if (sw.pending != null) { if (saved == sw.pending) sw.pending = null else { delay(2_000); sw.pending = null } } }
-    }
+    if (type == CardType.CLOCK && onFace != null) SaveBrowsed(sw, saved, onFace)
+    // 달력 (11-30): the same arrows step through its styles; previews (no actions) have none
+    val calSw = rememberFaceSwitch(config.calendarStyle)
+    val calArrows = type == CardType.CALENDAR && actions !== StandbyActions.NONE
+    if (calArrows) SaveBrowsed(calSw, config.calendarStyle, actions::setCalendarStyle)
+    val calStyle = calSw.face ?: calSw.pending ?: config.calendarStyle
     // r11 perf: the per-second values, read here only for the two cards that show them (Now Playing ticks its own)
     val live = kr.dot.sb.ui.state.LocalLiveTicks.current
     @Suppress("NAME_SHADOWING") val state = when {
@@ -176,7 +170,7 @@ fun CardView(
         val g = remember(e) { e.grown() }
         CompositionLocalProvider(LocalTheme provides t, LocalInk provides ink) {
             val arrows = type == CardType.CLOCK && onFace != null
-            Box(Modifier.fillMaxSize().then(surface).tap(if (arrows) { { sw.touch() } } else null)) {
+            Box(Modifier.fillMaxSize().then(surface).tap(if (arrows) { { sw.touch() } } else if (calArrows) { { calSw.touch() } } else null)) {
                 when (type) {
                     CardType.CLOCK -> ClockCard(e, state, config)
                     CardType.MUSIC -> MediaCard(e, state, actions, close)
@@ -186,7 +180,7 @@ fun CardView(
                     CardType.AGENDA -> AgendaCard(g, state, actions)
                     CardType.USAGE -> UsageCard(e, state, actions)
                     CardType.WEATHER -> WeatherCard(g, state, config, actions)
-                    CardType.CALENDAR -> CalendarCard(e, state, actions)
+                    CardType.CALENDAR -> if (calStyle == kr.dot.sb.model.CalendarStyle.BIG_DATE) BigDateCalendar(e, state) else CalendarCard(e, state, actions)
                     CardType.MEMORIES -> MemoriesCard(e, state, actions)
                     CardType.APPS -> AppsCard(e, config.appsCard, actions, kr.dot.sb.settings.Routes.card(CardType.APPS))
                     // r9: stack and list merged into one card (boards saved with the stack still draw it)
@@ -194,7 +188,14 @@ fun CardView(
                     CardType.ALARM -> AlarmCard(g, state, config, actions)
                     CardType.BATTERY -> BatteryCard(e, state, config, actions)
                 }
-                if (arrows && sw.face != null) FaceArrows(e, kr.dot.sb.ui.clock.ClockRegistry.boardPages(config.myClocks), sw)
+                if (arrows && sw.face != null) {
+                    // a face on its own dial may be pale under a dark theme: the arrows wear a scrim there
+                    val own = sw.face?.let { kr.dot.sb.ui.clock.ownBg(it, config.clockStyle(it)) } == true && state.night < 0.5f
+                    FaceArrows(e, kr.dot.sb.ui.clock.ClockRegistry.boardPages(config.myClocks), sw, "시계", own) { kr.dot.sb.ui.clock.spec(it).ko }
+                }
+                if (calArrows && calSw.face != null) {
+                    FaceArrows(e, kr.dot.sb.model.CalendarStyle.entries, calSw, "달력", calSw.face == kr.dot.sb.model.CalendarStyle.BIG_DATE && state.night < 0.5f) { it.ko }
+                }
             }
         }
     }
@@ -205,57 +206,76 @@ fun CardView(
 /** How long the clock card's arrows stay after the last tap (11-14 #7, mockup option A). */
 private const val FACE_ARROWS_MS = 3_000L
 
-/** The clock card's arrows: [face] = the face being browsed (null = hidden), [pending] = saved, not yet back from the config. */
+/** A card's arrows (clock faces, calendar styles): [face] = the one being browsed (null = hidden), [pending] = saved, not yet back from the config. */
 @androidx.compose.runtime.Stable
-internal class FaceSwitch(private val saved: () -> FaceId) {
-    var face by mutableStateOf<FaceId?>(null)
-    var pending by mutableStateOf<FaceId?>(null)
+internal class FaceSwitch<T : Any>(private val saved: () -> T) {
+    var face by mutableStateOf<T?>(null)
+    var pending by mutableStateOf<T?>(null)
     var touches by mutableIntStateOf(0)
         private set
 
     /** A tap on the card: show the arrows (or keep them up 3 s longer). */
     fun touch() { if (face == null) face = pending ?: saved(); touches++ }
 
-    fun step(faces: List<FaceId>, d: Int) {
+    fun step(faces: List<T>, d: Int) {
         val i = faces.indexOf(face).coerceAtLeast(0)
         face = faces[(i + d + faces.size) % faces.size]; touches++
     }
 }
 
 @Composable
-internal fun rememberFaceSwitch(saved: FaceId): FaceSwitch {
+internal fun <T : Any> rememberFaceSwitch(saved: T): FaceSwitch<T> {
     val cur by androidx.compose.runtime.rememberUpdatedState(saved)
     return remember { FaceSwitch { cur } }
 }
 
-/** Mockup option A: "<name> · n / N" pill on top, round chevrons inside the left and right edges, dots at the bottom. */
+/** 3 s without a tap: the arrows go and the browsed pick is saved through [onPick]. */
 @Composable
-private fun FaceArrows(e: Env, faces: List<FaceId>, sw: FaceSwitch) {
+private fun <T : Any> SaveBrowsed(sw: FaceSwitch<T>, saved: T, onPick: (T) -> Unit) {
+    val commit by androidx.compose.runtime.rememberUpdatedState(onPick)
+    LaunchedEffect(sw.touches) {
+        val f = sw.face ?: return@LaunchedEffect
+        delay(FACE_ARROWS_MS)
+        sw.face = null
+        if (f != saved) { sw.pending = f; commit(f) }
+    }
+    // until the saved config comes back with it (or 2 s), keep showing the pick: no flash of the old one
+    LaunchedEffect(sw.pending, saved) { if (sw.pending != null) { if (saved == sw.pending) sw.pending = null else { delay(2_000); sw.pending = null } } }
+}
+
+/**
+ * Mockup option A: "<name> · n / N" pill on top, round chevrons inside the left and right edges, dots at the bottom.
+ * [what] names the buttons ("이전 시계"). [scrim] = over a card that paints its own light picture: white marks on dark plates.
+ */
+@Composable
+private fun <T : Any> FaceArrows(e: Env, faces: List<T>, sw: FaceSwitch<T>, what: String, scrim: Boolean, name: (T) -> String) {
     val f = sw.face ?: return
     val i = faces.indexOf(f)
-    val ink = e.ink
+    val fg = if (scrim) Color(0xFFFFFFFF) else e.ink.ink
+    val plate = if (scrim) Color(0x73000000) else e.ink.ink.copy(alpha = 0.14f)
+    val dotOff = if (scrim) Color(0x73000000) else e.ink.ink3
     val d = min(48.dp, e.short * 0.24f)
     val inset = max(6.dp, e.pad * 0.4f)
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.align(Alignment.TopCenter).padding(top = inset).clip(RoundedCornerShape(50)).background(ink.ink.copy(alpha = 0.12f)).padding(horizontal = 12.dp, vertical = 4.dp)) {
-            Txt("${kr.dot.sb.ui.clock.spec(f).ko} · ${i + 1} / ${faces.size}", e.meta, ink.ink, weight = 600, num = true)
+        Box(Modifier.align(Alignment.TopCenter).padding(top = inset).clip(RoundedCornerShape(50)).background(plate).padding(horizontal = 12.dp, vertical = 4.dp)) {
+            Txt("${name(f)} · ${i + 1} / ${faces.size}", e.meta, fg, weight = 600, num = true)
         }
         listOf(-1 to Alignment.CenterStart, 1 to Alignment.CenterEnd).forEach { (dir, at) ->
             // 48 dp to the finger, [d] to the eye
-            Box(Modifier.align(at).padding(horizontal = inset).size(max(d, 48.dp)).clickable(onClickLabel = if (dir < 0) "이전 시계" else "다음 시계") { sw.step(faces, dir) }, Alignment.Center) {
-                Box(Modifier.size(d).clip(CircleShape).background(ink.ink.copy(alpha = 0.14f)))
+            Box(Modifier.align(at).padding(horizontal = inset).size(max(d, 48.dp)).clickable(onClickLabel = if (dir < 0) "이전 $what" else "다음 $what") { sw.step(faces, dir) }, Alignment.Center) {
+                Box(Modifier.size(d).clip(CircleShape).background(plate))
                 Canvas(Modifier.size(d * 0.5f)) {
                     val w = size.width; val h = size.height
                     val p = androidx.compose.ui.graphics.Path().apply {
                         if (dir < 0) { moveTo(w * 0.62f, h * 0.2f); lineTo(w * 0.32f, h * 0.5f); lineTo(w * 0.62f, h * 0.8f) }
                         else { moveTo(w * 0.38f, h * 0.2f); lineTo(w * 0.68f, h * 0.5f); lineTo(w * 0.38f, h * 0.8f) }
                     }
-                    drawPath(p, ink.ink, style = Stroke(width = w * 0.11f, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                    drawPath(p, fg, style = Stroke(width = w * 0.11f, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
                 }
             }
         }
         Row(Modifier.align(Alignment.BottomCenter).padding(bottom = inset), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            faces.indices.forEach { k -> Box(Modifier.size(if (k == i) 14.dp else 6.dp, 6.dp).clip(RoundedCornerShape(50)).background(if (k == i) ink.ink else ink.ink3)) }
+            faces.indices.forEach { k -> Box(Modifier.size(if (k == i) 14.dp else 6.dp, 6.dp).clip(RoundedCornerShape(50)).background(if (k == i) fg else dotOff)) }
         }
     }
 }
