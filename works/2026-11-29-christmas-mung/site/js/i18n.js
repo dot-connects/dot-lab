@@ -1,6 +1,7 @@
 // Six languages from the browser (D25). Phrases are picked by index, so an ornament shows in each viewer's language.
 const L = {
   ko: {
+    cd: "크리스마스까지 {d}일 {hms}", cdDay: "점등까지 {hms}", waiting: "점등까지 {hms} · 지금 {n}명이 함께 기다려요", lightSoon: "🎄 10분 뒤 점등, 트리 앞으로 와요", litBanner: "🎄 메리 크리스마스 · {n}명이 함께 켰어요", recapTitle: "올해 나의 눈마을", recapMung: "멍한 시간", recapMin: "{n}분", recapOrn: "단 장식", recapSanta: "산타를 만난 날", recapBalls: "던진 눈덩이", recapDays: "들른 날", recapTogether: "다 같이 키운 트리 {m}m · {h}",
     dday: "크리스마스 D-{n}", eve: "크리스마스 이브", xmasDay: "메리 크리스마스",
     moreTitle: "이 마을을 만든 곳", moreNote: "D:OT 실험실에서 이런 것도 만들었어요", moreAll: "실험실 전체 보기 →",
     drawHint: "선으로 모양을 그리면 유리 장식이 돼요", samples: "그리기 귀찮으면: 색을 고르고 샘플을 눌러요",
@@ -24,6 +25,7 @@ const L = {
     phrases: ["메리 크리스마스!", "행복한 연말 보내요", "올해도 수고했어요", "내년엔 다 잘 될 거예요", "건강하세요", "보고 싶어요", "눈 오는 날이 좋아요", "같이 멍때려요"],
   },
   en: {
+    cd: "{d} days {hms} to Christmas", cdDay: "Lights on in {hms}", waiting: "Lights on in {hms} · {n} waiting together", lightSoon: "🎄 Lights on in 10 minutes, come to the tree", litBanner: "🎄 Merry Christmas · {n} lit it together", recapTitle: "My year in Snow Village", recapMung: "Time zoned out", recapMin: "{n} min", recapOrn: "Ornaments hung", recapSanta: "Days with Santa", recapBalls: "Snowballs thrown", recapDays: "Days visited", recapTogether: "Tree we grew {m} m · {h}",
     dday: "{n} days to Christmas", eve: "Christmas Eve", xmasDay: "Merry Christmas",
     moreTitle: "Who made this village", moreNote: "Other things from the D:OT lab", moreAll: "See the whole lab →",
     drawHint: "Draw a shape: it turns into a glass ornament", samples: "Or pick a colour and tap a sample",
@@ -47,6 +49,7 @@ const L = {
     phrases: ["Merry Christmas!", "Happy holidays", "You did great this year", "Next year will be good", "Stay healthy", "Miss you", "I love snowy days", "Let's zone out together"],
   },
   ja: {
+    cd: "クリスマスまで{d}日 {hms}", cdDay: "点灯まで {hms}", waiting: "点灯まで {hms} · {n}人で待っています", lightSoon: "🎄 10分後に点灯、ツリーの前へ", litBanner: "🎄 メリークリスマス · {n}人で灯しました", recapTitle: "わたしの雪の村", recapMung: "ぼーっとした時間", recapMin: "{n}分", recapOrn: "飾った数", recapSanta: "サンタに会った日", recapBalls: "投げた雪玉", recapDays: "来た日", recapTogether: "みんなのツリー {m}m · {h}",
     dday: "クリスマスまで{n}日", eve: "クリスマスイブ", xmasDay: "メリークリスマス",
     moreTitle: "この村を作ったところ", moreNote: "D:OTラボではこんなものも作りました", moreAll: "ラボをぜんぶ見る →",
     drawHint: "線で形を描くとガラスの飾りになります", samples: "描くのが面倒なら：色を選んでサンプルをタップ",
@@ -70,6 +73,7 @@ const L = {
     phrases: ["メリークリスマス!", "よいお年を", "今年もおつかれさま", "来年はきっといい年", "元気でね", "会いたいな", "雪の日が好き", "いっしょにぼーっとしよう"],
   },
   zh: {
+    cd: "距圣诞节 {d}天 {hms}", cdDay: "距点灯 {hms}", waiting: "距点灯 {hms} · {n}人一起等待", lightSoon: "🎄 10分钟后点灯，来树前吧", litBanner: "🎄 圣诞快乐 · {n}人一起点亮", recapTitle: "我的雪村这一年", recapMung: "发呆时间", recapMin: "{n}分钟", recapOrn: "挂的装饰", recapSanta: "见到圣诞老人", recapBalls: "扔的雪球", recapDays: "来过的天数", recapTogether: "一起养大的树 {m}米 · {h}",
     dday: "距圣诞节{n}天", eve: "平安夜", xmasDay: "圣诞快乐",
     moreTitle: "这个村子是谁做的", moreNote: "D:OT 实验室还做了这些", moreAll: "看看整个实验室 →",
     drawHint: "用线画出形状，就会变成玻璃装饰", samples: "懒得画？选个颜色，点一个样品",
@@ -93,6 +97,7 @@ const L = {
     phrases: ["圣诞快乐!", "节日快乐", "今年辛苦了", "明年一切顺利", "保重身体", "想你了", "喜欢下雪天", "一起发呆吧"],
   },
   es: {
+    cd: "Faltan {d} días {hms}", cdDay: "Luces en {hms}", waiting: "Luces en {hms} · {n} esperando juntos", lightSoon: "🎄 Luces en 10 minutos, ven al árbol", litBanner: "🎄 Feliz Navidad · {n} lo encendieron juntos", recapTitle: "Mi año en el pueblo nevado", recapMung: "Tiempo en calma", recapMin: "{n} min", recapOrn: "Adornos colgados", recapSanta: "Días con Papá Noel", recapBalls: "Bolas lanzadas", recapDays: "Días de visita", recapTogether: "Árbol de todos {m} m · {h}",
     dday: "Faltan {n} días", eve: "Nochebuena", xmasDay: "Feliz Navidad",
     moreTitle: "Quién hizo este pueblo", moreNote: "Otras cosas del laboratorio D:OT", moreAll: "Ver todo el laboratorio →",
     drawHint: "Dibuja una forma: se vuelve un adorno de cristal", samples: "O elige un color y toca una muestra",
@@ -116,6 +121,7 @@ const L = {
     phrases: ["¡Feliz Navidad!", "Felices fiestas", "Lo hiciste genial este año", "El próximo año irá bien", "Cuídate", "Te extraño", "Me encantan los días de nieve", "Vamos a estar en la luna juntos"],
   },
   pt: {
+    cd: "Faltam {d} dias {hms}", cdDay: "Luzes em {hms}", waiting: "Luzes em {hms} · {n} esperando juntos", lightSoon: "🎄 Luzes em 10 minutos, venha para a árvore", litBanner: "🎄 Feliz Natal · {n} acenderam juntos", recapTitle: "Meu ano na vila da neve", recapMung: "Tempo viajando", recapMin: "{n} min", recapOrn: "Enfeites pendurados", recapSanta: "Dias com o Papai Noel", recapBalls: "Bolas jogadas", recapDays: "Dias de visita", recapTogether: "Árvore de todos {m} m · {h}",
     dday: "Faltam {n} dias", eve: "Véspera de Natal", xmasDay: "Feliz Natal",
     moreTitle: "Quem fez esta vila", moreNote: "Outras coisas do laboratório D:OT", moreAll: "Ver o laboratório todo →",
     drawHint: "Desenhe uma forma: ela vira um enfeite de vidro", samples: "Ou escolha uma cor e toque num modelo",

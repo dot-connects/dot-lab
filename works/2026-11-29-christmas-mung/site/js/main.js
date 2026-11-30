@@ -7,7 +7,7 @@ import { makeCreature, SPECS, setShells } from "./creatures.js";
 import { furTint, canvasTex } from "./tteok3d.js";
 import { FIRES } from "./world.js";
 import { t, fmtHours, phrase } from "./i18n.js";
-import { makeOrnaments, openBag, showOrnament, uvOf, surface, el, open as openSheet, closeSheet } from "./ornaments.js";
+import { makeOrnaments, openBag, showOrnament, uvOf, surface, el, open as openSheet, closeSheet, paintTile } from "./ornaments.js";
 import { specFor } from "./fluffify.js";
 const creatureSpec = c => specFor(c.kind, c, { id: "real", name: "" });
 import * as net from "./net.js";
@@ -188,15 +188,24 @@ function rings() {
   meRing.visible = T < 6; if (meRing.visible) { meRing.position.copy(me.root.position).setY(me.root.position.y + 0.04); meRing.scale.setScalar(1 + 0.12 * Math.sin(T * 5)); meRing.material.opacity = Math.min(1, (6 - T) / 1.5) * 0.85; }
 }
 
-// ---------- days to Christmas on the visitor's own calendar (operator 2026-11-30) ----------
+// ---------- the visitor's own clock; ?now=12-24T23:59:40 moves it for a preview (D44) ----------
+const NOW_OFF = (() => { const q = Q.get("now"); if (!q) return 0; const ms = Date.parse(/^\d{4}-/.test(q) ? q : `${new Date().getFullYear()}-${q}`); return isNaN(ms) ? 0 : ms - Date.now(); })();
+const wall = () => new Date(Date.now() + NOW_OFF);
+const LIGHT_AT = () => new Date(wall().getFullYear(), 11, 25).getTime();   // local 12-25 00:00
+const hms = s => [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map(v => String(v).padStart(2, "0")).join(":");
+const toLight = () => Math.ceil((LIGHT_AT() - wall().getTime()) / 1000);   // seconds; <= 0 once lit
+const isLit = () => { const n = wall(); return n.getMonth() === 11 && n.getDate() >= 25; };
+/** Countdown, always to the second (operator 2026-11-30): days + h:m:s, "lighting in" on the 24th, then Merry Christmas. */
 function dday() {
-  const n = new Date(), xmas = new Date(n.getFullYear(), 11, 25), d = Math.round((xmas - new Date(n.getFullYear(), n.getMonth(), n.getDate())) / 864e5);
-  return d > 1 ? t("dday", { n: d }) : d === 1 ? t("eve") : d === 0 ? t("xmasDay") : "";
+  const n = wall(); if (n.getMonth() !== 11) return "";
+  const left = toLight(); if (left <= 0) return t("xmasDay");
+  const d = Math.floor(left / 86400);
+  return d >= 1 ? t("cd", { d, hms: hms(left % 86400) }) : t("cdDay", { hms: hms(left) });
 }
 
 // ---------- time of day (visitor's own clock, D26) ----------
 function clock() {
-  const now = new Date(), h = now.getHours(), xmas = now.getMonth() === 11 && now.getDate() === 25;
+  const now = wall(), h = now.getHours(), xmas = now.getMonth() === 11 && now.getDate() === 25;
   const forced = Q.get("t");
   return { night: forced ? forced === "night" : (h >= 19 || h < 6), xmas: forced ? forced === "xmas" : xmas };
 }
@@ -290,6 +299,7 @@ function tapAt(x, y) {
       .catch(err => { toast(err.message === "busy" ? "⏳" : "⚠ " + err.message); });
     return;
   }
+  if (giftBox.visible && ray.intersectObject(giftBox, true).length) { openRecap(); return; }
   const sh = santa.hits(ray, T);
   if (sh === "walker") { approach("santa", santa); return; }
   if (sh === "sleigh") { talk.bubble(santa.sleigh, fill(LINES.santa.sky, { s: santa.landsIn() }), { secs: 4, y: 2.6 }); return; }
@@ -347,7 +357,7 @@ function takeGift() {
   const L = LINES.santa;
   net.claimGift().then(r => {
     if (!r) { talk.show(L.name, L.done, [{ label: LINES.bye, main: true, fn: endMeet }], endMeet); return; }
-    net.store.set("mung.giftDay", net.localDate()); sound.sfx("jingle"); santa.st.hop = T; burstAt(tmp.copy(santa.walker.root.position).setY(2.2), 24, 2);
+    net.store.set("mung.giftDay", net.localDate()); sound.sfx("jingle"); addDay("mung.santaDays"); santa.st.hop = T; burstAt(tmp.copy(santa.walker.root.position).setY(2.2), 24, 2);
     talk.show(L.name, L.got + "  🎁 " + t("orn." + r.shape), [{ label: t("bag"), main: true, fn: () => { endMeet(); openBagNow(); } }, { label: LINES.bye, fn: endMeet }], endMeet);
     $("bagBtn").classList.add("pulse");
   });
@@ -387,7 +397,7 @@ function throwAt() {
   else { const r2 = near(roam, x => x.o.position, 0.8, 0.9); if (r2) { to = headOf(r2.o); hit = () => { r2.c.setPose("hop"); r2.wait = 1.2; sound.sfx("thump"); }; } }
   if (!to) { const g = ray.intersectObject(W.ground)[0]; to = g ? g.point.clone() : ray.ray.at(12, new THREE.Vector3()); hit = () => sound.sfx("thump"); }
   const p = me.root.position; me.root.rotation.y = Math.atan2(to.x - p.x, to.z - p.z); me.hopT = T; me.wake();
-  balls.throw(headOf(me.root), to, hit);
+  balls.throw(headOf(me.root), to, hit); net.store.set("mung.balls", String(Number(net.store.get("mung.balls") || 0) + 1));
 }
 function snowLife() {   // in a fight the village joins in: now and then someone nearby throws at me
   if (!snowMode || T < snowAuto) return; snowAuto = T + 3 + Math.random() * 4;
@@ -419,6 +429,8 @@ function $(id) { return document.getElementById(id); }
 const treePill = $("tree"), mungPill = $("mung"), toastEl = $("toast");
 function toast(msg, ms = 2600) { toastEl.textContent = msg; toastEl.classList.add("on"); clearTimeout(toast.t); if (ms) toast.t = setTimeout(() => toastEl.classList.remove("on"), ms); }
 window.__toast = toast;
+function addDay(key) { const d = new Set(JSON.parse(net.store.get(key) || "[]")); d.add(net.localDate()); net.store.set(key, JSON.stringify([...d].slice(-60))); }
+addDay("mung.days");
 const chat = makeChat({ talk, me, strangers, toast, now: () => T });
 $("hangT").textContent = t("hangPill"); $("hangX").textContent = t("cancel");
 const setHanging = d => { hanging = d; if (d && snowMode) setSnow(false); $("hangT").textContent = t("hangPill"); $("hang").classList.toggle("on", !!d); if (d) me.wake(); };
@@ -472,6 +484,87 @@ function openBooth() {
       el("button", { className: "btn ghost", textContent: t("cancel"), onclick: closeSheet })])]);
 }
 
+// ---------- 12-24 countdown and the 12-25 00:00 lighting (operator 2026-11-30, design/lighting.html, D44) ----------
+const starMat = W.star.material = W.star.material.clone(), STAR_ON = new THREE.Color("#f4c64e"), STAR_OFF = new THREE.Color("#6d6343");
+const bigNum = $("bignum"), banner = $("banner");
+let lightT = -1, waveDone = false, gathered = false, soonTold = false, sparkled = 0, pts0 = null;
+function lighting(dt) {
+  const left = toLight(), lit = isLit();
+  // before: bulbs twinkle as always, only the star is dark
+  if (!lit && lightT < 0) {
+    starMat.color.copy(STAR_OFF); W.halo.visible = false; orn.glow(0, 0);
+    if (left <= 600 && !soonTold) { soonTold = true; toast(t("lightSoon"), 5000); }
+    if (left <= 600 && !gathered) { gathered = true; strangers.list.forEach((s, i) => { if (s.talk) return; const a = i / strangers.list.length * 6.283; s.target = new THREE.Vector3(Math.sin(a) * (LIMITS.treeR + 1.6), 0, Math.cos(a) * (LIMITS.treeR + 1.6)); s.path = null; s.toFire = null; }); }
+    me.faceTree = left <= 60;   // the last minute: I turn to the tree, and the camera settles low behind me
+    if (left <= 15) focus = { until: T + 0.5, far: true, wave: 0 };
+    const show = left <= 10 && left > 0; bigNum.classList.toggle("on", show);
+    if (show && bigNum.textContent !== String(left)) { bigNum.textContent = left; sound.sfx("chime"); }
+    banner.classList.toggle("on", left <= 3600 && left > 10); if (left <= 3600) banner.textContent = t("waiting", { n: S.live, hms: hms(Math.max(0, left)) });
+    return;
+  }
+  // the moment: live at 00:00, or the first visit on the 25th replays it once
+  if (lightT < 0) {
+    bigNum.classList.remove("on"); banner.classList.remove("on");
+    if (net.store.get("mung.litSeen") === String(wall().getFullYear())) { lightT = 99; waveDone = true; }
+    else { lightT = 0; net.store.set("mung.litSeen", String(wall().getFullYear())); pts0 = orn.points(); me.wake(); }
+  }
+  lightT += dt;
+  const wave = waveDone ? 2 : lightT / 3, night = clock().night;
+  if (!waveDone) { me.faceTree = true;
+    focus = { until: T + 0.5, far: true, wave };   // seen from where I sit, looking up the tree
+    // sparkles where the wave passes an ornament (at most 60)
+    const [, sy] = orn.scale();
+    while (pts0 && sparkled < Math.min(pts0.length, 60) && (pts0[sparkled].y / sy - 1.3) / 7 < wave) { burstAt(pts0[sparkled], 6, 1.2); sparkled++; }
+    if (lightT >= 3 && starMat.color.equals(STAR_OFF)) { starMat.color.copy(STAR_ON); W.halo.visible = true; treePulse = T; burstAt(W.star.getWorldPosition(new THREE.Vector3()), 60, 4); sound.sfx("jingle"); }
+    if (lightT >= 4.4 && !banner.dataset.done) { banner.dataset.done = 1; banner.textContent = t("litBanner", { n: S.live }); banner.classList.add("on", "big"); setTimeout(() => banner.classList.remove("on", "big"), 6000); }
+    if (lightT >= 8) { waveDone = true; me.faceTree = false; }
+  } else { starMat.color.copy(STAR_ON); W.halo.visible = true; }
+  orn.glow(wave, waveDone ? (night ? 0.55 : 0.18) : 0.9);
+}
+
+// ---------- 12-25..31: my gift under the tree opens into "my year in the snow village" (D45) ----------
+const giftBox = new THREE.Group(); giftBox.visible = false; scene.add(giftBox);
+{
+  const box = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.55, 0.7), new THREE.MeshLambertMaterial({ color: "#c2463b" })); box.position.y = 0.28; giftBox.add(box);
+  const rb = new THREE.MeshLambertMaterial({ color: "#f3c95a" });
+  for (const [w, d] of [[0.72, 0.14], [0.14, 0.72]]) { const r = new THREE.Mesh(new THREE.BoxGeometry(w, 0.57, d), rb); r.position.y = 0.28; giftBox.add(r); }
+  const bow = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.04, 6, 14), rb); bow.position.y = 0.6; giftBox.add(bow);
+}
+const giftOpenDay = () => { const n = wall(); return n.getMonth() === 11 && n.getDate() >= 25; };
+function placeGift() {
+  giftBox.visible = giftOpenDay() && !hanging;
+  if (!giftBox.visible) return;
+  const p = me.root.position, a = Math.atan2(p.x, p.z), r = LIMITS.treeR + 0.4;   // on my side of the tree
+  giftBox.position.set(Math.sin(a) * r, 0, Math.cos(a) * r); giftBox.rotation.y = a + Math.sin(T * 2) * 0.05;
+  giftBox.position.y = net.store.get("mung.giftOpened") ? 0 : Math.abs(Math.sin(T * 2.4)) * 0.08;
+}
+function openRecap() {
+  net.store.set("mung.giftOpened", "1"); sound.sfx("jingle"); burstAt(giftBox.position.clone().setY(0.8), 30, 2.5);
+  const days = JSON.parse(net.store.get("mung.days") || "[]").length, santa = JSON.parse(net.store.get("mung.santaDays") || "[]").length;
+  const card = recapCard({ title: t("recapTitle"), rows: [[t("recapMung"), t("recapMin", { n: myMin })], [t("recapOrn"), String((S.mine || []).length)], [t("recapSanta"), String(santa)], [t("recapBalls"), String(Number(net.store.get("mung.balls") || 0))], [t("recapDays"), String(days)]],
+    mine: (S.mine || []).slice(0, 6), together: t("recapTogether", { m: treeShown.toFixed(2), h: fmtHours(S.totalHours) }), url: "xmas.dotconnects.kr · D:OT" });
+  const img = el("img", { src: card.toDataURL("image/jpeg", 0.9), style: "width:100%;border-radius:12px;display:block" });
+  openSheet([img, el("p", { className: "muted", textContent: t("photoHint"), style: "text-align:center;margin:8px 0 0" }), el("div", { className: "row" }, [
+    el("button", { className: "btn", textContent: t("photoShare"), onclick: async () => { const r = await share(card, "my-snow-village.jpg"); if (typeof r === "string" && r.startsWith("blob:")) { const a = el("a", { href: r, download: "my-snow-village.jpg" }); document.body.append(a); a.click(); a.remove(); } } }),
+    el("button", { className: "btn ghost", textContent: t("cancel"), onclick: closeSheet })])]);
+}
+function recapCard(info) {
+  const CW = 1080, CH = 1350, c = document.createElement("canvas"); c.width = CW; c.height = CH; const g = c.getContext("2d");
+  const bg = g.createLinearGradient(0, 0, 0, CH); bg.addColorStop(0, "#14204a"); bg.addColorStop(1, "#2c3c70"); g.fillStyle = bg; g.fillRect(0, 0, CW, CH);
+  for (let i = 0; i < 120; i++) { g.fillStyle = `rgba(255,255,255,${0.3 + Math.random() * 0.6})`; g.fillRect(Math.random() * CW, Math.random() * 520, 3, 3); }
+  g.fillStyle = "#fbf6ec"; g.beginPath(); g.roundRect(70, 150, CW - 140, CH - 230, 40); g.fill();
+  const font = w => `${w} -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif`;
+  g.fillStyle = "#fff"; g.font = font("800 64px"); g.textAlign = "center"; g.fillText(info.title, CW / 2, 110);
+  g.textAlign = "left"; g.font = font("600 42px");
+  info.rows.forEach(([a, b], i) => { const y = 270 + i * 92; g.fillStyle = "#6d625c"; g.fillText(a, 130, y); g.textAlign = "right"; g.fillStyle = "#2f2a27"; g.font = font("800 46px"); g.fillText(b, CW - 130, y); g.textAlign = "left"; g.font = font("600 42px"); });
+  const tile = document.createElement("canvas"); tile.width = tile.height = 140; const tg = tile.getContext("2d");
+  info.mine.forEach((o, i) => { paintTile(tg, o, 140); g.drawImage(tile, 130 + i * 140, 760); });
+  if (!info.mine.length) { g.fillStyle = "#9a8f86"; g.font = font("500 34px"); g.fillText("🎄", 130, 840); }
+  g.fillStyle = "#2f2a27"; g.font = font("700 38px"); g.fillText(info.together, 130, 1000);
+  g.fillStyle = "#9a8f86"; g.font = font("500 30px"); g.fillText(info.url, 130, 1180);
+  return c;
+}
+
 // ---------- loop ----------
 let focus = null;   // { at, until }: the camera visits a freshly hung ornament
 const FW_LIVE = { until: -1 };
@@ -480,6 +573,7 @@ function burstAt(o, n, speed) {
   for (let k = 0; k < n; k++, fwSlot = (fwSlot + 1) % FW) { const d = new THREE.Vector3().randomDirection().multiplyScalar(speed * (0.5 + Math.random() * 0.5)); fwP.set([o.x, o.y, o.z], fwSlot * 3); fwV.set([d.x, d.y + 1, d.z], fwSlot * 3); fwC.set([c.r, c.g, c.b], fwSlot * 3); }
 }
 const camPos = (() => { const p = me.root.position, o = new THREE.Vector3(p.x, 0, p.z).normalize(); return new THREE.Vector3(p.x + o.x * 10.8, 6, p.z + o.z * 10.8); })();   // start where the follow camera sits (review 5 A17)
+const tmp2 = new THREE.Vector3();
 const camLook = (() => { const p = me.root.position, o = new THREE.Vector3(p.x, 0, p.z).normalize(); return new THREE.Vector3(p.x - o.x * 3.5, 1.6, p.z - o.z * 3.5); })(), tmp = new THREE.Vector3(), out = new THREE.Vector3();
 camera.position.copy(camPos); camera.lookAt(camLook);
 const told = {}; let stepHeard = 0;
@@ -513,6 +607,7 @@ function frame(now) {
   W.gifts.scale.set(W.tree.scale.x, 1, W.tree.scale.x);
   W.star.rotation.y = Math.atan2(camera.position.x, camera.position.z) + Math.sin(T * 0.8) * 0.5;   // faces me, sways (review 4 #5)
   { const fl = Math.max(0, 1 - (T - treePulse) / 1.2); W.halo.material.opacity = (c.night ? 0.75 : 0.35) + 0.15 * Math.sin(T * 2) + 0.5 * fl; W.halo.scale.setScalar(2.4 * (1 + fl)); }
+  lighting(dt);
   if ((frames & 7) === 0) {   // big height, quiet rest (review 3 #12)
     const [, ...rest] = t("tree", { m: treeShown.toFixed(1), h: fmtHours(S.totalHours), n: S.live }).split(" · ");
     const html = `<b>🎄 ${treeShown.toFixed(2)}m</b><span>${[dday(), ...rest].join(" · ")}</span>`; if (treePill.innerHTML !== html) treePill.innerHTML = html;
@@ -552,6 +647,10 @@ function frame(now) {
   if (hanging && !focus) {   // hang mode: the whole tree fills most of the screen (review 5 B3)
     const th = W.tree.scale.y * 9.3, back = th * 1.25 + 4;
     camPos.lerp(tmp.set(out.x * back, th * 0.55, out.z * back), dt * 2); camLook.lerp(tmp.set(0, th * 0.48, 0), dt * 2.5);
+  } else if (focus?.far) {   // the lighting, from my seat: low behind me, the gaze climbs with the wave
+    const th = W.tree.scale.y * 9.3, w = Math.min(1, focus.wave), back = 6.5, sd = tmp2.set(-out.z, 0, out.x).multiplyScalar(1.4);   // a little to my side: I don't hide the tree
+    camPos.lerp(tmp.set(p.x + out.x * back + sd.x, p.y + 2.3, p.z + out.z * back + sd.z), dt * 1.2);
+    camLook.lerp(tmp.set(0, th * (0.3 + 0.45 * w), 0), dt * 1.6);
   } else if (focus) {   // visit the ornament I just hung, then come back
     const fo = tmp.set(focus.at.x, 0, focus.at.z).normalize();
     camPos.lerp(new THREE.Vector3(focus.at.x + fo.x * 4.5, focus.at.y + 1.2, focus.at.z + fo.z * 4.5), dt * 2.5); camLook.lerp(focus.at, dt * 3);
@@ -566,7 +665,7 @@ function frame(now) {
   snow.position.set(camLook.x, 0, camLook.z);
   for (let i = 0; i < SN; i++) { sp[i * 3 + 1] -= dt * (0.5 + (i % 7) * 0.08); if (sp[i * 3 + 1] < 0) sp[i * 3 + 1] = 14; }
   snowGeo.attributes.position.needsUpdate = true;
-  placeBlobs(); rings(); footprints(dt); if ((frames & 1) === 0) puff(dt * 2); flyMote(dt);
+  placeGift(); placeBlobs(); rings(); footprints(dt); if ((frames & 1) === 0) puff(dt * 2); flyMote(dt);
   if ((frames & 7) === 0) findNear();
   renderer.render(scene, camera);
   talk.update(camera, nearTag);
@@ -584,6 +683,7 @@ function upgrade() {
   quality.hq = quality.shadows = true;
   const lit = W.windows[0]?.material.color.getHex();
   scene.remove(W.village); W = buildWorld(scene, quality); mode = null;
+  W.star.material = starMat;   // the lighting owns the star colour
   renderer.shadowMap.enabled = true; sun.castShadow = true; renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   W.village.traverse(o => { if (o.material) o.material.needsUpdate = true; });
 }
@@ -592,6 +692,6 @@ net.start();
 requestAnimationFrame(frame);
 document.documentElement.classList.add("ready");
 const toScreen = v => { v.project(camera); return [Math.round((v.x + 1) / 2 * innerWidth), Math.round((1 - v.y) / 2 * innerHeight)]; };
-window.__dbg = { me, scene, talk, approach, meet: () => meet, chat: () => chat, setSnow, takePhoto, strangers, cam: camera, zoom: () => zoom, S, T: () => T, santa, quality, orn, openBooth: () => openBooth(), roamSpecs: () => roam.map(r => r.spec?.id + ":" + r.spec?.color), calls: () => renderer.info.render.calls, tris: () => renderer.info.render.triangles,
+window.__dbg = { me, scene, talk, openRecap: () => openRecap(), approach, meet: () => meet, chat: () => chat, setSnow, takePhoto, strangers, cam: camera, zoom: () => zoom, S, T: () => T, santa, quality, orn, openBooth: () => openBooth(), roamSpecs: () => roam.map(r => r.spec?.id + ":" + r.spec?.color), calls: () => renderer.info.render.calls, tris: () => renderer.info.render.triangles,
   treePoint: () => { const [sx, sy] = orn.scale(), u = ((Math.atan2(camera.position.x, camera.position.z) / 6.283) + 1) % 1; return toScreen(surface(u, 0.35, sx, sy).p); },
   ornPoint: () => { if (!orn.mesh.count) return null; const m = new THREE.Matrix4(); orn.mesh.getMatrixAt(0, m); return toScreen(new THREE.Vector3().setFromMatrixPosition(m)); } };

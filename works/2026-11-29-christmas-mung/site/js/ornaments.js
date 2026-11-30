@@ -28,9 +28,14 @@ export function makeOrnaments(scene) {
   const tex = new THREE.CanvasTexture(atlasCanvas); tex.colorSpace = THREE.SRGBColorSpace;
   const tile = document.createElement("canvas"); tile.width = tile.height = TS; const tg = tile.getContext("2d");
   const mat = new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.5, side: THREE.DoubleSide });
+  // the 12-25 lighting (D44): a wave climbs the tree (uWave 0..1 over the tree's height) and each ornament lights as it passes
+  const glowU = { uWave: { value: 0 }, uGlow: { value: 0 }, uY0: { value: TREE_Y[0] }, uY1: { value: TREE_Y[1] } };
   mat.onBeforeCompile = sh => {
-    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 aTile;")
-      .replace("#include <uv_vertex>", `#include <uv_vertex>\nvMapUv = vMapUv * ${(1 / PER).toFixed(6)} + aTile;`);
+    Object.assign(sh.uniforms, glowU);
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 aTile;\nuniform float uWave, uY0, uY1;\nvarying float vLit;")
+      .replace("#include <uv_vertex>", `#include <uv_vertex>\nvMapUv = vMapUv * ${(1 / PER).toFixed(6)} + aTile;\nvLit = clamp((uWave - ((instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).y - uY0) / (uY1 - uY0)) * 8.0, 0.0, 1.0);`);
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uGlow;\nvarying float vLit;")
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vLit * uGlow;");
   };
   const geo = new THREE.PlaneGeometry(0.36, 0.36).translate(0, -0.12, 0);
   const tiles = new THREE.InstancedBufferAttribute(new Float32Array((MAX + 1) * 2), 2); geo.setAttribute("aTile", tiles);
@@ -83,6 +88,10 @@ export function makeOrnaments(scene) {
     },
     pick(ray) { const h = ray.intersectObject(mesh)[0]; return h ? list[h.instanceId] : null; },
     scale: () => [sx, sy],
+    /** wave: 0..1 up the tree (above 1 = all lit); glow: how bright a lit ornament is. Heights follow the tree's scale. */
+    glow(wave, glow) { glowU.uWave.value = wave; glowU.uGlow.value = glow; glowU.uY0.value = TREE_Y[0] * sy; glowU.uY1.value = TREE_Y[1] * sy; },
+    /** World positions of the ornaments (sparkles as the wave passes). */
+    points() { return list.map((o, i) => { mesh.getMatrixAt(i, m4); return new THREE.Vector3().setFromMatrixPosition(m4); }); },
     /** Turn every ornament to face the camera around the vertical (felt badges read best face-on). */
     face(cam) {
       for (let i = 0; i < list.length; i++) {

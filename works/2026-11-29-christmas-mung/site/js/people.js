@@ -62,7 +62,7 @@ export function makeMe(scene, shells) {
       me.still += dt;
       if (me.still > SIT_AFTER && !me.noSit) {
         if (!me.sitting) { me.sitting = true; me.sitStart = T; }
-        me.pose = "sit"; const f = nearFire(me.root.position) || [0, 0]; faceTo(me.root, f[0], f[1], dt, 2);
+        me.pose = "sit"; const f = (!me.faceTree && nearFire(me.root.position)) || [0, 0]; faceTo(me.root, f[0], f[1], dt, 2);   // faceTree: the lighting
       }
     }
     animate(me.P, me.pose, T, 0); hop(me.P, T, me.hopT);
