@@ -41,6 +41,12 @@ class Fetched(private val name: String, private val url: String, private val min
         }
     }
 
+    /** The file arrived but would not load: drop it and wait a day like a failed fetch (review 11-29: no 5 MB loop). */
+    fun failed(ctx: Context) {
+        file(ctx).delete()
+        ctx.getSharedPreferences("catchpet", Context.MODE_PRIVATE).edit().putLong("fetch_failed_$name", System.currentTimeMillis()).apply()
+    }
+
     private fun digest(f: File): String {
         val md = MessageDigest.getInstance("SHA-256")
         f.inputStream().use { i -> val b = ByteArray(64 * 1024); while (true) { val n = i.read(b); if (n < 0) break; md.update(b, 0, n) } }

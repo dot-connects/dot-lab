@@ -141,13 +141,16 @@ class Tracker(private val hold: Int = 4) {
     private var misses = 0
     private var hits = 0
 
-    /** Seen in [STEADY] passes in a row, then kept while held: one-frame flickers on an empty view never get there. */
+    /**
+     * Seen [STEADY] times with never two misses in a row, then kept while held: a stray one-frame flicker on an empty
+     * view never gets there, but a thing only the every-other-pass box detector finds does (review 11-29).
+     */
     val steady: Boolean get() = last != null && hits >= STEADY
 
     fun update(m: Mask?): Mask? {
         if (m != null && m.area > 0) { last = m; misses = 0; hits++; return m }
         misses++
-        if (hits < STEADY) hits = 0
+        if (hits < STEADY && misses >= 2) hits = 0
         if (misses > hold) { last = null; hits = 0 }
         return last
     }

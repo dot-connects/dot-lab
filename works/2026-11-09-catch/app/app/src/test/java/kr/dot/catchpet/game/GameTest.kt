@@ -62,13 +62,16 @@ class TrackerTest {
         assertNull(t.update(empty))
     }
 
-    @Test fun steadyNeedsThreeHitsInARowThenSurvivesHeldMisses() {
+    @Test fun steadyNeedsThreeHitsWithoutTwoMissesInARowThenSurvivesHeldMisses() {
         val m = Mask(1, 1, booleanArrayOf(true), Mask.Kind.CAT)
         val t = Tracker(4)
-        // flicker: hit, miss, hit, miss ... never steady
-        repeat(4) { t.update(m); t.update(null) }
+        // stray flicker on an empty view: hit, miss, miss ... never steady
+        repeat(4) { t.update(m); t.update(null); t.update(null) }
         assertEquals(false, t.steady)
-        t.update(m); t.update(m); t.update(m)
+        // seen every other pass (the box detector runs on even passes only): steady on the third sighting
+        t.update(m); t.update(null); t.update(m); t.update(null)
+        assertEquals(false, t.steady)
+        t.update(m)
         assertEquals(true, t.steady)
         t.update(null); t.update(null)
         assertEquals(true, t.steady)

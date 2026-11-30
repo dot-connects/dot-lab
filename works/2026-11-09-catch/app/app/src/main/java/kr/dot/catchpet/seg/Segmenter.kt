@@ -76,7 +76,8 @@ class Segmenter(private val ctx: Context) {
                     val raw = run(f, full = n % 2 == 0, pets = n % 4 == 0)
                     if (raw.isNotEmpty()) seenAt = System.currentTimeMillis()
                     val p = people.update(raw.firstOrNull { it.kind == Mask.Kind.PERSON })
-                    val a = animals.update(raw.firstOrNull { it.kind == Mask.Kind.DOG || it.kind == Mask.Kind.CAT })
+                    // every animal kind (aae8da56 "catch every real animal" left this at DOG|CAT: horse-channel dogs and small pets never showed)
+                    val a = animals.update(raw.firstOrNull { it.kind != Mask.Kind.PERSON })
                     masks = listOfNotNull(p, a)
                     sure = listOfNotNull(p?.takeIf { people.steady && it.area >= LABEL_AREA }, a?.takeIf { animals.steady && it.area >= LABEL_AREA })
                 }
@@ -250,7 +251,7 @@ class Segmenter(private val ctx: Context) {
                     .setMaxResults(10)
                     .build(),
             )
-        }.onFailure { Log.w(TAG, "small-pet model", it); f.delete() }.getOrNull()?.also { cls = it }
+        }.onFailure { Log.w(TAG, "small-pet model", it); SmallPetModel.failed(ctx) }.getOrNull()?.also { cls = it }
     }
 
     private fun touch(): InteractiveSegmenter = touch ?: InteractiveSegmenter.createFromOptions(
@@ -331,7 +332,7 @@ class Segmenter(private val ctx: Context) {
             ImageSegmenter.createFromOptions(ctx, ImageSegmenter.ImageSegmenterOptions.builder()
                 .setBaseOptions(BaseOptions.builder().setModelAssetPath(path).build())
                 .setRunningMode(RunningMode.IMAGE).setOutputConfidenceMasks(true).setOutputCategoryMask(false).build())
-        }.onFailure { Log.w(TAG, "person model", it); if (hi) big.delete() }.getOrNull()
+        }.onFailure { Log.w(TAG, "person model", it); if (hi) HiRes.failed(ctx) }.getOrNull()
             ?.also { if (hi) selfieBig = it else selfieSmall = it } ?: return null
         val crop = Bitmap.createBitmap(frame, src.left, src.top, src.width(), src.height())
         val img = BitmapImageBuilder(crop).build()
