@@ -188,6 +188,12 @@ function rings() {
   meRing.visible = T < 6; if (meRing.visible) { meRing.position.copy(me.root.position).setY(me.root.position.y + 0.04); meRing.scale.setScalar(1 + 0.12 * Math.sin(T * 5)); meRing.material.opacity = Math.min(1, (6 - T) / 1.5) * 0.85; }
 }
 
+// ---------- days to Christmas on the visitor's own calendar (operator 2026-11-30) ----------
+function dday() {
+  const n = new Date(), xmas = new Date(n.getFullYear(), 11, 25), d = Math.round((xmas - new Date(n.getFullYear(), n.getMonth(), n.getDate())) / 864e5);
+  return d > 1 ? t("dday", { n: d }) : d === 1 ? t("eve") : d === 0 ? t("xmasDay") : "";
+}
+
 // ---------- time of day (visitor's own clock, D26) ----------
 function clock() {
   const now = new Date(), h = now.getHours(), xmas = now.getMonth() === 11 && now.getDate() === 25;
@@ -241,8 +247,8 @@ window.__onGrant = g => { toast(t("got", { name: t("orn." + g[0].shape) })); $("
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
 let hanging = null;   // a finished draft waiting for a tap on the tree
 // gestures: a tap acts on release (so a pinch never walks); two fingers pinch-zoom, a mouse wheel zooms
-const pts = new Map(), ZOOM = [0.7, 1.7];   // closer loses me, further costs draw calls (review 3 #3)
-let zoom = 1, pinch = null, press = null;
+const pts = new Map(), ZOOM = [0.7, 2.0];   // closer loses me, further costs draw calls (review 3 #3)
+let zoom = 1.4, pinch = null, press = null;   // start zoomed out: the whole plaza in view (operator 2026-11-30)
 const setZoom = z => { zoom = Math.min(ZOOM[1], Math.max(ZOOM[0], z)); };
 const spread = () => { const [a, b] = [...pts.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]) || 1; };
 const cv = renderer.domElement;
@@ -509,7 +515,7 @@ function frame(now) {
   { const fl = Math.max(0, 1 - (T - treePulse) / 1.2); W.halo.material.opacity = (c.night ? 0.75 : 0.35) + 0.15 * Math.sin(T * 2) + 0.5 * fl; W.halo.scale.setScalar(2.4 * (1 + fl)); }
   if ((frames & 7) === 0) {   // big height, quiet rest (review 3 #12)
     const [, ...rest] = t("tree", { m: treeShown.toFixed(1), h: fmtHours(S.totalHours), n: S.live }).split(" · ");
-    const html = `<b>🎄 ${treeShown.toFixed(2)}m</b><span>${rest.join(" · ")}</span>`; if (treePill.innerHTML !== html) treePill.innerHTML = html;
+    const html = `<b>🎄 ${treeShown.toFixed(2)}m</b><span>${[dday(), ...rest].join(" · ")}</span>`; if (treePill.innerHTML !== html) treePill.innerHTML = html;
   }
   // fire + lights
   W.flames.forEach((f, i) => { const s = 1 + 0.12 * Math.sin(T * (9 + i % 3 * 3) + i); f.scale.set(1 / Math.sqrt(s), s, 1 / Math.sqrt(s)); f.rotation.set(Math.sin(T * 5 + i) * 0.08, 0, Math.cos(T * 4.3 + i) * 0.08); });

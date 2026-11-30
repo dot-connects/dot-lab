@@ -1,0 +1,148 @@
+<title>눈마을 크리스마스 당일 시안</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* layout: one column of three concept cards, each a looping night scene + what happens + when; a timeline on top */
+:root{--bg:#141b33;--card:#1d2747;--ink:#f4efe6;--mute:#aab3cf;--gold:#f3c95a;--red:#e0675a;--green:#5fae7e;color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font-family:"Pretendard","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:18px 40px}
+main{max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+h1{font-size:21px;margin:0;text-wrap:balance}h2{font-size:17px;margin:0}p{margin:0;color:var(--mute);line-height:1.55;font-size:14px}
+.tl{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:13.5px;background:var(--card);border-radius:16px;padding:12px 14px}
+.tl b{color:var(--gold);font-variant-numeric:tabular-nums;white-space:nowrap}
+.card{background:var(--card);border-radius:18px;overflow:hidden;display:flex;flex-direction:column}
+.card canvas{width:100%;aspect-ratio:4/3;display:block;background:#0f1530}
+.body{padding:14px;display:flex;flex-direction:column;gap:8px}
+.tag{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.03em;color:#141b33;background:var(--gold);border-radius:999px;padding:3px 10px;align-self:flex-start}
+ul{margin:0;padding-left:18px;color:var(--ink);font-size:14px;line-height:1.6}
+.rec{border:2px solid var(--gold)}
+</style>
+<main>
+  <div>
+    <h1>크리스마스 당일, 이렇게 해 보면 어떨까요</h1>
+    <p>세 가지 안입니다. 따로 써도 되고 섞어도 됩니다. 제 추천은 A + B입니다. 시간은 모두 방문자 폰의 시계 기준입니다.</p>
+  </div>
+  <div class="tl">
+    <b>12-01 ~ 12-23</b><span>위쪽에 "크리스마스 D-n" (오늘 넣음)</span>
+    <b>12-24 20:50</b><span>"10분 뒤 점등식" 알림, 사람들이 트리 앞으로 모임</span>
+    <b>12-24 21:00</b><span>A 점등식</span>
+    <b>12-25 하루 종일</b><span>B 선물 상자 + 불꽃놀이 (C 축제를 고르면 축제도)</span>
+    <b>12-26 ~</b><span>트리는 불이 켜진 채로 남고, 마을은 그대로 열려 있음</span>
+  </div>
+
+  <section class="card rec">
+    <canvas id="a" width="640" height="480"></canvas>
+    <div class="body">
+      <span class="tag">A · 점등식 (12-24 밤 9시)</span>
+      <h2>다 같이 세는 10초, 아래부터 켜지는 트리</h2>
+      <ul>
+        <li>9시 정각에 화면 가운데 큰 숫자 10 → 0, 소리 켠 사람은 종소리</li>
+        <li>0이 되면 트리가 아래 단부터 위로 한 단씩 켜지고, 별이 터지며 불꽃놀이</li>
+        <li>그때 마을에 있던 사람 수가 뜸: "지금 37명이 함께 켰어요"</li>
+        <li>9시를 놓친 사람은 들어올 때 점등 장면을 짧게 다시 봄</li>
+      </ul>
+      <p>왜: 같은 시각에 모이게 하는 이유가 생깁니다. 스레드에 "9시에 같이 켜요"라고 미리 올릴 수 있습니다.</p>
+    </div>
+  </section>
+
+  <section class="card rec">
+    <canvas id="b" width="640" height="480"></canvas>
+    <div class="body">
+      <span class="tag">B · 트리 아래 내 선물 (12-25)</span>
+      <h2>열면 "올해 나의 눈마을" 카드</h2>
+      <ul>
+        <li>트리 아래 내 색깔 선물 상자 하나. 탭하면 리본이 풀리며 열림</li>
+        <li>카드에: 내가 멍한 시간, 단 장식들(작은 그림으로), 산타를 만난 날, 던진 눈덩이 수</li>
+        <li>아래에: 다 같이 키운 트리 키와 모인 사람 수</li>
+        <li>기념사진처럼 바로 공유 → 스레드에 올리기 좋은 한 장</li>
+      </ul>
+      <p>왜: 한 달 동안 한 것이 내 이야기가 되는 순간입니다. 연말 결산 이미지는 잘 퍼집니다.</p>
+    </div>
+  </section>
+
+  <section class="card">
+    <canvas id="c" width="640" height="480"></canvas>
+    <div class="body">
+      <span class="tag">C · 마을 축제 (12-25 하루 종일)</span>
+      <h2>함박눈, 트리 둘레 춤, 산타의 금색 별</h2>
+      <ul>
+        <li>눈이 평소보다 많이 오고, 하늘에 불꽃놀이가 계속</li>
+        <li>주민들이 트리 둘레에 둥글게 서서 흔들흔들 춤</li>
+        <li>산타가 광장에 내려와 모두에게 금색 별 장식 하나씩 (이날만)</li>
+      </ul>
+      <p>왜: 그날 들어오면 평소와 확실히 다른 마을. 다만 혼자 보는 장면이라 A, B보다 공유할 거리는 적습니다.</p>
+    </div>
+  </section>
+</main>
+<script>
+const R = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(7);
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+function sky(g, W, H) { const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, "#0b1230"); gr.addColorStop(1, "#2a3560"); g.fillStyle = gr; g.fillRect(0, 0, W, H); g.fillStyle = "#e8edf7"; g.beginPath(); g.ellipse(W / 2, H + 40, W * 0.8, 150, 0, 0, 6.283); g.fill(); }
+const starsXY = [...Array(60)].map(() => [R() * 640, R() * 260, R()]);
+function stars(g, t) { for (const [x, y, k] of starsXY) { g.globalAlpha = 0.4 + 0.6 * Math.abs(Math.sin(t * 1.5 + k * 9)); g.fillStyle = "#fff"; g.fillRect(x, y, 2, 2); } g.globalAlpha = 1; }
+function blob(g, x, y, s, col, hat) { g.fillStyle = col; g.beginPath(); g.ellipse(x, y - 22 * s, 18 * s, 23 * s, 0, 0, 6.283); g.fill(); g.fillStyle = "#3b3331"; g.fillRect(x - 7 * s, y - 28 * s, 4 * s, 2 * s); g.fillRect(x + 3 * s, y - 28 * s, 4 * s, 2 * s); if (hat) { g.fillStyle = hat; g.beginPath(); g.moveTo(x - 14 * s, y - 40 * s); g.lineTo(x + 14 * s, y - 40 * s); g.lineTo(x + 4 * s, y - 60 * s); g.fill(); } }
+// tree: 5 tiers; lit = how many tiers (from the bottom) have their lights on (fractional)
+function tree(g, cx, base, lit, t, glow) {
+  g.fillStyle = "#5a3d2a"; g.fillRect(cx - 10, base - 20, 20, 22);
+  for (let i = 0; i < 5; i++) {
+    const w = 120 - i * 20, y = base - 18 - i * 42;
+    g.fillStyle = "#2f6b4a"; g.beginPath(); g.moveTo(cx - w, y); g.lineTo(cx + w, y); g.lineTo(cx, y - 70); g.fill();
+    const on = Math.max(0, Math.min(1, lit - i));
+    for (let k = 0; k < 7; k++) { const x = cx - w * 0.8 + (k / 6) * w * 1.6, yy = y - 8 - Math.abs(k - 3) * 3; g.fillStyle = on > k / 7 ? ["#ffd66b", "#ff8a7a", "#9fd0ff"][k % 3] : "#1c3a2a"; g.globalAlpha = on > k / 7 ? 0.7 + 0.3 * Math.sin(t * 6 + k + i) : 1; g.beginPath(); g.arc(x, yy, 4, 0, 6.283); g.fill(); }
+    g.globalAlpha = 1;
+  }
+  const sy = base - 18 - 4 * 42 - 78; g.fillStyle = lit >= 5 ? "#ffd66b" : "#6b6040";
+  g.beginPath(); for (let k = 0; k < 10; k++) { const a = k / 10 * 6.283, r = k % 2 ? 7 : 17; g.lineTo(cx + Math.sin(a) * r, sy - Math.cos(a) * r); } g.fill();
+  if (glow > 0) { const gr = g.createRadialGradient(cx, sy, 0, cx, sy, 120 * glow); gr.addColorStop(0, "rgba(255,220,120,.55)"); gr.addColorStop(1, "rgba(255,220,120,0)"); g.fillStyle = gr; g.fillRect(cx - 140, sy - 140, 280, 280); }
+  return sy;
+}
+const sparks = [];
+function burst(x, y, col) { for (let k = 0; k < 40; k++) { const a = R() * 6.283, v = 1 + R() * 2.5; sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, col }); } }
+function drawSparks(g, set) { for (let i = set.length - 1; i >= 0; i--) { const s = set[i]; s.x += s.vx; s.y += s.vy; s.vy += 0.03; s.life -= 0.012; if (s.life <= 0) { set.splice(i, 1); continue; } g.globalAlpha = s.life; g.fillStyle = s.col; g.fillRect(s.x, s.y, 3, 3); } g.globalAlpha = 1; }
+
+// A: countdown 10 -> 0, then tiers light bottom-up, star bursts
+const ga = document.getElementById("a").getContext("2d"); const sa = [];
+function drawA(t) {
+  const W = 640, H = 480, cyc = t % 14; sky(ga, W, H); stars(ga, t);
+  const count = cyc < 5 ? Math.ceil(5 - cyc) * 2 : 0, lit = cyc < 5 ? 0 : Math.min(5, (cyc - 5) * 2.2);
+  const sy = tree(ga, W / 2, 400, lit, t, lit >= 5 ? 1 : 0);
+  if (lit >= 5 && Math.random() < 0.12) { const s0 = sparks.length; burst(120 + Math.random() * 400, 60 + Math.random() * 120, ["#ffd66b", "#ff8a7a", "#9fd0ff"][Math.random() * 3 | 0]); sa.push(...sparks.splice(s0)); }
+  drawSparks(ga, sa);
+  [[150, 440, "#f6e3e1", "#c2463b"], [210, 455, "#e1eaf5"], [440, 450, "#cfcac3", null], [500, 440, "#f6eecf", "#5b84c4"], [100, 470, "#e2efe5"]].forEach(([x, y, c, h], i) => blob(ga, x, y + (lit >= 5 ? -Math.abs(Math.sin(t * 6 + i)) * 8 : 0), 1, c, h));
+  ga.textAlign = "center"; ga.fillStyle = "#fff";
+  if (count) { ga.font = "800 96px system-ui"; ga.globalAlpha = 0.9; ga.fillText(count, W / 2, 88); ga.globalAlpha = 1; ga.font = "600 18px system-ui"; ga.fillText("다 같이 세는 중 · 37명", W / 2, 116); }
+  else if (lit >= 5) { ga.font = "800 30px system-ui"; ga.fillText("메리 크리스마스", W / 2, 60); ga.font = "600 16px system-ui"; ga.fillText("지금 37명이 함께 켰어요", W / 2, 88); }
+}
+// B: a gift under the tree opens into a recap card
+const gb = document.getElementById("b").getContext("2d");
+function drawB(t) {
+  const W = 640, H = 480, cyc = t % 10; sky(gb, W, H); stars(gb, t); tree(gb, 200, 400, 5, t, 0.6);
+  blob(gb, 330, 455, 1.1, "#cfcac3");
+  const open = Math.max(0, Math.min(1, (cyc - 2.2) / 1)), lid = open * 60;
+  gb.fillStyle = "#c2463b"; gb.fillRect(250, 360, 60, 46); gb.fillStyle = "#f3c95a"; gb.fillRect(276, 360, 8, 46);
+  gb.save(); gb.translate(280, 360 - lid); gb.rotate(-open * 0.6); gb.fillStyle = "#d65a4e"; gb.fillRect(-34, -12, 68, 14); gb.restore();
+  if (cyc < 2.2) { gb.fillStyle = "#fff"; gb.font = "600 15px system-ui"; gb.textAlign = "center"; gb.fillText("탭해서 열기", 280, 345 - Math.abs(Math.sin(t * 4)) * 6); }
+  const k = Math.max(0, Math.min(1, (cyc - 3) / 0.8)); if (!k) return;
+  const x = 340 + (1 - k) * 60, y = 40, w = 270, h = 330; gb.globalAlpha = k;
+  gb.fillStyle = "#fbf6ec"; gb.beginPath(); gb.roundRect(x, y, w, h, 18); gb.fill();
+  gb.fillStyle = "#2f2a27"; gb.textAlign = "left"; gb.font = "800 21px system-ui"; gb.fillText("올해 나의 눈마을", x + 18, y + 38);
+  gb.font = "600 15px system-ui"; gb.fillStyle = "#5d534c";
+  [["멍한 시간", "3시간 12분"], ["단 장식", "4개"], ["산타를 만난 날", "9일"], ["던진 눈덩이", "57개"]].forEach(([a, b], i) => { gb.fillText(a, x + 18, y + 80 + i * 30); gb.textAlign = "right"; gb.fillStyle = "#2f2a27"; gb.fillText(b, x + w - 18, y + 80 + i * 30); gb.textAlign = "left"; gb.fillStyle = "#5d534c"; });
+  ["#c2463b", "#5b84c4", "#e9b949", "#8a63c7"].forEach((c, i) => { gb.fillStyle = c; gb.beginPath(); gb.arc(x + 34 + i * 40, y + 222, 14, 0, 6.283); gb.fill(); gb.fillStyle = "#f6d77a"; gb.fillRect(x + 30 + i * 40, y + 204, 8, 5); });
+  gb.fillStyle = "#9a8f86"; gb.font = "500 13px system-ui"; gb.fillText("다 같이 키운 트리 18.4m · 2,301명", x + 18, y + 272); gb.fillText("xmas.dotconnects.kr", x + 18, y + 296);
+  gb.globalAlpha = 1;
+}
+// C: heavy snow, villagers dancing in a ring, Santa with gold stars, fireworks
+const gc = document.getElementById("c").getContext("2d"); const sc = [], flakes = [...Array(160)].map(() => [R() * 640, R() * 480, 1 + R() * 2.5]);
+function drawC(t) {
+  const W = 640, H = 480; sky(gc, W, H); stars(gc, t); tree(gc, W / 2, 390, 5, t, 0.8);
+  if (Math.random() < 0.08) { const s0 = sparks.length; burst(80 + Math.random() * 480, 50 + Math.random() * 100, ["#ffd66b", "#ff8a7a", "#9fd0ff", "#b9f5c8"][Math.random() * 4 | 0]); sc.push(...sparks.splice(s0)); }
+  drawSparks(gc, sc);
+  const ring = [...Array(8)].map((_, i) => { const a = t * 0.6 + i / 8 * 6.283; return [W / 2 + Math.sin(a) * 200, 395 + Math.cos(a) * 30, Math.cos(a), i]; }).sort((p, q) => p[2] - q[2]);
+  for (const [x, y, d, i] of ring) blob(gc, x, y - Math.abs(Math.sin(t * 5 + i)) * 10, 0.8 + d * 0.15, ["#f6e3e1", "#e2efe5", "#e1eaf5", "#f6eecf", "#ebe7e1", "#f1e4f2", "#cfcac3", "#eedcc8"][i], i % 3 ? null : "#c2463b");
+  blob(gc, 470, 455, 1.25, "#d9584a", "#c2463b"); gc.fillStyle = "#fbf9f4"; gc.beginPath(); gc.ellipse(470, 429, 14, 10, 0, 0, 6.283); gc.fill();
+  gc.fillStyle = "#ffd66b"; for (let k = 0; k < 3; k++) { const x = 505 + k * 18, y = 420 - Math.abs(Math.sin(t * 3 + k)) * 10; gc.beginPath(); for (let j = 0; j < 10; j++) { const a = j / 10 * 6.283, r = j % 2 ? 3 : 8; gc.lineTo(x + Math.sin(a) * r, y - Math.cos(a) * r); } gc.fill(); }
+  gc.fillStyle = "#fff"; for (const f of flakes) { f[1] += f[2] * 0.9; f[0] += Math.sin(t + f[1] * 0.02) * 0.4; if (f[1] > 480) { f[1] = -5; f[0] = Math.random() * 640; } gc.globalAlpha = 0.8; gc.beginPath(); gc.arc(f[0], f[1], f[2], 0, 6.283); gc.fill(); } gc.globalAlpha = 1;
+}
+let t0 = performance.now();
+function loop(now) { const t = reduce ? 9 : (now - t0) / 1000; drawA(t); drawB(t); drawC(t); if (!reduce) requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+</script>
