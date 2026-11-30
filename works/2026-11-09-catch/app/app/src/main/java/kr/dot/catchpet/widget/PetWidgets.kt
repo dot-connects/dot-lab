@@ -117,7 +117,7 @@ object PetWidgets {
         val c = Canvas(bmp)
         val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         val ink = 0xFF24331F.toInt()
-        val cell = if (!on) "sleep" else if (Talk.slot(Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) == Talk.Slot.NOON) "smile" else "front"
+        val cell = if (!on) "curl" else if (Talk.slot(Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) == Talk.Slot.NOON) "smile" else "front"
         val e = ctx.getSharedPreferences("catchpet", Context.MODE_PRIVATE).getString("pet", null)?.let { Dex.get(ctx, it) }
         val pic = e?.let { Frames.load(ctx, it) }?.let { it[cell] ?: it["front"] }
         if (pic == null) {

@@ -50,6 +50,7 @@ class Segmenter(private val ctx: Context) {
     // two trackers would hold a stale twin of the same animal
     private val people = Tracker(4)
     private val animals = Tracker(4)
+    private val speciesVote = SpeciesVote()
 
     /** The tracked masks of the latest loop frame (grid ScreenMap.GRID_W x GRID_H, covering the upright frame). */
     @Volatile var masks: List<Mask> = emptyList(); private set
@@ -73,11 +74,17 @@ class Segmenter(private val ctx: Context) {
                 val f = if (paused || idle) null else frames()
                 if (f != null) {
                     val n = pass++
-                    val raw = run(f, full = n % 2 == 0, pets = n % 4 == 0)
+                    val trackedAnimal = masks.firstOrNull { it.kind != Mask.Kind.PERSON }
+                    val raw = run(f, full = n % 2 == 0, pets = n % 4 == 0,
+                        animalCrop = trackedAnimal?.takeIf { n % 2 == 1 })
                     if (raw.isNotEmpty()) seenAt = System.currentTimeMillis()
                     val p = people.update(raw.firstOrNull { it.kind == Mask.Kind.PERSON })
                     // every animal kind (aae8da56 "catch every real animal" left this at DOG|CAT: horse-channel dogs and small pets never showed)
-                    val a = animals.update(raw.firstOrNull { it.kind != Mask.Kind.PERSON })
+                    val found = raw.firstOrNull { it.kind != Mask.Kind.PERSON }
+                    val species = speciesVote.update(found?.dexKind)
+                    val tracked = animals.update(found)
+                    val a = tracked?.let { animalMask(it.w, it.h, it.bits, species ?: it.dexKind) }
+                    if (a == null) speciesVote.clear()
                     masks = listOfNotNull(p, a)
                     sure = listOfNotNull(p?.takeIf { people.steady && it.area >= LABEL_AREA }, a?.takeIf { animals.steady && it.area >= LABEL_AREA })
                 }
@@ -100,13 +107,14 @@ class Segmenter(private val ctx: Context) {
      * full = false skips the box detector fallback (the loop's odd passes; the Tracker bridges them);
      * pets = true also looks for small pets when no other animal was found.
      */
-    fun run(frame: Bitmap, full: Boolean = true, pets: Boolean = full, faces: Boolean = true): List<Mask> {
+    fun run(frame: Bitmap, full: Boolean = true, pets: Boolean = full, faces: Boolean = true, animalCrop: Mask? = null): List<Mask> {
         val s = 320f / max(frame.width, frame.height)
         val small = if (s < 1f) Bitmap.createScaledBitmap(frame, (frame.width * s).roundToInt(), (frame.height * s).roundToInt(), true) else frame
         val img = BitmapImageBuilder(small).build()
         val gw = ScreenMap.GRID_W; val gh = ScreenMap.GRID_H
         val person = BooleanArray(gw * gh); val animal = BooleanArray(gw * gh)
         val sums = FloatArray(ANIMALS.size)
+        val animalConf = Array(ANIMALS.size) { FloatArray(gw * gh) }
         val res = segmenter().segment(img)
         val conf = res.confidenceMasks().orElse(null)
         if (conf != null) {
@@ -117,11 +125,36 @@ class Segmenter(private val ctx: Context) {
                 val i = ((gy + 0.5f) * h / gh).toInt() * w + ((gx + 0.5f) * w / gw).toInt()
                 val k = gy * gw + gx
                 if (per[i] > THRESHOLD) person[k] = true
-                var sum = 0f
-                for (c in ch.indices) sum += ch[c][i]
-                if (sum > THRESHOLD) { animal[k] = true; for (c in ch.indices) sums[c] += ch[c][i] }
+                for (c in ch.indices) animalConf[c][k] = ch[c][i]
             }
             conf.forEach { it.close() }
+        }
+        animalCrop?.box?.let { b ->
+            val bounds = LiveCrop.animal(b, animalCrop.w, animalCrop.h, frame.width, frame.height)
+            val crop = Bitmap.createBitmap(frame, bounds.left, bounds.top, bounds.width, bounds.height)
+            val k = 320f / max(crop.width, crop.height)
+            val scaled = if (k < 1f) Bitmap.createScaledBitmap(crop, (crop.width * k).roundToInt(), (crop.height * k).roundToInt(), true) else crop
+            val ci = BitmapImageBuilder(scaled).build()
+            try {
+                segmenter().segment(ci).confidenceMasks().orElse(null)?.let { cm ->
+                    try {
+                        val cw = cm[0].width; val ch = cm[0].height
+                        val channels = ANIMALS.map { floats(cm[it.first]) }
+                        for (gy in 0 until gh) for (gx in 0 until gw) {
+                            val i = bounds.index(gx, gy, gw, gh, frame.width, frame.height, cw, ch) ?: continue
+                            for (c in channels.indices) animalConf[c][gy * gw + gx] = channels[c][i]
+                        }
+                    } finally { cm.forEach { it.close() } }
+                }
+            } finally { ci.close(); if (scaled !== crop) scaled.recycle(); if (crop !== frame) crop.recycle() }
+        }
+        for (i in animal.indices) {
+            var sum = 0f
+            for (c in animalConf.indices) sum += animalConf[c][i]
+            if (sum > THRESHOLD) {
+                animal[i] = true
+                for (c in animalConf.indices) sums[c] += animalConf[c][i]
+            }
         }
         val out = mutableListOf<Mask>()
         val p = Mask(gw, gh, person, Mask.Kind.PERSON)
@@ -211,7 +244,7 @@ class Segmenter(private val ctx: Context) {
     fun close() {
         closed = true   // review 11-15: a delayed tick still ran after shutdown and rebuilt (leaked) every model
         exec.execute {
-            seg?.close(); det?.close(); face?.close(); cls?.close(); touch?.close(); selfieBig?.close(); selfieSmall?.close(); selfieBig = null; selfieSmall = null
+            seg?.close(); det?.close(); face?.close(); cls?.close(); touch?.close(); selfieSmall?.close(); selfieSmall = null
             seg = null; det = null; face = null; cls = null; touch = null
         }
         exec.shutdown()
@@ -293,7 +326,15 @@ class Segmenter(private val ctx: Context) {
         return iw * ih * 2 > min(a.w * (a.y1 - a.y0 + 1), b.w * (b.y1 - b.y0 + 1))
     }
 
-    private fun faceCheck(frame: Bitmap, pm: Mask, b: Box): Boolean = faceCount(frame, pm, b) > 0
+    private fun faceCheck(frame: Bitmap, pm: Mask, b: Box): Boolean {
+        if (faceCount(frame, pm, b) > 0) return true
+        val head = LiveCrop.head(b, pm.w, pm.h, frame.width, frame.height)
+        if (head.width < 16 || head.height < 16) return false
+        val crop = Bitmap.createBitmap(frame, head.left, head.top, head.width, head.height)
+        val img = BitmapImageBuilder(crop).build()
+        return try { faceDetector().detect(img).detections().isNotEmpty() }
+        finally { img.close(); if (crop !== frame) crop.recycle() }
+    }
 
     /** Faces in this person piece on the sharp crop (segmenter thread only); 0 when too small. */
     fun faces(frame: Bitmap, pm: Mask): Int = pm.box?.let { faceCount(frame, pm, it) } ?: 0
@@ -318,33 +359,24 @@ class Segmenter(private val ctx: Context) {
         } finally { img.close() }
     }
 
-    /**
-     * The grabbed person's alpha for the frame cut to [src] (operator 11-15: small model on board, the big one fetched
-     * when needed): the high-res selfie multiclass (1 - background, separates blankets and sofas) once downloaded,
-     * else the 0.25 MB selfie segmenter in the APK (person confidence). A soft ramp 0.3..0.7.
-     */
+    /** Magic touch keeps the claw's piece; groups and failed touches use the bundled small selfie model. */
     fun personAlpha(frame: Bitmap, src: android.graphics.Rect, tip: android.graphics.PointF? = null): Bitmap? {
-        val big = HiRes.file(ctx)
-        val hi = big.isFile
-        if (!hi) HiRes.fetch(ctx)   // first person grab: fetch it for the next ones
-        val s = (if (hi) selfieBig else selfieSmall) ?: runCatching {
-            val path = if (hi) big.absolutePath else "models/selfie_segmenter.tflite"
+        if (tip != null) {
+            runCatching { personTouch(frame, src, tip) }.onFailure { Log.w(TAG, "person touch", it) }
+                .getOrNull()?.let { return it }
+        }
+        val s = selfieSmall ?: runCatching {
             ImageSegmenter.createFromOptions(ctx, ImageSegmenter.ImageSegmenterOptions.builder()
-                .setBaseOptions(BaseOptions.builder().setModelAssetPath(path).build())
+                .setBaseOptions(BaseOptions.builder().setModelAssetPath("models/selfie_segmenter.tflite").build())
                 .setRunningMode(RunningMode.IMAGE).setOutputConfidenceMasks(true).setOutputCategoryMask(false).build())
-        }.onFailure { Log.w(TAG, "person model", it); if (hi) HiRes.failed(ctx) }.getOrNull()
-            ?.also { if (hi) selfieBig = it else selfieSmall = it } ?: return null
+        }.onFailure { Log.w(TAG, "person model", it) }.getOrNull()?.also { selfieSmall = it } ?: return null
         val crop = Bitmap.createBitmap(frame, src.left, src.top, src.width(), src.height())
         val img = BitmapImageBuilder(crop).build()
         try {
             val conf = s.segment(img).confidenceMasks().orElse(null) ?: return null
             val bg = conf[0]; val w = bg.width; val h = bg.height
-            val f = floats(bg)
-            // multiclass: 0 background .. 5 "others" (accessories) - a desk or sofa in front lands in "others"
-            // (operator 11-29: a table came along with the person), so it counts as background
-            val other = if (hi && conf.size > 5) floats(conf[5]) else null
+            val person = floats(bg)
             conf.forEach { it.close() }
-            val person = FloatArray(w * h) { i -> if (hi) 1f - f[i] - (other?.get(i) ?: 0f) else f[i] }
             // one person grabbed: only the piece the claw touched (operator 11-29: stray blobs and a second person came
             // along). A group (no tip) keeps every piece.
             val keep = tip?.let { t ->
@@ -357,11 +389,32 @@ class Segmenter(private val ctx: Context) {
                 ((p * p * (3 - 2 * p)) * 255).roundToInt() shl 24
             }
             val small = Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888)
-            return Bitmap.createScaledBitmap(small, src.width(), src.height(), true).also { small.recycle() }
-        } finally { img.close() }
+            return Bitmap.createScaledBitmap(small, src.width(), src.height(), true).also { if (it !== small) small.recycle() }
+        } finally { img.close(); if (crop !== frame) crop.recycle() }
     }
-    private var selfieBig: ImageSegmenter? = null
     private var selfieSmall: ImageSegmenter? = null
+
+    private fun personTouch(frame: Bitmap, src: android.graphics.Rect, tip: android.graphics.PointF): Bitmap? {
+        val fw = frame.width.toFloat(); val fh = frame.height.toFloat()
+        val s = 720f / max(frame.width, frame.height)
+        val small = if (s < 1f) Bitmap.createScaledBitmap(frame, (fw * s).roundToInt(), (fh * s).roundToInt(), true) else frame
+        val img = BitmapImageBuilder(small).build()
+        val roi = InteractiveSegmenter.RegionOfInterest.create(NormalizedKeypoint.create(
+            (tip.x / fw).coerceIn(0f, 1f), (tip.y / fh).coerceIn(0f, 1f)))
+        val m = try { touch().segment(img, roi).categoryMask().orElse(null) }
+            finally { img.close(); if (small !== frame) small.recycle() } ?: return null
+        val tw = m.width; val th = m.height
+        val touched = try {
+            val buf = ByteBufferExtractor.extract(m)
+            FloatArray(tw * th) { if (buf.get(it).toInt() == 0) 1f else 0f }
+        } finally { m.close() }
+        val x0 = (src.left * tw / fw).toInt(); val y0 = (src.top * th / fh).toInt()
+        val ow = max(1, (src.right * tw / fw).toInt() - x0); val oh = max(1, (src.bottom * th / fh).toInt() - y0)
+        val seed = floatArrayOf((tip.x - src.left) / src.width(), (tip.y - src.top) / src.height())
+        val a = AnimalCut.combine(touched, tw, th, x0, y0, ow, oh, floatArrayOf(0f), 1, 1, seed) ?: return null
+        val bmp = Bitmap.createBitmap(IntArray(ow * oh) { (a[it] * 255).roundToInt() shl 24 }, ow, oh, Bitmap.Config.ARGB_8888)
+        return Bitmap.createScaledBitmap(bmp, src.width(), src.height(), true).also { if (it !== bmp) bmp.recycle() }
+    }
 
     /**
      * The grabbed animal's alpha for the frame cut to [src] (its box + 15 %), [inner] the raw box, [claw] the claw

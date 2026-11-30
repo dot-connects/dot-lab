@@ -210,7 +210,8 @@ class PetBrain(
         Act.WIGGLE, Act.WX -> "front"
         Act.PONDER -> "front"
         Act.WALK, Act.CLIMB -> "walk${(tMs / 130f).toInt() % 4 + 1}"   // contact, passing, contact, passing
-        Act.SLEEP -> if (onWall) "curl" else "sleep"
+        // operator 11-30: the side-lying "sleep" cell shows no face and reads as a blob; the curled, eyes-shut one is cute
+        Act.SLEEP -> "curl"
     }
 
     /**

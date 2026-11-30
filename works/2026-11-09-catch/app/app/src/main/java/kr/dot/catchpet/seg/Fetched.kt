@@ -56,13 +56,6 @@ class Fetched(private val name: String, private val url: String, private val min
     private companion object { const val TAG = "Fetched" }
 }
 
-/** The high-res person model for cut-outs (selfie_multiclass_256x256, 16.4 MB); the 0.25 MB selfie model cuts until then. */
-val HiRes = Fetched(
-    "selfie_multiclass_256x256.tflite",
-    "https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/1/selfie_multiclass_256x256.tflite",
-    8_000_000L,
-)
-
 /** The small-pet classifier (EfficientNet-Lite0 int8, 5.4 MB): hamsters, rabbits, turtles ... are looked for once it is here. */
 val SmallPetModel = Fetched(
     "efficientnet_lite0_int8.tflite",

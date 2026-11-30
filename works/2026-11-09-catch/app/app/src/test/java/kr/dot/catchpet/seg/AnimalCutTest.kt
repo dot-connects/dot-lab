@@ -57,6 +57,25 @@ class AnimalCutTest {
         assertTrue(at(a, 10, 20) in 0.1f..0.9f)
     }
 
+    @Test fun personTouchKeepsOnlyTheClawPieceInsideThePaddedCrop() {
+        val touch = grid { x, y ->
+            if ((x in 4..12 && y in 8..24) || (x in 22..31 && y in 8..24) || y < 4) 1f else 0f
+        }
+        val a = AnimalCut.combine(touch, n, n, 2, 5, 32, 25, floatArrayOf(0f), 1, 1, floatArrayOf(0.75f, 0.5f))!!
+        assertEquals(0f, a[10 * 32 + 5], 1e-6f)
+        assertEquals(1f, a[10 * 32 + 24], 1e-6f)
+        assertEquals(0f, a[24], 1e-6f)
+        assertTrue(a[10 * 32 + 20] in 0.1f..0.9f)
+    }
+
+    @Test fun diagonallyTouchingPiecesStaySeparate() {
+        val on = BooleanArray(16).apply { this[5] = true; this[10] = true }
+        val piece = AnimalCut.piece(on, 4, 4, 1, 1)!!
+        assertTrue(piece[5])
+        assertEquals(false, piece[10])
+        assertNull(AnimalCut.piece(BooleanArray(16), 4, 4, 1, 1))
+    }
+
     @Test fun seedUsesTheClawOnlyWhereDeepLabSeesTheAnimal() {
         val conf = grid { x, y -> if (cat(x, y)) 0.9f else 0f }
         val inner = floatArrayOf(0.2f, 0.2f, 0.8f, 0.8f)

@@ -76,13 +76,13 @@ class PetBrainTest {
         }
     }
 
-    @Test fun sleepingOnAWallCurlsUp() {
+    @Test fun sleepingCurlsUpOnWallsAndFloor() {
         val b = brain(Zone.LEFT)
         run(b, 10_000f, quiet = 180_000f)
         assertEquals("curl", b.frame(0f))
         val f = brain(Zone.FLOOR)
         run(f, 10_000f, quiet = 180_000f)
-        assertEquals("sleep", f.frame(0f))
+        assertEquals("curl", f.frame(0f))
     }
 
     @Test fun ponderingStandsStillUntilTheCloudCloses() {
