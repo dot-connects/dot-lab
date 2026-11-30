@@ -195,7 +195,7 @@ internal fun BigAnalogFace(style: ClockStyle, d: FaceData, ink: Ink, inSlot: Boo
 
     fun CacheDrawScope.geo(): BigGeo {
         val w = size.width; val h = size.height; val s = min(w, h)
-        val m = if (inSlot) 0f else 0.055f * s
+        val m = if (inSlot && slotBleed > 0.dp) 0f else 0.055f * s
         val label = max(16.dp.toPx(), 0.056f * s)
         ui.textSize = label
         val tw = ui.measureText("00:00:00"); val dw = ui.measureText(dateText)
@@ -208,7 +208,7 @@ internal fun BigAnalogFace(style: ClockStyle, d: FaceData, ink: Ink, inSlot: Boo
         val room = w / 2 - 15f * u0 - gap - m
         if (rowTop >= cy0 + 16f * u0 + gap && dw <= room) return BigGeo(w / 2, cy0, u0, label, base, tw <= room, true, true, m)
         // a row under the cluster, while the cluster keeps most of its size
-        val top = if (inSlot) 0f else 0.6f * m
+        val top = if (inSlot && slotBleed > 0.dp) 0f else 0.6f * m
         val u1 = min((rowTop - gap - top) / 81f, w / 92f)
         if (u1 >= 0.72f * u0 && dw <= w - 2 * m) {
             val cy = top + (rowTop - gap - top - 81f * u1) / 2 + 39.7f * u1
@@ -318,7 +318,7 @@ internal fun FadeFace(style: ClockStyle, d: FaceData, ink: Ink, inSlot: Boolean,
 
     fun CacheDrawScope.geo(): FadeGeo {
         val w = size.width; val h = size.height; val s = min(w, h)
-        val mx = if (inSlot) 0f else 0.06f * w; val my = if (inSlot) 0f else 0.03f * s
+        val mx = if (inSlot && slotBleed > 0.dp) 0f else 0.06f * w; val my = if (inSlot && slotBleed > 0.dp) 0f else 0.03f * s
         val wk = max(15.dp.toPx(), 0.06f * s); val dayF = max(26.dp.toPx(), 0.15f * s)
         wkP.textSize = wk; dayP.textSize = dayF
         val sideW = max(wkP.measureText(weekday), dayP.measureText("30"))
@@ -529,7 +529,7 @@ internal fun ModularFace(
         else -> lerp(pal.dial, ThemeTokens.NIGHT_BG.base, pal.night)
     }.toArgb()
 
-    fun CacheDrawScope.margins(): Pair<Float, Float> = if (inSlot) 0f to 0f else 0.06f * size.width to 0.08f * size.height
+    fun CacheDrawScope.margins(): Pair<Float, Float> = if (inSlot && slotBleed > 0.dp) 0f to 0f else 0.06f * size.width to 0.08f * size.height
     fun CacheDrawScope.form(): ModForm { val (mx, my) = margins(); return ModForm.of(size.width - 2 * mx, size.height - 2 * my, 1.dp.toPx(), weather != null, weeks) }
 
     Box(modifier) {
@@ -818,7 +818,7 @@ internal fun WeatherFace(
     FaceCanvas(modifier) {
         val w = size.width; val h = size.height; val s = min(w, h); val dp = 1.dp.toPx()
         val (bleed, rad) = bleedOf(inSlot, slotBleed)
-        val mx = if (inSlot) 0f else max(0.05f * w, 0.06f * s); val my = if (inSlot) 0f else 0.075f * s
+        val mx = if (inSlot && slotBleed > 0.dp) 0f else max(0.05f * w, 0.06f * s); val my = if (inSlot && slotBleed > 0.dp) 0f else 0.075f * s
         val iw = w - 2 * mx; val ih = h - 2 * my
         val bw = w + 2 * bleed; val bh = h + 2 * bleed
         val bgP = if (paint <= 0f) null else Paint(Paint.ANTI_ALIAS_FLAG).apply {

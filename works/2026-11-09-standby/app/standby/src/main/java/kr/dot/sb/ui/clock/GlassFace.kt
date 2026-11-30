@@ -106,7 +106,7 @@ private fun GlassCanvas(
     FaceCanvas(Modifier) {
         val w = size.width; val h = size.height; val s = min(w, h); val dp = 1.dp.toPx()
         val bleed = if (inSlot) slotBleed.toPx() else BURN_IN_BLEED.toPx()
-        val mx = if (inSlot) 0f else 0.05f * w; val my = if (inSlot) 0f else 0.07f * s
+        val mx = if (inSlot && slotBleed > 0.dp) 0f else 0.05f * w; val my = if (inSlot && slotBleed > 0.dp) 0f else 0.07f * s
         // ---- digits: mockup 46 of 90 high, never wider than 88 % of the box; sized on the widest time of this hour class
         val text = uiPaint(tf, style.weight).apply { letterSpacing = 0.022f; textSize = 100f }
         val wide = (if (d.h.length == 1) "0" else "00") + ":00"

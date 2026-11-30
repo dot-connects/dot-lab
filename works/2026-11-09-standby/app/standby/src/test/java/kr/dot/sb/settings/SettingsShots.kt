@@ -233,6 +233,11 @@ class SettingsClockShots : SettingsShotKit() {
     /** 11-16: 입체 시계's rows down to 배경 투명. */
     @Test fun clockRelief() = snap("clock-relief", tallest, route = Routes.clock(FaceId.RELIEF)) { onNodeWithText("배경 없애기").performScrollTo() }
     /** 색 조합 바꾸기 pressed once: a new combo, [이전 조합] enabled. */
+    // 11-30 faces and the calendar style row
+    @Test fun clockWeather() = snap("clock-weather", tall, route = Routes.clock(FaceId.WEATHER))
+    @Test fun clockModular() = snap("clock-modular", tall, route = Routes.clock(FaceId.MODULAR))
+    @Test fun clockGlass() = snap("clock-glass", tall, route = Routes.clock(FaceId.GLASS_PHOTO))
+    @Test fun cardCalendarBigDate() = snap("card-calendar-bigdate", tall, AppConfig(calendarStyle = kr.dot.sb.model.CalendarStyle.BIG_DATE), route = Routes.card(kr.dot.sb.model.CardType.CALENDAR))
     @Test fun clockShuffle() = snap("clock-shuffle", tall, route = Routes.clock(FaceId.DIGITAL)) { onNodeWithText("색 조합 바꾸기").performClick() }
     @Test fun clockSolarFold() = snap("clock-solar-fold", foldTall, route = Routes.clock(FaceId.SOLAR))
     @Test fun sound() = snap("sound", phone, route = Routes.SOUND) { onAllNodesWithText("파도").let { it[it.fetchSemanticsNodes().size - 1] }.performScrollTo().performClick() } // the card preview has its own chip
