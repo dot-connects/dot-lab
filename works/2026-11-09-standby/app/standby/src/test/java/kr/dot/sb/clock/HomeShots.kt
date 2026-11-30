@@ -52,7 +52,7 @@ class HomeShots {
     @get:Rule val rule = createComposeRule()
     private val theme = Theme.IPHONE
     private val only = System.getProperty("shot.group").orEmpty().split(',').map { it.trim().uppercase() }.filter { it.isNotEmpty() }
-    private val faces = Home.FACES.filter { only.isEmpty() || it.name in only }
+    private val faces = (Home.FACES + FaceId.GLASS_PHOTO).filter { only.isEmpty() || it.name in only }
 
     private fun base(f: FaceId): ClockStyle = Themes.of(theme).clockDefaults(f)
     private fun n(f: FaceId) = f.name.lowercase().replace('_', '-')
@@ -92,7 +92,7 @@ class HomeShots {
     /** 배경 없애기, a custom dark dial and a pale one, and a shuffled combo, on the Fold cover. */
     @Test fun styles() = shots(Device.FOLD_COVER_L.qualifiers, Device.FOLD_COVER_L.label, faces.flatMap { f ->
         listOf(
-            "${n(f)}-clear" to face(f, base(f).copy(clearBg = true)),
+            "${n(f)}-clear" to face(f, base(f).copy(clearBg = true), if (f == FaceId.GLASS_PHOTO) Fixtures.full().copy(photos = null, photoHint = "폴더를 골라 주세요") else Fixtures.full()),
             "${n(f)}-dark" to face(f, base(f).copy(faceColor = 0xFF1E2430)),
             "${n(f)}-pale" to face(f, base(f).copy(faceColor = 0xFFF1ECE2)),
             "${n(f)}-shuffle" to face(f, kr.dot.sb.ui.clock.ColorShuffle.apply(f, base(f), kr.dot.sb.ui.clock.ColorShuffle.next(f, base(f), 3))),

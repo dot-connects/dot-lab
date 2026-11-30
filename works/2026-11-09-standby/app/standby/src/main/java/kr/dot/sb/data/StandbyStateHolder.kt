@@ -820,7 +820,9 @@ class StandbyStateHolder(
     /** Mood light auto-off ran out: sticky off until a touch (which then shows the board). */
     fun moodDone() { mood = false; MoodLatch.done = true; machine.sleep(); evaluate() }
     /** The photos page, or the clock page while 사진 위 시간 is among its faces (plan-r15 E4: it draws them too). */
-    private fun photosShowing() = page == 1 || (page == 2 && FaceId.PHOTOS_TIME in kr.dot.sb.settings.MyClocks.pages(cfg))
+    private fun photosShowing() = page == 1 || (page == 2 && FaceId.PHOTOS_TIME in kr.dot.sb.settings.MyClocks.pages(cfg)) ||
+        // 사진 위 유리 시계 also draws them, on the clock page or as a clock card on any board
+        (page >= 2 && FaceId.GLASS_PHOTO in cfg.myClocks)
 
     fun onPage(p: Int) {
         page = p

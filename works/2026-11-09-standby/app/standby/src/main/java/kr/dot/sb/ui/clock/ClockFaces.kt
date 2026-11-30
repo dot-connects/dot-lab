@@ -106,6 +106,7 @@ fun ClockFace(
             FaceId.RELIEF_DIGITAL -> ReliefDigitalFace(st, d, ink, inSlot, mod, bleed)
             FaceId.BIG_ANALOG -> BigAnalogFace(st, d, ink, inSlot, mod, bleed)
             FaceId.FADE -> FadeFace(st, d, ink, inSlot, mod, bleed)
+            FaceId.GLASS_PHOTO -> GlassPhotoFace(st, d, ink, inSlot, state, photo ?: PhotoBack(), mod, bleed)
             FaceId.WEATHER -> WeatherFace(st, d, ink, inSlot, state.weather, state.weatherError, mod, bleed)
             FaceId.MODULAR -> ModularFace(st, d, ink, inSlot, state.weather, mod, bleed)
             FaceId.DESK -> DeskFace(st, d, ink, inSlot, mod)
@@ -119,7 +120,7 @@ fun ClockFace(
         }
     }
     // Analog and World never change size with the hour; the others crossfade only when the hour-digit class changes.
-    if (face == FaceId.ANALOG || face == FaceId.WALL || face == FaceId.WORLD || face == FaceId.DAY_BAR || face == FaceId.RIM || face in Relief.FACES || face in Home.FACES) body(data, m)
+    if (face == FaceId.ANALOG || face == FaceId.WALL || face == FaceId.WORLD || face == FaceId.DAY_BAR || face == FaceId.RIM || face in Relief.FACES || face in Home.FACES || face == FaceId.GLASS_PHOTO) body(data, m)
     else {
         // Crossfade only when the hour-digit class changes (twice a day); every other minute is a plain recomposition.
         val cls = data.h.length

@@ -167,16 +167,17 @@ fun spec(id: FaceId): ClockSpec {
         FaceId.MODULAR -> c(Family.GAUGE, "모듈", listOf(FACE_COLOR, ACCENT_COLOR, StyleRow.CLEAR_BG), emptyList(), built = true)
         FaceId.WEATHER -> c(Family.GAUGE, "날씨 시계", listOf(FACE_COLOR, ACCENT_COLOR, StyleRow.CLEAR_BG), emptyList(), built = true)
         FaceId.FADE -> c(Family.CLASSIC, "흐려지는 숫자", listOf(FACE_COLOR, ACCENT_COLOR, StyleRow.CLEAR_BG), emptyList(), built = true)
+        FaceId.GLASS_PHOTO -> c(Family.CLASSIC, "사진 위 유리 시계", listOf(SIZE, FONT), emptyList(), built = true)
         FaceId.BIG_ANALOG -> c(Family.CLASSIC, "큰 숫자 아날로그", listOf(FACE_COLOR, ACCENT_COLOR, FONT, StyleRow.CLEAR_BG), emptyList(), built = true)
     }
 }
 
 /**
- * The face paints its own background in a slot (the relief dials, 색 블록, 스티커, a coloured Solar), so a clock card
+ * The face paints its own background in a slot (the relief and 11-30 dials, 색 블록, 스티커, a coloured Solar, the glass clock's photo), so a clock card
  * gives it the whole card; 배경 투명 ([ClockStyle.clearBg]) turns that off.
  */
 fun ownBg(face: FaceId, s: ClockStyle): Boolean =
-    !s.clearBg && (StyleRow.CLEAR_BG in spec(face).rows || face == FaceId.SOLAR && s.background != kr.dot.sb.model.Background.BLACK)
+    face == FaceId.GLASS_PHOTO || !s.clearBg && (StyleRow.CLEAR_BG in spec(face).rows || face == FaceId.SOLAR && s.background != kr.dot.sb.model.Background.BLACK)
 
 object ClockRegistry {
     /** Every face in gallery order (by family, then declaration order); FLOAT is a legacy id (r14). */

@@ -274,7 +274,7 @@ fun ClockStyleScreen(face: FaceId, config: AppConfig, update: Update, back: () -
         face != FaceId.ANALOG || (r != StyleRow.ANALOG_NUMBERS && r != StyleRow.ANALOG_TICKS) || config.analogStyle == AnalogStyle.ROUND || config.analogStyle == AnalogStyle.RECT
     }
     val firstColour = sp.rows.firstOrNull { it.part != null || it.preset }
-    val own = rememberOwnPhotos(if (face == FaceId.PHOTOS_TIME) config.photoFolders else emptyList())
+    val own = rememberOwnPhotos(if (face == FaceId.PHOTOS_TIME || face == FaceId.GLASS_PHOTO) config.photoFolders else emptyList())
     val first = Slide(sp.ko) { l -> ClockFace(face, config.clockStyle(face), l.state.withPhotos(own), Modifier.fillMaxSize(), analog = config.analogStyle) }
 
     // plan-r15 F2: 낮|밤 only where the night look differs (light themes, the 야광 clocks)

@@ -635,8 +635,8 @@ object Needs {
     fun lux(nightMode: NightMode, displayOff: DisplayOff, lightTheme: Boolean): Boolean =
         nightMode == NightMode.AUTO || (nightMode == NightMode.OFF && lightTheme) || displayOff == DisplayOff.AUTO
 
-    /** The slideshow photos: while the photos page is on, or 사진 위 시간 is one of the clock page's faces (plan-r15 E4). */
-    fun photos(c: AppConfig): Boolean = PAGE_PHOTOS !in c.pagesOff || FaceId.PHOTOS_TIME in c.myClocks
+    /** The slideshow photos: while the photos page is on, or 사진 위 시간 / 사진 위 유리 시계 is one of 내 시계 (plan-r15 E4). */
+    fun photos(c: AppConfig): Boolean = PAGE_PHOTOS !in c.pagesOff || FaceId.PHOTOS_TIME in c.myClocks || FaceId.GLASS_PHOTO in c.myClocks
 
     /** The memory picture: a memories card on a page that is on, or the blurred-photo background. */
     fun memory(c: AppConfig): Boolean {
