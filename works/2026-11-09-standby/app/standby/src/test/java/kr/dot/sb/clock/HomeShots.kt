@@ -1,0 +1,158 @@
+package kr.dot.sb.clock
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.dp
+import com.github.takahirom.roborazzi.captureRoboImage
+import kr.dot.sb.Device
+import kr.dot.sb.Fixtures
+import kr.dot.sb.model.AppConfig
+import kr.dot.sb.model.CardType
+import kr.dot.sb.model.ClockStyle
+import kr.dot.sb.model.FaceId
+import kr.dot.sb.model.Theme
+import kr.dot.sb.ui.cards.CardView
+import kr.dot.sb.ui.clock.ClockFace
+import kr.dot.sb.ui.clock.Home
+import kr.dot.sb.ui.state.StandbyActions
+import kr.dot.sb.ui.state.StandbyState
+import kr.dot.sb.ui.theme.ProvideTheme
+import kr.dot.sb.ui.theme.ThemeBackground
+import kr.dot.sb.ui.theme.Themes
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * The 11-30 faces (mockups/homeview-faces): full screen on every device shape by day, night on two, and each face as a
+ * clock card in every slot size of design-system §3.3 packed into sheets (1 px = 1 dp), by day, at night and with
+ * 배경 없애기. `-Pshot.group=big_analog` renders one face. Output: build/shots/iphone/home/.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34])
+class HomeShots {
+    @get:Rule val rule = createComposeRule()
+    private val theme = Theme.IPHONE
+    private val only = System.getProperty("shot.group").orEmpty().split(',').map { it.trim().uppercase() }.filter { it.isNotEmpty() }
+    private val faces = Home.FACES.filter { only.isEmpty() || it.name in only }
+
+    private fun base(f: FaceId): ClockStyle = Themes.of(theme).clockDefaults(f)
+    private fun n(f: FaceId) = f.name.lowercase().replace('_', '-')
+
+    private fun shots(qualifiers: String, tag: String, items: List<Pair<String, @Composable () -> Unit>>) {
+        if (items.isEmpty()) return
+        RuntimeEnvironment.setQualifiers(qualifiers)
+        var current by mutableStateOf(items.first().second)
+        rule.setContent { ProvideTheme(theme) { Box(Modifier.fillMaxSize()) { current() } } }
+        for ((name, content) in items) {
+            current = content
+            rule.waitForIdle()
+            rule.onRoot().captureRoboImage("build/shots/iphone/home/$name-$tag.png")
+        }
+    }
+
+    private fun face(f: FaceId, style: ClockStyle = base(f), state: StandbyState = Fixtures.full()): @Composable () -> Unit = {
+        Box(Modifier.fillMaxSize()) {
+            ThemeBackground(Themes.of(theme), state.night)
+            ClockFace(f, style, state, Modifier.fillMaxSize())
+        }
+    }
+
+    private fun full(d: Device, night: Boolean = false) = shots(d.qualifiers, d.label, faces.flatMap { f ->
+        listOf("${n(f)}-day" to face(f)) + if (night) listOf("${n(f)}-night" to face(f, state = Fixtures.full(night = 1f))) else emptyList()
+    })
+
+    @Test fun foldCoverLand() = full(Device.FOLD_COVER_L, night = true)
+    @Test fun foldCoverPort() = full(Device.FOLD_COVER_P)
+    @Test fun foldInner() = full(Device.FOLD_INNER)
+    @Test fun foldInnerPort() = full(Device.FOLD_INNER_P)
+    @Test fun barLand() = full(Device.BAR_L)
+    @Test fun barPort() = full(Device.BAR_P, night = true)
+    @Test fun flip() = full(Device.FLIP)
+    @Test fun flipSmall() = full(Device.FLIP_SMALL)
+
+    /** 배경 없애기, a custom dark dial and a pale one, and a shuffled combo, on the Fold cover. */
+    @Test fun styles() = shots(Device.FOLD_COVER_L.qualifiers, Device.FOLD_COVER_L.label, faces.flatMap { f ->
+        listOf(
+            "${n(f)}-clear" to face(f, base(f).copy(clearBg = true)),
+            "${n(f)}-dark" to face(f, base(f).copy(faceColor = 0xFF1E2430)),
+            "${n(f)}-pale" to face(f, base(f).copy(faceColor = 0xFFF1ECE2)),
+            "${n(f)}-shuffle" to face(f, kr.dot.sb.ui.clock.ColorShuffle.apply(f, base(f), kr.dot.sb.ui.clock.ColorShuffle.next(f, base(f), 3))),
+        )
+    })
+
+    /** 날씨 시계: the sky per weather by day, without data, after a failed fetch, and with the tiles the feed leaves out. */
+    @Test fun weatherSkies() {
+        if (FaceId.WEATHER !in faces) return
+        val noon = Fixtures.full().copy(now = java.time.LocalDateTime.of(2026, 11, 9, 14, 5))
+        val wx = noon.weather!!
+        fun on(c: kr.dot.sb.ui.state.WeatherCondition, t: Int = 7) = face(FaceId.WEATHER, state = noon.copy(weather = wx.copy(condition = c, tempC = t)))
+        shots(Device.FOLD_COVER_L.qualifiers, Device.FOLD_COVER_L.label, listOf(
+            "weather-sky-clear" to on(kr.dot.sb.ui.state.WeatherCondition.CLEAR, -12),
+            "weather-sky-partly" to on(kr.dot.sb.ui.state.WeatherCondition.PARTLY),
+            "weather-sky-cloudy" to on(kr.dot.sb.ui.state.WeatherCondition.CLOUDY, 23),
+            "weather-sky-rain" to on(kr.dot.sb.ui.state.WeatherCondition.RAIN),
+            "weather-sky-snow" to on(kr.dot.sb.ui.state.WeatherCondition.SNOW, -3),
+            "weather-loading" to face(FaceId.WEATHER, state = noon.copy(weather = null)),
+            "weather-failed" to face(FaceId.WEATHER, state = noon.copy(weather = null, weatherError = kr.dot.sb.ui.state.FeedError.FAILED)),
+            "weather-two-tiles" to face(FaceId.WEATHER, state = noon.copy(weather = wx.copy(condition = kr.dot.sb.ui.state.WeatherCondition.CLEAR, days = emptyList(), windMs = null, pm10 = null, pm25 = null))),
+            "weather-bad-air" to face(FaceId.WEATHER, state = noon.copy(weather = wx.copy(condition = kr.dot.sb.ui.state.WeatherCondition.FOG, pm10 = 160, pm25 = 80))),
+        ))
+    }
+
+    // ---- clock cards in every slot size (design-system §3.3), shelf-packed into sheets
+
+    private val big = listOf(695 to 419, 419 to 655, 844 to 616, 740 to 320, 320 to 740, 360 to 322, 408 to 616, 488 to 616)
+    private val mid = listOf(337 to 419, 419 to 317, 362 to 320, 320 to 362, 404 to 419, 419 to 380, 328 to 294, 436 to 320, 320 to 436, 408 to 294)
+    private val small = listOf(
+        172 to 322, 271 to 199, 199 to 255, 288 to 152, 152 to 288, 208 to 322, 136 to 153, 337 to 199, 199 to 317, 362 to 152, 152 to 362,
+        172 to 153, 218 to 419, 419 to 205, 262 to 616, 236 to 320, 320 to 236,
+    )
+
+    private fun sheet(f: FaceId, sizes: List<Pair<Int, Int>>, width: Int, state: StandbyState, style: ClockStyle?): Pair<Int, @Composable () -> Unit> {
+        val gap = 12
+        var x = gap; var y = gap; var row = 0
+        val at = sizes.sortedByDescending { it.second }.map { (w, h) ->
+            if (x + w + gap > width) { x = gap; y += row + gap; row = 0 }
+            val p = Triple(x, y, w to h); x += w + gap; row = maxOf(row, h); p
+        }
+        val config = AppConfig(theme = theme, myClocks = listOf(f), clockCardFace = f, styles = if (style == null) emptyMap() else mapOf(f to style))
+        return (y + row + gap) to {
+            Box(Modifier.fillMaxSize().background(Color(0xFF101114))) {
+                at.forEach { (px, py, wh) ->
+                    Box(Modifier.offset(px.dp, py.dp).size(wh.first.dp, wh.second.dp)) { CardView(CardType.CLOCK, state, config, StandbyActions.NONE) }
+                }
+            }
+        }
+    }
+
+    private fun sheets(tag: String, sizes: List<Pair<Int, Int>>, width: Int, night: Boolean = false, clear: Boolean = false) {
+        val made = faces.map { f -> f to sheet(f, sizes, width, Fixtures.full(night = if (night) 1f else 0f), if (clear) base(f).copy(clearBg = true) else null) }
+        if (made.isEmpty()) return
+        shots("w${width}dp-h${made[0].second.first}dp-land-mdpi", tag, made.map { (f, it) -> "${n(f)}-slots" to it.second })
+    }
+
+    @Test fun slotsBigA() = sheets("big-a", big.take(4), 1500)
+    @Test fun slotsBigB() = sheets("big-b", big.drop(4), 1500)
+    @Test fun slotsMid() = sheets("mid", mid, 1500)
+    @Test fun slotsSmall() = sheets("small", small, 1500)
+    @Test fun slotsMidNight() = sheets("mid-night", mid, 1500, night = true)
+    @Test fun slotsSmallNight() = sheets("small-night", small, 1500, night = true)
+    @Test fun slotsMidClear() = sheets("mid-clear", mid, 1500, clear = true)
+}

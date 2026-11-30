@@ -46,6 +46,7 @@ object FaceDefaults {
         FaceId.WALL -> FontId.JOST to 500
         FaceId.CALENDAR -> FontId.PLAYFAIR to 800
         FaceId.HANGUL -> FontId.HANGUL_SERIF to 700
+        FaceId.BIG_ANALOG -> FontId.BOLD to 500
         else -> null
     }
 

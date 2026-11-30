@@ -170,6 +170,12 @@ data class WeatherInfo(
     val days: List<DayTemp> = emptyList(),
     val sunrise: LocalTime? = null,
     val sunset: LocalTime? = null,
+    /** 체감 (apparent temperature) and wind in m/s; null = the feed did not carry them. */
+    val feelsC: Int? = null,
+    val windMs: Int? = null,
+    /** 미세먼지 PM10 / PM2.5 in µg/m³ from the air-quality feed; null = not fetched (that feed fails on its own). */
+    val pm10: Int? = null,
+    val pm25: Int? = null,
 )
 
 @Immutable

@@ -218,6 +218,8 @@ enum class FaceId(val ko: String) {
     LCD("액정"), DOT_MATRIX("전광판"), WALL("벽시계"), CALENDAR("달력과 시계"), HANGUL("한글 시계"), DAY_BAR("하루 막대"), RIM("테두리 초"),
     // r11 Part C (spec-relief-clocks.md): watch-dial faces with applied lume capsules
     RELIEF("입체 시계"), RELIEF_SQUARE("입체 네모"), RELIEF_DIGITAL("입체 디지털"),
+    // 11-30 (mockups/homeview-faces.src.html): faces on their own coloured dial
+    BIG_ANALOG("큰 숫자 아날로그"), FADE("흐려지는 숫자"), MODULAR("모듈"), WEATHER("날씨 시계"),
 }
 
 data class ClockStyle(
@@ -285,7 +287,7 @@ data class ClockStyle(
         fun default(face: FaceId): ClockStyle = when (face) {
             FaceId.DIGITAL, FaceId.DESK, FaceId.THIN, FaceId.SPLIT, FaceId.COLOR_BLOCK, FaceId.STICKER, FaceId.BALLS, FaceId.FLIP,
             FaceId.LED, FaceId.LCD, FaceId.DOT_MATRIX, FaceId.WALL, FaceId.CALENDAR, FaceId.HANGUL, FaceId.DAY_BAR, FaceId.RIM,
-            FaceId.RELIEF_DIGITAL,
+            FaceId.RELIEF_DIGITAL, FaceId.BIG_ANALOG, FaceId.FADE, FaceId.MODULAR, FaceId.WEATHER,
             -> ClockStyle(FontId.CONDENSED, 700, widthPct = 94, color = 0xFF76A6F3)
             // plan-r15 E9 #12: 입체 시계 / 입체 네모 날짜·요일 starts off
             FaceId.RELIEF, FaceId.RELIEF_SQUARE -> ClockStyle(FontId.CONDENSED, 700, widthPct = 94, color = 0xFF76A6F3, showInfo = false)

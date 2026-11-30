@@ -26,6 +26,8 @@ object Feeds {
 
     fun weatherText(lat: Double, lon: Double): String = get(WeatherParser.url(lat, lon), 8000, null)
 
+    fun airText(lat: Double, lon: Double): String = get(AirParser.url(lat, lon), 8000, null)
+
     internal fun get(url: String, timeoutMs: Int, auth: String?): String {
         val conn = URL(url).openConnection() as HttpURLConnection
         conn.connectTimeout = timeoutMs

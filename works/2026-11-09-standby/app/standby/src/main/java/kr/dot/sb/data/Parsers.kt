@@ -26,7 +26,7 @@ object Wmo {
 object WeatherParser {
     fun url(lat: Double, lon: Double) =
         "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon" +
-            "&current=temperature_2m,weather_code,is_day&hourly=temperature_2m,weather_code,is_day" +
+            "&current=temperature_2m,weather_code,is_day,apparent_temperature,wind_speed_10m&wind_speed_unit=ms&hourly=temperature_2m,weather_code,is_day" +
             "&daily=temperature_2m_max,temperature_2m_min,weather_code,sunrise,sunset&timezone=auto&forecast_days=6"
 
     fun parse(body: String, city: String, fetchedAtSec: Long): WeatherInfo {
@@ -56,6 +56,28 @@ object WeatherParser {
             Wmo.condition(cur.getInt("weather_code"), cur.optInt("is_day", 1) == 1),
             hi.getDouble(0).roundToInt(), lo.getDouble(0).roundToInt(), next, fetchedAtSec, days = week,
             sunrise = sun("sunrise"), sunset = sun("sunset"),
+            feelsC = cur.optDouble("apparent_temperature").takeIf { it.isFinite() }?.roundToInt(),
+            windMs = cur.optDouble("wind_speed_10m").takeIf { it.isFinite() }?.roundToInt(),
         )
+    }
+}
+
+/** 미세먼지 (Open-Meteo air quality, no key): PM10 and PM2.5 now, graded by the Korean four steps. */
+object AirParser {
+    fun url(lat: Double, lon: Double) = "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=$lat&longitude=$lon&current=pm10,pm2_5&timezone=auto"
+
+    /** (PM10, PM2.5), each null when missing. */
+    fun parse(body: String): Pair<Int?, Int?> {
+        val cur = JSONObject(body).optJSONObject("current") ?: return null to null
+        fun v(k: String) = cur.optDouble(k).takeIf { it.isFinite() }?.roundToInt()
+        return v("pm10") to v("pm2_5")
+    }
+
+    private val GRADES = listOf("좋음", "보통", "나쁨", "매우 나쁨")
+
+    /** The worse of the two grades (환경부: PM10 30 / 80 / 150, PM2.5 15 / 35 / 75); null when neither is known. */
+    fun grade(pm10: Int?, pm25: Int?): String? {
+        fun step(v: Int?, a: Int, b: Int, c: Int) = v?.let { if (it <= a) 0 else if (it <= b) 1 else if (it <= c) 2 else 3 }
+        return listOfNotNull(step(pm10, 30, 80, 150), step(pm25, 15, 35, 75)).maxOrNull()?.let { GRADES[it] }
     }
 }

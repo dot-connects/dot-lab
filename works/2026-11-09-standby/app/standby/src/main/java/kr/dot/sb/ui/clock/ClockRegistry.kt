@@ -78,9 +78,9 @@ enum class StyleRow(val part: String? = null) {
         PANEL_COLOR -> s.panelColor ?: FaceDefaults.PANEL
         INK_COLOR -> s.inkColor ?: FaceDefaults.INK
         DOT_COLOR -> s.dotColor ?: FaceDefaults.DOT
-        FACE_COLOR -> if (face in Relief.FACES) Relief.dial(s) else s.faceColor ?: FaceDefaults.FACE
+        FACE_COLOR -> if (face in Relief.FACES) Relief.dial(s) else if (face in Home.FACES) Home.dial(face, s) else s.faceColor ?: FaceDefaults.FACE
         CALENDAR_COLOR -> s.calendarColor ?: FaceDefaults.CALENDAR
-        ACCENT_COLOR -> if (face in Relief.FACES) Relief.accent(s) else s.accentColor ?: FaceDefaults.ACCENT
+        ACCENT_COLOR -> if (face in Relief.FACES) Relief.accent(s) else if (face in Home.FACES) Home.accent(face, s) else s.accentColor ?: FaceDefaults.ACCENT
         BAR_COLOR -> s.barColor ?: FaceDefaults.BAR
         RIM_COLOR -> s.rimColor ?: FaceDefaults.RIM
         PAPER_COLOR -> s.paperColor ?: FaceDefaults.PAPER
@@ -164,6 +164,10 @@ fun spec(id: FaceId): ClockSpec {
         FaceId.RELIEF -> c(Family.CLASSIC, "입체 시계", listOf(FACE_COLOR, ACCENT_COLOR, StyleRow.LUME_VIEW, StyleRow.MOVEMENT, StyleRow.INDEX_ONLY, StyleRow.DATE_DAY, StyleRow.CLEAR_BG), emptyList(), built = true)
         FaceId.RELIEF_SQUARE -> c(Family.CLASSIC, "입체 네모", listOf(FACE_COLOR, ACCENT_COLOR, StyleRow.LUME_VIEW, StyleRow.MOVEMENT, StyleRow.SQUARE_NUMERALS, StyleRow.DATE_DAY, StyleRow.CLEAR_BG), emptyList(), built = true)
         FaceId.RELIEF_DIGITAL -> c(Family.RETRO, "입체 디지털", listOf(FACE_COLOR, ACCENT_COLOR, StyleRow.LUME_VIEW, StyleRow.HOURS, StyleRow.GHOST, StyleRow.DATE_WINDOW, StyleRow.CLEAR_BG), emptyList(), built = true)
+        FaceId.MODULAR -> c(Family.GAUGE, "모듈", listOf(FACE_COLOR, ACCENT_COLOR, StyleRow.CLEAR_BG), emptyList(), built = true)
+        FaceId.WEATHER -> c(Family.GAUGE, "날씨 시계", listOf(FACE_COLOR, ACCENT_COLOR, StyleRow.CLEAR_BG), emptyList(), built = true)
+        FaceId.FADE -> c(Family.CLASSIC, "흐려지는 숫자", listOf(FACE_COLOR, ACCENT_COLOR, StyleRow.CLEAR_BG), emptyList(), built = true)
+        FaceId.BIG_ANALOG -> c(Family.CLASSIC, "큰 숫자 아날로그", listOf(FACE_COLOR, ACCENT_COLOR, FONT, StyleRow.CLEAR_BG), emptyList(), built = true)
     }
 }
 

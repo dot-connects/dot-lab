@@ -33,6 +33,8 @@ class ColorShuffleTest {
             FaceId.HANGUL -> (text + s.accentColor!!) to pageBg
             // r11 Part C: the accent and the ink (derived from the dial) on the dial
             FaceId.RELIEF, FaceId.RELIEF_SQUARE, FaceId.RELIEF_DIGITAL -> listOf(Relief.accent(s), Relief.preset(s).ink) to listOf(Relief.dial(s))
+            // 11-30 dials: the accent and the ink (derived from the dial) on the dial
+            in Home.FACES -> listOf(Home.accent(face, s), Home.ink(Home.dial(face, s))) to listOf(Home.dial(face, s))
             else -> text to pageBg
         }
     }

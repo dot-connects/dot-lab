@@ -45,7 +45,11 @@ object ColorShuffle {
     }
 
     /** [fg] must read on the background: [bg] fields (shuffled) or, when there are none, [fixed]; [extra] = accents, unchecked. */
-    private class Plan(val fg: List<Field>, val bg: List<Field>, val fixed: List<Long>, val extra: List<Field> = emptyList(), val check: Boolean = true) {
+    private class Plan(
+        val fg: List<Field>, val bg: List<Field>, val fixed: List<Long>, val extra: List<Field> = emptyList(), val check: Boolean = true,
+        /** A swatch as this face's background (the 11-30 dials keep their own tone); null = the deep / pale tones. */
+        val dial: ((Long) -> Long)? = null,
+    ) {
         val fields get() = fg + bg + extra
     }
 
@@ -75,6 +79,7 @@ object ColorShuffle {
             FaceId.RIM -> page(text, listOf(Field.RIM))
             FaceId.DIGITAL, FaceId.THIN, FaceId.DESK, FaceId.FLOAT -> page(text)
             FaceId.RELIEF, FaceId.RELIEF_SQUARE, FaceId.RELIEF_DIGITAL -> Plan(listOf(Field.ACCENT), listOf(Field.FACE), emptyList())
+            FaceId.BIG_ANALOG, FaceId.FADE, FaceId.MODULAR, FaceId.WEATHER -> Plan(listOf(Field.ACCENT), listOf(Field.FACE), emptyList()) { Home.shuffled(face, it) }
         }
     }
 
@@ -101,8 +106,9 @@ object ColorShuffle {
         val rnd = Random(seed)
         val lightBg = p.check && light(p.bg.firstOrNull()?.get(s, face) ?: p.fixed.first())
         val swatches = ClockStyle.SWATCHES
-        val bgPool = swatches.map { tone(it, if (lightBg) 0.88f else 0.16f) }
-        val fgPool = if (lightBg) swatches.map { tone(it, 0.3f) } else swatches
+        val bgPool = swatches.map { p.dial?.invoke(it) ?: tone(it, if (lightBg) 0.88f else 0.16f) }
+        // a mid-tone dial takes bright or deep accents, whichever reads on the dial picked
+        val fgPool = if (p.dial != null) swatches + swatches.map { tone(it, 0.25f) } else if (lightBg) swatches.map { tone(it, 0.3f) } else swatches
         val bgs = p.bg.associateWith { bgPool.random(rnd) }
         val behind = bgs.values.toList().ifEmpty { p.fixed }
         val ok = fgPool.filter { c -> !p.check || behind.all { Contrast.ratio(Color(c), Color(it)) >= 3f } }

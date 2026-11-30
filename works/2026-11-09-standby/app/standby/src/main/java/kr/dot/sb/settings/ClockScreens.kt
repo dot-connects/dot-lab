@@ -278,7 +278,7 @@ fun ClockStyleScreen(face: FaceId, config: AppConfig, update: Update, back: () -
     val first = Slide(sp.ko) { l -> ClockFace(face, config.clockStyle(face), l.state.withPhotos(own), Modifier.fillMaxSize(), analog = config.analogStyle) }
 
     // plan-r15 F2: 낮|밤 only where the night look differs (light themes, the 야광 clocks)
-    val dayNight = config.baseTheme().tokens.light || face in kr.dot.sb.ui.clock.Relief.FACES
+    val dayNight = config.baseTheme().tokens.light || face in kr.dot.sb.ui.clock.Relief.FACES || face in kr.dot.sb.ui.clock.Home.FACES
     Page("${sp.ko} 꾸미기", back, preview = Preview(config, listOf(first), dayNight = dayNight)) {
         // 11-14: one row right under the preview, the same order in every editor: [색 조합 바꾸기] [이전 조합] [기본으로]
         Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -313,8 +313,9 @@ private fun StyleControl(r: StyleRow, face: FaceId, style: ClockStyle, config: A
     }
     if (part != null) {
         val c = r.color(style, face)!!
-        if (firstColour) ControlRow(part) { ColorPalette(c, { v -> edit { r.withColor(it, v) } }) }
-        else ColorRow(part, c) { v -> edit { r.withColor(it, v) } }
+        val name = if (face == FaceId.WEATHER && r == StyleRow.FACE_COLOR) "하늘 색" else part
+        if (firstColour) ControlRow(name) { ColorPalette(c, { v -> edit { r.withColor(it, v) } }) }
+        else ColorRow(name, c) { v -> edit { r.withColor(it, v) } }
         return
     }
     when (r) {
