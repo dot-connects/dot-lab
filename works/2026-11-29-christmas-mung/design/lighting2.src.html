@@ -1,0 +1,258 @@
+<title>눈마을 점등 시안 2</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* VOICE occasion, hushed night that bursts open
+   IDEA the actual phone screen at 12-25 00:00, from my seat behind my character
+   PICTURE the real 3D scene (three.js + the work's own fireworks.js) on a tree hung with ~220 ornaments
+   COLOUR night navy ground, warm gold accent, ink near-white
+   TYPE system sans (the work's own UI type)
+   LAYOUT phone frame first, then two rows of picks, then the shell list */
+:root{--bg:#0d1430;--card:#18214a;--card2:#222d5e;--ink:#f4efe6;--mute:#b4bcd8;--gold:#f3c95a;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 "Pretendard","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px 40px;overflow-x:clip}
+main{max-width:460px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+h1{font-size:21px;margin:0;line-height:1.25}
+p{margin:0;color:var(--mute);font-size:14px}
+.phone{position:relative;width:100%;aspect-ratio:9/17;border-radius:20px;overflow:hidden;background:#070b1e}
+.phone canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.pill{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:rgba(255,250,240,.92);color:#3b3331;font-weight:700;font-size:14px;padding:6px 14px;border-radius:999px;white-space:nowrap}
+.big{position:absolute;top:22%;left:0;right:0;text-align:center;font-size:120px;font-weight:800;color:#fff;text-shadow:0 4px 30px rgba(0,0,0,.5);opacity:0;transition:opacity .2s}
+.big.on{opacity:.95}
+.banner{position:absolute;top:13%;left:0;right:0;text-align:center;color:#fff;opacity:0;transition:opacity .6s;text-shadow:0 2px 16px rgba(0,0,0,.6)}
+.banner.on{opacity:1}
+.banner b{display:block;font-size:30px}
+.banner span{font-size:15px}
+.row{display:flex;flex-direction:column;gap:6px}
+.row h2{font-size:15px;margin:4px 0 0;color:var(--gold)}
+.opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.opts button,.ctl button,.types button{border:0;border-radius:12px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
+.opts button{padding:9px 8px;text-align:left;font-size:13.5px;line-height:1.35;min-height:44px}
+.opts button b{display:block;font-size:14.5px}
+.opts button[aria-pressed=true]{background:var(--gold);color:#2a2210}
+.ctl{display:flex;gap:6px;flex-wrap:wrap}
+.ctl button{padding:9px 14px;font-size:14px;border-radius:999px}
+.types{display:flex;flex-wrap:wrap;gap:6px}
+.types button{padding:7px 11px;font-size:13.5px;border-radius:999px;background:var(--card2)}
+.types button.new{box-shadow:inset 0 0 0 1.5px var(--gold)}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.note{font-size:13px;color:var(--mute)}
+</style>
+<main>
+  <div>
+    <h1>12-25 00:00 점등 + 불꽃, 장식 가득한 트리로</h1>
+    <p>실제 작품의 불꽃 코드를 그대로 넣었습니다. 위 두 줄에서 하나씩 골라 섞어 보세요. 40초 장면이 반복됩니다(카운트다운 3초 → 빛 물결 4초 → 별 → 불꽃 30초).</p>
+  </div>
+  <div class="phone" id="phone">
+    <canvas id="c"></canvas>
+    <div class="pill" id="pill">점등까지 00:00:03</div>
+    <div class="big" id="big">3</div>
+    <div class="banner" id="banner"><b>메리 크리스마스</b><span>37명이 함께 켰어요</span></div>
+  </div>
+  <div class="ctl"><button id="replay">처음부터</button><button id="after">점등 후 밤 (가끔 한 발)</button><button id="sound">소리 켜기</button></div>
+  <div class="row"><h2>불꽃 배치</h2><div class="opts" id="fw"></div></div>
+  <div class="row"><h2>트리 반짝임</h2><div class="opts" id="tr"></div></div>
+  <div class="row"><h2>종류 하나씩 쏘기</h2><div class="types" id="types"></div><p class="note">테두리 있는 것이 이번에 새로 넣은 종류(10개)입니다. 지금 고른 배치의 크기로 쏩니다.</p></div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+{
+/*FIREWORKS*/
+const FW = [
+  { b: "1 트리 뒤, 크게", d: "트리 바로 뒤 낮은 곳. 시선은 트리 꼭대기", look: H => [0, H * 0.66, 0], place: s => ({ lat: s.lat * 24, depth: 12 + Math.random() * 12, h: 14 + Math.random() * 14, k: 3.4 }) },
+  { b: "2 하늘 가득", d: "시선이 하늘로 조금. 두세 발씩 겹쳐서", look: (H, t) => [0, H * (0.62 + 0.4 * Math.min(1, t / 3)), -10 * Math.min(1, t / 3)], place: s => ({ lat: s.lat * 32, depth: 20 + Math.random() * 18, h: 22 + Math.random() * 20, k: 3.6 }), dense: true },
+  { b: "3 양옆 + 분수", d: "트리 좌우에서 터지고 바닥에서 분수", look: H => [0, H * 0.6, 0], place: s => { const side = s.lat === 0 ? (Math.random() < 0.5 ? -1 : 1) : Math.sign(s.lat); return { lat: side * (11 + Math.abs(s.lat) * 12 + Math.random() * 4), depth: -4 + Math.random() * 14, h: 8 + Math.random() * 14, k: 2.4 }; }, fountains: true },
+];
+const TR = [
+  { b: "A 반짝반짝", d: "전구 깜빡임 + 장식 위 별빛 반짝" },
+  { b: "B 색 파도", d: "빨강·금·초록·파랑 띠가 아래서 위로" },
+  { b: "C 빛 폭포", d: "별에서 금빛이 전구줄 따라 쏟아짐" },
+];
+let fwI = 0, trI = 0;
+const pressed = (box, i) => [...box.children].forEach((b, k) => b.setAttribute("aria-pressed", k === i));
+const fwBox = document.getElementById("fw"), trBox = document.getElementById("tr");
+FW.forEach((o, i) => { const b = document.createElement("button"); b.innerHTML = `<b></b>`; b.firstChild.textContent = o.b; b.append(o.d); b.onclick = () => { fwI = i; pressed(fwBox, i); reset(); }; fwBox.append(b); });
+TR.forEach((o, i) => { const b = document.createElement("button"); b.innerHTML = `<b></b>`; b.firstChild.textContent = o.b; b.append(o.d); b.onclick = () => { trI = i; pressed(trBox, i); }; trBox.append(b); });
+pressed(fwBox, 0); pressed(trBox, 0);
+
+// ---------- renderer, scene ----------
+const cv = document.getElementById("c"), phone = document.getElementById("phone");
+const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 9 / 17, 0.1, 500);
+const tex = (draw, n = 64) => { const c = document.createElement("canvas"); c.width = c.height = n; draw(c.getContext("2d"), n); const t = new THREE.CanvasTexture(c); return t; };
+const dot = tex((g, n) => { const r = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2); r.addColorStop(0, "#fff"); r.addColorStop(0.45, "rgba(255,255,255,.75)"); r.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = r; g.fillRect(0, 0, n, n); }, 32);
+const glint = tex((g, n) => { g.translate(n / 2, n / 2); const r = g.createRadialGradient(0, 0, 0, 0, 0, n / 2); r.addColorStop(0, "#fff"); r.addColorStop(0.15, "rgba(255,255,255,.7)"); r.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = r; for (let k = 0; k < 4; k++) { g.rotate(Math.PI / 2); g.beginPath(); g.moveTo(-n * 0.035, 0); g.lineTo(0, -n / 2); g.lineTo(n * 0.035, 0); g.fill(); } g.beginPath(); g.arc(0, 0, n * 0.12, 0, 6.283); g.fill(); }, 64);
+scene.background = tex((g, n) => { const r = g.createLinearGradient(0, 0, 0, n); r.addColorStop(0, "#060a22"); r.addColorStop(0.55, "#16214d"); r.addColorStop(1, "#2a3a72"); g.fillStyle = r; g.fillRect(0, 0, n, n); }, 128);
+scene.fog = new THREE.Fog("#1a2350", 70, 220);
+const hemi = new THREE.HemisphereLight("#5466b0", "#c8d4ff", 0.75); scene.add(hemi);
+const moon = new THREE.DirectionalLight("#b9c6ff", 0.35); moon.position.set(-20, 30, 25); scene.add(moon);
+const treeLight = new THREE.PointLight("#ffcf7a", 0, 40, 1.2); treeLight.position.set(0, 9, 8); scene.add(treeLight);
+const flash = new THREE.PointLight("#ffffff", 0, 160, 0.6); scene.add(flash);
+// ground, hills, sky stars
+const ground = new THREE.Mesh(new THREE.CircleGeometry(160, 64).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: "#e6ecf8" })); scene.add(ground);
+for (let k = 0; k < 26; k++) { const a = k / 26 * 6.283, r = 70 + (k % 3) * 12, h = 10 + (k * 7 % 9) * 2.2; const m = new THREE.Mesh(new THREE.SphereGeometry(18 + k % 4 * 5, 16, 8, 0, 6.283, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: "#3a4a82" })); m.scale.y = h / 20; m.position.set(Math.sin(a) * r, -1, Math.cos(a) * r); scene.add(m); }
+{ const n = 400, p = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, e = 0.12 + Math.random() * 1.3; p[i * 3] = Math.cos(a) * Math.cos(e) * 200; p[i * 3 + 1] = Math.sin(e) * 200; p[i * 3 + 2] = Math.sin(a) * Math.cos(e) * 200; } const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(p, 3)); scene.add(new THREE.Points(g, new THREE.PointsMaterial({ map: dot, size: 2.2, color: "#fff6dc", transparent: true, depthWrite: false, fog: false }))); }
+
+// ---------- the tree: 7 tiers, 18.6 m, snow caps ----------
+const H = 18.6, TIERS = [...Array(7)].map((_, i) => ({ y0: 1.6 + i * 2.35, r: 6.6 * (1 - i / 7.6), h: 4.6 - i * 0.25 }));
+const tree = new THREE.Group(); scene.add(tree);
+const leafMat = new THREE.MeshLambertMaterial({ color: "#2f6b4a", emissive: "#0c2416" }), snowMat = new THREE.MeshLambertMaterial({ color: "#f4f6fb" });
+{ const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.9, 2.4, 12), new THREE.MeshLambertMaterial({ color: "#6b4a33" })); tr.position.y = 1.2; tree.add(tr); }
+TIERS.forEach(t => {
+  const c = new THREE.Mesh(new THREE.ConeGeometry(t.r, t.h, 28, 1), leafMat); c.position.y = t.y0 + t.h / 2; tree.add(c);
+  const s = new THREE.Mesh(new THREE.ConeGeometry(t.r * 0.42, t.h * 0.42, 28, 1), snowMat); s.position.y = t.y0 + t.h - t.h * 0.21 + 0.02; tree.add(s);
+});
+const TOP = TIERS[6].y0 + TIERS[6].h, surfR = (t, u) => t.r * (1 - u);
+// ornaments: ~220 glass shapes, many colours; one is mine
+const OC = ["#c2463b", "#5b84c4", "#e9b949", "#8a63c7", "#e48fb0", "#3d9a66", "#9fd0e8", "#fbf8f3", "#ff8a3d", "#d94f8f"];
+const starSh = new THREE.Shape(); for (let k = 0; k < 10; k++) { const a = k / 10 * 6.283, r = k % 2 ? 0.17 : 0.4; starSh[k ? "lineTo" : "moveTo"](Math.sin(a) * r, Math.cos(a) * r); }
+const heartSh = new THREE.Shape(); heartSh.moveTo(0, -0.32); heartSh.bezierCurveTo(-0.5, 0, -0.32, 0.38, 0, 0.16); heartSh.bezierCurveTo(0.32, 0.38, 0.5, 0, 0, -0.32);
+const ex = sh => new THREE.ExtrudeGeometry(sh, { depth: 0.12, bevelEnabled: true, bevelThickness: 0.07, bevelSize: 0.06, bevelSegments: 3 }).translate(0, 0, -0.06);
+const GEOS = [new THREE.SphereGeometry(0.3, 16, 12), ex(starSh), ex(heartSh), new THREE.LatheGeometry([[0, -0.42], [0.18, -0.25], [0.27, 0], [0.22, 0.2], [0.06, 0.32], [0, 0.34]].map(([x, y]) => new THREE.Vector2(x, y)), 16), new THREE.OctahedronGeometry(0.32, 0)];
+const ornU = { uWave: { value: 0 }, uTime: { value: 0 }, uMode: { value: 0 }, uY0: { value: 1.6 }, uY1: { value: TOP }, uNight: { value: 0 } };
+const ornMat = new THREE.ShaderMaterial({ uniforms: ornU, vertexShader: `varying vec3 vN; varying vec3 vC; varying vec3 vW; varying vec3 vO; varying vec3 vV;
+  void main(){ vec4 w = modelMatrix * instanceMatrix * vec4(position,1.0); vW = w.xyz; vO = (modelMatrix * instanceMatrix * vec4(0.,0.,0.,1.)).xyz; vN = normalize(mat3(modelMatrix * instanceMatrix) * normal); vC = vec3(1.);
+  #ifdef USE_INSTANCING_COLOR
+  vC = instanceColor;
+  #endif
+  vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }`,
+  fragmentShader: `uniform float uWave, uTime, uMode, uY0, uY1, uNight; varying vec3 vN; varying vec3 vC; varying vec3 vW; varying vec3 vO; varying vec3 vV;
+  float h1(vec3 p){ return fract(sin(dot(p, vec3(12.9898,78.233,37.719))) * 43758.5453); }
+  void main(){ vec3 n = normalize(vN); float lam = max(0., dot(n, normalize(vec3(-.4,.7,.6)))); float h = (vO.y - uY0) / (uY1 - uY0), ph = h1(vO);
+    float on = clamp((uWave - h) * 8., 0., 1.), pop = on * (1. - on) * 4.;
+    float tw = 0.;
+    if (uMode < 0.5) tw = 0.55 + 0.45 * pow(abs(sin(uTime * (1.5 + ph * 2.) + ph * 40.)), 6.) * 1.6;
+    else if (uMode < 1.5) { float b = fract(h * 2.2 - uTime * 0.45); tw = 0.35 + 1.1 * smoothstep(0.75, 1., b); }
+    else { float b = fract(h * 1.6 + uTime * 0.55); tw = 0.4 + 1.2 * smoothstep(0.82, 1., b); }
+    float glow = max(on * tw, uNight * 0.55);
+    vec3 c = vC * (0.18 + 0.5 * lam) + vC * glow * 1.15 + vec3(1.,.95,.8) * pop * 1.2;
+    float sp = pow(max(0., dot(reflect(-normalize(vec3(-.4,.7,.6)), n), vV)), 40.); float rim = pow(1. - max(0., dot(n, vV)), 3.);
+    c += vec3(1.) * sp * (0.6 + glow) + vC * rim * (0.35 + glow * 0.5);
+    gl_FragColor = vec4(c, 1.); }` });
+const PER = [70, 42, 38, 36, 34], orns = [];
+GEOS.forEach((geo, gi) => {
+  const im = new THREE.InstancedMesh(geo, ornMat, PER[gi]), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), col = new THREE.Color();
+  for (let k = 0; k < PER[gi]; k++) {
+    const t = TIERS[Math.floor(Math.random() * 6.99)], u = 0.08 + Math.random() * 0.55, a = Math.random() * 6.283, r = surfR(t, u) + 0.22, y = t.y0 + u * t.h - 0.2;
+    const p = new THREE.Vector3(Math.sin(a) * r, y, Math.cos(a) * r), s = 0.75 + Math.random() * 0.55 + (TOP - y) / TOP * 0.25;
+    q.setFromEuler(e.set(0, a + (Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 0.4)); m.compose(p, q, new THREE.Vector3(s, s, s));
+    im.setMatrixAt(k, m); im.setColorAt(k, col.set(OC[(k * 7 + gi * 3) % OC.length])); orns.push(p);
+  }
+  tree.add(im);
+});
+orns.sort((a, b) => a.y - b.y);
+// garland bulbs: 3 strands spiralling up, 170 bulbs each, one Points cloud we recolour per frame
+const NB = 510, bPos = new Float32Array(NB * 3), bCol = new Float32Array(NB * 3), bSize = new Float32Array(NB), bAlpha = new Float32Array(NB), bH = new Float32Array(NB), bS = new Float32Array(NB), bPh = new Float32Array(NB);
+const envR = y => { for (let i = TIERS.length - 1; i >= 0; i--) { const t = TIERS[i]; if (y >= t.y0) return surfR(t, Math.min(1, (y - t.y0) / t.h)); } return TIERS[0].r; };
+for (let i = 0; i < NB; i++) { const strand = i % 3, f = Math.floor(i / 3) / (NB / 3), y = 2 + f * (TOP - 2.6), a = f * 6.283 * 6 + strand * 2.094, r = envR(y) + 0.18 + (strand === 1 ? 0.1 : 0); bPos[i * 3] = Math.sin(a) * r; bPos[i * 3 + 1] = y; bPos[i * 3 + 2] = Math.cos(a) * r; bH[i] = (y - 1.6) / (TOP - 1.6); bS[i] = f; bPh[i] = Math.random() * 6.283; }
+const bulbGeo = new THREE.BufferGeometry(); bulbGeo.setAttribute("position", new THREE.BufferAttribute(bPos, 3)); bulbGeo.setAttribute("color", new THREE.BufferAttribute(bCol, 3)); bulbGeo.setAttribute("aSize", new THREE.BufferAttribute(bSize, 1)); bulbGeo.setAttribute("aAlpha", new THREE.BufferAttribute(bAlpha, 1));
+const ptsMat = map => new THREE.ShaderMaterial({ uniforms: { map: { value: map } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexColors: true,
+  vertexShader: `attribute float aSize; attribute float aAlpha; varying vec3 vC; varying float vA; void main(){ vC = color; vA = aAlpha; vec4 mv = modelViewMatrix * vec4(position,1.); gl_PointSize = aSize * 420. / max(1., -mv.z); gl_Position = projectionMatrix * mv; }`,
+  fragmentShader: `uniform sampler2D map; varying vec3 vC; varying float vA; void main(){ vec4 t = texture2D(map, gl_PointCoord); gl_FragColor = vec4(vC * t.rgb * vA, t.a * vA); }` });
+tree.add(new THREE.Points(bulbGeo, ptsMat(dot)));
+// glints: little four-point stars that flash on the ornaments
+const NG = 160, gPos = new Float32Array(NG * 3).fill(-99), gCol = new Float32Array(NG * 3).fill(1), gSize = new Float32Array(NG), gAlpha = new Float32Array(NG), gLife = new Float32Array(NG);
+const glintGeo = new THREE.BufferGeometry(); glintGeo.setAttribute("position", new THREE.BufferAttribute(gPos, 3)); glintGeo.setAttribute("color", new THREE.BufferAttribute(gCol, 3)); glintGeo.setAttribute("aSize", new THREE.BufferAttribute(gSize, 1)); glintGeo.setAttribute("aAlpha", new THREE.BufferAttribute(gAlpha, 1));
+const glintPts = new THREE.Points(glintGeo, ptsMat(glint)); glintPts.renderOrder = 6; tree.add(glintPts);
+let gSlot = 0; const addGlint = (p, s = 1) => { const i = gSlot = (gSlot + 1) % NG; gPos[i * 3] = p.x; gPos[i * 3 + 1] = p.y + 0.15; gPos[i * 3 + 2] = p.z; gLife[i] = 1; gSize[i] = (1.6 + Math.random() * 1.4) * s; };
+// the star, its halo and rays
+const star = new THREE.Mesh(new THREE.ExtrudeGeometry((() => { const s = new THREE.Shape(); for (let k = 0; k < 10; k++) { const a = k / 10 * 6.283, r = k % 2 ? 0.55 : 1.3; s[k ? "lineTo" : "moveTo"](Math.sin(a) * r, Math.cos(a) * r); } return s; })(), { depth: 0.3, bevelEnabled: true, bevelThickness: 0.1, bevelSize: 0.08, bevelSegments: 2 }).translate(0, 0, -0.15), new THREE.MeshBasicMaterial({ color: "#6d6343" }));
+star.position.y = TOP + 0.9; tree.add(star);
+const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot, color: "#ffe2a0", transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); halo.position.copy(star.position); halo.scale.setScalar(5); tree.add(halo);
+const rays = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex((g, n) => { g.translate(n / 2, n / 2); for (let k = 0; k < 16; k++) { g.rotate(Math.PI / 8); const r = g.createLinearGradient(0, 0, 0, -n / 2); r.addColorStop(0, "rgba(255,230,160,.9)"); r.addColorStop(1, "rgba(255,230,160,0)"); g.fillStyle = r; g.beginPath(); g.moveTo(-n * (k % 2 ? 0.012 : 0.025), 0); g.lineTo(0, -n / 2); g.lineTo(n * (k % 2 ? 0.012 : 0.025), 0); g.fill(); } }, 256), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); rays.position.copy(star.position); rays.scale.setScalar(15); tree.add(rays);
+const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.3, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#ffd98a", transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); ring.position.y = 0.06; scene.add(ring);
+// villagers round the tree, me (grey) in front of the camera
+const blob = c => { const g = new THREE.Group(), b = new THREE.Mesh(new THREE.SphereGeometry(0.55, 20, 14), new THREE.MeshLambertMaterial({ color: c })); b.scale.set(1, 1.15, 1); b.position.y = 0.62; g.add(b); scene.add(g); return g; };
+const folk = ["#f6e3e1", "#e1eaf5", "#f6eecf", "#e2efe5", "#efe1f3", "#f3e6d6", "#dfe9f0", "#f6e3e1", "#e1eaf5", "#f6eecf", "#e2efe5", "#efe1f3"].map((c, i) => { const g = blob(c), a = (i / 12) * 6.283 + 0.2; g.position.set(Math.sin(a) * 8.4, 0, Math.cos(a) * 8.4); g.userData.p = i; return g; });
+const me = blob("#b9b6b2"); me.position.set(0, 0, 29.5);
+
+// ---------- the show ----------
+const audio = { ctx: null };
+function sfx(kind, at, color, k = 1) {
+  if (kind === "boom") { C2.set(color || "#ffffff"); flash.color.copy(C2); flash.position.copy(at); flash.intensity = Math.max(flash.intensity, 9 * k); }
+  const ctx = audio.ctx; if (!ctx) return; const t = ctx.currentTime;
+  if (kind === "whistle") { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(900, t); o.frequency.exponentialRampToValueAtTime(2400, t + 1.1); g.gain.setValueAtTime(0.012, t); g.gain.linearRampToValueAtTime(0, t + 1.1); o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 1.15); return; }
+  const n = ctx.createBufferSource(), lp = ctx.createBiquadFilter(), g = ctx.createGain(), boom = kind === "boom"; n.buffer = audio.noise; n.playbackRate.value = boom ? 0.2 : 1.6; lp.frequency.value = boom ? 380 : 5000; g.gain.setValueAtTime(boom ? 0.7 : 0.08, t); g.gain.exponentialRampToValueAtTime(0.001, t + (boom ? 1.2 : 0.3)); n.connect(lp).connect(g).connect(ctx.destination); n.start(t);
+}
+const C2 = new THREE.Color(), show = makeShow(scene, dot, sfx);
+const NEW = ["kamuro", "strobe", "change", "star", "snowflake", "tree", "saturn", "multi", "waterfall"];
+const NAMES = { peony: "모란", chrys: "국화(꼬리)", willow: "금빛 버들", ring: "고리", palm: "야자", crossette: "십자 분열", glitter: "반짝이", heart: "하트", double: "겹꽃", kamuro: "금관(가무로)", strobe: "점멸", change: "색 바뀜", star: "별 모양", snowflake: "눈송이", tree: "트리 모양", saturn: "토성", multi: "연쇄 터짐", waterfall: "은빛 폭포" };
+const typesBox = document.getElementById("types");
+[...show.TYPES, "fountain"].forEach(ty => { const b = document.createElement("button"); b.textContent = ty === "fountain" ? "바닥 분수" : NAMES[ty]; if (NEW.includes(ty) || ty === "fountain") b.className = "new"; b.onclick = () => { if (ty === "fountain") fountains(5); else fire(ty, { lat: 0 }); }; typesBox.append(b); });
+const SIDE = new THREE.Vector3(1, 0, 0);
+function fire(type, slot) { const p = FW[fwI].place(slot); show.launch(new THREE.Vector3(p.lat, p.h, -p.depth), type, SIDE, p.k); }
+function fountains(dur) { for (let k = 0; k < 10; k++) { const a = (k / 10) * 6.283 + 0.31; show.fountain(new THREE.Vector3(Math.sin(a) * 7.4, 0.1, Math.cos(a) * 7.4), k % 2 ? "#ffd98a" : "#fff4dc", dur, 1.15); } }
+// 30 s festival: variety singles, left/right pairs, a gold curtain, Christmas shapes, specials, a silver waterfall, the finale
+function script(dense) {
+  const c = [], any = () => show.TYPES[Math.floor(Math.random() * show.TYPES.length)], L = () => ({ lat: -0.3 - Math.random() * 0.7 }), Rr = () => ({ lat: 0.3 + Math.random() * 0.7 }), M = () => ({ lat: (Math.random() - 0.5) * 0.6 });
+  [["peony", M], ["change", L], ["kamuro", Rr], ["star", M], ["chrys", L], ["ring", Rr], ["snowflake", M], ["crossette", L]].forEach(([ty, s], i) => c.push([0.5 + i * 0.75, ty, s()]));
+  for (let t = 6.5; t < 13.5; t += dense ? 0.55 : 0.85) { c.push([t, any(), L()]); c.push([t + 0.15, any(), Rr()]); if (dense) c.push([t + 0.3, any(), M()]); }
+  for (let k = 0; k < 7; k++) c.push([13.8 + k * 0.3, k % 2 ? "kamuro" : "willow", { lat: -0.9 + k * 0.3 }]);
+  [["tree", { lat: 0 }], ["snowflake", { lat: -0.6 }], ["snowflake", { lat: 0.6 }], ["heart", { lat: -0.3 }], ["heart", { lat: 0.3 }], ["star", { lat: 0 }]].forEach(([ty, s], i) => c.push([16.8 + i * 0.55, ty, s]));
+  [["saturn", L()], ["multi", Rr()], ["strobe", M()], ["palm", L()], ["palm", Rr()], ["change", M()], ["multi", L()]].forEach(([ty, s], i) => c.push([20.4 + i * 0.5, ty, s]));
+  for (let k = 0; k < 5; k++) c.push([24 + k * 0.18, "waterfall", { lat: -0.8 + k * 0.4 }]);
+  for (let t = 25.6; t < 30; t += dense ? 0.13 : 0.2) c.push([t, ["peony", "glitter", "chrys", "crossette", "double", "change", "strobe", "kamuro"][Math.floor(Math.random() * 8)], { lat: (Math.random() * 2 - 1) }]);
+  c.push([29.6, "kamuro", { lat: -0.4 }], [29.6, "kamuro", { lat: 0.4 }], [29.8, "tree", { lat: 0 }]);
+  return c.sort((a, b) => a[0] - b[0]);
+}
+
+// ---------- the timeline ----------
+const pill = document.getElementById("pill"), big = document.getElementById("big"), banner = document.getElementById("banner");
+const T_WAVE = 3, WAVE_S = 4, T_STAR = T_WAVE + WAVE_S, LOOP = T_STAR + 33;
+let t0 = performance.now(), mode = "run", SCRIPT = script(false), cue = 0, starred = false, popped = 0, ringT = -1, fwNext = 0, fountainsDone = 0;
+function reset() { t0 = performance.now(); mode = "run"; SCRIPT = script(!!FW[fwI].dense); cue = 0; starred = false; popped = 0; ringT = -1; fountainsDone = 0; banner.classList.remove("on"); camLook.set(0, H * 0.55, 0); }
+document.getElementById("replay").onclick = reset;
+document.getElementById("after").onclick = () => { reset(); mode = "after"; t0 = performance.now() - (T_STAR + 40) * 1000; };
+document.getElementById("sound").onclick = e => { try { const ctx = audio.ctx || new AudioContext(); audio.ctx = ctx; ctx.resume(); const b = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; audio.noise = b; e.target.textContent = "소리 켜짐"; } catch { e.target.textContent = "소리 안 됨"; } };
+const camPos = new THREE.Vector3(1.6, 2.6, 36), camLook = new THREE.Vector3(0, H * 0.55, 0), tmp = new THREE.Vector3(), BULB = ["#ffd66b", "#ff8a7a", "#9fd0ff"], BAND = ["#ff4d5e", "#ffcf4a", "#5dff8a", "#4fc3ff", "#ff5fc8"].map(c => new THREE.Color(c)), WARM = new THREE.Color("#ffd98a"), WHITE = new THREE.Color("#fff8e6"), GLOW = new THREE.Color("#3f8a56");
+camera.position.copy(camPos);
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  let t = (now - t0) / 1000; if (mode === "run" && t > LOOP) { reset(); t = 0; }
+  const after = t >= T_STAR + 33, wave = t < T_WAVE ? 0 : Math.min(1.2, (t - T_WAVE) / WAVE_S), lit = t >= T_STAR;
+  // HUD
+  if (t < T_WAVE) { const n = Math.ceil(T_WAVE - t); big.textContent = n; big.classList.add("on"); pill.textContent = `점등까지 00:00:0${n}`; } else { big.classList.remove("on"); pill.textContent = "트리 18.6m · 메리 크리스마스"; }
+  if (t >= T_STAR + 1.2 && t < T_STAR + 8) banner.classList.add("on"); else banner.classList.remove("on");
+  // the wave: a golden spiral climbs, ornaments pop
+  if (t >= T_WAVE && wave < 1) { for (let k = 0; k < 5; k++) { const y = 1.8 + wave * (TOP - 1.8), a = wave * 6.283 * 3 + k * 1.2566, r = envR(y) + 0.4; show.spark(Math.sin(a) * r, y, Math.cos(a) * r, k % 2 ? "#ffd66b" : "#fff3c4", 1.3); }
+    while (popped < orns.length && (orns[popped].y - 1.6) / (TOP - 1.6) < wave) { const q = orns[popped++]; if (popped % 2) { for (let k = 0; k < 3; k++) show.spark(q.x, q.y, q.z, "#fff3c4", 0.9); addGlint(q, 1.2); } } }
+  if (lit && !starred) { starred = true; const sp = star.getWorldPosition(new THREE.Vector3()); show.SHELL.peony(sp, ["#ffd66b", "#fff6d0"]); show.SHELL.glitter(sp); sfx("boom", sp, "#ffd66b", 2); ringT = 0; if (FW[fwI].fountains) fountains(4); }
+  ornU.uWave.value = t < T_WAVE ? 0 : wave * 1.1 + (lit ? 1 : 0); ornU.uTime.value = t; ornU.uMode.value = trI; ornU.uNight.value = 0;
+  star.material.color.set(lit ? "#ffd34d" : "#6d6343"); halo.visible = rays.visible = lit; rays.material.rotation = t * 0.15; rays.material.opacity = 0.45 + 0.15 * Math.sin(t * 2); halo.material.opacity = 0.85 + 0.15 * Math.sin(t * 3);
+  leafMat.emissive.set(lit ? (trI === 1 ? "#183c28" : "#1d4a2e") : "#0c2416").lerp(GLOW, t >= T_WAVE && t < T_STAR + 1.5 ? Math.min(1, wave) * 0.6 : 0);
+  treeLight.intensity = lit ? 2.2 + 0.4 * Math.sin(t * 2) : wave * 1.5;
+  if (ringT >= 0) { ringT += dt; const k = ringT / 2.2; ring.visible = k < 1; ring.scale.setScalar(1 + k * 20); ring.material.opacity = Math.max(0, 0.9 * (1 - k)); if (k >= 1) ringT = -1; } else ring.visible = false;
+  // bulbs
+  for (let i = 0; i < NB; i++) {
+    const below = bH[i] < wave * 1.05 || lit; let c, a, s = 1.3;
+    if (!below) { c = C2.set(BULB[i % 3]); a = 0.35 + 0.3 * Math.sin(t * 5 + bPh[i]); }
+    else if (trI === 0) { const sp = Math.sin(t * 7 + bPh[i] * 3); c = sp > 0.92 ? WHITE : C2.set(BULB[i % 3]); a = 0.55 + 0.45 * Math.sin(t * 5 + bPh[i]); s = sp > 0.92 ? 2.4 : 1.5; }
+    else if (trI === 1) { const b = (bH[i] * 2.2 - t * 0.45) % 1, idx = Math.floor((bH[i] * 2.2 - t * 0.45) * 5) % 5; c = BAND[(idx + 5) % 5]; a = 0.85 + 0.15 * Math.sin(t * 6 + bPh[i]); s = 1.7; }
+    else { const head = ((1 - bS[i]) - t * 0.35) % 0.25; const d = ((head + 0.25) % 0.25) / 0.25; c = d < 0.12 ? WHITE : WARM; a = 0.35 + 0.65 * Math.max(0, 1 - d * 2.2) + 0.15; s = 1.3 + Math.max(0, 1 - d * 3) * 1.6; }
+    bCol[i * 3] = c.r; bCol[i * 3 + 1] = c.g; bCol[i * 3 + 2] = c.b; bAlpha[i] = a; bSize[i] = s;
+  }
+  bulbGeo.attributes.color.needsUpdate = bulbGeo.attributes.aSize.needsUpdate = bulbGeo.attributes.aAlpha.needsUpdate = true;
+  // glints: A sprinkles many, B and C a few
+  if (lit) { const rate = trI === 0 ? 70 : trI === 1 ? 14 : 22; for (let k = 0; k < rate * dt + Math.random() * 0.999; k++) addGlint(orns[Math.floor(Math.random() * orns.length)], trI === 0 ? 1.1 : 0.9); }
+  if (lit && trI === 2 && Math.random() < dt * 9) { const f = ((t * 0.35) % 1), y = TOP - f * (TOP - 2), a = Math.random() * 6.283, r = envR(y) + 0.3; show.spark(Math.sin(a) * r, y, Math.cos(a) * r, "#ffd98a", 1.1); }
+  for (let i = 0; i < NG; i++) { if (gLife[i] <= 0) { gAlpha[i] = 0; continue; } gLife[i] -= dt * 2.6; const k = Math.max(0, gLife[i]); gAlpha[i] = Math.sin(k * Math.PI); }
+  glintGeo.attributes.position.needsUpdate = glintGeo.attributes.aSize.needsUpdate = glintGeo.attributes.aAlpha.needsUpdate = true;
+  // the show
+  if (lit && !after) { const st = t - T_STAR; while (cue < SCRIPT.length && SCRIPT[cue][0] <= st) { const [, ty, slot] = SCRIPT[cue++]; fire(ty, slot); } if (FW[fwI].fountains && st > 25.4 && !fountainsDone) { fountainsDone = 1; fountains(4.5); } }
+  if (after && now / 1000 > fwNext) { fire(show.TYPES[Math.floor(Math.random() * show.TYPES.length)], { lat: Math.random() * 2 - 1 }); fwNext = now / 1000 + 1.6 + Math.random() * 1.6; }
+  show.update(dt);
+  flash.intensity *= Math.pow(0.02, dt);
+  // villagers hop once lit
+  folk.forEach(g => { g.position.y = lit ? Math.abs(Math.sin(t * 5 + g.userData.p)) * 0.35 : 0; });
+  // camera: low behind me; the gaze climbs with the wave, then the chosen framing
+  const L = lit ? FW[fwI].look(H, t - T_STAR) : [0, H * (0.35 + 0.35 * Math.min(1, wave)), 0];
+  camLook.lerp(tmp.set(...L), dt * 1.4); camera.lookAt(camLook);
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+const fit = () => { const w = phone.clientWidth, h = phone.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
+const ro = new ResizeObserver(fit); ro.observe(phone); fit();
+requestAnimationFrame(frame);
+}
+</script>
