@@ -234,7 +234,6 @@ class SettingsClockShots : SettingsShotKit() {
     @Test fun clockRelief() = snap("clock-relief", tallest, route = Routes.clock(FaceId.RELIEF)) { onNodeWithText("배경 없애기").performScrollTo() }
     /** 색 조합 바꾸기 pressed once: a new combo, [이전 조합] enabled. */
     // 11-30 faces and the calendar style row
-    @Test fun clockWeather() = snap("clock-weather", tall, route = Routes.clock(FaceId.WEATHER))
     @Test fun clockModular() = snap("clock-modular", tall, route = Routes.clock(FaceId.MODULAR))
     @Test fun clockGlass() = snap("clock-glass", tall, route = Routes.clock(FaceId.GLASS_PHOTO))
     @Test fun cardCalendarBigDate() = snap("card-calendar-bigdate", tall, AppConfig(calendarStyle = kr.dot.sb.model.CalendarStyle.BIG_DATE), route = Routes.card(kr.dot.sb.model.CardType.CALENDAR))

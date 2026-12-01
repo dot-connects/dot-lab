@@ -171,7 +171,7 @@ object Sample {
             listOf(HourTemp(22, 6, WeatherCondition.CLOUDY), HourTemp(23, 5, WeatherCondition.CLOUDY), HourTemp(0, 5, WeatherCondition.NIGHT_CLEAR), HourTemp(1, 4, WeatherCondition.NIGHT_CLEAR), HourTemp(2, 4, WeatherCondition.FOG)),
             1794228000,
             days = listOf(kr.dot.sb.ui.state.DayTemp(now.toLocalDate().plusDays(2), 8, 3, WeatherCondition.RAIN)),
-            sunrise = java.time.LocalTime.of(7, 5), sunset = java.time.LocalTime.of(17, 25), feelsC = 5, windMs = 3, pm10 = 28, pm25 = 12,
+            sunrise = java.time.LocalTime.of(7, 5), sunset = java.time.LocalTime.of(17, 25),
         ),
         agenda = listOf(AgendaItem("09:30", "팀 회의", 0xFF4D9BEF), AgendaItem("13:00", "병원 예약", 0xFFFF9C56), AgendaItem("19:00", "헬스", 0xFF6FDC86)),
         nextAlarm = LocalDateTime.of(2026, 11, 10, 6, 30),

@@ -99,25 +99,6 @@ class HomeShots {
         )
     })
 
-    /** 날씨 시계: the sky per weather by day, without data, after a failed fetch, and with the tiles the feed leaves out. */
-    @Test fun weatherSkies() {
-        if (FaceId.WEATHER !in faces) return
-        val noon = Fixtures.full().copy(now = java.time.LocalDateTime.of(2026, 11, 9, 14, 5))
-        val wx = noon.weather!!
-        fun on(c: kr.dot.sb.ui.state.WeatherCondition, t: Int = 7) = face(FaceId.WEATHER, state = noon.copy(weather = wx.copy(condition = c, tempC = t)))
-        shots(Device.FOLD_COVER_L.qualifiers, Device.FOLD_COVER_L.label, listOf(
-            "weather-sky-clear" to on(kr.dot.sb.ui.state.WeatherCondition.CLEAR, -12),
-            "weather-sky-partly" to on(kr.dot.sb.ui.state.WeatherCondition.PARTLY),
-            "weather-sky-cloudy" to on(kr.dot.sb.ui.state.WeatherCondition.CLOUDY, 23),
-            "weather-sky-rain" to on(kr.dot.sb.ui.state.WeatherCondition.RAIN),
-            "weather-sky-snow" to on(kr.dot.sb.ui.state.WeatherCondition.SNOW, -3),
-            "weather-loading" to face(FaceId.WEATHER, state = noon.copy(weather = null)),
-            "weather-failed" to face(FaceId.WEATHER, state = noon.copy(weather = null, weatherError = kr.dot.sb.ui.state.FeedError.FAILED)),
-            "weather-two-tiles" to face(FaceId.WEATHER, state = noon.copy(weather = wx.copy(condition = kr.dot.sb.ui.state.WeatherCondition.CLEAR, days = emptyList(), windMs = null, pm10 = null, pm25 = null))),
-            "weather-bad-air" to face(FaceId.WEATHER, state = noon.copy(weather = wx.copy(condition = kr.dot.sb.ui.state.WeatherCondition.FOG, pm10 = 160, pm25 = 80))),
-        ))
-    }
-
     // ---- clock cards in every slot size (design-system §3.3), shelf-packed into sheets
 
     private val big = listOf(695 to 419, 419 to 655, 844 to 616, 740 to 320, 320 to 740, 360 to 322, 408 to 616, 488 to 616)

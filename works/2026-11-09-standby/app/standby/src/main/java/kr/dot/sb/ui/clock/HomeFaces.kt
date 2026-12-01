@@ -45,20 +45,18 @@ import kotlin.random.Random
 
 /** Dial and accent of the 11-30 faces: `ClockStyle.faceColor` / `accentColor`, null = the mockup's. */
 object Home {
-    val FACES = setOf(FaceId.MODULAR, FaceId.FADE, FaceId.WEATHER, FaceId.BIG_ANALOG)
+    val FACES = setOf(FaceId.MODULAR, FaceId.FADE, FaceId.BIG_ANALOG)
 
     private fun hsl(h: Float, s: Float, l: Float): Long = Color.hsl((h % 360f + 360f) % 360f, s, l).toArgb().toLong() and 0xFFFFFFFFL
 
     fun dial(face: FaceId, s: ClockStyle): Long = s.faceColor ?: when (face) {
         FaceId.MODULAR -> hsl(78f, 0.30f, 0.40f) // .mod (--h 78), a step lighter than the mockup so its dark ink reads at 3:1
-        FaceId.WEATHER -> 0xFF2A6FBF // shown in settings; unset, the sky follows the weather
         FaceId.FADE -> 0xFFBFB8AE // .fade, the middle of its warm grey light
         else -> hsl(208f, 0.65f, 0.50f) // 큰 숫자 아날로그 (.ana, --h 208)
     }
 
     fun accent(face: FaceId, s: ClockStyle): Long = s.accentColor ?: when (face) {
         FaceId.MODULAR -> hsl(68f, 0.85f, 0.70f)
-        FaceId.WEATHER -> 0xFF8FDCFB
         FaceId.FADE -> 0xFFD9601D
         else -> 0xFFFFB347 // 큰 숫자 아날로그: the amber second hand
     }
@@ -77,7 +75,6 @@ object Home {
         val k = if (s < 0.1f) 0f else 1f
         return when (face) {
             FaceId.MODULAR -> hsl(h, 0.30f * k, 0.45f)
-            FaceId.WEATHER -> hsl(h, 0.6f * k, 0.42f)
             FaceId.FADE -> hsl(h, 0.14f * k, 0.72f)
             else -> hsl(h, 0.65f * k, 0.50f)
         }
@@ -688,269 +685,6 @@ internal fun ModularFace(
                 val sx = sin(a); val sy = -cos(a)
                 drawLine(cx - sx * 3.5f * u, cy - sy * 3.5f * u, cx + sx * 16.5f * u, cy + sy * 16.5f * u, sp)
                 drawCircle(cx, cy, max(0.9f * u, 1.5f.dp.toPx()), hub)
-            }
-        }
-    }
-}
-
-/* ------------------------------------------------------------------ 날씨 시계 */
-
-internal enum class WxIcon { RAIN, SNOW, WIND, FEELS, AIR_GOOD, AIR_BAD, SUN }
-
-/** One glass tile of 날씨 시계: a value over its label; [keep] = how long it stays as tiles are dropped (higher stays). */
-internal class WxTile(val icon: WxIcon, val value: String, val label: String, val keep: Int)
-
-/**
- * The tiles [w] can fill, in the mockup's order: rain or snow ahead ("3일 뒤 · 비"; none in the forecast = the next
- * sunrise / sunset), wind, 체감, 미세먼지. Only what the feeds really carry: a missing value is a missing tile.
- */
-internal fun weatherTiles(w: kr.dot.sb.ui.state.WeatherInfo, now: java.time.LocalDateTime, use24h: Boolean): List<WxTile> {
-    val out = ArrayList<WxTile>()
-    val wet = w.days.firstOrNull { it.condition == kr.dot.sb.ui.state.WeatherCondition.RAIN || it.condition == kr.dot.sb.ui.state.WeatherCondition.SNOW || it.condition == kr.dot.sb.ui.state.WeatherCondition.THUNDER }
-    val ahead = wet?.let { java.time.temporal.ChronoUnit.DAYS.between(now.toLocalDate(), it.date).toInt() }
-    fun clock(t: java.time.LocalTime) = timeParts(now.toLocalDate().atTime(t), use24h).let { (h, m) -> "$h:$m" }
-    val t = now.toLocalTime()
-    when {
-        wet != null && ahead != null && ahead >= 1 -> {
-            val snow = wet.condition == kr.dot.sb.ui.state.WeatherCondition.SNOW
-            out += WxTile(if (snow) WxIcon.SNOW else WxIcon.RAIN, if (ahead == 1) "내일" else "${ahead}일 뒤", if (snow) "눈" else "비", 1)
-        }
-        w.sunrise != null && t < w.sunrise -> out += WxTile(WxIcon.SUN, clock(w.sunrise), "해 뜸", 1)
-        w.sunset != null && t < w.sunset -> out += WxTile(WxIcon.SUN, clock(w.sunset), "해 짐", 1)
-    }
-    w.windMs?.let { out += WxTile(WxIcon.WIND, "$it m/s", "바람", 0) }
-    w.feelsC?.let { out += WxTile(WxIcon.FEELS, "$it°", "체감", 3) }
-    kr.dot.sb.data.AirParser.grade(w.pm10, w.pm25)?.let { out += WxTile(if (it.endsWith("나쁨")) WxIcon.AIR_BAD else WxIcon.AIR_GOOD, it, "미세먼지", 2) }
-    return out
-}
-
-/** [tiles] cut to [n], dropping the lowest [WxTile.keep] first, order kept. */
-internal fun List<WxTile>.fitTo(n: Int): List<WxTile> = if (size <= n) this else sortedByDescending { it.keep }.take(n).let { kept -> filter { it in kept } }
-
-/** The sky of 날씨 시계, top to bottom (mockup `.wx3` = a clear day), by the weather and whether the sun is up. */
-private fun sky(w: kr.dot.sb.ui.state.WeatherInfo?, now: java.time.LocalTime): LongArray {
-    val c = w?.condition
-    val dark = if (w?.sunrise != null && w.sunset != null) now < w.sunrise || now > w.sunset else c == kr.dot.sb.ui.state.WeatherCondition.NIGHT_CLEAR
-    return when {
-        dark && (c == kr.dot.sb.ui.state.WeatherCondition.RAIN || c == kr.dot.sb.ui.state.WeatherCondition.THUNDER) -> longArrayOf(0xFF0A0F1A, 0xFF141C2B, 0xFF222D40, 0xFF34415A)
-        dark -> longArrayOf(0xFF070C22, 0xFF0F1D42, 0xFF1E3163, 0xFF3A4C82)
-        c == kr.dot.sb.ui.state.WeatherCondition.RAIN || c == kr.dot.sb.ui.state.WeatherCondition.THUNDER -> longArrayOf(0xFF2B3A4D, 0xFF3F5269, 0xFF5E748C, 0xFF8496AA)
-        c == kr.dot.sb.ui.state.WeatherCondition.SNOW -> longArrayOf(0xFF4F627C, 0xFF6C819C, 0xFF8FA2BA, 0xFFB4C2D4)
-        c == kr.dot.sb.ui.state.WeatherCondition.CLOUDY || c == kr.dot.sb.ui.state.WeatherCondition.FOG -> longArrayOf(0xFF435468, 0xFF5C6E84, 0xFF7F90A4, 0xFFA7B4C3)
-        c == kr.dot.sb.ui.state.WeatherCondition.PARTLY -> longArrayOf(0xFF22548F, 0xFF3F77B5, 0xFF789FCB, 0xFFAFC6DF)
-        else -> longArrayOf(0xFF0F4C96, 0xFF2A6FBF, 0xFF6E9FD6, 0xFFB9D0EA)
-    }
-}
-
-private val WX_PATHS: Map<String, android.graphics.Path> by lazy {
-    mapOf(
-        "cloud" to "M7 14.5h9.5a3.5 3.5 0 0 0 .3-7 5 5 0 0 0-9.6 1.4A2.9 2.9 0 0 0 7 14.5z",
-        "drops" to "M9 17.5 8 20M12.5 17.5l-1 2.5M16 17.5 15 20",
-        "wind" to "M3 8.5h10.5a2.5 2.5 0 1 0-2.5-2.5M3 12.5h15a3 3 0 1 1-3 3M3 16.5h7",
-        "tube" to "M10 13.6V5a2 2 0 1 1 4 0v8.6a4 4 0 1 1-4 0z",
-        "mercury" to "M12 9v6.4",
-        "smile" to "M8.5 13.5c1 1.4 2.1 2 3.5 2s2.5-.6 3.5-2",
-        "frown" to "M8.5 15.5c1-1.4 2.1-2 3.5-2s2.5.6 3.5 2",
-        "sun" to "M3 18h18M7.5 15a4.5 4.5 0 0 1 9 0M12 4.5v3.5M5.6 8.6l1.8 1.8M18.4 8.6l-1.8 1.8M10 20.5h4",
-    ).mapValues { androidx.core.graphics.PathParser.createPathFromPathData(it.value) }
-}
-
-/** A tile glyph (the mockup's 24-grid line icons) in a [box] px square at ([x], [y]): [fg] lines, [acc] detail. */
-private fun Canvas.wxIcon(icon: WxIcon, x: Float, y: Float, box: Float, fg: Int, acc: Int) {
-    val k = box / 24f
-    val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.6f; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND; color = fg }
-    val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = fg }
-    fun p(name: String) = WX_PATHS.getValue(name)
-    save(); translate(x, y); scale(k, k)
-    when (icon) {
-        WxIcon.RAIN -> { drawPath(p("cloud"), fill); line.color = acc; line.strokeWidth = 1.7f; drawPath(p("drops"), line) }
-        WxIcon.SNOW -> { drawPath(p("cloud"), fill); fill.color = acc; for (cx in floatArrayOf(8.5f, 12f, 15.5f)) drawCircle(cx, 18.8f, 1f, fill) }
-        WxIcon.WIND -> drawPath(p("wind"), line)
-        WxIcon.SUN -> drawPath(p("sun"), line)
-        WxIcon.FEELS -> {
-            drawPath(p("tube"), line)
-            line.color = acc; line.strokeWidth = 2f; drawPath(p("mercury"), line)
-            fill.color = acc; drawCircle(12f, 16.8f, 1.8f, fill)
-        }
-        WxIcon.AIR_GOOD, WxIcon.AIR_BAD -> {
-            line.strokeWidth = 1.5f; drawCircle(12f, 12f, 8.5f, line)
-            drawCircle(9f, 10f, 0.9f, fill); drawCircle(15f, 10f, 0.9f, fill)
-            line.color = acc; line.strokeWidth = 1.8f; drawPath(p(if (icon == WxIcon.AIR_GOOD) "smile" else "frown"), line)
-        }
-    }
-    restore()
-}
-
-/**
- * 날씨 시계 (mockup `.wx3`): the temperature is the hero (thin, pale-to-accent), "대체로 흐림 · 서울" and 최고 / 최저 top-left,
- * the time top-right, glass tiles along the bottom, on a sky that follows the weather and the hour (or
- * [ClockStyle.faceColor] once picked). Tiles need a 280 dp box and stay while each is 76 dp wide (two rows upright);
- * smaller boxes keep the time, the temperature and one line. No weather yet = the time alone as the hero.
- */
-@Composable
-internal fun WeatherFace(
-    style: ClockStyle, d: FaceData, ink: Ink, inSlot: Boolean, weather: kr.dot.sb.ui.state.WeatherInfo?, error: kr.dot.sb.ui.state.FeedError?,
-    modifier: Modifier, slotBleed: Dp = 0.dp,
-) {
-    val n = ink.night
-    val clear = style.clearBg
-    val stops = style.faceColor?.let { c -> Color(c).let { arrayOf(Hsl.shift(it, -0.16f), it, Hsl.shift(it, 0.14f), Hsl.shift(it, 0.28f)) } }
-        ?: sky(weather, d.now.toLocalTime()).map { Color(it) }.toTypedArray()
-    val paint = if (clear) 0f else 1f - n
-    // white on the sky; a pale picked sky takes the dark ink
-    val white = Contrast.ratio(Color(0xFFFFFFFF), stops[2]) >= 1.6f
-    val dayInk = if (white) Color(0xFFFFFFFF) else Color(Home.ink(stops[2].toArgb().toLong() and 0xFFFFFFFFL))
-    val fg = if (clear) ink.ink else lerp(dayInk, NIGHT_INK, n)
-    val fgDim = if (clear) ink.ink2 else lerp(dayInk.copy(alpha = 0.86f), Ink.NIGHT_DIM, n)
-    val accDay = Color(Home.accent(FaceId.WEATHER, style))
-    val acc = if (clear) ink.accent(accDay) else lerp(if (white) accDay else dayInk, NIGHT_INK, n)
-    val tempTop = if (clear) ink.ink else lerp(if (white) Color(0xFFE9FBFF) else dayInk, NIGHT_INK, n)
-    val inter = rememberClockTypeface(kr.dot.sb.model.FontId.BOLD, 600)
-    val timeP = remember(inter) { uiPaint(inter, 600).apply { letterSpacing = -0.02f; fontFeatureSettings = "tnum" } }
-    val thin = rememberClockTypeface(kr.dot.sb.model.FontId.LIGHT, 200)
-    val tempP = remember(thin) { uiPaint(thin, 200).apply { letterSpacing = -0.06f } }
-    val ui = rememberUi(600); val ui5 = rememberUi(500)
-    val tiles = remember(weather, d.now, d.use24h) { weather?.let { weatherTiles(it, d.now, d.use24h) } ?: emptyList() }
-    val time = "${d.h}:${d.m}"
-    val glowing = weather?.condition.let { it == kr.dot.sb.ui.state.WeatherCondition.CLEAR || it == kr.dot.sb.ui.state.WeatherCondition.PARTLY || it == kr.dot.sb.ui.state.WeatherCondition.NIGHT_CLEAR }
-    val moon = weather?.condition == kr.dot.sb.ui.state.WeatherCondition.NIGHT_CLEAR
-
-    FaceCanvas(modifier) {
-        val w = size.width; val h = size.height; val s = min(w, h); val dp = 1.dp.toPx()
-        val (bleed, rad) = bleedOf(inSlot, slotBleed)
-        val mx = if (inSlot && slotBleed > 0.dp) 0f else max(0.05f * w, 0.06f * s); val my = if (inSlot && slotBleed > 0.dp) 0f else 0.075f * s
-        val iw = w - 2 * mx; val ih = h - 2 * my
-        val bw = w + 2 * bleed; val bh = h + 2 * bleed
-        val bgP = if (paint <= 0f) null else Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = android.graphics.LinearGradient(0f, 0f, 0f, bh, stops.map { it.a(paint) }.toIntArray(), floatArrayOf(0f, 0.4f, 0.78f, 1f), Shader.TileMode.CLAMP)
-        }
-        // the sun (a pale moon at night) glows from the top-right corner on a clear sky
-        val glowR = 0.44f * s * 1.6f
-        val gx = bleed + w - 0.29f * s; val gy = bleed + 0.15f * s
-        val glowP = if (paint <= 0f || !glowing || style.faceColor != null) null else Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            val c = if (moon) 0xC8D7FF else 0xFFECAA
-            fun a(al: Float) = ((al * paint * 255).toInt() shl 24) or c
-            shader = RadialGradient(gx, gy, glowR, intArrayOf(a(if (moon) 0.3f else 0.55f), a(0.12f), a(0f)), floatArrayOf(0f, 0.45f, 0.7f), Shader.TileMode.CLAMP)
-        }
-        val fgC = fg.toArgb(); val dimC = fgDim.toArgb(); val accC = acc.toArgb()
-
-        // ---- what fits
-        val full = weather != null && s >= 280 * dp && iw >= 300 * dp
-        val wide = w >= 1.3f * h
-        val label = if (full) max(15 * dp, 0.062f * s) else max(14 * dp, 0.075f * s)
-        ui.textSize = label; ui5.textSize = label
-        val cap = ui.capRatio() * label
-        val timeF = if (full) max(26 * dp, 0.12f * s) else (0.2f * s).coerceIn(20 * dp, 44 * dp)
-        timeP.textSize = timeF
-        val timeW = timeP.measureText(time); val timeCap = timeP.capRatio() * timeF
-        val condFull = weather?.let { "${it.condition.ko} · ${it.city}" }
-        val hilo = weather?.let { "최고 ${it.highC}° 최저 ${it.lowC}°" }
-        val room = iw - timeW - 0.8f * label
-        val cond = when {
-            weather == null -> null
-            ui.measureText(condFull!!) <= room -> condFull
-            ui.measureText(weather.condition.ko) <= room -> weather.condition.ko
-            else -> null
-        }
-        val hiloTop = hilo != null && cond != null && ui5.measureText(hilo) <= room && ih >= 150 * dp
-        val headH = max(timeCap, if (cond != null) cap + (if (hiloTop) 1.45f * label else 0f) else 0f)
-
-        // ---- tiles
-        val tileGap = max(6 * dp, 0.012f * w)
-        val tilesW = if (wide) 0.62f * iw else iw
-        var perRow = 0; var rows = 0
-        var shown = emptyList<WxTile>()
-        var valF = max(15 * dp, 0.066f * s); var labF = max(13 * dp, 0.042f * s)
-        // a tile is as wide as its widest text needs; the text steps down (to its floor) before a tile is dropped
-        fun need(list: List<WxTile>): Float {
-            ui.textSize = valF; ui5.textSize = labF
-            return list.maxOf { max(ui.measureText(it.value), ui5.measureText(it.label)) } + 0.045f * s
-        }
-        fun fits(list: List<WxTile>, per: Int) = per * need(list) + (per - 1) * tileGap <= tilesW
-        if (full && tiles.isNotEmpty()) {
-            val two = !wide && ih >= 520 * dp
-            for (k in floatArrayOf(1f, 0.88f, 0.78f)) {
-                valF = max(15 * dp, 0.066f * s * k); labF = max(13 * dp, 0.042f * s * k)
-                if (fits(tiles, tiles.size)) { shown = tiles; perRow = tiles.size; break }
-            }
-            if (shown.isEmpty() && two && tiles.size >= 3) {
-                // upright: two rows of two
-                valF = max(15 * dp, 0.066f * s); labF = max(13 * dp, 0.042f * s)
-                val four = tiles.fitTo(4).let { if (it.size == 3) it.fitTo(2) else it }
-                if (fits(four, 2)) { shown = four; perRow = 2 }
-            }
-            if (shown.isEmpty()) for (n in tiles.size - 1 downTo 1) { val cut = tiles.fitTo(n); if (fits(cut, n)) { shown = cut; perRow = n; break } }
-            rows = if (shown.isEmpty()) 0 else (shown.size + perRow - 1) / perRow
-        }
-        val icon = max(20 * dp, valF * 1.14f)
-        val tilePad = 0.03f * s
-        val tileH = tilePad + icon + 0.014f * s + valF * 1.3f + labF * 1.3f + 0.6f * tilePad
-        val tileW = if (perRow == 0) 0f else max(need(shown), min((tilesW - tileGap * (perRow - 1)) / perRow, 1.5f * tileH))
-        val tilesH = if (rows == 0) 0f else rows * tileH + (rows - 1) * tileGap
-        ui.textSize = label; ui5.textSize = label
-        val tileFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (clear) ink.ink.a(0.08f) else lerp(dayInk.copy(alpha = 0.14f), Color(0x00000000), n).toArgb() }
-        val tileEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.style = Paint.Style.STROKE; strokeWidth = dp; color = if (clear) ink.ink.a(0.16f) else lerp(dayInk.copy(alpha = 0.22f), Ink.NIGHT_DIM.copy(alpha = 0.55f), n).toArgb() }
-
-        // ---- the temperature: under the header, beside the tiles (wide) or above them
-        val temp = weather?.let { "${it.tempC}°" }
-        tempP.textSize = 100f
-        val tCapR = tempP.capRatio(); val tEm = temp?.let { tempP.measureText(it) / 100f } ?: 1f
-        val gap = 0.05f * s
-        val tempTopY = my + headH + gap
-        val tempBottom = h - my - (if (!wide && rows > 0) tilesH + gap else 0f) - (if (!full && hilo != null && !hiloTop) cap + 0.6f * label else 0f)
-        val tempWRoom = if (wide && rows > 0) iw - (perRow * tileW + (perRow - 1) * tileGap) - gap else iw
-        // mockup: cap 38 % of the height; a small box lets it fill what is left
-        val tempF = if (temp == null) 0f else max(0f, minOf((tempBottom - tempTopY) / tCapR, tempWRoom / tEm, if (full) 0.4f * s / tCapR else Float.MAX_VALUE))
-        tempP.textSize = tempF
-        val tempCap = tCapR * tempF
-        val tempBase = tempTopY + tempCap + (tempBottom - tempTopY - tempCap) * (if (full && wide) 0.2f else 0.5f)
-        if (temp != null && tempF > 0f) tempP.shader = android.graphics.LinearGradient(0f, tempBase - tempCap, 0f, tempBase, intArrayOf(tempTop.toArgb(), tempTop.toArgb(), accC), floatArrayOf(0f, 0.15f, 0.8f), Shader.TileMode.CLAMP)
-        if (paint > 0f && temp != null) tempP.setShadowLayer(0.02f * s, 0f, 0.006f * s, ((0.3f * paint * 255).toInt() shl 24) or 0x0A285A) else tempP.clearShadowLayer()
-        val bottomLine = if (!full && hilo != null && !hiloTop && ui5.measureText(hilo) <= iw && ih >= 110 * dp) hilo else null
-
-        // ---- no weather: the time is the hero
-        val wait = if (weather != null) null else if (error != null) "날씨를 불러오지 못했어요" else "날씨를 불러오는 중"
-        val heroF = min(0.42f * ih / timeP.capRatio(), 0.9f * iw / (timeP.measureText(time) / timeF))
-
-        return@FaceCanvas draw@{
-            if (bgP != null) {
-                save(); translate(-bleed, -bleed)
-                if (rad > 0f) drawRoundRect(0f, 0f, bw, bh, rad, rad, bgP) else drawRect(0f, 0f, bw, bh, bgP)
-                if (glowP != null) { save(); if (rad > 0f) clipPath(android.graphics.Path().apply { addRoundRect(0f, 0f, bw, bh, rad, rad, android.graphics.Path.Direction.CW) }); drawCircle(gx, gy, glowR, glowP); restore() }
-                restore()
-            }
-            if (weather == null) {
-                timeP.textSize = heroF; timeP.color = fgC
-                val tc = timeP.capRatio() * heroF
-                val showWait = ih >= 120 * dp && ui5.measureText(wait!!) <= iw
-                val top = (h - tc - (if (showWait) cap + 0.9f * label else 0f)) / 2
-                drawText(time, (w - timeP.measureText(time)) / 2, top + tc, timeP)
-                if (showWait) { ui5.color = dimC; drawText(wait!!, (w - ui5.measureText(wait!!)) / 2, top + tc + 0.9f * label + cap, ui5) }
-                return@draw
-            }
-            timeP.textSize = timeF; timeP.color = fgC
-            drawText(time, w - mx - timeW, my + timeCap, timeP)
-            if (cond != null) {
-                ui.color = fgC; drawText(cond, mx, my + cap, ui)
-                if (hiloTop) { ui5.color = dimC; drawText(hilo!!, mx, my + cap + 1.45f * label, ui5) }
-            }
-            if (tempF > 0f) drawText(temp!!, mx - 0.05f * tempF, tempBase, tempP)
-            if (bottomLine != null) { ui5.color = dimC; drawText(bottomLine, mx, h - my, ui5) }
-            if (rows > 0) {
-                val rowW = perRow * tileW + (perRow - 1) * tileGap
-                val x0 = w - mx - rowW; val y0 = h - my - tilesH
-                ui.textSize = valF; ui5.textSize = labF
-                val r = 0.032f * s
-                shown.forEachIndexed { i, t ->
-                    val x = x0 + (i % perRow) * (tileW + tileGap); val y = y0 + (i / perRow) * (tileH + tileGap)
-                    drawRoundRect(x, y, x + tileW, y + tileH, r, r, tileFill); drawRoundRect(x, y, x + tileW, y + tileH, r, r, tileEdge)
-                    wxIcon(t.icon, x + (tileW - icon) / 2, y + tilePad, icon, fgC, accC)
-                    var by = y + tilePad + icon + 0.014f * s + valF * 1.05f
-                    ui.color = fgC; ui.fit(t.value, tileW - 4 * dp).let { v -> drawText(v, x + (tileW - ui.measureText(v)) / 2, by, ui) }
-                    by += labF * 1.3f
-                    ui5.color = dimC; drawText(t.label, x + (tileW - ui5.measureText(t.label)) / 2, by, ui5)
-                }
-                ui.textSize = label; ui5.textSize = label
             }
         }
     }

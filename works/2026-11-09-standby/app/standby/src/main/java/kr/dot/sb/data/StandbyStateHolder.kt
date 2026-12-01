@@ -688,12 +688,7 @@ class StandbyStateHolder(
         if (!Feeds.online(ctx)) { markWeatherOffline(FeedError.NO_NETWORK); return false }
         val city = cfg.city
         return try {
-            val w = withContext(Dispatchers.IO) {
-                val w = WeatherParser.parse(Feeds.weatherText(city.lat, city.lon), city.name, System.currentTimeMillis() / 1000)
-                // 미세먼지 is a second feed: when it fails the weather still shows, without that tile
-                val (pm10, pm25) = runCatching { AirParser.parse(Feeds.airText(city.lat, city.lon)) }.getOrDefault(null to null)
-                w.copy(pm10 = pm10, pm25 = pm25)
-            }
+            val w = withContext(Dispatchers.IO) { WeatherParser.parse(Feeds.weatherText(city.lat, city.lon), city.name, System.currentTimeMillis() / 1000) }
             lastWeatherAt = System.currentTimeMillis()
             _state.update { it.weatherLoaded(w) }
             true

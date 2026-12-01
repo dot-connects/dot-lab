@@ -1,18 +1,10 @@
 package kr.dot.sb.ui.clock
 
-import kr.dot.sb.data.AirParser
-import kr.dot.sb.data.WeatherParser
-import kr.dot.sb.ui.state.DayTemp
-import kr.dot.sb.ui.state.WeatherCondition
-import kr.dot.sb.ui.state.WeatherInfo
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.LocalDateTime
-import java.time.LocalTime
 
-/** Rules of the 11-30 faces: what a box holds, which tiles the feeds fill, and the new feed fields. */
+/** Rules of the 11-30 faces: what a box holds and how the fade face places its date. */
 class HomeFacesTest {
     private fun mods(w: Int, h: Int, weather: Boolean = true) = ModForm.of(w.toFloat(), h.toFloat(), 1f, weather, 5).boxes.map { it.mod }.toSet()
 
@@ -41,39 +33,13 @@ class HomeFacesTest {
         assertEquals(FadeDate.NONE, FadeFit.of(170f, 150f, 80f, 40f, 12f).date)
     }
 
-    private val now = LocalDateTime.of(2026, 11, 9, 14, 0)
-    private fun wx(days: List<DayTemp> = emptyList(), feels: Int? = null, wind: Int? = null, pm10: Int? = null, pm25: Int? = null) =
-        WeatherInfo("서울", 7, WeatherCondition.CLEAR, 11, 2, emptyList(), 0, days = days, sunrise = LocalTime.of(7, 5), sunset = LocalTime.of(17, 25), feelsC = feels, windMs = wind, pm10 = pm10, pm25 = pm25)
-
-    @Test fun tilesShowOnlyWhatTheFeedsCarry() {
-        assertEquals(listOf("해 짐" to "5:25"), weatherTiles(wx(), now, false).map { it.label to it.value })
-        assertEquals(emptyList<String>(), weatherTiles(wx(), now.withHour(20), false).map { it.label })
-        val rain = listOf(DayTemp(now.toLocalDate().plusDays(1), 9, 0, WeatherCondition.CLEAR), DayTemp(now.toLocalDate().plusDays(3), 8, 3, WeatherCondition.RAIN))
-        val all = weatherTiles(wx(rain, feels = -4, wind = 5, pm10 = 20, pm25 = 40), now, false)
-        assertEquals(listOf("3일 뒤" to "비", "5 m/s" to "바람", "-4°" to "체감", "나쁨" to "미세먼지"), all.map { it.value to it.label })
-        // dropped in a fixed order: wind, the rain / sun tile, 미세먼지, 체감
-        assertEquals(listOf("비", "체감", "미세먼지"), all.fitTo(3).map { it.label })
-        assertEquals(listOf("체감", "미세먼지"), all.fitTo(2).map { it.label })
-        assertEquals(listOf("체감"), all.fitTo(1).map { it.label })
-    }
-
-    @Test fun airGradeIsTheWorseOfTheTwo() {
-        assertEquals("좋음", AirParser.grade(30, 15))
-        assertEquals("보통", AirParser.grade(31, 10))
-        assertEquals("매우 나쁨", AirParser.grade(40, 76))
-        assertEquals("나쁨", AirParser.grade(null, 36))
-        assertNull(AirParser.grade(null, null))
-        assertEquals(28 to 12, AirParser.parse("""{"current":{"time":"2026-11-09T14:00","pm10":27.6,"pm2_5":12.4}}"""))
-        assertEquals(null to null, AirParser.parse("{}"))
-    }
-
-    @Test fun feelsAndWindAreOptionalInTheForecast() {
-        val base = """{"current":{"time":"2026-11-09T14:15","temperature_2m":10,"weather_code":0,"is_day":1EXTRA},
-            "hourly":{"time":[],"temperature_2m":[],"weather_code":[],"is_day":[]},
-            "daily":{"time":["2026-11-09"],"temperature_2m_max":[11],"temperature_2m_min":[2],"weather_code":[0]}}"""
-        val old = WeatherParser.parse(base.replace("EXTRA", ""), "서울", 1)
-        assertNull(old.feelsC); assertNull(old.windMs)
-        val new = WeatherParser.parse(base.replace("EXTRA", ""","apparent_temperature":6.6,"wind_speed_10m":4.4"""), "서울", 1)
-        assertEquals(7, new.feelsC); assertEquals(4, new.windMs)
+    /** 11-30: 날씨 시계 was cut; a config that still names it loads and falls back to the defaults. */
+    @Test fun aSavedRemovedWeatherFaceLoadsAsTheDefault() {
+        val json = """{"v":16,"clockFace":"WEATHER","clockCardFace":"WEATHER","myClocks":["WEATHER","FLIP"],"styles":{"WEATHER":{"color":1}},
+            |"boards":[{"id":"a","layout":"ONE","clockFace":"WEATHER","slots":[["CLOCK"]],"slotOptions":{"0:0":{"face":"WEATHER"}}}]}""".trimMargin()
+        val c = kr.dot.sb.settings.ConfigCodec.decode(json)
+        assertEquals(listOf(kr.dot.sb.model.FaceId.FLIP), c.myClocks)
+        assertEquals(kr.dot.sb.model.FaceId.DIGITAL, c.boards.single().clockFace)
+        assertTrue(c.styles.isEmpty())
     }
 }

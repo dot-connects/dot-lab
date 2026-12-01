@@ -313,9 +313,8 @@ private fun StyleControl(r: StyleRow, face: FaceId, style: ClockStyle, config: A
     }
     if (part != null) {
         val c = r.color(style, face)!!
-        val name = if (face == FaceId.WEATHER && r == StyleRow.FACE_COLOR) "하늘 색" else part
-        if (firstColour) ControlRow(name) { ColorPalette(c, { v -> edit { r.withColor(it, v) } }) }
-        else ColorRow(name, c) { v -> edit { r.withColor(it, v) } }
+        if (firstColour) ControlRow(part) { ColorPalette(c, { v -> edit { r.withColor(it, v) } }) }
+        else ColorRow(part, c) { v -> edit { r.withColor(it, v) } }
         return
     }
     when (r) {

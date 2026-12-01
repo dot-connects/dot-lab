@@ -107,7 +107,6 @@ fun ClockFace(
             FaceId.BIG_ANALOG -> BigAnalogFace(st, d, ink, inSlot, mod, bleed)
             FaceId.FADE -> FadeFace(st, d, ink, inSlot, mod, bleed)
             FaceId.GLASS_PHOTO -> GlassPhotoFace(st, d, ink, inSlot, state, photo ?: PhotoBack(), mod, bleed)
-            FaceId.WEATHER -> WeatherFace(st, d, ink, inSlot, state.weather, state.weatherError, mod, bleed)
             FaceId.MODULAR -> ModularFace(st, d, ink, inSlot, state.weather, mod, bleed)
             FaceId.DESK -> DeskFace(st, d, ink, inSlot, mod)
             FaceId.SOLAR -> SolarFace(st, d, ink, inSlot, mod, bleed)

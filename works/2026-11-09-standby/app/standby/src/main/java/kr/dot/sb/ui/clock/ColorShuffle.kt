@@ -79,7 +79,7 @@ object ColorShuffle {
             FaceId.RIM -> page(text, listOf(Field.RIM))
             FaceId.DIGITAL, FaceId.THIN, FaceId.DESK, FaceId.FLOAT -> page(text)
             FaceId.RELIEF, FaceId.RELIEF_SQUARE, FaceId.RELIEF_DIGITAL -> Plan(listOf(Field.ACCENT), listOf(Field.FACE), emptyList())
-            FaceId.BIG_ANALOG, FaceId.FADE, FaceId.MODULAR, FaceId.WEATHER -> Plan(listOf(Field.ACCENT), listOf(Field.FACE), emptyList()) { Home.shuffled(face, it) }
+            FaceId.BIG_ANALOG, FaceId.FADE, FaceId.MODULAR -> Plan(listOf(Field.ACCENT), listOf(Field.FACE), emptyList()) { Home.shuffled(face, it) }
         }
     }
 

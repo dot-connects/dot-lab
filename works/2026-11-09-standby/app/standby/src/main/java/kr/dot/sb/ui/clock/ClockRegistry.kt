@@ -165,7 +165,6 @@ fun spec(id: FaceId): ClockSpec {
         FaceId.RELIEF_SQUARE -> c(Family.CLASSIC, "입체 네모", listOf(FACE_COLOR, ACCENT_COLOR, StyleRow.LUME_VIEW, StyleRow.MOVEMENT, StyleRow.SQUARE_NUMERALS, StyleRow.DATE_DAY, StyleRow.CLEAR_BG), emptyList(), built = true)
         FaceId.RELIEF_DIGITAL -> c(Family.RETRO, "입체 디지털", listOf(FACE_COLOR, ACCENT_COLOR, StyleRow.LUME_VIEW, StyleRow.HOURS, StyleRow.GHOST, StyleRow.DATE_WINDOW, StyleRow.CLEAR_BG), emptyList(), built = true)
         FaceId.MODULAR -> c(Family.GAUGE, "모듈", listOf(FACE_COLOR, ACCENT_COLOR, StyleRow.CLEAR_BG), emptyList(), built = true)
-        FaceId.WEATHER -> c(Family.GAUGE, "날씨 시계", listOf(FACE_COLOR, ACCENT_COLOR, StyleRow.CLEAR_BG), emptyList(), built = true)
         FaceId.FADE -> c(Family.CLASSIC, "흐려지는 숫자", listOf(FACE_COLOR, ACCENT_COLOR, StyleRow.CLEAR_BG), emptyList(), built = true)
         FaceId.GLASS_PHOTO -> c(Family.CLASSIC, "사진 위 유리 시계", listOf(SIZE, FONT), emptyList(), built = true)
         FaceId.BIG_ANALOG -> c(Family.CLASSIC, "큰 숫자 아날로그", listOf(FACE_COLOR, ACCENT_COLOR, FONT, StyleRow.CLEAR_BG), emptyList(), built = true)
