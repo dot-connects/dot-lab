@@ -38,7 +38,7 @@ class ThemeEditorIndependenceTest : SettingsShotKit() {
         var cfg = AppConfig(theme = Theme.IPHONE)
         rule.setContent {
             var c by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(cfg) }
-            SettingsTheme(c.clockStyle(FaceId.DIGITAL).color.c()) {
+            SettingsTheme(SK.accent) {
                 RouteHost(Routes.THEME_CUSTOM, c, { f -> c = f(c); cfg = c }, nav, env)
             }
         }
@@ -66,7 +66,7 @@ class ThemeEditorIndependenceTest : SettingsShotKit() {
         var cfg = AppConfig(theme = Theme.IPHONE)
         rule.setContent {
             var c by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(cfg) }
-            SettingsTheme(c.clockStyle(FaceId.DIGITAL).color.c()) {
+            SettingsTheme(SK.accent) {
                 RouteHost(Routes.THEME_CUSTOM, c, { f -> c = f(c); cfg = c }, nav, env)
             }
         }

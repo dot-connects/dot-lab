@@ -40,7 +40,7 @@ class TipFramesShots {
         val config = AppConfig()
         val env = SettingsEnv(phone = Phone.FOLD, foldable = true, granted = Perm.entries.associateWith { true }, io = kotlinx.coroutines.Dispatchers.Unconfined)
         rule.setContent {
-            SettingsTheme(config.clockStyle(FaceId.DIGITAL).color.c()) {
+            SettingsTheme(SK.accent) {
                 CompositionLocalProvider(LocalSettingsEnv provides env, LocalTipDemoProgress provides progress.floatValue) {
                     Box(Modifier.fillMaxWidth().padding(8.dp)) { TipDemo(tip, config, active = true, Modifier.fillMaxWidth()) }
                 }

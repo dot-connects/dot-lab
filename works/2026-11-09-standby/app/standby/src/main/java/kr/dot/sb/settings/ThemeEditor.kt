@@ -710,4 +710,4 @@ internal fun NameDialog(title: String, initial: String, dismiss: () -> Unit, tak
 /** A label under a thumbnail in the theme strip (used by [ThemePicker] for 내 테마). */
 @Composable
 internal fun StripLabel(text: String, on: Boolean, acc: Color) =
-    T(text, 13.sp, if (on) 700 else 500, if (on) acc else SK.text, Modifier.fillMaxWidth().padding(top = 6.dp), maxLines = 1, align = TextAlign.Center)
+    T(text, 13.sp, if (on) 700 else 500, if (on) SK.accentText else SK.text, Modifier.fillMaxWidth().padding(top = 6.dp), maxLines = 1, align = TextAlign.Center)

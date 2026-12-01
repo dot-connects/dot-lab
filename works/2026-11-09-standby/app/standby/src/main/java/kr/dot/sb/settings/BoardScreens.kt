@@ -117,7 +117,7 @@ fun PagesScreen(config: AppConfig, update: Update, nav: Nav, back: () -> Unit) {
             Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 T("페이지", 13.sp, 600, SK.muted, Modifier.weight(1f).padding(start = 16.dp))
                 Box(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable { editing = !editing }.padding(horizontal = 14.dp), Alignment.Center) {
-                    T(if (editing) "완료" else "편집", 15.sp, 700, LocalAccent.current)
+                    T(if (editing) "완료" else "편집", 15.sp, 700, SK.accentText)
                 }
             }
             val rowPx = with(androidx.compose.ui.platform.LocalDensity.current) { 88.dp.toPx() }
@@ -417,7 +417,7 @@ fun BoardEditorScreen(id: String, config: AppConfig, update: Update, nav: Nav, e
             ) {
                 // plan-r15 D5: the badge straddles the slot's top edge (centred), clear of the card's own header
                 Box(Modifier.align(Alignment.TopCenter).offset(y = (-17).dp).clip(RoundedCornerShape(50)).background(if (on) acc else SK.scrim).padding(horizontal = 16.dp, vertical = 4.dp)) {
-                    T(names.getOrElse(i) { "칸" }, 22.sp, 700, if (on) SK.bg else SK.text, maxLines = 1)
+                    T(names.getOrElse(i) { "칸" }, 22.sp, 700, if (on) SK.onAccent else SK.onScrim, maxLines = 1)
                 }
             }
         }
@@ -562,7 +562,7 @@ fun CardStackSection(
         item {
             Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClick = onAdd).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Ic.PLUS, LocalAccent.current, 20.dp)
-                T("카드 추가", 16.sp, 600, LocalAccent.current, Modifier.padding(start = 10.dp))
+                T("카드 추가", 16.sp, 600, SK.accentText, Modifier.padding(start = 10.dp))
             }
         }
     }
@@ -614,7 +614,7 @@ fun CardPickerSheet(
                                 // the live card's own taps (media buttons, pager) swallowed the pick (11-14 "카드 추가가 안돼"): one catcher on top
                                 Box(Modifier.matchParentSize().clickable(enabled = tap != null) { tap?.invoke() })
                                 if (added) Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.55f)), Alignment.Center) {
-                                    Box(Modifier.size(46.dp).clip(CircleShape).background(acc), Alignment.Center) { Icon(Ic.CHECK, SK.bg, 24.dp) }
+                                    Box(Modifier.size(46.dp).clip(CircleShape).background(acc), Alignment.Center) { Icon(Ic.CHECK, SK.onAccent, 24.dp) }
                                 }
                             }
                             T(card.ko, 14.sp, if (card == current) 700 else 500, SK.text, Modifier.padding(start = 2.dp), maxLines = 1)
@@ -709,7 +709,7 @@ fun AppPicker(all: List<kr.dot.sb.ui.cards.AppEntry>?, picked: List<String>, bac
                                 Box(Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)), Alignment.Center) {
                                     AppIcon(a, 56.dp)
                                     if (on) Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.55f)), Alignment.Center) {
-                                        Box(Modifier.size(32.dp).clip(CircleShape).background(acc), Alignment.Center) { Icon(Ic.CHECK, SK.bg, 18.dp) }
+                                        Box(Modifier.size(32.dp).clip(CircleShape).background(acc), Alignment.Center) { Icon(Ic.CHECK, SK.onAccent, 18.dp) }
                                     }
                                 }
                                 T(a.label, 12.sp, if (on) 700 else 500, SK.text, maxLines = 1, align = TextAlign.Center)
@@ -735,13 +735,13 @@ private fun AppIcon(a: kr.dot.sb.ui.cards.AppEntry?, size: Dp, fallback: String 
 private fun PickedStrip(all: List<kr.dot.sb.ui.cards.AppEntry>?, picked: List<String>, full: Boolean, acc: Color, onUnpick: (String) -> Unit) {
     val max = kr.dot.sb.model.MAX_APPS
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(SK.surface).padding(12.dp)) {
-        T(if (full) "${max}개까지 고를 수 있어요." else "고른 앱 ${picked.size}/$max · 누르면 빼요", 13.sp, 500, if (full) acc else SK.muted, Modifier.padding(bottom = 4.dp))
+        T(if (full) "${max}개까지 고를 수 있어요." else "고른 앱 ${picked.size}/$max · 누르면 빼요", 13.sp, 500, if (full) SK.accentText else SK.muted, Modifier.padding(bottom = 4.dp))
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 8.dp, start = 6.dp, end = 6.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
             picked.forEachIndexed { i, p ->
                 val a = all?.firstOrNull { it.pkg == p }
                 Box(Modifier.size(48.dp).clickable { onUnpick(p) }) {
                     Box(Modifier.size(48.dp).clip(RoundedCornerShape(12.dp))) { AppIcon(a, 48.dp, a?.label ?: p.substringAfterLast('.')) }
-                    Box(Modifier.align(Alignment.TopStart).offset((-6).dp, (-6).dp).clip(RoundedCornerShape(8.dp)).background(acc).padding(horizontal = 5.dp)) { T("${i + 1}", 11.sp, 800, SK.bg) }
+                    Box(Modifier.align(Alignment.TopStart).offset((-6).dp, (-6).dp).clip(RoundedCornerShape(8.dp)).background(acc).padding(horizontal = 5.dp)) { T("${i + 1}", 11.sp, 800, SK.onAccent) }
                     Box(Modifier.align(Alignment.TopEnd).offset(6.dp, (-6).dp).size(18.dp).clip(CircleShape).background(SK.line), Alignment.Center) { Icon(Ic.CLOSE, SK.text, 12.dp) }
                 }
             }

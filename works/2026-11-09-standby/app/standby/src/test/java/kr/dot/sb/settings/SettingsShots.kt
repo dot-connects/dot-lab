@@ -78,7 +78,7 @@ abstract class SettingsShotKit {
         RuntimeEnvironment.setQualifiers(qualifiers)
         rule.setContent {
             var cfg by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(config) }
-            SettingsTheme(config.clockStyle(FaceId.DIGITAL).color.c()) {
+            SettingsTheme(SK.accent) {
                 androidx.compose.runtime.CompositionLocalProvider(
                     LocalTipDemoProgress provides 0.45f, // Fixed scene frame: no demo coroutine in screenshot runs.
                     kr.dot.sb.ui.cards.LocalAppLookup provides kr.dot.sb.Fixtures.appLookup,

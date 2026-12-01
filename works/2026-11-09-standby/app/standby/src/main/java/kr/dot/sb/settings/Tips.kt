@@ -159,7 +159,7 @@ fun TipsScreen(config: AppConfig, update: Update, back: () -> Unit) {
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(if (open) acc else SK.surface2), Alignment.Center) {
-                                    GestureGlyph(t.gesture, if (open) SK.bg else acc, size = 32.dp)
+                                    GestureGlyph(t.gesture, if (open) SK.onAccent else SK.accentText, size = 32.dp)
                                 }
                                 Column(Modifier.weight(1f).padding(start = 14.dp)) {
                                     T(t.title, 16.sp, 500, SK.text, maxLines = 1)

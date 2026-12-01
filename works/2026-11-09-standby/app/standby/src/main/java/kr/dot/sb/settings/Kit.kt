@@ -43,7 +43,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -100,17 +100,29 @@ import kr.dot.sb.ui.theme.Fonts
 
 /** Settings palette (design-system §6). Settings is its own dark UI, not a StandBy surface. */
 object SK {
-    val bg = Color(0xFF0E0F12)
-    val surface = Color(0xFF17181C)
-    val surface2 = Color(0xFF212228)
-    val line = Color(0xFF2A2C32)
-    val text = Color(0xFFEDEDEF)
-    val muted = Color(0xFF9A9AA0)
-    val danger = Color(0xFFFF6B5E)
-    val ok = Color(0xFF6FDC86)
+    // 12-01: light "아이콘 그대로" (mockups/settings-light.html): cream, navy, coral. The clock previews stay black.
+    val bg = Color(0xFFF4EEE3)
+    val surface = Color(0xFFFFFCF6)
+    val surface2 = Color(0xFFEAE2D3)
+    val line = Color(0xFFE4DBCB)
+    val text = Color(0xFF1B2238)
+    val muted = Color(0xFF5B6176)
+    val danger = Color(0xFFD0382D)
+    val ok = Color(0xFF2E8B57)
     val scrim = Color(0xB3000000)
+    /** Text and glyphs on [scrim] (a badge over a preview). */
+    val onScrim = Color.White
     /** Reason a row is disabled (mockup .why). */
-    val why = Color(0xFFC9A56A)
+    val why = Color(0xFF8A5A12)
+    /** The one accent: fills, switches, primary buttons. */
+    val accent = Color(0xFFFF6F59)
+    /** Accent as text on cream (4.5:1) and the soft tint of a selected tile; ink on an accent fill. */
+    val accentText = Color(0xFFBC3319)
+    val accentSoft = Color(0xFFFFE4DC)
+    val onAccent = Color(0xFF1B2238)
+    /** Selected segment / chip: navy with cream text. */
+    val sel = Color(0xFF1B2238)
+    val onSel = Color(0xFFF4EEE3)
 }
 
 val LocalAccent = compositionLocalOf { Color(0xFF76A6F3) }
@@ -124,7 +136,7 @@ fun Color.toLongArgb(): Long = toArgb().toLong() and 0xFFFFFFFFL
 @Composable
 fun SettingsTheme(accent: Color, content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = darkColorScheme(primary = accent, onPrimary = SK.bg, background = SK.bg, surface = SK.surface, onSurface = SK.text),
+        colorScheme = lightColorScheme(primary = accent, onPrimary = SK.onAccent, background = SK.bg, surface = SK.surface, onSurface = SK.text),
     ) {
         CompositionLocalProvider(LocalAccent provides accent) { content() }
     }
@@ -431,7 +443,7 @@ fun Pill(text: String, color: Color, modifier: Modifier = Modifier, filled: Bool
     Box(
         modifier.clip(RoundedCornerShape(50)).background(if (filled) color else color.copy(alpha = 0.16f)).padding(horizontal = 10.dp, vertical = 4.dp),
         Alignment.Center,
-    ) { T(text, 12.sp, 700, if (filled) SK.bg else color, maxLines = 1) }
+    ) { T(text, 12.sp, 700, if (filled) SK.onAccent else color, maxLines = 1) }
 }
 
 /** [why] = the reason under the title while disabled (mockup `.why`). */
@@ -456,7 +468,7 @@ fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit, subt
 fun accentSwitch(): androidx.compose.material3.SwitchColors {
     val acc = LocalAccent.current
     return SwitchDefaults.colors(
-        checkedThumbColor = SK.bg, checkedTrackColor = acc, checkedBorderColor = acc,
+        checkedThumbColor = SK.surface, checkedTrackColor = acc, checkedBorderColor = acc,
         uncheckedThumbColor = SK.muted, uncheckedTrackColor = SK.surface2, uncheckedBorderColor = SK.line,
         disabledCheckedTrackColor = acc.copy(alpha = 0.4f), disabledUncheckedTrackColor = SK.surface2,
     )
@@ -515,7 +527,7 @@ fun PresetSwatches(sets: List<List<Long>>, selected: Int, onSelect: (Int) -> Uni
     FlowRow(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         sets.forEachIndexed { i, set ->
             Box(Modifier.size(48.dp).clip(CircleShape).clickable(onClickLabel = "색 조합 ${i + 1} 고르기") { onSelect(i) }, Alignment.Center) {
-                if (i == selected) Box(Modifier.size(46.dp).border(2.dp, Color.White, CircleShape))
+                if (i == selected) Box(Modifier.size(46.dp).border(2.dp, SK.text, CircleShape))
                 Canvas(Modifier.size(36.dp).clip(CircleShape)) {
                     if (blend) drawRect(Brush.linearGradient(set.map { it.c() }))
                     else set.forEachIndexed { j, c ->
@@ -546,7 +558,7 @@ fun NamedSwatches(names: List<Pair<String, Long>>, color: Long, onChangeFinished
 private fun NamedDot(name: String, color: Color?, on: Boolean, showName: Boolean = true, onClick: () -> Unit) {
     Column(Modifier.width(64.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).then(if (showName) Modifier else Modifier.semantics { contentDescription = name }).padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(44.dp), Alignment.Center) {
-            if (on) Box(Modifier.size(42.dp).border(2.dp, Color.White, CircleShape))
+            if (on) Box(Modifier.size(42.dp).border(2.dp, SK.text, CircleShape))
             if (color != null) Box(Modifier.size(30.dp).clip(CircleShape).background(color))
             else Canvas(Modifier.size(30.dp).clip(CircleShape)) {
                 drawCircle(Brush.sweepGradient(listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)))
@@ -567,10 +579,10 @@ fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, mod
         options.forEachIndexed { i, o ->
             val on = i == selected
             Box(
-                Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp)).background(if (on) acc else Color.Transparent)
+                Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp)).background(if (on) SK.sel else Color.Transparent)
                     .clickable(enabled = enabled) { onSelect(i) }.padding(horizontal = 4.dp),
                 Alignment.Center,
-            ) { T(o, 14.sp, if (on) 700 else 500, if (on) SK.bg else SK.muted, align = TextAlign.Center, maxLines = 1) }
+            ) { T(o, 14.sp, if (on) 700 else 500, if (on) SK.onSel else SK.muted, align = TextAlign.Center, maxLines = 1) }
         }
     }
 }
@@ -583,10 +595,10 @@ fun ChipFlow(options: List<String>, selected: Int, onSelect: (Int) -> Unit, enab
             val on = i == selected
             val ok = enabled?.getOrNull(i) ?: true
             Box(
-                Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(50)).background(if (on) acc else SK.surface2)
+                Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(50)).background(if (on) SK.sel else SK.surface2)
                     .clickable(enabled = ok) { onSelect(i) }.padding(horizontal = 16.dp),
                 Alignment.Center,
-            ) { T(o, 14.sp, if (on) 700 else 500, if (on) SK.bg else if (ok) SK.text else SK.muted.copy(alpha = 0.5f), maxLines = 1) }
+            ) { T(o, 14.sp, if (on) 700 else 500, if (on) SK.onSel else if (ok) SK.text else SK.muted.copy(alpha = 0.5f), maxLines = 1) }
         }
     }
 }
@@ -623,7 +635,7 @@ fun SliderRow(
 fun ActionButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = true, danger: Boolean = false, enabled: Boolean = true, padH: Dp = 18.dp) {
     val acc = LocalAccent.current
     val bg = when { !enabled -> SK.surface2; danger -> SK.danger.copy(alpha = 0.16f); primary -> acc; else -> SK.surface2 }
-    val fg = when { !enabled -> SK.muted; danger -> SK.danger; primary -> SK.bg; else -> SK.text }
+    val fg = when { !enabled -> SK.muted; danger -> SK.danger; primary -> SK.onAccent; else -> SK.text }
     Box(modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp)).background(bg).clickable(enabled = enabled, onClick = onClick).padding(horizontal = padH), Alignment.Center) {
         T(text, 15.sp, 700, fg, maxLines = 1, align = TextAlign.Center)
     }
@@ -647,8 +659,8 @@ fun Field(value: String, onChange: (String) -> Unit, hint: String, modifier: Mod
 @Composable
 private fun Dot(color: Color, selected: Boolean, onClick: () -> Unit, content: (@Composable () -> Unit)? = null) {
     Box(Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onClick), Alignment.Center) {
-        if (selected) Box(Modifier.size(40.dp).border(2.dp, Color.White, CircleShape))
-        Box(Modifier.size(30.dp).clip(CircleShape).background(color).border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape), Alignment.Center) { content?.invoke() }
+        if (selected) Box(Modifier.size(40.dp).border(2.dp, SK.text, CircleShape))
+        Box(Modifier.size(30.dp).clip(CircleShape).background(color).border(1.dp, SK.text.copy(alpha = 0.14f), CircleShape), Alignment.Center) { content?.invoke() }
     }
 }
 
@@ -667,7 +679,7 @@ fun ColorPalette(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(0.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
             swatches.forEach { Dot(it.c(), it == color, { onChange(it); onChangeFinished?.invoke() }) }
             Box(Modifier.size(48.dp).clip(CircleShape).clickable { open = !open }, Alignment.Center) {
-                if (custom || open) Box(Modifier.size(40.dp).border(2.dp, Color.White, CircleShape))
+                if (custom || open) Box(Modifier.size(40.dp).border(2.dp, SK.text, CircleShape))
                 Canvas(Modifier.size(30.dp).clip(CircleShape)) {
                     drawCircle(Brush.sweepGradient(listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)))
                     drawCircle(Color.White, radius = size.minDimension * 0.18f)
@@ -773,7 +785,7 @@ fun UndoBar(text: String, key: Any, onUndo: () -> Unit, onGone: () -> Unit) {
     ) {
         T(text, 14.sp, 500, SK.text, Modifier.weight(1f), maxLines = 1)
         Box(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable { onUndo(); gone() }.padding(horizontal = 14.dp), Alignment.Center) {
-            T("되돌리기", 14.sp, 700, LocalAccent.current)
+            T("되돌리기", 14.sp, 700, SK.accentText)
         }
     }
 }
@@ -785,7 +797,7 @@ fun ColorRow(title: String, color: Long, onChangeFinished: (() -> Unit)? = null,
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable { open = !open }.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             T(title, 16.sp, 500, SK.text, Modifier.weight(1f))
-            Box(Modifier.size(28.dp).clip(CircleShape).background(color.c()).border(1.dp, Color.White.copy(alpha = 0.2f), CircleShape))
+            Box(Modifier.size(28.dp).clip(CircleShape).background(color.c()).border(1.dp, SK.text.copy(alpha = 0.18f), CircleShape))
         }
         if (open) ColorPalette(color, onChange, modifier = Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp), onChangeFinished = onChangeFinished)
     }

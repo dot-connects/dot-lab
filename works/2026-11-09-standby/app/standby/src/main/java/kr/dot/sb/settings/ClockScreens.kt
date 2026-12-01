@@ -146,7 +146,7 @@ fun RotateClocksScreen(config: AppConfig, update: Update, back: () -> Unit) {
         }
         Column(Modifier.fillMaxWidth().padding(top = 16.dp)) {
             T("모든 시계", 13.sp, 600, SK.muted, Modifier.padding(start = 16.dp, bottom = 8.dp))
-            if (hint > 0) T("시계는 하나 이상 있어야 해요.", 14.sp, 600, LocalAccent.current, Modifier.padding(start = 16.dp, bottom = 8.dp))
+            if (hint > 0) T("시계는 하나 이상 있어야 해요.", 14.sp, 600, SK.accentText, Modifier.padding(start = 16.dp, bottom = 8.dp))
             ClockRegistry.all.chunked(2).forEach { pair ->
                 Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     pair.forEach { f ->
@@ -229,7 +229,7 @@ internal fun GalleryCard(face: FaceId, on: Boolean, config: AppConfig, state: St
             .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 10.dp),
     ) {
         Thumb(face, config, state, inSlot = true, border = if (on) acc else null)
-        T(spec(face).ko, 13.sp, if (on) 700 else 500, if (on) acc else SK.text, Modifier.padding(top = 8.dp), maxLines = 1)
+        T(spec(face).ko, 13.sp, if (on) 700 else 500, if (on) SK.accentText else SK.text, Modifier.padding(top = 8.dp), maxLines = 1)
     }
 }
 
@@ -244,7 +244,7 @@ private fun PickTile(face: FaceId, picked: Boolean, config: AppConfig, state: St
         Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).then(if (picked) Modifier.border(2.dp, acc, RoundedCornerShape(8.dp)) else Modifier)) {
             Thumb(face, config, state, inSlot = true, border = null)
             if (picked) Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.55f)), Alignment.Center) { // literal-ok: the card picker's veil
-                Box(Modifier.size(46.dp).clip(CircleShape).background(acc), Alignment.Center) { Icon(Ic.CHECK, SK.bg, 24.dp) }
+                Box(Modifier.size(46.dp).clip(CircleShape).background(acc), Alignment.Center) { Icon(Ic.CHECK, SK.onAccent, 24.dp) }
             }
         }
         T(spec(face).ko, 13.sp, if (picked) 700 else 500, SK.text, Modifier.padding(top = 8.dp), maxLines = 1)
@@ -426,7 +426,7 @@ private fun FontTile(font: FontId, on: Boolean, sample: String, modifier: Modifi
     val w = if (font == FontId.THEME) th.tokens.digitWeight else font.defaultWeight
     val unnamed = font in UNNAMED_FONTS
     Column(
-        modifier.clip(shape).background(if (on) SK.surface2 else SK.bg).border(if (on) 2.dp else 1.dp, if (on) acc else SK.line, shape)
+        modifier.clip(shape).background(if (on) SK.accentSoft else SK.surface).border(if (on) 2.dp else 1.dp, if (on) acc else SK.line, shape)
             .clickable(onClick = onClick).then(if (unnamed) Modifier.semantics { contentDescription = font.ko } else Modifier).padding(vertical = 10.dp, horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -456,7 +456,7 @@ private fun AnalogStylePicker(config: AppConfig, style: ClockStyle, update: Upda
                 PreviewFrame(PreviewDevice.FOLD_COVER.w, PreviewDevice.FOLD_COVER.h, Modifier.fillMaxWidth(), radius = 8.dp) {
                     ClockFace(FaceId.ANALOG, style, state, Modifier.fillMaxSize(), analog = k)
                 }
-                T(k.ko, 13.sp, if (on) 700 else 500, if (on) acc else SK.text, Modifier.padding(top = 8.dp, start = 2.dp), maxLines = 1)
+                T(k.ko, 13.sp, if (on) 700 else 500, if (on) SK.accentText else SK.text, Modifier.padding(top = 8.dp, start = 2.dp), maxLines = 1)
             }
         }
     }

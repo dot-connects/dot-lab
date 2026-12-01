@@ -254,7 +254,7 @@ internal fun ThemeThumb(
             ) { T("＋", 28.sp, 500, SK.muted) }
             if (badge != null) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp)) { Pill(badge, acc, filled = true) }
             if (pencil) Box(Modifier.matchParentSize().clip(RoundedCornerShape(8.dp)).background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.55f)), Alignment.Center) {
-                Box(Modifier.size(38.dp).clip(CircleShape).background(acc), Alignment.Center) { Icon(Ic.EDIT, SK.bg, 20.dp) }
+                Box(Modifier.size(38.dp).clip(CircleShape).background(acc), Alignment.Center) { Icon(Ic.EDIT, SK.onAccent, 20.dp) }
             }
             // the thumbnail's own cards must not take the tap
             Box(Modifier.matchParentSize().clickable(onClick = onTap))

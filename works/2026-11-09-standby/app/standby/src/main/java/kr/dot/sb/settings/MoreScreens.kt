@@ -355,7 +355,7 @@ internal fun SoundSection(config: AppConfig, update: Update, env: SettingsEnv) {
                     playing = s
                 })
                 val p = playing
-                T(if (p != null) "♪ ${p.ko.obj()} 잠깐 들려주는 중이에요." else "누르면 잠깐 들려줘요.", 13.sp, 400, if (p != null) acc else SK.muted, Modifier.padding(top = 8.dp))
+                T(if (p != null) "♪ ${p.ko.obj()} 잠깐 들려주는 중이에요." else "누르면 잠깐 들려줘요.", 13.sp, 400, if (p != null) SK.accentText else SK.muted, Modifier.padding(top = 8.dp))
             }
         }
         item { ControlRow("꺼지는 시간") { ChipFlow(minutes.map { "${it}분" }, minutes.indexOf(config.sleepMinutes), { i -> update { it.copy(sleepMinutes = minutes[i]) } }) } }
@@ -388,7 +388,7 @@ internal fun WorldCitiesSection(config: AppConfig, update: Update, onAdd: () -> 
                     Row(
                         Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(50)).border(1.dp, SK.line, RoundedCornerShape(50)).clickable(onClick = onAdd).padding(horizontal = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                    ) { Icon(Ic.PLUS, LocalAccent.current, 16.dp); T("도시 추가", 14.sp, 600, LocalAccent.current, Modifier.padding(start = 6.dp)) }
+                    ) { Icon(Ic.PLUS, SK.accentText, 16.dp); T("도시 추가", 14.sp, 600, SK.accentText, Modifier.padding(start = 6.dp)) }
                 }
             }
         }
@@ -429,7 +429,7 @@ internal fun DDaySection(config: AppConfig, update: Update, env: SettingsEnv, da
                         T(d.name, 16.sp, 500, SK.text, maxLines = 1)
                         T(d.date.format(DateTimeFormatter.ofPattern("yyyy년 M월 d일")), 13.sp, 400, SK.muted)
                     }
-                    T(ddayText(env.today(), d.date), 16.sp, 700, LocalAccent.current)
+                    T(ddayText(env.today(), d.date), 16.sp, 700, SK.accentText)
                     IconBtn(Ic.CLOSE, { deleting = d }, modifier = Modifier.semantics { contentDescription = "${d.name} 지우기" })
                 }
             }
@@ -504,7 +504,7 @@ internal fun CalendarSection(config: AppConfig, update: Update, env: SettingsEnv
                 Box(Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(12.dp)).clickable {
                     val keys = list.map { it.key }.toSet()
                     update { it.copy(excludedCalendars = if (allOn) it.excludedCalendars + keys else it.excludedCalendars - keys) }
-                }.padding(horizontal = 12.dp), Alignment.Center) { T(if (allOn) "모두 끄기" else "모두 켜기", 13.sp, 600, LocalAccent.current) }
+                }.padding(horizontal = 12.dp), Alignment.Center) { T(if (allOn) "모두 끄기" else "모두 켜기", 13.sp, 600, SK.accentText) }
             }
             Group {
                 list.forEach { cal ->
@@ -597,7 +597,7 @@ internal fun DDayDateSheet(today: LocalDate, initial: LocalDate, onDismiss: () -
         }
         val done = @Composable { m: Modifier ->
             Column(m, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                T(d.format(DateTimeFormatter.ofPattern("yyyy년 M월 d일")) + " · " + ddayText(today, d), 15.sp, 600, LocalAccent.current, maxLines = 2)
+                T(d.format(DateTimeFormatter.ofPattern("yyyy년 M월 d일")) + " · " + ddayText(today, d), 15.sp, 600, SK.accentText, maxLines = 2)
                 ActionButton("확인", { onDone(d) }, Modifier.fillMaxWidth())
             }
         }

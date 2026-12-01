@@ -64,7 +64,7 @@ class SettingsSmallShots(private val label: String, private val q: String) : Set
             view = LocalView.current
             var cfg by remember { mutableStateOf(config) }
             Box(Modifier.fillMaxSize()) {
-                SettingsTheme(config.clockStyle(FaceId.DIGITAL).color.c()) { RouteHost(route, cfg, { f -> cfg = f(cfg) }, nav, env) }
+                SettingsTheme(SK.accent) { RouteHost(route, cfg, { f -> cfg = f(cfg) }, nav, env) }
                 if (kb > 0.dp) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(kb).background(Color(0xFF3A3B40))) // literal-ok: test keyboard
             }
         }

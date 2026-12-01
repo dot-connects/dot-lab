@@ -51,7 +51,7 @@ fun FirstRunScreen(config: AppConfig, update: Update, env: SettingsEnv) {
         else -> null
     }
     Page(titles[step], if (step > 0) ({ step -= 1 }) else null, preview = preview) {
-        T("${step + 1} / 4", 13.sp, 600, LocalAccent.current, Modifier.padding(start = 4.dp, top = 8.dp))
+        T("${step + 1} / 4", 13.sp, 600, SK.accentText, Modifier.padding(start = 4.dp, top = 8.dp))
         when (step) {
             0 -> {
                 T("누르면 바로 바뀌어요. 나중에 시계에서 언제든 바꿀 수 있어요.", 14.sp, 400, SK.muted, Modifier.padding(start = 4.dp, top = 6.dp, bottom = 12.dp), lineHeight = 20.sp)

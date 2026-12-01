@@ -297,7 +297,7 @@ private fun Pick(a: String, b: String, second: Boolean, onPick: (Boolean) -> Uni
             val on = v == second
             Box(Modifier.fillMaxHeight().clickable { onPick(v) }, Alignment.Center) {
                 Box(Modifier.height(26.dp).widthIn(min = 38.dp).clip(RoundedCornerShape(50)).background(if (on) acc else Color.Transparent).padding(horizontal = 10.dp), Alignment.Center) {
-                    T(t, 12.sp, if (on) 700 else 600, if (on) SK.bg else SK.muted, maxLines = 1)
+                    T(t, 12.sp, if (on) 700 else 600, if (on) SK.onAccent else SK.muted, maxLines = 1)
                 }
             }
         }

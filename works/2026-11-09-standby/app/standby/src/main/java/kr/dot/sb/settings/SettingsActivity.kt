@@ -60,7 +60,7 @@ class SettingsActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT), navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT))
+        enableEdgeToEdge(statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT), navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT))
         granted.value = Perms.granted(this)
         val fresh = runCatching { packageManager.getPackageInfo(packageName, 0).let { it.firstInstallTime == it.lastUpdateTime } }.getOrDefault(false)
         firstRun = PermWalk.starts(fresh, walkDoneFile().exists(), ConfigStore.storedVersion(this), again = againFile().exists())
@@ -130,7 +130,7 @@ class SettingsActivity : ComponentActivity() {
                 chargeTrail = { kr.dot.sb.platform.ChargeStart.trail(this) },
                 measureLog = { kr.dot.sb.platform.Measure.lines(this) },
             )
-            SettingsTheme(config.drawnTheme().tokens.accent) { // operator 2026-11-18: settings follow the theme accent, not a clock colour
+            SettingsTheme(SK.accent) { // 12-01: the light settings theme has one coral accent (was: the theme accent, operator 2026-11-18)
                 // plan-r13 C1: bars and cutouts padded once here; the keyboard only by the page scroll and the sheets
                 Box(Modifier.fillMaxSize().background(SK.bg).windowInsetsPadding(WindowInsets.safeDrawing.exclude(WindowInsets.ime))) {
                     RouteHost(route, config, ::update, nav, env)
