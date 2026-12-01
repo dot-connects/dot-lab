@@ -75,6 +75,8 @@ object ConfigCodec {
         put("appsCard", slotOptions(c.appsCard.copy(face = null)))
         put("clockCardFace", c.clockCardFace?.name ?: JSONObject.NULL)
         put("calendarStyle", c.calendarStyle.name)
+        put("calendarAccent", c.calendarAccent ?: JSONObject.NULL)
+        put("calendarPaper", c.calendarPaper)
         put("alarmScreen", c.alarmScreen)
         put("alarmGlow", c.alarmGlow)
         put("glowColor", c.glowColor)
@@ -255,6 +257,8 @@ object ConfigCodec {
             clockCardFace = if (o.has("clockCardFace") && o.isNull("clockCardFace")) null else enumOrNull<FaceId>(o, "clockCardFace") ?: d.clockCardFace,
             // added 11-30: a save without it (or with a style a newer build added) is the basic card
             calendarStyle = enumOf(o, "calendarStyle", d.calendarStyle),
+            calendarAccent = if (o.has("calendarAccent") && !o.isNull("calendarAccent")) runCatching { o.getLong("calendarAccent") }.getOrNull() else null,
+            calendarPaper = o.optBoolean("calendarPaper", d.calendarPaper),
             alarmScreen = o.optBoolean("alarmScreen", d.alarmScreen),
             alarmGlow = o.optBoolean("alarmGlow", d.alarmGlow),
             glowColor = o.optLong("glowColor", d.glowColor),

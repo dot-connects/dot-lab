@@ -19,8 +19,7 @@ import kr.dot.sb.ui.clock.rememberClockTypeface
 import kr.dot.sb.ui.clock.rememberUi
 import kr.dot.sb.ui.clock.uiPaint
 import kr.dot.sb.ui.state.StandbyState
-import kr.dot.sb.ui.theme.Ink
-import kr.dot.sb.ui.theme.ThemeTokens
+import kr.dot.sb.ui.theme.Hsl
 import kotlin.math.max
 import kotlin.math.min
 
@@ -28,19 +27,22 @@ import kotlin.math.min
 internal fun bigDateGrid(w: Float, h: Float, weeks: Int): Boolean = w / 7 >= 19.5f && h / (weeks + 2.1f) >= 19f
 
 /**
- * 달력 · 큰 날짜 (mockups/homeview-faces.src.html `.cal4`, 11-30): a pale paper card, the day as a huge sky-blue number
+ * 달력 · 큰 날짜 (mockups/homeview-faces.src.html `.cal4`, 11-30): on the card's own plate (or an optional pale paper one), the day as a huge tinted number
  * behind this month's grid (Sundays red, Saturdays blue, the neighbouring months' days grey, today on a red disc), a
  * dot under days with events. Head: "11월 2026" and the weekday. A slot too small for 12 dp digits keeps the head and
  * the big number (a wide one adds this week beside it). Night: the theme's night plate, everything in the night ink.
  */
 @Composable
-internal fun BigDateCalendar(e: Env, state: StandbyState) {
+internal fun BigDateCalendar(e: Env, state: StandbyState, accent: Long? = null, paper: Boolean = false) {
     val n = e.ink.night
-    val nightInk = ThemeTokens.NIGHT_INK
-    fun c(day: Long, night: Color = nightInk) = lerp(Color(day), night, n).toArgb()
-    val inter = rememberClockTypeface(FontId.BOLD, 500)
-    val num = remember(inter) { uiPaint(inter, 500).apply { fontFeatureSettings = "tnum" } }
-    val big = remember(inter) { uiPaint(inter, 800).apply { letterSpacing = -0.07f } }
+    // ground: the card's own plate (a dark board or a light theme), or the optional pale paper plate
+    val g = if (paper) 0 else if (e.ink.tokens.light) 1 else 2
+    val hue = Hsl.toHsl(Color(accent ?: 0xFF4FB2E6))[0].let { if (accent == null) 203f else it }
+    fun hs(s: Float, l: Float, hh: Float = hue) = Color.hsl((hh % 360f + 360f) % 360f, s, l)
+    fun pick(own: Color, light: Color, dark: Color, night: Long): Color = lerp(when (g) { 0 -> own; 1 -> light; else -> dark }, Color(night), n)
+    val nun = rememberClockTypeface(FontId.ROUNDED, 800)
+    val num = remember(nun) { uiPaint(nun, 700).apply { fontFeatureSettings = "tnum" } }
+    val big = remember(nun) { uiPaint(nun, 900).apply { letterSpacing = -0.045f } }
     val ui = rememberUi(700)
     val today = e.today
     val first = today.withDayOfMonth(1)
@@ -58,7 +60,7 @@ internal fun BigDateCalendar(e: Env, state: StandbyState) {
         val r = radius.toPx()
         val clip = Path().apply { addRoundRect(0f, 0f, w, h, r, r, Path.Direction.CW) }
         val paper = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(0f, 0f, 0f, h, Color(0xFFF6F8FA).copy(alpha = 1f - n).toArgb(), Color(0xFFE8EDF2).copy(alpha = 1f - n).toArgb(), Shader.TileMode.CLAMP)
+            shader = LinearGradient(0f, 0f, 0f, h, Color(0xFFF8F9FB).copy(alpha = 1f - n).toArgb(), Color(0xFFE8ECF1).copy(alpha = 1f - n).toArgb(), Shader.TileMode.CLAMP)
         }
         val grid = bigDateGrid(iw / dp, ih / dp, weeks)
         val dayText = today.dayOfMonth.toString()
@@ -85,21 +87,28 @@ internal fun BigDateCalendar(e: Env, state: StandbyState) {
         val bigCap = bigCapR * bigF
         val bigBase = if (grid) 0.54f * h + bigCap / 2 else bigTop + bigCap + (h - p - bigTop - bigCap) / 2
         val bigX = if (grid) (w - big.measureText(dayText)) / 2 else p - 0.04f * bigF
-        val a = if (grid) 0.55f else 0.9f
-        big.shader = LinearGradient(0f, bigBase - bigCap, 0f, bigBase, lerp(Color(0xFF8FD3F4), nightInk, n).copy(alpha = lerp0(a, if (grid) 0.16f else 0.9f, n)).toArgb(), lerp(Color(0xFF4FB2E6), nightInk, n).copy(alpha = lerp0(a, if (grid) 0.16f else 0.9f, n)).toArgb(), Shader.TileMode.CLAMP)
+        val bigHi = pick(hs(0.88f, 0.88f), hs(0.70f, 0.84f), hs(0.60f, 0.34f), 0xFF3A0000)
+        val bigLo = pick(hs(0.80f, 0.77f), hs(0.62f, 0.72f), hs(0.62f, 0.26f), 0xFF3A0000)
+        big.shader = LinearGradient(0f, bigBase - bigCap, 0f, bigBase, bigHi.toArgb(), bigLo.toArgb(), Shader.TileMode.CLAMP)
 
-        val ink = c(0xFF2A2A2E); val head = c(0xFF1D1D1F); val blue = c(0xFF2F8FC8, Ink.NIGHT_DIM); val red = c(0xFFCF3A30)
-        val grey = c(0xFF8A8F96, Ink.NIGHT_DIM); val other = lerp(Color(0xFFB9BFC6), Ink.NIGHT_DIM.copy(alpha = 0.5f), n).toArgb()
+        val night2 = 0xFFA80000
+        val ink = pick(Color(0xFF24242A), Color(0xFF1B2238), Color(0xFFF1F0EC), 0xFFFC0000).toArgb(); val head = ink
+        val blue = pick(hs(0.65f, 0.40f), hs(0.65f, 0.40f), hs(0.75f, 0.70f), night2).toArgb()
+        val sat = pick(hs(0.72f, 0.40f, 212f), hs(0.72f, 0.40f, 212f), hs(0.85f, 0.72f, 212f), night2).toArgb()
+        val red = pick(Color(0xFFD0382D), Color(0xFFD0382D), Color(0xFFFF6B5E), night2).toArgb()
+        val grey = pick(Color(0xFF6D727A), Color(0xFF6D727A), Color(0xFF9A9AA2), night2).toArgb()
+        val other = pick(Color(0xFF24242A).copy(alpha = 0.26f), Color(0xFF1B2238).copy(alpha = 0.28f), Color.White.copy(alpha = 0.24f), 0x73A80000).toArgb()
+        val discC = lerp(Color(accent ?: 0xFFD0382D), Color(0xFFFC0000), n)
         val disc = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = c(0xFFCF3A30)
-            if (n < 0.5f) setShadowLayer(0.16f * rowH, 0f, 0.06f * rowH, 0x59CF3A30)
+            color = discC.toArgb()
+            if (n < 0.5f) setShadowLayer(0.16f * rowH, 0f, 0.06f * rowH, discC.copy(alpha = 0.35f).toArgb())
         }
         val onDisc = lerp(Color(0xFFFFFFFF), Color(0xFF000000), n).toArgb()
         val dot = Paint(Paint.ANTI_ALIAS_FLAG)
 
         return@FaceCanvas draw@{
             save(); clipPath(clip)
-            if (n < 1f) drawRect(0f, 0f, w, h, paper)
+            if (g == 0 && n < 1f) drawRect(0f, 0f, w, h, paper)
             drawText(dayText, bigX, bigBase, big)
             restore()
             ui.textSize = headF
@@ -121,12 +130,12 @@ internal fun BigDateCalendar(e: Env, state: StandbyState) {
                     val nc = num.capRatio() * sf; val lc = ui.capRatio() * ui.textSize
                     for (i in 0 until 7) {
                         val d = start.plusDays(i.toLong()); val cx = sx + sc * i + sc / 2
-                        ui.color = if (i == 0) red else if (i == 6) blue else grey
+                        ui.color = if (i == 0) red else if (i == 6) sat else grey
                         drawText(DOW[i], cx - ui.measureText(DOW[i]) / 2, sy + (0.8f * sr + lc) / 2, ui)
                         val cy = sy + 0.8f * sr + sr / 2
                         val s = d.dayOfMonth.toString()
                         if (d == today) { drawCircle(cx, cy, min(sr, sc) * 0.46f, disc); num.color = onDisc; num.isFakeBoldText = true }
-                        else { num.isFakeBoldText = false; num.color = if (d.month != today.month) other else if (i == 0) red else if (i == 6) blue else ink }
+                        else { num.isFakeBoldText = false; num.color = if (d.month != today.month) other else if (i == 0) red else if (i == 6) sat else ink }
                         drawText(s, cx - num.measureText(s) / 2, cy + nc / 2, num)
                     }
                     num.isFakeBoldText = false
@@ -144,7 +153,7 @@ internal fun BigDateCalendar(e: Env, state: StandbyState) {
             val letterCap = ui.capRatio() * ui.textSize
             val ly = gy + 1.25f * rowH
             for ((i, s) in DOW.withIndex()) {
-                ui.color = if (i == 0) red else if (i == 6) blue else grey
+                ui.color = if (i == 0) red else if (i == 6) sat else grey
                 drawText(s, gx + cell * i + (cell - ui.measureText(s)) / 2, ly + (0.85f * rowH + letterCap) / 2, ui)
             }
             // days, with the neighbouring months filling the first and last week
@@ -162,11 +171,11 @@ internal fun BigDateCalendar(e: Env, state: StandbyState) {
                     num.color = onDisc; num.isFakeBoldText = true
                 } else {
                     num.isFakeBoldText = false
-                    num.color = if (!inMonth) other else if (col == 0) red else if (col == 6) blue else ink
+                    num.color = if (!inMonth) other else if (col == 0) red else if (col == 6) sat else ink
                 }
                 drawText(t, cx - num.measureText(t) / 2, cy + cap / 2, num)
                 if (inMonth && d != today.dayOfMonth && d in marked) {
-                    dot.color = if (col == 0) red else blue
+                    dot.color = if (col == 0) red else sat
                     drawCircle(cx, cy + cap / 2 + max(2.5f * dp, 0.16f * fs), max(1.5f * dp, 0.07f * fs), dot)
                 }
             }
@@ -177,4 +186,3 @@ internal fun BigDateCalendar(e: Env, state: StandbyState) {
 
 private val DOW = listOf("일", "월", "화", "수", "목", "금", "토")
 
-private fun lerp0(a: Float, b: Float, t: Float) = a + (b - a) * t

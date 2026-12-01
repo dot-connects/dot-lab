@@ -180,7 +180,7 @@ fun CardView(
                     CardType.AGENDA -> AgendaCard(g, state, actions)
                     CardType.USAGE -> UsageCard(e, state, actions)
                     CardType.WEATHER -> WeatherCard(g, state, config, actions)
-                    CardType.CALENDAR -> if (calStyle == kr.dot.sb.model.CalendarStyle.BIG_DATE) BigDateCalendar(e, state) else CalendarCard(e, state, actions)
+                    CardType.CALENDAR -> if (calStyle == kr.dot.sb.model.CalendarStyle.BIG_DATE) BigDateCalendar(e, state, config.calendarAccent, config.calendarPaper) else CalendarCard(e, state, actions)
                     CardType.MEMORIES -> MemoriesCard(e, state, actions)
                     CardType.APPS -> AppsCard(e, config.appsCard, actions, kr.dot.sb.settings.Routes.card(CardType.APPS))
                     // r9: stack and list merged into one card (boards saved with the stack still draw it)

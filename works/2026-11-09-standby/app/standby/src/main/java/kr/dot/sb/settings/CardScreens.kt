@@ -120,6 +120,10 @@ fun CardScreen(type: CardType, config: AppConfig, update: Update, nav: Nav, env:
                         val styles = kr.dot.sb.model.CalendarStyle.entries
                         ControlRow("달력 모양") { Segmented(styles.map { it.ko }, config.calendarStyle.ordinal, { i -> update { it.copy(calendarStyle = styles[i]) } }) }
                     }
+                    if (config.calendarStyle == kr.dot.sb.model.CalendarStyle.BIG_DATE) {
+                        item { ColorRow("강조 색", config.calendarAccent ?: 0xFFD0382D) { v -> update { it.copy(calendarAccent = v) } } }
+                        item { SwitchRow("종이 바탕", config.calendarPaper, { v -> update { it.copy(calendarPaper = v) } }, subtitle = "카드 배경 대신 밝은 종이 위에 그려요") }
+                    }
                 }
                 CalendarSection(config, update, env)
             }

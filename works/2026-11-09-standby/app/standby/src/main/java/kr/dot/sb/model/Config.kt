@@ -418,6 +418,10 @@ data class AppConfig(
     val clockCardFace: FaceId? = FaceId.ANALOG,
     /** Every 달력 card's look (the card's arrows and its settings row write it). */
     val calendarStyle: CalendarStyle = CalendarStyle.BASIC,
+    /** 큰 날짜 only: the big number's tint and today's disc (null = sky blue number, red disc). */
+    val calendarAccent: Long? = null,
+    /** 큰 날짜 only: draw on its own pale paper instead of the card's plate. */
+    val calendarPaper: Boolean = false,
     /** A ringing alarm shows StandBy's own alarm screen (off = only the clock app's screen). */
     val alarmScreen: Boolean = true,
     /** A ringing alarm lights the fold's inner screen (foldables only). */
