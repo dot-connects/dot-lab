@@ -71,6 +71,17 @@ object AnimalCut {
         }
     }
 
+    /**
+     * Frame-px box [l, t, r, b] of the touched piece holding the touch-grid point (sx, sy), or null when nothing is
+     * touched. The live mask box is coarse and lags the person, so the cut must be allowed to reach past it.
+     */
+    fun touchedExtent(touch: FloatArray, tw: Int, th: Int, sx: Int, sy: Int, fw: Int, fh: Int): IntArray? {
+        val keep = piece(BooleanArray(tw * th) { touch[it] > 0.5f }, tw, th, sx.coerceIn(0, tw - 1), sy.coerceIn(0, th - 1)) ?: return null
+        var x0 = tw; var y0 = th; var x1 = -1; var y1 = -1
+        for (i in keep.indices) if (keep[i]) { val x = i % tw; val y = i / tw; x0 = min(x0, x); y0 = min(y0, y); x1 = max(x1, x); y1 = max(y1, y) }
+        return intArrayOf(x0 * fw / tw, y0 * fh / th, min(fw, ((x1 + 1) * fw + tw - 1) / tw + 1), min(fh, ((y1 + 1) * fh + th - 1) / th + 1))
+    }
+
     /** The 4-connected piece holding (sx, sy), or the one nearest it; null when [on] is empty. */
     fun piece(on: BooleanArray, w: Int, h: Int, sx: Int, sy: Int): BooleanArray? {
         var start = sy * w + sx

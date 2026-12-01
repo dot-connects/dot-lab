@@ -88,4 +88,14 @@ class AnimalCutTest {
         val c = AnimalCut.seed(FloatArray(n * n), n, n, inner, null)
         assertEquals(0.5f, c[0], 1e-6f); assertEquals(0.5f, c[1], 1e-6f)
     }
+
+    // 0.7.6: the live box ended at x=24 / y=29 but the touched person goes on; widening to the touched piece keeps it
+    @Test fun aTouchedPieceReachingPastTheInitialBoxIsNotClipped() {
+        val touch = grid { x, y -> if (x in 10..36 && y in 10..37) 1f else 0f }
+        val e = AnimalCut.touchedExtent(touch, n, n, 20, 20, n, n)!!
+        assertTrue(e[2] > 36 && e[3] > 37)
+        val w = e[2] - 8; val h = e[3] - 8
+        val a = AnimalCut.combine(touch, n, n, 8, 8, w, h, floatArrayOf(0f), 1, 1, floatArrayOf(0.4f, 0.4f))!!
+        assertEquals(1f, a[(30 - 8) * w + (34 - 8)], 1e-6f)
+    }
 }

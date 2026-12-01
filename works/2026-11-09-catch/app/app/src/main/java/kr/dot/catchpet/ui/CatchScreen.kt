@@ -750,8 +750,8 @@ private class CatchGame(
     private fun makeGrip(f: Bitmap, m: Mask, hiRes: Boolean = true, kind: String? = null, clawCell: Pair<Int, Int>? = null): Grip {
         val hi = if (hiRes && m.kind == Mask.Kind.PERSON) CutOut.srcOf(f, m, 0.15f)?.let { src ->
             val tip = clawCell?.let { (x, y) -> android.graphics.PointF((x + 0.5f) * f.width / m.w, (y + 0.5f) * f.height / m.h) }
-            runCatching { seg.personAlpha(f, src, tip) }.onFailure { Log.w(TAG, "person cut", it) }.getOrNull()?.let { a ->
-                CutOut.make(f, src, a, clip = if (clawCell == null) m else null).also { a.recycle() }
+            runCatching { seg.personAlpha(f, src, tip) }.onFailure { Log.w(TAG, "person cut", it) }.getOrNull()?.let { (a, cutSrc) ->
+                CutOut.make(f, cutSrc, a, clip = if (clawCell == null) m else null).also { a.recycle() }
             }
         } else if (hiRes && kind == null) CutOut.srcOf(f, m, 0.15f)?.let { src ->
             // one animal (research/seg-quality-2026-11-27.md): magic touch + crop DeepLab, no grid clip (the box clips)

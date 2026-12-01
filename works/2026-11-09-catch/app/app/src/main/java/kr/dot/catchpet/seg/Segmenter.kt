@@ -360,7 +360,7 @@ class Segmenter(private val ctx: Context) {
     }
 
     /** Magic touch keeps the claw's piece; groups and failed touches use the bundled small selfie model. */
-    fun personAlpha(frame: Bitmap, src: android.graphics.Rect, tip: android.graphics.PointF? = null): Bitmap? {
+    fun personAlpha(frame: Bitmap, src: android.graphics.Rect, tip: android.graphics.PointF? = null): Pair<Bitmap, android.graphics.Rect>? {
         if (tip != null) {
             runCatching { personTouch(frame, src, tip) }.onFailure { Log.w(TAG, "person touch", it) }
                 .getOrNull()?.let { return it }
@@ -389,12 +389,13 @@ class Segmenter(private val ctx: Context) {
                 ((p * p * (3 - 2 * p)) * 255).roundToInt() shl 24
             }
             val small = Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888)
-            return Bitmap.createScaledBitmap(small, src.width(), src.height(), true).also { if (it !== small) small.recycle() }
+            return Bitmap.createScaledBitmap(small, src.width(), src.height(), true).also { if (it !== small) small.recycle() } to src
         } finally { img.close(); if (crop !== frame) crop.recycle() }
     }
     private var selfieSmall: ImageSegmenter? = null
 
-    private fun personTouch(frame: Bitmap, src: android.graphics.Rect, tip: android.graphics.PointF): Bitmap? {
+    /** The cut and the frame rect it covers: [box] widened to the touched piece's real extent (the live box clips). */
+    private fun personTouch(frame: Bitmap, box: android.graphics.Rect, tip: android.graphics.PointF): Pair<Bitmap, android.graphics.Rect>? {
         val fw = frame.width.toFloat(); val fh = frame.height.toFloat()
         val s = 720f / max(frame.width, frame.height)
         val small = if (s < 1f) Bitmap.createScaledBitmap(frame, (fw * s).roundToInt(), (fh * s).roundToInt(), true) else frame
@@ -408,12 +409,16 @@ class Segmenter(private val ctx: Context) {
             val buf = ByteBufferExtractor.extract(m)
             FloatArray(tw * th) { if (buf.get(it).toInt() == 0) 1f else 0f }
         } finally { m.close() }
+        val src = android.graphics.Rect(box)
+        AnimalCut.touchedExtent(touched, tw, th, (tip.x * tw / fw).toInt(), (tip.y * th / fh).toInt(), frame.width, frame.height)?.let {
+            src.union(it[0], it[1], it[2], it[3])
+        }
         val x0 = (src.left * tw / fw).toInt(); val y0 = (src.top * th / fh).toInt()
         val ow = max(1, (src.right * tw / fw).toInt() - x0); val oh = max(1, (src.bottom * th / fh).toInt() - y0)
         val seed = floatArrayOf((tip.x - src.left) / src.width(), (tip.y - src.top) / src.height())
         val a = AnimalCut.combine(touched, tw, th, x0, y0, ow, oh, floatArrayOf(0f), 1, 1, seed) ?: return null
         val bmp = Bitmap.createBitmap(IntArray(ow * oh) { (a[it] * 255).roundToInt() shl 24 }, ow, oh, Bitmap.Config.ARGB_8888)
-        return Bitmap.createScaledBitmap(bmp, src.width(), src.height(), true).also { if (it !== bmp) bmp.recycle() }
+        return Bitmap.createScaledBitmap(bmp, src.width(), src.height(), true).also { if (it !== bmp) bmp.recycle() } to src
     }
 
     /**
