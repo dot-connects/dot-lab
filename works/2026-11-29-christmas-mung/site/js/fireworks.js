@@ -6,7 +6,7 @@
 // launch(at, type, face, k) scales a burst k times (size, speed and fall together).
 import * as THREE from "three";
 
-const N = 12000;
+const N = 16000;
 const PAL = [["#ff4d5e", "#ffd1d6"], ["#ffcf4a", "#fff2c0"], ["#4fc3ff", "#d6f2ff"], ["#7cff8a", "#e1ffe4"], ["#c77dff", "#f0dcff"], ["#ff8a3d", "#ffe0c7"], ["#ffffff", "#ffffff"], ["#ff5fc8", "#ffe0f3"]];
 const C = new THREE.Color();
 
@@ -64,17 +64,25 @@ export function makeShow(scene, tex, sfx) {
     // a few carriers that each break again into a small peony
     multi(p, [a], f, [b]) { for (let k = 0; k < 7; k++) { const d = dir(), v = 9; spawn(p.x, p.y, p.z, d[0] * v, d[1] * v * 0.7 + 2, d[2] * v, k % 2 ? a : b, 0.55 + Math.random() * 0.35, 1.4, 0.96, 1.5, 64 | 1); } },
     smiley(p, [a], face) { const s = []; for (let k = 0; k < 60; k++) { const t = k / 60 * 6.283; s.push([Math.sin(t) * 13, Math.cos(t) * 13]); } for (let k = 0; k < 16; k++) { const t = Math.PI * 0.62 + k / 15 * Math.PI * 0.76; s.push([Math.sin(t) * 8, Math.cos(t) * 8]); } for (const ex of [-4.5, 4.5]) for (let k = 0; k < 6; k++) { const t = k / 6 * 6.283; s.push([ex + Math.sin(t) * 1.2, 4 + Math.cos(t) * 1.2]); } flat(p, face, s, 0.85, a === "#ffffff" ? "#ffcf4a" : a, 2.5, 1.2, 0.9); },
+    // 12-03, from the Seoul festival: squares and crowns (mirrored pairs), psychedelic twinkle, rainbow arcs, blue-silver cross
+    square(p, [a], face) { const s = []; for (let k = 0; k < 4; k++) for (let j = 0; j < 22; j++) { const u = j / 22 * 2 - 1; s.push(k === 0 ? [u * 12, 12] : k === 1 ? [12, -u * 12] : k === 2 ? [-u * 12, -12] : [-12, u * 12]); } flat(p, face, s, 0.85, a, 2.4, 1.25); SHELL.glitterCore(p); },
+    crown(p, a, face) { const s = [], pts = [[-12, -8], [-13, 7], [-6.5, 0], [0, 10], [6.5, 0], [13, 7], [12, -8], [-12, -8]]; for (let k = 0; k < pts.length - 1; k++) for (let j = 0; j < 16; j++) { const u = j / 16; s.push([pts[k][0] + (pts[k + 1][0] - pts[k][0]) * u, pts[k][1] + (pts[k + 1][1] - pts[k][1]) * u]); } for (const [x, y] of [[-13, 7], [0, 10], [13, 7]]) for (let k = 0; k < 6; k++) { const t = k / 6 * 6.283; s.push([x + Math.sin(t) * 1.3, y + 1.6 + Math.cos(t) * 1.3, "#ff4d5e"]); } flat(p, face, s, 0.85, "#ffcf4a", 2.6, 1.25, 0.9, 1); },
+    psyche(p) { for (let k = 0; k < 200; k++) { const d = dir(), v = 5 + Math.random() * 9; spawn(p.x, p.y, p.z, d[0] * v, d[1] * v, d[2] * v, PAL[k % 8][0], 3 + Math.random(), 1.0, 0.95, 0.8, 2); } },
+    rainbow(p, a, face) { const s = [], C7 = ["#ff4d5e", "#ff8a3d", "#ffcf4a", "#7cff8a", "#4fc3ff", "#5a6bff", "#c77dff"]; C7.forEach((c, i) => { const r = 15 - i * 1.3; for (let k = 0; k <= 30; k++) { const t = -Math.PI / 2 + k / 30 * Math.PI; s.push([Math.sin(t) * r, Math.cos(t) * r - 4, c]); } }); flat(p, face, s, 0.85, "#ffffff", 2.4, 1.1, 0.7); },
+    cross(p) { for (let k = 0; k < 180; k++) { const d = dir(), v = 12 + Math.random() * 2; spawn(p.x, p.y, p.z, d[0] * v, d[1] * v, d[2] * v, k % 2 ? "#4f8dff" : "#e8eef8", 2.4, 1.0, 0.955, 2.6, 1); } },
     // silver streaks that fall like a curtain
     waterfall(p) { for (let k = 0; k < 120; k++) { const d = dir(), v = 7 + Math.random() * 2; spawn(p.x, p.y, p.z, d[0] * v, Math.abs(d[1]) * v * 0.4 + 2, d[2] * v, "#f2f6ff", 4.5, 0.85, 0.96, 3.2, 1); } },
   };
   const TYPES = Object.keys(SHELL).filter(k => k !== "glitterCore");
   /** A rocket from the hills that bursts at `at` with shell `type`, k times the usual size. */
-  function launch(at, type, face, k = 1) {
-    const from = new THREE.Vector3(at.x + (Math.random() - 0.5) * 6, 0, at.z + (Math.random() - 0.5) * 6), t = 1.1 + Math.random() * 0.4;
+  function launch(at, type, face, k = 1, flight) {
+    const from = new THREE.Vector3(at.x + (Math.random() - 0.5) * 6, 0, at.z + (Math.random() - 0.5) * 6), t = flight || 1.1 + Math.random() * 0.4;
     K = 1; const i = spawn(from.x, from.y, from.z, (at.x - from.x) / t, (at.y - from.y) / t + 3 * t / 2, (at.z - from.z) / t, "#ffe9b0", t, 1.0, 1, 3, 8 | 1);
     shell.push({ i, k, type: type || TYPES[Math.floor(Math.random() * TYPES.length)], pal: pick(), pal2: pick(), face: face || new THREE.Vector3(1, 0, 0) });
     sfx?.("whistle");
   }
+  /** Any flat picture: `pts` are [x, y(, colour)] in roughly -16..16, drawn facing me at `at` (text, a drawn ornament). */
+  function shape(at, pts, face, c = "#ffffff", k = 1, lifeS = 2.6) { K = k; flat(at, face, pts, 0.85, c, lifeS, 1.2, 0.8); K = 1; sfx?.("boom", at, c, k); }
   /** A ground fountain at `at` spraying `c` sparks upward for `dur` seconds. */
   function fountain(at, c = "#ffd98a", dur = 4, k = 1, down = false) { K = k; const i = spawn(at.x, at.y, at.z, 0, 0, 0, c, dur, 0.01, 1, 0, 128); fdir[i] = down ? -1 : 1; K = 1; return i; }
   /** Niagara: a row of emitters from `a` to `b` dripping a curtain of sparks. */
@@ -99,7 +107,7 @@ export function makeShow(scene, tex, sfx) {
       if (flag[i] & 32 && f < 0.55) { col[i * 3] = col2[i * 3]; col[i * 3 + 1] = col2[i * 3 + 1]; col[i * 3 + 2] = col2[i * 3 + 2]; flag[i] &= ~32; }
       if (flag[i] & 128) {   // a fountain: a few sparks up every frame
         alpha[i] = 0; K = scl[i]; C.setRGB(col[i * 3], col[i * 3 + 1], col[i * 3 + 2]); const hex = "#" + C.getHexString(), x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2];
-        if (fdir[i] < 0) { for (let j = 0; j < 3; j++) spawn(x + (Math.random() - 0.5) * 0.8, y, z, (Math.random() - 0.5) * 0.5, -Math.random() * 1.2, (Math.random() - 0.5) * 0.5, j ? hex : "#ffffff", 3 + Math.random() * 0.6, 1.0, 0.992, 5, j === 0 ? 2 : 0); }
+        if (fdir[i] < 0) { const w = Math.random() < 0.35; spawn(x + (Math.random() - 0.5) * 0.8, y, z, (Math.random() - 0.5) * 0.5, -Math.random() * 1.2, (Math.random() - 0.5) * 0.5, w ? "#ffffff" : hex, 3 + Math.random() * 0.6, 1.0, 0.992, 5, w ? 2 : 0); }
         else for (let j = 0; j < 4; j++) { const a = Math.random() * 6.283, s = Math.random() * 1.6; spawn(x, y, z, Math.cos(a) * s, 9 + Math.random() * 4, Math.sin(a) * s, j ? hex : "#ffffff", 1.1 + Math.random() * 0.5, 0.7, 0.975, 6, j === 0 ? 2 : 0); }
         K = 1; if (life[i] <= 0) { pos[i * 3 + 1] = -999; } continue;
       }
@@ -124,5 +132,5 @@ export function makeShow(scene, tex, sfx) {
     }
     geo.attributes.position.needsUpdate = geo.attributes.color.needsUpdate = geo.attributes.aSize.needsUpdate = geo.attributes.aAlpha.needsUpdate = true;
   }
-  return { launch, fountain, niagara, comet, mine, update, SHELL, TYPES, live: () => live, points: pts, spark: (x, y, z, c, s = 0.9) => { K = 1; return spawn(x, y, z, (Math.random() - 0.5) * 2, 1 + Math.random() * 2, (Math.random() - 0.5) * 2, c, 0.9 + Math.random() * 0.6, s, 0.95, 1.5, 2); } };
+  return { launch, shape, fountain, niagara, comet, mine, update, SHELL, TYPES, live: () => live, points: pts, spark: (x, y, z, c, s = 0.9) => { K = 1; return spawn(x, y, z, (Math.random() - 0.5) * 2, 1 + Math.random() * 2, (Math.random() - 0.5) * 2, c, 0.9 + Math.random() * 0.6, s, 0.95, 1.5, 2); } };
 }
