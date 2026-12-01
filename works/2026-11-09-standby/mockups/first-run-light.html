@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="ko" data-pal="a" data-mode="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>스탠드 스크린 첫 실행 라이트 시안</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=IBM+Plex+Sans+KR:wght@300;400;500;600;700&family=Nunito:wght@800&family=Noto+Serif+KR:wght@500&display=swap" rel="stylesheet">
+<style>
+/* ---------- tokens ---------- */
+:root{
+  /* page chrome (outside the phones) — fixed */
+  --page:#E7E3DC; --page-ink:#1B2238; --page-ink2:#4E5468; --page-card:#FBF9F5; --page-line:#D3CDC2;
+  /* the real stand screen stays black */
+  --stage:#000000; --stage-ink:#FFFFFF; --stage-ink2:#98989F; --stage-acc:#FFAB5E; --stage-night:#B9A58B;
+  --plate:#1C1C1E;
+  /* shape */
+  --r-card:22px; --r-tile:16px; --r-pill:999px; --pad:14px;
+  --font:"IBM Plex Sans KR",system-ui,sans-serif; --font-num:"Barlow Condensed","IBM Plex Sans KR",sans-serif;
+}
+/* A — icon colours as measured from icon-512.png */
+[data-pal="a"]{
+  --bg:#F4EEE3; --surface:#FFFCF6; --surface2:#EAE2D3; --line:#E4DBCB;
+  --ink:#1B2238; --ink2:#5B6176;
+  --accent:#FF6F59; --accent-ink:#1B2238; --accent-text:#BC3319; --accent-soft:#FFE4DC;
+  --sel-bg:#1B2238; --sel-ink:#F4EEE3; --stage-ring:#1B2238; --ring-w:3px;
+  --shadow:0 1px 2px rgba(27,34,56,.05),0 6px 18px rgba(27,34,56,.05);
+}
+/* B — warmer paper */
+[data-pal="b"]{
+  --bg:#EDE3D0; --surface:#FAF3E5; --surface2:#E0D4BD; --line:#D9CCB4;
+  --ink:#1E2238; --ink2:#4F5166;
+  --accent:#F2643F; --accent-ink:#1E2238; --accent-text:#A93014; --accent-soft:#F8DCCB;
+  --sel-bg:#1E2238; --sel-ink:#FAF3E5; --stage-ring:#1E2238; --ring-w:3px;
+  --shadow:0 1px 2px rgba(60,40,10,.06),0 6px 18px rgba(60,40,10,.06);
+}
+/* C — cooler white */
+[data-pal="c"]{
+  --bg:#F2F3F6; --surface:#FFFFFF; --surface2:#E6E8EE; --line:#E1E3EA;
+  --ink:#1B2238; --ink2:#5A6078;
+  --accent:#FF6F59; --accent-ink:#1B2238; --accent-text:#BC3319; --accent-soft:#FFE6E0;
+  --sel-bg:#1B2238; --sel-ink:#FFFFFF; --stage-ring:#1B2238; --ring-w:3px;
+  --shadow:0 1px 2px rgba(27,34,56,.05),0 6px 18px rgba(27,34,56,.06);
+}
+/* D — cream, coral also marks the selected segment */
+[data-pal="d"]{
+  --bg:#F4EEE3; --surface:#FFFCF6; --surface2:#EAE2D3; --line:#E4DBCB;
+  --ink:#1B2238; --ink2:#5B6176;
+  --accent:#FF6F59; --accent-ink:#1B2238; --accent-text:#BC3319; --accent-soft:#FFE4DC;
+  --sel-bg:#FF6F59; --sel-ink:#1B2238; --stage-ring:#1B2238; --ring-w:3px;
+  --shadow:0 1px 2px rgba(27,34,56,.05),0 6px 18px rgba(27,34,56,.05);
+}
+/* now — colours of the current build */
+[data-mode="dark"]{
+  --bg:#0F1014; --surface:#17181D; --surface2:#212228; --line:#2A2B31;
+  --ink:#F2F2F4; --ink2:#9A9BA3;
+  --accent:#FFAB5E; --accent-ink:#1A1206; --accent-text:#FFAB5E; --accent-soft:#3A2C22;
+  --sel-bg:#FFAB5E; --sel-ink:#1A1206; --stage-ring:#2A2B31; --ring-w:1px;
+  --shadow:none;
+}
+
+/* ---------- page ---------- */
+*{box-sizing:border-box;margin:0}
+body{background:var(--page);color:var(--page-ink);font-family:var(--font);font-size:15px;line-height:1.45;-webkit-font-smoothing:antialiased}
+.head{max-width:1180px;margin:0 auto;padding:28px 16px 8px}
+.head h1{font-size:24px;font-weight:700;letter-spacing:-.02em}
+.head p{color:var(--page-ink2);margin-top:6px;max-width:60ch}
+.bar{position:sticky;top:0;z-index:5;background:var(--page);border-bottom:1px solid var(--page-line)}
+.bar-in{max-width:1180px;margin:0 auto;padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.pbtn{font:600 15px var(--font);color:var(--page-ink);background:var(--page-card);border:1px solid var(--page-line);border-radius:var(--r-pill);padding:10px 16px;display:flex;align-items:center;gap:10px;cursor:pointer;min-height:44px}
+.pbtn i{display:flex;gap:3px}
+.pbtn i b{width:14px;height:14px;border-radius:50%;border:1px solid var(--page-line)}
+.pbtn small{font:500 13px var(--font);color:var(--page-ink2)}
+.mode{display:flex;background:var(--page-card);border:1px solid var(--page-line);border-radius:var(--r-pill);padding:3px}
+.mode button{font:600 14px var(--font);color:var(--page-ink2);background:none;border:0;border-radius:var(--r-pill);padding:8px 14px;cursor:pointer;min-height:38px}
+.mode button[aria-pressed="true"]{background:var(--page-ink);color:var(--page-card)}
+.grid{max-width:1180px;margin:0 auto;padding:20px 16px 60px;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(360px,100%),360px));justify-content:center;gap:32px 28px;align-items:start}
+.cell{min-width:0}
+.cap{font-size:13px;font-weight:600;color:var(--page-ink2);margin:0 0 8px 4px}
+.cap b{color:var(--page-ink);margin-right:6px}
+
+/* ---------- phone ---------- */
+.phone{background:var(--bg);color:var(--ink);border-radius:30px;padding:18px var(--pad) 30px;overflow:hidden;border:1px solid var(--page-line);box-shadow:0 14px 34px rgba(27,34,56,.14);transition:background .25s,color .25s}
+.phone *{transition:background-color .25s,color .25s,border-color .25s}
+.top{display:flex;align-items:center;gap:14px;padding:6px 4px 20px}
+.top h2{font-size:21px;font-weight:700;letter-spacing:-.02em}
+.top svg{width:22px;height:22px}
+.brand{font-size:30px;font-weight:700;letter-spacing:-.03em;padding:8px 6px 22px}
+.tools{display:flex;justify-content:flex-end;gap:8px;margin-bottom:10px}
+.seg-s{display:inline-flex;background:var(--surface2);border-radius:var(--r-pill);padding:3px}
+.seg-s span{font-size:13px;font-weight:500;color:var(--ink2);padding:5px 13px;border-radius:var(--r-pill)}
+.seg-s .on{background:var(--sel-bg);color:var(--sel-ink);font-weight:600}
+
+/* real stand screen preview: stays black */
+.stage{container-type:inline-size;background:var(--stage);border-radius:22px;aspect-ratio:19/12;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--stage-ink);outline:var(--ring-w) solid var(--stage-ring);outline-offset:-1px;overflow:hidden;position:relative}
+.dig{font:600 50cqw/.8 var(--font-num);color:var(--stage-acc);letter-spacing:-.01em;margin-top:2cqw}
+.sub{font-size:6.2cqw;font-weight:500;margin-top:3.5cqw;white-space:nowrap}
+.sub .al{width:.95em;height:.95em;vertical-align:-.1em;margin-right:.25em}
+.sub b{color:var(--stage-acc);font-weight:500}
+.sub i{color:var(--stage-ink2);font-style:normal;margin:0 .25em}
+.stage.night .dig,.stage.night .sub,.stage.night .sub b{color:var(--stage-night)}
+.stage.row{flex-direction:row;gap:5%;justify-content:flex-start;padding-left:7%}
+.stage svg:not(.al){width:54cqw;height:54cqw;flex:none}
+.stage.row svg{width:50cqw;height:50cqw}
+.stage .side{font-size:4.3cqw;line-height:1.25;color:var(--stage-ink2);white-space:nowrap}
+.stage .side b{display:block;color:var(--stage-acc);font-weight:500}
+.stage .side strong{display:block;color:var(--stage-ink);font-size:7.4cqw;font-weight:600}
+.dots{display:flex;justify-content:center;gap:7px;padding:14px 0 4px}
+.dots i{width:6px;height:6px;border-radius:50%;background:var(--ink2);opacity:.35}
+.dots .on{background:var(--accent);opacity:1;width:8px;height:8px;margin-top:-1px}
+
+/* surfaces */
+.card{background:var(--surface);border-radius:var(--r-card);box-shadow:var(--shadow);margin-top:18px;overflow:hidden}
+.row{display:flex;align-items:center;gap:14px;min-height:56px;padding:10px 16px;position:relative}
+.row+.row::before,.blk+.row::before,.row+.blk::before,.blk+.blk::before{content:"";position:absolute;left:16px;right:0;top:0;height:1px;background:var(--line)}
+.row .t{font-size:16px;font-weight:500;flex:1;min-width:0}
+.row .t small{display:block;font-size:13px;font-weight:400;color:var(--ink2);margin-top:1px}
+.row .v{font-size:14px;color:var(--ink2);white-space:nowrap}
+.row .ic{width:24px;height:24px;color:var(--accent);flex:none}
+.chev{width:16px;height:16px;color:var(--ink2);flex:none;opacity:.7}
+.badge{font-size:12.5px;font-weight:600;color:var(--accent-text);background:var(--accent-soft);padding:5px 11px;border-radius:var(--r-pill);white-space:nowrap}
+.blk{padding:14px 16px 16px;position:relative}
+.blk h3,.lab{font-size:16px;font-weight:500}
+.lab{display:block;margin-bottom:12px}
+.sec{font-size:13px;font-weight:600;color:var(--ink2);margin:26px 6px -8px;letter-spacing:.01em}
+.h-sec{font-size:16px;font-weight:700;margin:24px 4px -6px}
+.hint{font-size:13px;color:var(--ink2);padding:10px 8px 0}
+.hint b{color:var(--ink);font-weight:600}
+.more{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:500;color:var(--ink2);padding:22px 8px 0}
+.more svg{width:14px;height:14px}
+
+/* controls */
+.cta{display:block;width:100%;margin-top:14px;font:600 16px var(--font);color:var(--accent-ink);background:var(--accent);border:0;border-radius:var(--r-pill);padding:16px}
+.cta.sm{width:auto;margin:0;padding:11px 16px;font-size:14px;white-space:nowrap;flex:none}
+.notice{display:flex;align-items:center;gap:12px;padding:14px 14px 14px 16px}
+.notice p{flex:1;font-size:14px;font-weight:500;line-height:1.4}
+.notice .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none}
+.seg{display:flex;background:var(--surface2);border-radius:14px;padding:3px}
+.seg span{flex:1;text-align:center;font-size:14px;color:var(--ink2);padding:10px 2px;border-radius:11px;white-space:nowrap}
+.seg .on{background:var(--sel-bg);color:var(--sel-ink);font-weight:600}
+.btns{display:flex;gap:8px;margin-top:14px}
+.btns span{flex:1;text-align:center;font-size:14px;font-weight:500;color:var(--ink2);background:var(--surface);box-shadow:var(--shadow);border-radius:14px;padding:12px 4px;white-space:nowrap}
+.btns span:first-child{flex:1.35;color:var(--ink);font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font-size:14px;font-weight:500;color:var(--ink);background:var(--surface2);padding:9px 15px;border-radius:var(--r-pill);white-space:nowrap}
+.chip.on{background:var(--sel-bg);color:var(--sel-ink);font-weight:600}
+.slider{height:28px;position:relative;margin:2px 4px 0}
+.slider::before{content:"";position:absolute;left:0;right:0;top:11px;height:6px;border-radius:3px;background:var(--surface2)}
+.slider i{position:absolute;left:0;top:11px;height:6px;border-radius:3px;background:var(--accent);width:var(--p)}
+.slider b{position:absolute;left:var(--p);top:2px;width:24px;height:24px;margin-left:-12px;border-radius:50%;background:var(--surface);border:2px solid var(--accent);box-shadow:0 2px 6px rgba(27,34,56,.18)}
+.ends{display:flex;justify-content:space-between;font-size:13px;color:var(--ink2);margin-top:6px}
+.radio{width:22px;height:22px;border-radius:50%;border:2px solid var(--ink2);flex:none;opacity:.75}
+.radio.on{border-color:var(--accent);opacity:1;background:radial-gradient(circle,var(--accent) 0 5px,transparent 5.5px)}
+.sw{display:grid;grid-template-columns:repeat(7,1fr);gap:12px 0;justify-items:center}
+.sw i,.dotc{width:28px;height:28px;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 1px rgba(27,34,56,.14);flex:none}
+.sw .on{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--ink)}
+.sw .any{background:conic-gradient(#f44,#fd4,#6d8,#3cd,#49e,#a8f,#f69,#f44)}
+.now{font-size:12.5px;font-weight:600;color:var(--accent-text);background:var(--accent-soft);width:36px;height:36px;border-radius:50%;display:grid;place-items:center}
+
+/* tiles */
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:18px}
+.tiles.two{grid-template-columns:repeat(2,1fr)}
+.tile{background:var(--surface);border-radius:var(--r-tile);box-shadow:var(--shadow);padding:7px 7px 10px;min-width:0;border:1.5px solid transparent}
+.tile .stage{border-radius:10px;outline:0}
+.tile span{display:block;font-size:13px;font-weight:500;margin:8px 3px 0;white-space:nowrap}
+.tile.on{background:var(--accent-soft);border-color:var(--accent)}
+.tile.on span{color:var(--accent-text);font-weight:600}
+.scroll{display:flex;gap:10px;overflow-x:auto;margin:0 -16px;padding:2px 16px 4px;scrollbar-width:none}
+.scroll .tile{flex:0 0 132px;box-shadow:none;background:var(--surface2)}
+.scroll .tile.on{background:var(--accent-soft)}
+.scroll.big{margin:14px calc(-1*var(--pad)) 0;padding:2px var(--pad) 4px}
+.scroll.big .tile{flex-basis:128px;background:var(--surface);box-shadow:var(--shadow)}
+.scroll.big .tile.on{background:var(--accent-soft)}
+.scroll.big .tile span{text-align:center}
+.fonts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.fonts div{background:var(--surface2);border-radius:14px;text-align:center;padding:12px 2px 10px;border:1.5px solid transparent}
+.fonts b{display:block;font-size:30px;line-height:1.1;font-weight:700}
+.fonts span{font-size:12.5px;color:var(--ink2)}
+.fonts .on{background:var(--accent-soft);border-color:var(--accent)}
+.fonts .on b,.fonts .on span{color:var(--accent-text)}
+.fonts .on span{font-weight:600}
+/* tiny clock faces inside tiles (black, like the real screen) */
+.han{font:500 13cqw/1.3 "Noto Serif KR",serif;color:var(--stage-acc);align-self:flex-start;margin-left:10cqw}
+.flip{display:flex;gap:3cqw;align-items:center;font:600 34cqw/1 var(--font-num)}
+.flip b{background:var(--plate);border-radius:4cqw;padding:3cqw 4cqw}
+.flip i{font-style:normal;font-size:18cqw;color:var(--stage-ink2)}
+.stage.paper{background:#EDE6D6}.stage.t-radio{background:#D9D8D2}
+.stage.pair{flex-direction:row;gap:4%;padding:6%}
+.stage.pair svg:not(.al){width:40cqw;height:40cqw}
+.stage.pair .cal{flex:1;align-self:stretch;border-radius:3cqw;background:radial-gradient(circle,currentColor 0 .9cqw,transparent 1.1cqw) 0 0/5.6cqw 6.4cqw;opacity:.75;margin:4cqw 0}
+.stage.paper,.stage.t-radio{color:#3A3630}
+.stage.paper svg,.stage.t-radio svg{--stage-ink:#2A2620;--stage-ink2:#8A8478}
+.foot{margin-top:26px;padding-top:18px;border-top:1px dashed var(--line)}
+.foot .sec{margin:0 6px 10px}
+.use{display:flex;align-items:center;gap:10px;margin-top:14px}
+.use p{flex:1;font-size:15px;font-weight:700}
+.use p small{font-size:13px;font-weight:400;color:var(--ink2);margin-left:6px}
+
+.fr{display:flex;flex-direction:column;min-height:760px}
+.step{font-size:13px;font-weight:600;color:var(--accent-text);padding:2px 4px 0}
+.lead{font-size:14px;color:var(--ink2);line-height:1.45;padding:6px 4px 14px}
+.lead.big{font-size:15px;font-weight:500;color:var(--ink)}
+.stage.analog svg{width:46cqw;height:46cqw}
+.ok{width:22px;height:22px;color:#2E8B57;flex:none}
+.no{width:10px;height:10px;border-radius:50%;background:#D0382D;margin:6px;flex:none}
+.stage.sky{background:linear-gradient(#3d83cf,#b9d0ea);color:#fff}.stage.neon{background:#0a0a14;color:#5ef}.stage.term{background:#050a05;color:#6f6}.stage.mood{background:#2a1608;color:#ffb066}
+.stage.sky .dig,.stage.neon .dig,.stage.term .dig,.stage.mood .dig{color:currentColor;font-size:44cqw}
+.spacer{flex:1;min-height:20px}
+.cta{text-align:center}.cta.ghost{background:var(--surface2);color:var(--ink)}
+.btnstack{margin-top:20px;display:flex;flex-direction:column}
+.btnstack .cta{margin-top:10px}
+.phoneframe-note{max-width:1180px;margin:0 auto;padding:0 16px;color:var(--page-ink2);font-size:14px}
+.grid4{max-width:1500px;margin:0 auto;padding:20px 16px 60px;display:grid;grid-template-columns:repeat(4,minmax(290px,1fr));gap:24px;align-items:start;overflow-x:auto}
+</style>
+</head>
+<body>
+<div class="head"><h1>첫 실행 — 라이트 설정 테마 (시안)</h1><p>지금 어두운 first-run-1~4 를 설정 '아이콘 그대로' 라이트 테마(크림 #F4EEE3 · 남색 #1B2238 · 코랄 #FF6F59)로 옮긴 모습. 문구는 FirstRun.kt 그대로, 시계 미리보기는 검정 유지. 구현 전 확인용.</p></div>
+<div class="grid4"><div class="cell"><div class="cap"><b>1</b>시계를 골라 주세요</div><div class="phone fr">
+<div class="top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg><h2>시계를 골라 주세요</h2></div><div class="stage "><div class=dig>9:41</div></div><div class="dots"><i class="on"></i><i></i><i></i></div>
+<div class="step">1 / 4</div><p class="lead">누르면 바로 바뀌어요. 나중에 시계에서 언제든 바꿀 수 있어요.</p><div class="tiles"><div class="tile on"><div class="stage "><div class="dig">9:41</div></div><span>디지털</span></div><div class="tile"><div class="stage "><div class="flip"><b>9</b><i>:</i><b>41</b></div></div><span>플립</span></div><div class="tile"><div class="stage "><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="none" stroke="#fff" stroke-width="2"/><path d="M50 50V22M50 50l22 12" stroke="#FFAB5E" stroke-width="4" stroke-linecap="round"/></svg></div><span>아날로그</span></div><div class="tile"><div class="stage "><div class="han">아홉 시<br>사십일 분</div></div><span>한글 시계</span></div><div class="tile"><div class="stage "><div class="dig" style="font-size:40cqw;letter-spacing:.06em">9:41</div></div><span>전광판</span></div><div class="tile"><div class="stage "><div class="dig" style="font-weight:300">9:41</div></div><span>가는 선</span></div></div><div class="spacer"></div><div class="btnstack"><span class="cta">다음</span></div></div></div><div class="cell"><div class="cap"><b>2</b>분위기를 골라 주세요</div><div class="phone fr">
+<div class="top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg><h2>분위기를 골라 주세요</h2></div><div class="stage "><div class=dig>9:41</div></div><div class="dots"><i class="on"></i><i></i><i></i></div>
+<div class="step">2 / 4</div><p class="lead">테마는 나중에 테마에서 바꾸거나 직접 만들 수 있어요.</p><div class="tiles two"><div class="tile on"><div class="stage "><div class="dig">9:41</div></div><span>기본</span></div><div class="tile"><div class="stage paper"><div class="dig" style="color:#2A2620">9:41</div></div><span>종이</span></div><div class="tile"><div class="stage t-radio"><div class="dig" style="color:#2A2620">9:41</div></div><span>라디오</span></div><div class="tile"><div class="stage mood"><div class="dig">9:41</div></div><span>무드등</span></div><div class="tile"><div class="stage sky"><div class="dig">9:41</div></div><span>하늘</span></div><div class="tile"><div class="stage neon"><div class="dig">9:41</div></div><span>네온</span></div><div class="tile"><div class="stage term"><div class="dig">9:41</div></div><span>터미널</span></div></div><div class="spacer"></div><div class="btnstack"><span class="cta">다음</span></div></div></div><div class="cell"><div class="cap"><b>3</b>충전하면 자동으로 켜지게</div><div class="phone fr">
+<div class="top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg><h2>충전하면 자동으로 켜지게</h2></div>
+<div class="step">3 / 4</div><p class="lead big">충전기에 꽂으면 스탠드 스크린이 켜지도록 아래를 차례로 허용해 주세요.</p><div class="h-sec" style="margin-top:6px">필요한 것</div><div class="card"><div class="row"><svg class="ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg><div class="t">화면 보호기 끄기<small>화면 보호기가 켜져 있으면 화면이 완전히 꺼지지 않아요. '없음'으로 바꿔 주세요.</small></div></div><div class="row"><i class=no></i><div class="t">알림 읽기<small>알림, 듣는 음악, 알람을 화면에 보여줘요. 알림 내용은 폰 밖으로 나가지 않아요.</small></div></div><div class="row"><i class=no></i><div class="t">알람 화면 보여주기<small>알람이 울릴 때 큰 화면을 띄워요.</small></div></div><div class="row"><i class=no></i><div class="t">화면이 꺼져 있을 때도 바로 켜기<small>화면이 꺼져 있어도 알람 화면과 무드등이 바로 켜져요.</small></div></div></div><div class="spacer"></div><div class="btnstack"><span class="cta">켜러 가기</span><span class="cta ghost">나중에</span></div></div></div><div class="cell"><div class="cap"><b>4</b>준비됐어요</div><div class="phone fr">
+<div class="top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg><h2>준비됐어요</h2></div><div class="stage "><div class=dig>9:41</div></div><div class="dots"><i class="on"></i><i></i><i></i></div>
+<div class="step">4 / 4</div><p class="lead big" style="padding-top:14px">충전기에 꽂고 옆으로 눕혀 보세요.</p><div class="spacer"></div><div class="btnstack"><span class="cta">지금 보기</span><span class="cta ghost">설정 둘러보기</span></div></div></div></div>
+</body></html>
