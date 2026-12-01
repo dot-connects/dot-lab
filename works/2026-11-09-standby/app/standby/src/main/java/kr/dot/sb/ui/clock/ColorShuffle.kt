@@ -64,7 +64,9 @@ object ColorShuffle {
         }
         fun page(fg: List<Field>, extra: List<Field> = emptyList()) = Plan(fg, bg, listOf(BLACK), extra)
         return when (face) {
-            FaceId.LED, FaceId.COLOR_BLOCK, FaceId.STICKER, FaceId.BALLS, FaceId.GLASS_PHOTO -> null
+            FaceId.LED, FaceId.COLOR_BLOCK, FaceId.STICKER, FaceId.BALLS -> null
+            // the rim light of the glass digits: one accent, drawn on the photo (nothing to read against)
+            FaceId.GLASS_PHOTO -> Plan(listOf(Field.ACCENT), emptyList(), emptyList(), check = false)
             FaceId.SOLAR, FaceId.PHOTOS_TIME -> Plan(text, emptyList(), emptyList(), check = false)
             FaceId.FLIP -> Plan(listOf(Field.DIGIT), listOf(Field.PLATE), emptyList())
             FaceId.LCD -> Plan(listOf(Field.INK), listOf(Field.PANEL), emptyList())

@@ -1,6 +1,8 @@
 package kr.dot.sb.ui.clock
 
 import android.graphics.Bitmap
+import android.graphics.BitmapShader
+import android.os.Build
 import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.ColorMatrix
@@ -41,8 +43,10 @@ import kotlin.math.min
  *   photo · cast shadow (tight + wide, down-right) · body = the photo again, magnified 1.16 about the digits, blurred
  *   and lifted (contrast .68 + .25, saturation 1.25), clipped to the digits · light gathered at the edges · bevel
  *   (light on the top-left inner edges, shade on the bottom-right) · rim hairline · diagonal sheen.
- * Light comes from the top-left everywhere. The mockup's edge refraction (displacement map) is left out: the
- * magnified, blurred body carries the lens.
+ * Light comes from the top-left everywhere. The mockup's edge refraction (displacement map) is an AGSL RuntimeShader on
+ * API 33+ ([refractedBody]: the blurred digits are a height map, its slope bends where the photo is read, red and
+ * green/blue apart); below 33 or when the shader cannot be built, the magnified, blurred body alone carries the lens.
+ * The accent colour (default white) tints the rim light: the edge glow, the lit bevel and the rim hairline.
  */
 
 /** Night tint of a photo (cards' `nightFilter`): luminance in the night ink, faded in by [n]. */
@@ -161,17 +165,19 @@ private fun GlassCanvas(
             this.style = Paint.Style.STROKE; strokeWidth = width; strokeJoin = Paint.Join.ROUND; color = a(alpha, rgb)
             if (blur > 0f) maskFilter = BlurMaskFilter(blur, BlurMaskFilter.Blur.NORMAL)
         }
-        val glow = edge(0.34f, 0xFFFFFF, 2.6f * u, 1.6f * u)
-        val lit = edge(0.85f, 0xFFFFFF, 1.5f * u, 1.1f * u)
+        val tint = ((style.accentColor ?: 0xFFFFFFFF) and 0xFFFFFF).toInt()
+        val glow = edge(0.34f, tint, 2.6f * u, 1.6f * u)
+        val lit = edge(0.85f, tint, 1.5f * u, 1.1f * u)
         val shade = edge(0.5f, 0x000510, 1.5f * u, 1.1f * u)
         // the clip keeps the inner half of the stroke: a hairline of light on every edge
-        val rim = edge(0.75f, 0xFFFFFF, max(1.5f * dp, 0.7f * u), 0f)
+        val rim = edge(0.75f, tint, max(1.5f * dp, 0.7f * u), 0f)
         val sheen = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = LinearGradient(
                 x0, top, x0 + 60f * u, top + 42f * u,
                 intArrayOf(a(0.30f), a(0.10f), a(0f), a(0f), a(0.12f)), floatArrayOf(0f, 0.34f, 0.46f, 0.8f, 1f), Shader.TileMode.CLAMP,
             )
         }
+        val refract: Paint? = if (Build.VERSION.SDK_INT >= 33) runCatching { refractedBody(soft, body, path, u, w.toInt(), h.toInt(), ColorMatrixColorFilter(tone)) }.getOrNull() else null
         ui.color = fg
         ui.setShadowLayer(0.25f * label, 0f, 0.07f * label, 0x66000000)
         return@FaceCanvas {
@@ -180,7 +186,7 @@ private fun GlassCanvas(
             save(); translate(1.4f * u, 2.4f * u); drawPath(path, far); restore()
             save(); translate(0.8f * u, 1.1f * u); drawPath(path, near); restore()
             save(); clipPath(path)
-            drawBitmap(soft, body, bodyP)
+            if (refract != null && isHardwareAccelerated) drawRect(0f, 0f, w, h, refract) else drawBitmap(soft, body, bodyP) // a software canvas (an offscreen bitmap) cannot run a RuntimeShader
             drawPath(path, glow)
             save(); translate(-0.75f * u, -0.75f * u); drawPath(path, shade); restore()
             save(); translate(0.75f * u, 0.75f * u); drawPath(path, lit); restore()
@@ -189,4 +195,39 @@ private fun GlassCanvas(
             restore()
         }
     }
+}
+
+/** AGSL of the refraction; [ev] writes a child lookup (`child.eval(p)` on devices, `sample(child, p)` in the older runtime Robolectric ships). */
+private fun refractAgsl(ev: (String, String) -> String) = """
+uniform shader photo;
+uniform shader hmap;
+uniform float e;
+uniform float sr;
+uniform float sg;
+half4 main(float2 p) {
+    half4 xp = ${ev("hmap", "p + float2(e, 0.0)")};
+    half4 xm = ${ev("hmap", "p - float2(e, 0.0)")};
+    half4 yp = ${ev("hmap", "p + float2(0.0, e)")};
+    half4 ym = ${ev("hmap", "p - float2(0.0, e)")};
+    float2 g = float2(0.5 * (xp.a - xm.a), 0.5 * (yp.a - ym.a));
+    half4 cr = ${ev("photo", "p + g * sr")};
+    half4 cg = ${ev("photo", "p + g * sg")};
+    return half4(cr.r, cg.g, cg.b, 1.0);
+}
+""".trimIndent()
+
+/**
+ * The glass body with the mockup's edge refraction (`feDisplacementMap`, scale 18 for red and 14.5 for green / blue, in
+ * mockup units, so x [u]): the digits blurred by 1.15 u are the height map, the slope across +-0.75 u says how far the
+ * photo is read from. Needs a hardware canvas (a RuntimeShader), so the caller catches anything this throws.
+ */
+@androidx.annotation.RequiresApi(33)
+private fun refractedBody(soft: Bitmap, body: Matrix, path: Path, u: Float, w: Int, h: Int, tone: ColorMatrixColorFilter): Paint {
+    val mask = Bitmap.createBitmap(w, h, Bitmap.Config.ALPHA_8)
+    Canvas(mask).drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.BLACK; maskFilter = BlurMaskFilter(max(1f, 2.3f * u), BlurMaskFilter.Blur.NORMAL) })
+    val rs = runCatching { android.graphics.RuntimeShader(refractAgsl { c, at -> "$c.eval($at)" }) }.getOrElse { android.graphics.RuntimeShader(refractAgsl { c, at -> "sample($c, $at)" }) }
+    rs.setInputShader("photo", BitmapShader(soft, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { setLocalMatrix(body) })
+    rs.setInputShader("hmap", BitmapShader(mask, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP))
+    rs.setFloatUniform("e", 0.75f * u); rs.setFloatUniform("sr", 18f * u); rs.setFloatUniform("sg", 14.5f * u)
+    return Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = rs; colorFilter = tone }
 }

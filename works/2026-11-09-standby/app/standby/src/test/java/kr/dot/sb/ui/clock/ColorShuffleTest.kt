@@ -23,7 +23,7 @@ class ColorShuffleTest {
         }
         val text = listOf(s.color) + if (s.effect == Effect.TWO_COLOR) listOf(s.color2) else emptyList()
         return when (face) {
-            FaceId.SOLAR, FaceId.PHOTOS_TIME -> null
+            FaceId.SOLAR, FaceId.PHOTOS_TIME, FaceId.GLASS_PHOTO -> null
             FaceId.FLIP -> listOf(s.digitColor!!) to listOf(s.plateColor!!)
             FaceId.LCD -> listOf(s.inkColor!!) to listOf(s.panelColor!!)
             FaceId.DOT_MATRIX -> listOf(s.dotColor!!) to listOf(black)

@@ -101,7 +101,7 @@ class HomeShots {
             listOf(
                 "${n(f)}-own" to face(f), "${n(f)}-night" to face(f, state = Fixtures.full(night = 1f)),
                 "${n(f)}-dark" to face(f, base(f).copy(clearBg = true)), "${n(f)}-paper" to face(f, base(f).copy(clearBg = true), th = Theme.DAYPAPER),
-            )
+            ) + if (f == FaceId.GLASS_PHOTO) listOf("${n(f)}-rim" to face(f, base(f).copy(accentColor = 0xFFFFB347))) else emptyList()
         })
     }
 
