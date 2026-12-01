@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.BlendMode
 import android.graphics.Canvas
+import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RadialGradient
@@ -47,16 +48,16 @@ import kotlin.random.Random
 object Home {
     val FACES = setOf(FaceId.MODULAR, FaceId.FADE, FaceId.BIG_ANALOG)
 
-    private fun hsl(h: Float, s: Float, l: Float): Long = Color.hsl((h % 360f + 360f) % 360f, s, l).toArgb().toLong() and 0xFFFFFFFFL
+    internal fun hsl(h: Float, s: Float, l: Float): Long = Color.hsl((h % 360f + 360f) % 360f, s, l).toArgb().toLong() and 0xFFFFFFFFL
 
     fun dial(face: FaceId, s: ClockStyle): Long = s.faceColor ?: when (face) {
-        FaceId.MODULAR -> hsl(78f, 0.30f, 0.40f) // .mod (--h 78), a step lighter than the mockup so its dark ink reads at 3:1
-        FaceId.FADE -> 0xFFBFB8AE // .fade, the middle of its warm grey light
-        else -> hsl(208f, 0.65f, 0.50f) // 큰 숫자 아날로그 (.ana, --h 208)
+        FaceId.MODULAR -> hsl(78f, 0.30f, 0.34f) // .mod (--h 78), a hair lighter than the mockup's 31 % so its dark ink reads at 3:1
+        FaceId.FADE -> 0xFFC3BCB1 // .fade, the middle stop of its warm grey light
+        else -> hsl(208f, 0.66f, 0.46f) // 큰 숫자 아날로그 (.ana, --h 208): the middle stop of its dial
     }
 
     fun accent(face: FaceId, s: ClockStyle): Long = s.accentColor ?: when (face) {
-        FaceId.MODULAR -> hsl(68f, 0.85f, 0.70f)
+        FaceId.MODULAR -> hsl(Hsl.toHsl(Color(dial(face, s)))[0] - 10f, 0.85f, 0.70f)
         FaceId.FADE -> 0xFFD9601D
         else -> 0xFFFFB347 // 큰 숫자 아날로그: the amber second hand
     }
@@ -169,46 +170,42 @@ private fun handPaint(color: Int, u: Float, shadow: Float) = Paint(Paint.ANTI_AL
 private class BigGeo(val cx: Float, val cy: Float, val u: Float, val label: Float, val base: Float, val time: Boolean, val date: Boolean, val split: Boolean, val m: Float)
 
 /**
- * 큰 숫자 아날로그 (mockup `.ana`): 12 · 3 · 6 · 9 bigger than a dial would hold (cap 32.7 u, a tight cluster 84 x 81 u),
- * thin white hands with a shadow passing over them, an amber second hand; "9:24:10" bottom-left and "11월 9일 월"
- * bottom-right. The cluster fills the box (u = min(h / 88, w / 92)). The texts stay only where they clear the
- * numerals: each in its corner beside the 6, or (upright boxes) on a row under the cluster, the running time dropped
- * first, then the date. Numerals in [ClockStyle.font].
+ * 큰 숫자 아날로그 (mockup `.ana`): 12 · 3 · 6 · 9 in Nunito 800, far bigger than a dial would hold, spread over the
+ * wide frame (cap 35 u, a cluster 141 x 79 u, all of it inside the box with a margin), thin white hands with an inlay and a
+ * shadow passing over them, an amber second hand; "12:10:37" bottom-left and "12월 2일 수" bottom-right. The texts stay
+ * only where they clear the numerals: each in its corner beside the 6, or (upright boxes) on a row under the cluster,
+ * the running time dropped first, then the date. Tokens per ground and night: [anaTok].
  */
 @Composable
 internal fun BigAnalogFace(style: ClockStyle, d: FaceData, ink: Ink, inSlot: Boolean, modifier: Modifier, slotBleed: Dp = 0.dp) {
     val pal = homePal(FaceId.BIG_ANALOG, style, ink)
-    val tf = rememberClockTypeface(style.font, style.weight)
-    val num = remember(tf, style.weight) { uiPaint(tf, style.weight).apply { letterSpacing = -0.055f } }
-    val ui = rememberUi(600).apply { fontFeatureSettings = "tnum" }
+    val tk = anaTok(style, ink)
+    val tf = rememberClockTypeface(kr.dot.sb.model.FontId.ROUNDED, 800)
+    val num = remember(tf) { uiPaint(tf, 800).apply { letterSpacing = -0.03f } }
+    val tm = remember(tf) { uiPaint(tf, 700).apply { fontFeatureSettings = "tnum" } }
+    val ui = rememberUi(600)
     val second = rememberSecond()
     val dateText = "${d.month}월 ${d.day}일 ${d.weekday}"
-    val inkDay = Home.ink(Home.dial(FaceId.BIG_ANALOG, style))
-    val handDay = if (Contrast.ratio(Color(Home.SOFT_WHITE), pal.dial) >= 1.8f) Home.SOFT_WHITE else inkDay
-    // numerals: the dial's ink; dimmed wherever the hands share their colour (a dark or pale dial, no dial, night)
-    val numC = if (pal.clear) pal.ink.a(0.3f) else lerp(pal.ink.copy(alpha = if (handDay == inkDay) 0.36f else 0.92f), Ink.NIGHT_DIM.copy(alpha = 0.6f), pal.night).toArgb()
-    val handC = (if (pal.clear) pal.ink else pal.on(handDay)).toArgb()
-    val textC = (if (pal.clear) ink.ink2 else lerp(pal.ink, Ink.NIGHT_DIM, pal.night)).toArgb()
 
     fun CacheDrawScope.geo(): BigGeo {
         val w = size.width; val h = size.height; val s = min(w, h)
         val m = if (inSlot && slotBleed > 0.dp) 0f else 0.055f * s
         val label = max(16.dp.toPx(), 0.056f * s)
-        ui.textSize = label
-        val tw = ui.measureText("00:00:00"); val dw = ui.measureText(dateText)
+        ui.textSize = label; tm.textSize = label
+        val tw = tm.measureText("00:00:00"); val dw = ui.measureText(dateText)
         val cap = ui.capRatio() * label
         val base = h - m - 0.01f * s; val rowTop = base - cap
         val gap = 0.6f * label
-        val u0 = min(h / 88f, w / 92f)
-        val cy0 = h / 2 - 0.65f * u0
+        val u0 = min(h / 90f, (w - 2 * m) / 141f)
+        val cy0 = h / 2 - 1.1f * u0
         // beside the 6: under the 9 / 3 and clear of the 6's half width
-        val room = w / 2 - 15f * u0 - gap - m
-        if (rowTop >= cy0 + 16f * u0 + gap && dw <= room) return BigGeo(w / 2, cy0, u0, label, base, tw <= room, true, true, m)
+        val room = w / 2 - 15.5f * u0 - gap - m
+        if (rowTop >= cy0 + 18.5f * u0 + gap && dw <= room) return BigGeo(w / 2, cy0, u0, label, base, tw <= room, true, true, m)
         // a row under the cluster, while the cluster keeps most of its size
         val top = if (inSlot && slotBleed > 0.dp) 0f else 0.6f * m
-        val u1 = min((rowTop - gap - top) / 81f, w / 92f)
+        val u1 = min((rowTop - gap - top) / 78.8f, (w - 2 * m) / 141f)
         if (u1 >= 0.72f * u0 && dw <= w - 2 * m) {
-            val cy = top + (rowTop - gap - top - 81f * u1) / 2 + 39.7f * u1
+            val cy = top + (rowTop - gap - top - 78.8f * u1) / 2 + 38.3f * u1
             val both = tw + dw + 2 * gap <= w - 2 * m
             return BigGeo(w / 2, cy, u1, label, base, both, true, both, m)
         }
@@ -219,23 +216,30 @@ internal fun BigAnalogFace(style: ClockStyle, d: FaceData, ink: Ink, inSlot: Boo
         FaceCanvas(Modifier) {
             val w = size.width
             val (bleed, r) = bleedOf(inSlot, slotBleed)
-            val bg = homeBg(pal, bleed, r, 0.5f, 0.1f, 0.08f, 0.07f)
+            val bg = homeBg(pal, bleed, r, 0.5f, 0.08f, 0.13f, 0.07f)
             val g = geo()
             val u = g.u
-            num.textSize = 32.7f * u / num.capRatio()
-            num.color = numC
-            val hands = handPaint(handC, u, pal.shadow)
+            num.textSize = 50f * u
+            val numCap = num.capRatio() * num.textSize
+            val hands = handPaint(tk.hand, u, pal.shadow)
             val hr = d.now.hour % 12 + d.now.minute / 60f; val mn = d.now.minute.toFloat()
             return@FaceCanvas {
                 bg()
-                fun big(t: String, x: Float, bottom: Float) = drawText(t, g.cx + x * u - num.measureText(t) / 2, g.cy + bottom * u, num)
-                big("12", 0f, -7f); big("9", -29f, 16f); big("3", 29f, 16f); big("6", 0f, 41f)
-                hand(g.cx, g.cy, hr * 30f, 4f * u, 0.7f * u, 22f * u, 2.6f * u, hands)
-                hand(g.cx, g.cy, mn * 6f, 4f * u, 0.7f * u, 35f * u, 2.6f * u, hands)
+                fun big(t: String, x: Float, base: Float) {
+                    // vertical tone-on-tone gradient over the glyph's height (mockup `#aNum`)
+                    num.shader = LinearGradient(0f, g.cy + base * u - numCap, 0f, g.cy + base * u, tk.n1, tk.n2, Shader.TileMode.CLAMP)
+                    drawText(t, g.cx + x * u - num.measureText(t) / 2, g.cy + base * u, num)
+                }
+                big("12", -1f, -3f); big("9", -55f, 18.5f); big("3", 55f, 18.5f); big("6", 0f, 40.5f)
+                handInlay(g.cx, g.cy, hr * 30f, 5f * u, 1f * u, 23f * u, 3.2f * u, hands, tk.inl)
+                handInlay(g.cx, g.cy, mn * 6f, 5f * u, 1f * u, 36f * u, 3.2f * u, hands, tk.inl)
+                hands.color = tk.hand; drawCircle(g.cx, g.cy, 2f * u, hands)
                 if (g.date) {
-                    ui.textSize = g.label; ui.color = textC
+                    ui.textSize = g.label; ui.color = tk.date
+                    if (pal.shadow > 0f && !pal.clear) ui.setShadowLayer(0.012f * size.height, 0f, 0.003f * size.height, 0x73000000)
                     val dw = ui.measureText(dateText)
                     drawText(dateText, if (g.split) w - g.m - dw else (w - dw) / 2, g.base, ui)
+                    ui.clearShadowLayer()
                 }
             }
         }
@@ -243,29 +247,56 @@ internal fun BigAnalogFace(style: ClockStyle, d: FaceData, ink: Ink, inSlot: Boo
         FaceCanvas(Modifier.fillMaxSize().graphicsLayer()) {
             val g = geo()
             val u = g.u
-            val sp = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = pal.acc.toArgb(); strokeWidth = max(0.45f * u, 1.dp.toPx()); strokeCap = Paint.Cap.ROUND }
+            val sp = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = tk.acc; strokeWidth = max(0.5f * u, 1.dp.toPx()); strokeCap = Paint.Cap.ROUND }
+            if (pal.shadow > 0f) sp.setShadowLayer(1.4f * u, 0.5f * u, u, (0.32f * pal.shadow * 255).toInt() shl 24)
             val hub = Paint(Paint.ANTI_ALIAS_FLAG)
-            val accC = pal.acc.toArgb()
             return@FaceCanvas {
                 val sec = second.intValue
                 val a = sec * Math.PI.toFloat() / 30f
                 val sx = sin(a); val sy = -cos(a)
-                drawLine(g.cx - sx * 6f * u, g.cy - sy * 6f * u, g.cx + sx * 41f * u, g.cy + sy * 41f * u, sp)
-                hub.color = handC; drawCircle(g.cx, g.cy, 1.5f * u, hub)
-                hub.color = accC; drawCircle(g.cx, g.cy, 0.6f * u, hub)
+                drawLine(g.cx - sx * 8.5f * u, g.cy - sy * 8.5f * u, g.cx + sx * 40f * u, g.cy + sy * 40f * u, sp)
+                sp.strokeWidth = max(0.5f * u, 1.dp.toPx()) * 2.6f
+                drawLine(g.cx - sx * 8.5f * u, g.cy - sy * 8.5f * u, g.cx - sx * 4.25f * u, g.cy - sy * 4.25f * u, sp)
+                hub.color = tk.acc; drawCircle(g.cx, g.cy, 1.2f * u, hub)
+                hub.color = tk.cap; drawCircle(g.cx, g.cy, 0.4f * u, hub)
                 if (g.time) {
-                    ui.textSize = g.label; ui.color = textC
-                    drawText("${d.h}:${d.m}:${sec.toString().padStart(2, '0')}", g.m, g.base, ui)
+                    tm.textSize = g.label; tm.color = tk.time
+                    if (pal.shadow > 0f && !pal.clear) tm.setShadowLayer(0.012f * size.height, 0f, 0.003f * size.height, 0x73000000)
+                    drawText("${d.h}:${d.m}:${sec.toString().padStart(2, '0')}", g.m, g.base, tm)
+                    tm.clearShadowLayer()
                 }
             }
         }
     }
 }
 
+/** Mockup `.ana` colour tokens after the ground (own / dark board / paper) and night mapping. */
+private class AnaTok(val n1: Int, val n2: Int, val hand: Int, val inl: Int, val acc: Int, val cap: Int, val time: Int, val date: Int)
+
+private fun anaTok(style: ClockStyle, ink: Ink): AnaTok {
+    val g = homeGround(style, ink)
+    val h = Hsl.toHsl(Color(Home.dial(FaceId.BIG_ANALOG, style)))[0]
+    fun c(l: Long) = Color(l)
+    fun hs(s: Float, l: Float) = Color(Home.hsl(h, s, l))
+    fun pick(own: Color, dark: Color, paper: Color, night: Long): Color = lerp(when (g) { Ground.OWN -> own; Ground.DARK -> dark; Ground.PAPER -> paper }, c(night), ink.night)
+    val white = c(0xFFF6F8FB)
+    val text = pick(Color.White.copy(alpha = 0.94f), Color.White.copy(alpha = 0.94f), c(0xFF1B2238), NIGHT_RED)
+    return AnaTok(
+        n1 = pick(hs(0.70f, 0.30f), hs(0.62f, 0.58f), hs(0.52f, 0.52f), 0xFFA80000).toArgb(),
+        n2 = pick(hs(0.74f, 0.22f), hs(0.62f, 0.46f), hs(0.56f, 0.40f), 0xFFA80000).toArgb(),
+        hand = pick(white, white, c(0xFF1B2238), NIGHT_RED).toArgb(),
+        inl = pick(c(0xFFCFD8E3), c(0xFF9AA4B2), c(0xFF6B7390), 0xFFA80000).toArgb(),
+        acc = lerp(c(style.accentColor ?: 0xFFFFB347), c(NIGHT_RED), ink.night).toArgb(),
+        cap = pick(c(0xFF5A3A12), c(0xFF5A3A12), c(0xFFFFFAF0), 0xFF000000).toArgb(),
+        time = text.toArgb(),
+        date = pick(Color.White.copy(alpha = 0.94f), Color.White.copy(alpha = 0.94f), c(0xFF1B2238), 0xFFA80000).toArgb(),
+    )
+}
+
 /* ------------------------------------------------------------------ 흐려지는 숫자 */
 
 /** Lower-arc numerals of 흐려지는 숫자 and how much of each shows (mockup `num`): 6 full, fading out towards 9 and 3. */
-private val FADE_NUMS = listOf(9 to 0.14f, 8 to 0.55f, 7 to 0.86f, 6 to 1f, 5 to 0.86f, 4 to 0.55f, 3 to 0.14f)
+private val FADE_NUMS = listOf(9 to 0.1f, 8 to 0.4f, 7 to 0.78f, 6 to 1f, 5 to 0.78f, 4 to 0.4f, 3 to 0.1f)
 
 /** How 흐려지는 숫자 places its date: beside the dial, on a line above it, or not at all. */
 internal enum class FadeDate { SIDE, TOP, NONE }
@@ -294,29 +325,28 @@ internal class FadeFit(val r: Float, val k: Float, val date: FadeDate) {
 private class FadeGeo(val cx: Float, val cy: Float, val fit: FadeFit, val mx: Float, val top: Float, val wk: Float, val day: Float)
 
 /**
- * 흐려지는 숫자 (mockup `.fade`): thick dark hands over a pale dial whose only numerals are 9 ... 3 pressed into the
- * lower arc, fading to nothing at both ends; the weekday (accent) over a light day number at the right. Narrower boxes
- * put "월요일 9" on one line above the dial, right-aligned; the date goes when it would cost the dial more than a fifth.
+ * 흐려지는 숫자 (mockup `.fade`): thick dark hands with an inlay over a warm grey dial whose only numerals are 9 ... 3,
+ * upright and engraved (lit lip, shaded wall, floor) along the lower arc, fading to nothing at both ends; the weekday
+ * (accent) over a light day number at the right. Narrower boxes put "월요일 9" on one line above the dial, right-aligned;
+ * the date goes when it would cost the dial more than a fifth. Tokens per ground and night: [fadeTok].
  */
 @Composable
 internal fun FadeFace(style: ClockStyle, d: FaceData, ink: Ink, inSlot: Boolean, modifier: Modifier, slotBleed: Dp = 0.dp) {
     val pal = homePal(FaceId.FADE, style, ink)
-    val light = rememberClockTypeface(kr.dot.sb.model.FontId.LIGHT, 300)
-    val num = remember(light) { uiPaint(light, 300) }
-    val dayP = remember(light) { uiPaint(light, 300).apply { letterSpacing = -0.03f } }
+    val tk = fadeTok(style, ink)
+    val nunN = rememberClockTypeface(kr.dot.sb.model.FontId.ROUNDED, 700)
+    val nunL = rememberClockTypeface(kr.dot.sb.model.FontId.ROUNDED, 300)
+    val num = remember(nunN) { uiPaint(nunN, 700) }
+    val dayP = remember(nunL) { uiPaint(nunL, 300).apply { letterSpacing = -0.02f } }
     val wkP = rememberUi(600)
     val second = rememberSecond()
     val weekday = "${d.weekday}요일"; val day = d.day.toString()
-    val emboss = pal.shadow // the pressed-in look needs the dial
-    val numFill = (if (pal.clear) ink.ink2 else lerp(Hsl.shift(pal.dial, 0.03f), Ink.NIGHT_DIM, pal.night)).toArgb()
-    val numDark = Hsl.shift(pal.dial, -0.28f).toArgb(); val numLight = Hsl.shift(pal.dial, 0.24f).toArgb()
-    val handC = pal.ink.toArgb()
-    val dayC = pal.ink.a(0.78f)
+    val handC = tk.hand
 
     fun CacheDrawScope.geo(): FadeGeo {
         val w = size.width; val h = size.height; val s = min(w, h)
         val mx = if (inSlot && slotBleed > 0.dp) 0f else 0.06f * w; val my = if (inSlot && slotBleed > 0.dp) 0f else 0.03f * s
-        val wk = max(15.dp.toPx(), 0.06f * s); val dayF = max(26.dp.toPx(), 0.15f * s)
+        val wk = max(15.dp.toPx(), 0.056f * s); val dayF = max(26.dp.toPx(), 0.19f * s)
         wkP.textSize = wk; dayP.textSize = dayF
         val sideW = max(wkP.measureText(weekday), dayP.measureText("30"))
         val topH = dayP.capRatio() * dayF
@@ -334,31 +364,28 @@ internal fun FadeFace(style: ClockStyle, d: FaceData, ink: Ink, inSlot: Boolean,
         FaceCanvas(Modifier) {
             val w = size.width; val h = size.height
             val (bleed, rad) = bleedOf(inSlot, slotBleed)
-            val bg = homeBg(pal, bleed, rad, 0.5f, 0.2f, 0.06f, 0.08f)
+            val bg = homeBg(pal, bleed, rad, 0.42f, 0.3f, 0.06f, 0.07f)
             val g = geo()
             val r = g.fit.r; val u = r / 34f
-            num.textSize = 13f * u
+            num.textSize = 13.5f * u
             val cap = num.capRatio() * num.textSize
             val hands = handPaint(handC, u, pal.shadow)
             val hr = d.now.hour % 12 + d.now.minute / 60f; val mn = d.now.minute.toFloat()
-            val wkC = pal.acc.toArgb()
             return@FaceCanvas {
                 bg()
                 for ((i, o) in FADE_NUMS) {
                     val a = Math.toRadians(i * 30.0)
                     val x = g.cx + sin(a).toFloat() * r * g.fit.k; val y = g.cy - cos(a).toFloat() * r
                     val t = i.toString(); val tx = x - num.measureText(t) / 2; val ty = y + cap / 2
-                    save(); rotate((i - 6) * 26f, x, y)
-                    if (emboss > 0f) {
-                        num.color = numDark; num.alpha = (o * 0.9f * emboss * 255).toInt(); drawText(t, tx - 0.35f * u, ty - 0.35f * u, num)
-                        num.color = numLight; num.alpha = (o * 0.95f * emboss * 255).toInt(); drawText(t, tx + 0.4f * u, ty + 0.45f * u, num)
-                    }
-                    num.color = numFill; num.alpha = (o * (if (emboss > 0f) 1f else 0.85f) * 255).toInt(); drawText(t, tx, ty, num)
-                    restore()
+                    // three draws: lit lip (down-right), shaded wall (up-left), then the floor of the groove
+                    num.color = tk.n1; num.alpha = (o * 0.8f * 255).toInt(); drawText(t, tx + 0.3f * u, ty + 0.36f * u, num)
+                    num.color = tk.n2; num.alpha = (o * 0.8f * 255).toInt(); drawText(t, tx - 0.2f * u, ty - 0.24f * u, num)
+                    num.color = tk.n3; num.alpha = (o * 255).toInt(); drawText(t, tx + 0.05f * u, ty + 0.07f * u, num)
                 }
-                hand(g.cx, g.cy, hr * 30f, 5f * u, 0.8f * u, 22f * u, 3.6f * u, hands)
-                hand(g.cx, g.cy, mn * 6f, 5f * u, 0.8f * u, 34f * u, 3.6f * u, hands)
-                wkP.textSize = g.wk; wkP.color = wkC; dayP.textSize = g.day; dayP.color = dayC
+                handInlay(g.cx, g.cy, hr * 30f, 5.5f * u, 1f * u, 21f * u, 3.2f * u, hands, tk.inl)
+                handInlay(g.cx, g.cy, mn * 6f, 5.5f * u, 1f * u, 33f * u, 3.2f * u, hands, tk.inl)
+                hands.color = handC; drawCircle(g.cx, g.cy, 2f * u, hands)
+                wkP.textSize = g.wk; wkP.color = tk.d1; dayP.textSize = g.day; dayP.color = tk.d2
                 val right = w - g.mx
                 when (g.fit.date) {
                     FadeDate.SIDE -> {
@@ -381,18 +408,44 @@ internal fun FadeFace(style: ClockStyle, d: FaceData, ink: Ink, inSlot: Boolean,
         FaceCanvas(Modifier.fillMaxSize().graphicsLayer()) {
             val g = geo()
             val u = g.fit.r / 34f
-            val sp = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = pal.acc.toArgb(); strokeWidth = max(0.5f * u, 1.dp.toPx()); strokeCap = Paint.Cap.ROUND }
+            val sp = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = tk.acc; strokeWidth = max(0.5f * u, 1.dp.toPx()); strokeCap = Paint.Cap.ROUND }
+            if (pal.shadow > 0f) sp.setShadowLayer(1.4f * u, 0.5f * u, u, (0.32f * pal.shadow * 255).toInt() shl 24)
             val hub = Paint(Paint.ANTI_ALIAS_FLAG)
-            val accC = pal.acc.toArgb()
             return@FaceCanvas {
                 val a = second.intValue * Math.PI.toFloat() / 30f
                 val sx = sin(a); val sy = -cos(a)
-                drawLine(g.cx - sx * 7f * u, g.cy - sy * 7f * u, g.cx + sx * 38f * u, g.cy + sy * 38f * u, sp)
-                hub.color = accC; drawCircle(g.cx, g.cy, 1.6f * u, hub)
-                hub.color = handC; drawCircle(g.cx, g.cy, 0.55f * u, hub)
+                drawLine(g.cx - sx * 8.5f * u, g.cy - sy * 8.5f * u, g.cx + sx * 38f * u, g.cy + sy * 38f * u, sp)
+                sp.strokeWidth = max(0.5f * u, 1.dp.toPx()) * 2.6f
+                drawLine(g.cx - sx * 8.5f * u, g.cy - sy * 8.5f * u, g.cx - sx * 4.25f * u, g.cy - sy * 4.25f * u, sp)
+                hub.color = tk.acc; drawCircle(g.cx, g.cy, 1.25f * u, hub)
+                hub.color = tk.n2; drawCircle(g.cx, g.cy, 0.42f * u, hub)
             }
         }
     }
+}
+
+/** Mockup `.fade` colour tokens after the ground (own / dark board / paper) and night mapping. */
+private class FadeTok(val n1: Int, val n2: Int, val n3: Int, val hand: Int, val inl: Int, val acc: Int, val d1: Int, val d2: Int)
+
+private fun fadeTok(style: ClockStyle, ink: Ink): FadeTok {
+    val g = homeGround(style, ink)
+    val accL = Home.accent(FaceId.FADE, style)
+    val h = Hsl.toHsl(Color(accL))[0]
+    fun c(l: Long) = Color(l)
+    fun hs(s: Float, l: Float) = Color(Home.hsl(h, s, l))
+    fun pick(own: Color, dark: Color, paper: Color, night: Long): Color = lerp(when (g) { Ground.OWN -> own; Ground.DARK -> dark; Ground.PAPER -> paper }, c(night), ink.night)
+    // a chosen accent is used as picked (nudged to read on the board when the dial is off)
+    val acc = if (g == Ground.OWN || style.accentColor == null) c(accL) else ink.accent(c(accL))
+    return FadeTok(
+        n1 = pick(c(0xFFFFFAF0), c(0xFF3C3C42), c(0xFFFFFAF0), 0xFF3A0000).toArgb(),
+        n2 = pick(c(0xFF51483F), c(0xFF000000), c(0xFF51483F), 0xFF000000).toArgb(),
+        n3 = pick(c(0xFFB0A89C), c(0xFFD6D2CA), c(0xFFB0A89C), 0xFFA80000).toArgb(),
+        hand = pick(c(0xFF2E241E), c(0xFFEFEAE2), c(0xFF1B2238), NIGHT_RED).toArgb(),
+        inl = pick(c(0xFF6B5A4E), c(0xFF8A8178), c(0xFF5A6282), 0xFFA80000).toArgb(),
+        acc = lerp(acc, c(NIGHT_RED), ink.night).toArgb(),
+        d1 = pick(hs(0.78f, 0.40f), hs(0.82f, 0.62f), hs(0.75f, 0.40f), 0xFFA80000).toArgb(),
+        d2 = pick(c(0xFF4C443D), c(0xFFD6D2CA), c(0xFF1B2238), NIGHT_RED).toArgb(),
+    )
 }
 
 /* ------------------------------------------------------------------ 모듈 */
@@ -425,15 +478,17 @@ internal class ModForm(val boxes: List<ModBox>, val rules: List<FloatArray>) {
             val wide = w >= 1.25f * h
             fun rule(x1: Float, y1: Float, x2: Float, y2: Float) = floatArrayOf(x1, y1, x2, y2)
             if (wide && h >= 240 * dp && w >= 440 * dp && monthFits(0.37f * w, 0.5f * h, weeks, dp)) {
-                val lw = 0.37f * w; val rx = 0.44f * w
-                val d = if (weather) min(0.46f * h, 0.5f * (w - rx)) else min(h, w - rx)
+                // mockup: date + month | weather | a big dial on the right, vertically centred
+                val lw = 0.36f * w; val rx = 0.44f * w
+                val d = if (weather) min(0.9f * h, 0.35f * w) else min(h, w - rx)
+                val wx0 = 0.4136f * w
                 return ModForm(
                     listOfNotNull(
                         ModBox(Mod.DATE, 0f, 0f, lw, 0.44f * h), ModBox(Mod.MONTH, 0f, 0.5f * h, lw, h),
-                        if (weather) ModBox(Mod.DIAL, w - d, 0f, w, d) else ModBox(Mod.DIAL, rx + (w - rx - d) / 2, (h - d) / 2, rx + (w - rx + d) / 2, (h + d) / 2),
-                        if (weather) ModBox(Mod.WEATHER, rx, 0.56f * h, w, h) else null,
+                        if (weather) ModBox(Mod.DIAL, w - d, (h - d) / 2, w, (h + d) / 2) else ModBox(Mod.DIAL, rx + (w - rx - d) / 2, (h - d) / 2, rx + (w - rx + d) / 2, (h + d) / 2),
+                        if (weather) ModBox(Mod.WEATHER, wx0, 0f, min(wx0 + 0.215f * w, w - d - g), h) else null,
                     ),
-                    listOf(rule(0.405f * w, 0.02f * h, 0.405f * w, 0.98f * h)),
+                    listOf(rule(0.3705f * w, 0f, 0.3705f * w, h)),
                 )
             }
             if (h >= 1.15f * w && w >= 280 * dp && h >= 520 * dp) {
@@ -498,33 +553,29 @@ internal class ModForm(val boxes: List<ModBox>, val rules: List<FloatArray>) {
 }
 
 /**
- * 모듈 (mockup `.mod`): the date, a small analog dial, this month and the weather on one coloured plate, in the dial's
- * dark ink with one light accent (weekday, month name, today, city, second hand). [ModForm] says which modules a box
- * holds; each module then sizes its own text to its box.
+ * 모듈 (mockup `.mod`): the date, this month, the weather and a big recessed dark dial on one coloured plate. Three
+ * columns in the wide form (date + month | weather | dial); [ModForm] says which modules a smaller box holds, each
+ * module then sizes its text to its box. Numerals in Nunito. Tokens per ground (own / dark board / paper) and night
+ * come from [modTok] (mockup `.mod`, `.bg-dark .mod`, `.bg-paper .mod`, `.night .mod`).
  */
 @Composable
 internal fun ModularFace(
     style: ClockStyle, d: FaceData, ink: Ink, inSlot: Boolean, weather: kr.dot.sb.ui.state.WeatherInfo?, modifier: Modifier, slotBleed: Dp = 0.dp,
 ) {
     val pal = homePal(FaceId.MODULAR, style, ink)
-    val inter = rememberClockTypeface(kr.dot.sb.model.FontId.BOLD, 700)
-    val big = remember(inter) { uiPaint(inter, 700).apply { letterSpacing = -0.045f } }
-    val temp = remember(inter) { uiPaint(inter, 600).apply { letterSpacing = -0.04f } }
-    val dialNum = remember(inter) { uiPaint(inter, 600) }
-    val grid = remember(inter) { uiPaint(inter, 500).apply { fontFeatureSettings = "tnum" } }
+    val tk = modTok(style, ink)
+    val nun = rememberClockTypeface(kr.dot.sb.model.FontId.ROUNDED, 800)
+    val big = remember(nun) { uiPaint(nun, 800).apply { letterSpacing = -0.02f } }
+    val temp = remember(nun) { uiPaint(nun, 700).apply { letterSpacing = -0.03f } }
+    val dialNum = remember(nun) { uiPaint(nun, 700) }
+    val grid = remember(nun) { uiPaint(nun, 700).apply { fontFeatureSettings = "tnum" } }
     val ui = rememberUi(600)
     val second = rememberSecond()
     val today = d.now.toLocalDate()
     val lead = today.withDayOfMonth(1).dayOfWeek.value % 7
     val days = today.lengthOfMonth()
     val weeks = (lead + days + 6) / 7
-    val inkC = pal.ink.toArgb(); val accC = pal.acc.toArgb()
-    // text on the accent disc: the ink, or the dial colour when the ink would not read on it
-    val onAcc = when {
-        pal.clear -> ink.on(pal.acc)
-        Contrast.ratio(pal.ink, pal.acc) >= 2.5f -> pal.ink
-        else -> lerp(pal.dial, ThemeTokens.NIGHT_BG.base, pal.night)
-    }.toArgb()
+    val inkC = tk.ink; val accC = tk.acc
 
     fun CacheDrawScope.margins(): Pair<Float, Float> = if (inSlot && slotBleed > 0.dp) 0f to 0f else 0.06f * size.width to 0.08f * size.height
     fun CacheDrawScope.form(): ModForm { val (mx, my) = margins(); return ModForm.of(size.width - 2 * mx, size.height - 2 * my, 1.dp.toPx(), weather != null, weeks) }
@@ -533,11 +584,20 @@ internal fun ModularFace(
         FaceCanvas(Modifier) {
             val dp = 1.dp.toPx()
             val (bleed, rad) = bleedOf(inSlot, slotBleed)
-            val bg = homeBg(pal, bleed, rad, 0.2f, 0f, 0.08f, 0.09f)
+            val bg = homeBg(pal, bleed, rad, 0.18f, 0f, 0.12f, 0.09f)
             val (mx, my) = margins()
             val f = form()
-            val rule = Paint().apply { color = pal.ink.a(0.18f); strokeWidth = max(dp, 0.0028f * size.width); strokeCap = Paint.Cap.ROUND }
-            val disc = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accC }
+            val disc = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accC; setShadowLayer(0.012f * size.height, 0f, 0.006f * size.height, (0.2f * 255 * pal.shadow).toInt() shl 24) }
+            val track = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = tk.line }
+
+            fun Canvas.rule(r: FloatArray) {
+                val p = Paint().apply {
+                    strokeWidth = max(dp, 0.0014f * size.width); strokeCap = Paint.Cap.ROUND
+                    // mockup `.sep`: fades out at both ends
+                    shader = LinearGradient(r[0], r[1], r[2], r[3], intArrayOf(0, tk.line, tk.line, 0), floatArrayOf(0f, 0.14f, 0.86f, 1f), Shader.TileMode.CLAMP)
+                }
+                drawLine(r[0], r[1], r[2], r[3], p)
+            }
 
             fun Canvas.date(b: ModBox) {
                 val wk = "${d.weekday}요일"; val mo = " ${d.month}월"; val day = d.day.toString()
@@ -581,13 +641,12 @@ internal fun ModularFace(
                 val cap = grid.capRatio() * fs; val uiCap = ui.capRatio() * fs
                 var y = b.t
                 if (caption) {
-                    ui.textSize = fs * 1.13f; ui.color = accC
-                    drawText("${d.month}월", b.l + (cell - fs) / 2, y + ui.capRatio() * ui.textSize, ui)
-                    ui.textSize = fs; y += 1.3f * rowH
+                    grid.textSize = fs * 1.13f; grid.color = accC
+                    drawText("${d.month}월", b.l + (cell - fs) / 2, y + grid.capRatio() * grid.textSize, grid)
+                    grid.textSize = fs; y += 1.3f * rowH
                 }
-                val dim = pal.ink.a(0.6f)
                 for ((i, s) in listOf("일", "월", "화", "수", "목", "금", "토").withIndex()) {
-                    ui.color = dim
+                    ui.color = tk.dim
                     drawText(s, b.l + cell * i + (cell - ui.measureText(s)) / 2, y + (rowH + uiCap) / 2, ui)
                 }
                 y += rowH
@@ -596,17 +655,48 @@ internal fun ModularFace(
                     val cx = b.l + cell * col + cell / 2; val cy = y + rowH * row + rowH / 2
                     val t = n.toString()
                     if (n == d.day) {
-                        drawCircle(cx, cy, min(rowH, cell) * 0.47f, disc)
-                        grid.color = onAcc; grid.isFakeBoldText = true
-                    } else { grid.color = if (col == 0) dim else inkC; grid.isFakeBoldText = false }
+                        drawCircle(cx, cy, min(rowH, cell) * 0.45f, disc)
+                        grid.color = tk.cap; grid.isFakeBoldText = true
+                    } else { grid.color = if (col == 0) tk.dim else inkC; grid.isFakeBoldText = false }
                     drawText(t, cx - grid.measureText(t) / 2, cy + cap / 2, grid)
                 }
                 grid.isFakeBoldText = false
             }
 
             fun Canvas.weather(b: ModBox, w: kr.dot.sb.ui.state.WeatherInfo) {
-                val label = "${w.city} · ${w.condition.ko}"; val t = "${w.tempC}°"
-                val hi = "최고 ${w.highC}°"; val lo = "최저 ${w.lowC}°"
+                val label = "${w.city} · ${w.condition.ko}"; val t = "${w.tempC}°".replace("-", "−")
+                val hi = "최고 ${w.highC}°".replace("-", "−"); val lo = "최저 ${w.lowC}°".replace("-", "−")
+                if (b.h >= 1.3f * b.w) {
+                    // mockup column: city line on top, the temperature, then the day's range bar over 최저 / 최고
+                    val hq = b.h / 82f
+                    val fl = max(14 * dp, 4.4f * hq)
+                    ui.textSize = fl
+                    val uiCap = ui.capRatio() * fl
+                    val icon = 1.45f * fl
+                    ui.color = accC
+                    wxGlyph(w.condition, b.l, b.t + uiCap / 2 - icon / 2, icon, accC)
+                    drawText(ui.fit(label, b.w - icon - 0.3f * fl), b.l + icon + 0.3f * fl, b.t + uiCap, ui)
+                    temp.textSize = 100f
+                    val tCap = temp.capRatio()
+                    val tEm = temp.measureText(t) / 100f
+                    val ft = min(30f * hq, b.w / tEm)
+                    temp.textSize = ft; temp.color = inkC
+                    val labelsTop = b.b - ui.capRatio() * 0.92f * fl
+                    val barH = max(dp, 1.1f * hq); val barY = labelsTop - 2.6f * hq - barH
+                    val free = barY - (b.t + uiCap)
+                    val base = b.t + uiCap + (free - tCap * ft) / 2 + tCap * ft
+                    drawText(t, b.l - 0.04f * ft, base, temp)
+                    drawRoundRect(b.l, barY, b.r, barY + barH, barH, barH, track)
+                    val span = (w.highC - w.lowC).coerceAtLeast(1)
+                    val p = ((w.tempC - w.lowC).toFloat() / span).coerceIn(0f, 1f)
+                    val dr = 1.3f * hq * 1.0f
+                    val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = (if (pal.clear) ink.bg else Color(tk.ground)).toArgb() }
+                    val dotC = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accC }
+                    drawCircle(b.l + p * b.w, barY + barH / 2, dr + 0.5f * hq, ring); drawCircle(b.l + p * b.w, barY + barH / 2, dr, dotC)
+                    ui.textSize = 0.92f * fl; ui.color = inkC
+                    drawText(lo, b.l, b.b, ui); drawText(hi, b.r - ui.measureText(hi), b.b, ui)
+                    return
+                }
                 val fl = (0.115f * b.h).coerceIn(14 * dp, 24 * dp)
                 ui.textSize = fl
                 val uiCap = ui.capRatio() * fl
@@ -632,38 +722,50 @@ internal fun ModularFace(
             }
 
             fun Canvas.dial(b: ModBox) {
-                val r = min(b.w, b.h) / 2; val u = r / 17.5f
+                val r = min(b.w, b.h) / 2; val u = r / 32.5f
                 val cx = (b.l + b.r) / 2; val cy = (b.t + b.b) / 2
-                val numbers = 4.3f * u >= 9.5f * dp
-                val tick = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.BUTT }
+                val numbers = 6.2f * u >= 9.5f * dp
+                // recessed plate: radial light from the top left, a rim dark on the lit side and bright on the far side
+                val plate = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    shader = RadialGradient(cx - 0.28f * r, cy - 0.44f * r, 1.7f * r, tk.pl1, tk.pl2, Shader.TileMode.CLAMP)
+                }
+                drawCircle(cx, cy, r, plate)
+                val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    this.style = Paint.Style.STROKE; strokeWidth = max(0.6f * u, dp * 0.75f)
+                    shader = LinearGradient(cx - r, cy - r, cx + r, cy + r, intArrayOf(0x99000000.toInt(), 0x26000000, (tk.rim and 0xFFFFFF) or (0xBF shl 24)), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
+                }
+                drawCircle(cx, cy, r + 0.3f * u, rim)
+                val tick = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND }
                 for (i in 0 until 60) {
                     val majorTick = i % 5 == 0
                     if (!majorTick && !numbers) continue
                     val a = Math.toRadians(i * 6.0); val sx = sin(a).toFloat(); val sy = -cos(a).toFloat()
-                    val r1 = r - (if (majorTick) 2.4f else 1.3f) * u
-                    tick.color = pal.ink.a(if (majorTick) 0.9f else 0.55f); tick.strokeWidth = max(dp * 0.75f, (if (majorTick) 0.55f else 0.22f) * u)
-                    drawLine(cx + sx * r1, cy + sy * r1, cx + sx * r, cy + sy * r, tick)
+                    val r1 = r - (if (majorTick) 6.2f else 4f) * u; val r2 = r - 2.6f * u
+                    tick.color = (tk.lite and 0xFFFFFF) or (((if (majorTick) 0.95f else 0.45f) * 255).toInt() shl 24)
+                    tick.strokeWidth = max(dp * 0.75f, (if (majorTick) 0.85f else 0.32f) * u)
+                    drawLine(cx + sx * r1, cy + sy * r1, cx + sx * r2, cy + sy * r2, tick)
                 }
                 if (numbers) {
-                    dialNum.textSize = 4.3f * u; dialNum.color = inkC
+                    dialNum.textSize = 6.2f * u; dialNum.color = tk.lite
                     val cap = dialNum.capRatio() * dialNum.textSize
                     for (i in 1..12) {
                         val a = Math.toRadians(i * 30.0); val t = i.toString()
-                        drawText(t, cx + sin(a).toFloat() * (r - 6f * u) - dialNum.measureText(t) / 2, cy - cos(a).toFloat() * (r - 6f * u) + cap / 2, dialNum)
+                        drawText(t, cx + sin(a).toFloat() * (r - 11.2f * u) - dialNum.measureText(t) / 2, cy - cos(a).toFloat() * (r - 11.2f * u) + cap / 2, dialNum)
                     }
                 }
-                val hands = handPaint(inkC, u, pal.shadow)
+                val hands = handPaint(tk.lite, u, pal.shadow)
                 val hr = d.now.hour % 12 + d.now.minute / 60f
                 // without numerals the hands may use the whole dial
                 val k = if (numbers) 1f else 1.25f
-                hand(cx, cy, hr * 30f, 3f * u, 0.6f * u, 9.5f * u * k, 1.7f * u, hands)
-                hand(cx, cy, d.now.minute * 6f, 3f * u, 0.6f * u, 15f * u * (if (numbers) 1f else 1.08f), 1.5f * u, hands)
+                handInlay(cx, cy, hr * 30f, 4.5f * u, 0.9f * u, 15.5f * u * k, 2.8f * u, hands, tk.inl)
+                handInlay(cx, cy, d.now.minute * 6f, 4.5f * u, 0.9f * u, 24.5f * u * (if (numbers) 1f else 1.08f), 2.3f * u, hands, tk.inl)
+                hands.color = tk.lite; drawCircle(cx, cy, 1.7f * u, hands)
             }
 
             return@FaceCanvas {
                 bg()
                 save(); translate(mx, my)
-                for (r in f.rules) drawLine(r[0], r[1], r[2], r[3], rule)
+                for (r in f.rules) rule(r)
                 for (b in f.boxes) when (b.mod) {
                     Mod.DATE -> date(b)
                     Mod.MONTH -> month(b)
@@ -676,16 +778,80 @@ internal fun ModularFace(
         FaceCanvas(Modifier.fillMaxSize().graphicsLayer()) {
             val (mx, my) = margins()
             val b = form()[Mod.DIAL] ?: return@FaceCanvas {}
-            val r = min(b.w, b.h) / 2; val u = r / 17.5f
+            val r = min(b.w, b.h) / 2; val u = r / 32.5f
             val cx = mx + (b.l + b.r) / 2; val cy = my + (b.t + b.b) / 2
-            val sp = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accC; strokeWidth = max(0.4f * u, 1.dp.toPx()); strokeCap = Paint.Cap.ROUND }
-            val hub = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accC }
+            val sp = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accC; strokeWidth = max(0.45f * u, 1.dp.toPx()); strokeCap = Paint.Cap.ROUND }
+            if (pal.shadow > 0f) sp.setShadowLayer(1.4f * u, 0.5f * u, u, (0.32f * pal.shadow * 255).toInt() shl 24)
+            val hub = Paint(Paint.ANTI_ALIAS_FLAG)
             return@FaceCanvas {
                 val a = second.intValue * Math.PI.toFloat() / 30f
                 val sx = sin(a); val sy = -cos(a)
-                drawLine(cx - sx * 3.5f * u, cy - sy * 3.5f * u, cx + sx * 16.5f * u, cy + sy * 16.5f * u, sp)
-                drawCircle(cx, cy, max(0.9f * u, 1.5f.dp.toPx()), hub)
+                // hairline with a short thick counterweight behind the centre
+                drawLine(cx - sx * 6.5f * u, cy - sy * 6.5f * u, cx + sx * 26.5f * u, cy + sy * 26.5f * u, sp)
+                sp.strokeWidth = max(0.45f * u, 1.dp.toPx()) * 2.6f
+                drawLine(cx - sx * 6.5f * u, cy - sy * 6.5f * u, cx - sx * 3.25f * u, cy - sy * 3.25f * u, sp)
+                hub.color = accC; drawCircle(cx, cy, max(1f * u, 1.5f.dp.toPx()), hub)
+                hub.color = tk.cap; drawCircle(cx, cy, 0.35f * u, hub)
             }
         }
     }
+}
+
+/** Mockup `.mod` colour tokens after the ground (own / dark board / paper) and night mapping. */
+private class ModTok(
+    val ink: Int, val acc: Int, val lite: Int, val inl: Int, val pl1: Int, val pl2: Int, val rim: Int, val cap: Int, val line: Int, val dim: Int, val ground: Int,
+)
+
+private fun modTok(style: ClockStyle, ink: Ink): ModTok {
+    val g = homeGround(style, ink)
+    val (h, _, _) = Hsl.toHsl(Color(Home.dial(FaceId.MODULAR, style)))
+    fun c(l: Long) = Color(l)
+    fun hs(s: Float, l: Float, hh: Float = h) = Color(Home.hsl(hh, s, l))
+    fun pick(own: Color, dark: Color, paper: Color, night: Long): Color = lerp(when (g) { Ground.OWN -> own; Ground.DARK -> dark; Ground.PAPER -> paper }, c(night), ink.night)
+    val inkOwn = c(Home.ink(Home.dial(FaceId.MODULAR, style)))
+    val inkC = pick(inkOwn, c(0xFFF1F0EC), c(0xFF1B2238), NIGHT_RED)
+    val acc = style.accentColor?.let { a -> if (g == Ground.OWN) c(a) else ink.accent(c(a)) }?.let { lerp(it, c(NIGHT_RED), ink.night) }
+        ?: pick(hs(0.85f, 0.70f, h - 10f), hs(0.85f, 0.66f, h - 10f), hs(0.62f, 0.34f, h - 10f), NIGHT_RED)
+    val line = pick(inkOwn.copy(alpha = 0.28f), Color.White.copy(alpha = 0.16f), c(0xFF1B2238).copy(alpha = 0.2f), 0xFF3A0000)
+    val ground = pick(c(Home.dial(FaceId.MODULAR, style)), c(0xFF141416), c(0xFFEFE7D8), 0xFF000000)
+    return ModTok(
+        ink = inkC.toArgb(), acc = acc.toArgb(),
+        lite = pick(hs(0.30f, 0.90f), c(0xFFF1F0EC), c(0xFFFFFAF0), NIGHT_RED).toArgb(),
+        inl = pick(hs(0.30f, 0.22f), c(0xFF3A3A40), c(0xFF8A90A8), 0xFF3A0000).toArgb(),
+        pl1 = pick(hs(0.24f, 0.19f), c(0xFF222226), c(0xFF2B3352), 0xFF1A0000).toArgb(),
+        pl2 = pick(hs(0.32f, 0.08f), c(0xFF0C0C0E), c(0xFF1B2238), 0xFF000000).toArgb(),
+        rim = pick(hs(0.45f, 0.80f), hs(0.40f, 0.62f), c(0xFFC9BEA9), 0xFF3A0000).toArgb(),
+        cap = pick(hs(0.32f, 0.08f), c(0xFF141416), c(0xFFFFFAF0), 0xFF000000).toArgb(),
+        line = line.toArgb(),
+        dim = inkC.copy(alpha = 0.6f).toArgb(),
+        ground = ground.toArgb(),
+    )
+}
+
+private enum class Ground { OWN, DARK, PAPER }
+
+/** Which of the mockup's token sets a face wears: its own dial, a dark board (`.bg-dark`) or the paper theme (`.bg-paper`). */
+private fun homeGround(style: ClockStyle, ink: Ink) = if (!style.clearBg) Ground.OWN else if (ink.tokens.light) Ground.PAPER else Ground.DARK
+
+/** Night tokens of design-system 2.2: hero ink on black. */
+private const val NIGHT_RED = 0xFFFC0000
+
+/** [hand] plus the mockup's inlay line (colour [lume]) down the middle of the bar. */
+private fun Canvas.handInlay(cx: Float, cy: Float, deg: Float, stem: Float, stemW: Float, len: Float, w: Float, p: Paint, lume: Int) {
+    hand(cx, cy, deg, stem, stemW, len, w, p)
+    val a = Math.toRadians(deg.toDouble()); val sx = sin(a).toFloat(); val sy = -cos(a).toFloat()
+    val inl = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = lume; strokeCap = Paint.Cap.ROUND; strokeWidth = 0.3f * w }
+    val from = stem + 0.7f * w; val to = len - 0.7f * w
+    if (to > from) drawLine(cx + sx * from, cy + sy * from, cx + sx * to, cy + sy * to, inl)
+}
+
+private val WX_SUN by lazy { androidx.core.graphics.PathParser.createPathFromPathData("M12 2.6v2.3M12 19.1v2.3M2.6 12h2.3M19.1 12h2.3M5.35 5.35l1.6 1.6M17.05 17.05l1.6 1.6M18.65 5.35l-1.6 1.6M6.95 17.05l-1.6 1.6") }
+private val WX_CLOUD by lazy { androidx.core.graphics.PathParser.createPathFromPathData("M7 14.5h9.5a3.5 3.5 0 0 0 .3-7 5 5 0 0 0-9.6 1.4A2.9 2.9 0 0 0 7 14.5z") }
+
+/** The weather line's icon (mockup 24-grid, 1.7 round stroke): a sun on a clear sky, a cloud otherwise. */
+private fun Canvas.wxGlyph(c: kr.dot.sb.ui.state.WeatherCondition, x: Float, y: Float, box: Float, color: Int) {
+    val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.style = Paint.Style.STROKE; this.color = color; strokeWidth = 1.7f; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
+    save(); translate(x, y); scale(box / 24f, box / 24f)
+    if (c == kr.dot.sb.ui.state.WeatherCondition.CLEAR) { drawCircle(12f, 12f, 4.1f, p); drawPath(WX_SUN, p) } else drawPath(WX_CLOUD, p)
+    restore()
 }

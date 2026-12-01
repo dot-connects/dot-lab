@@ -69,10 +69,12 @@ class HomeShots {
         }
     }
 
-    private fun face(f: FaceId, style: ClockStyle = base(f), state: StandbyState = Fixtures.full()): @Composable () -> Unit = {
-        Box(Modifier.fillMaxSize()) {
-            ThemeBackground(Themes.of(theme), state.night)
-            ClockFace(f, style, state, Modifier.fillMaxSize())
+    private fun face(f: FaceId, style: ClockStyle = base(f), state: StandbyState = Fixtures.full(), th: Theme = theme): @Composable () -> Unit = {
+        ProvideTheme(th) {
+            Box(Modifier.fillMaxSize()) {
+                ThemeBackground(Themes.of(th), state.night)
+                ClockFace(f, style, state, Modifier.fillMaxSize())
+            }
         }
     }
 
@@ -88,6 +90,20 @@ class HomeShots {
     @Test fun barPort() = full(Device.BAR_P, night = true)
     @Test fun flip() = full(Device.FLIP)
     @Test fun flipSmall() = full(Device.FLIP_SMALL)
+
+    /**
+     * A 20:9 frame like the mockup's `.phone`, for comparing with the rendered mockup side by side: the face's own dial,
+     * 배경 없애기 on a dark board and on the paper theme (`.bg-dark` / `.bg-paper`), and night.
+     */
+    @Test fun mockupFrame() {
+        val q = "w1000dp-h450dp-land-mdpi"
+        shots(q, "m", faces.flatMap { f ->
+            listOf(
+                "${n(f)}-own" to face(f), "${n(f)}-night" to face(f, state = Fixtures.full(night = 1f)),
+                "${n(f)}-dark" to face(f, base(f).copy(clearBg = true)), "${n(f)}-paper" to face(f, base(f).copy(clearBg = true), th = Theme.DAYPAPER),
+            )
+        })
+    }
 
     /** 배경 없애기, a custom dark dial and a pale one, and a shuffled combo, on the Fold cover. */
     @Test fun styles() = shots(Device.FOLD_COVER_L.qualifiers, Device.FOLD_COVER_L.label, faces.flatMap { f ->
@@ -175,6 +191,24 @@ class HomeShots {
         val d = java.time.LocalDateTime.of(2026, 8, 2, 9, 5)
         s.copy(now = d, upcoming = listOf(kr.dot.sb.ui.state.AgendaItem("종일", "휴가", 0xFF30D158, d.toLocalDate().plusDays(3)), kr.dot.sb.ui.state.AgendaItem("종일", "말일", 0xFF30D158, d.toLocalDate().withDayOfMonth(30))))
     })
+
+    /** 큰 날짜 in a 20:9 frame, for the side-by-side with the mockup: its paper, a dark board, the paper theme, night, a chosen accent. */
+    @Test fun calendarFrame() {
+        if (only.isNotEmpty() && "CALENDAR" !in only) return
+        fun card(th: Theme, paper: Boolean = false, night: Float = 0f, accent: Long? = null): @Composable () -> Unit = {
+            val config = AppConfig(theme = th, calendarStyle = kr.dot.sb.model.CalendarStyle.BIG_DATE, calendarPaper = paper, calendarAccent = accent)
+            ProvideTheme(th) {
+                Box(Modifier.fillMaxSize()) {
+                    ThemeBackground(Themes.of(th), night)
+                    CardView(CardType.CALENDAR, Fixtures.full(night = night), config, StandbyActions.NONE)
+                }
+            }
+        }
+        shots("w1000dp-h450dp-land-mdpi", "m", listOf(
+            "calendar-own" to card(theme, paper = true), "calendar-dark" to card(theme), "calendar-paper" to card(Theme.DAYPAPER),
+            "calendar-night" to card(theme, night = 1f), "calendar-accent" to card(theme, accent = 0xFF30D158),
+        ))
+    }
 
     /** On a board at xhdpi: the card beside a clock, and its arrows after a tap. */
     @Test fun calendarBoard() {
