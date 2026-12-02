@@ -71,7 +71,8 @@ export function cleanPath(p) {
   return out;
 }
 const HEX = /^#[0-9a-f]{6}$/i;
-export const goodCreature = c => !!c && ["dog", "cat", "person"].includes(c.kind) && [c.main, c.second, c.top, c.bottom].every(h => typeof h === "string" && HEX.test(h)) && typeof c.bald === "boolean";
+export const goodCreature = c => !!c && ["dog", "cat", "person"].includes(c.kind) && [c.main, c.second, c.top, c.bottom].every(h => typeof h === "string" && HEX.test(h)) && typeof c.bald === "boolean"
+  && (c.third == null || (typeof c.third === "string" && HEX.test(c.third)));   // third: optional patch colour (12-02)
 
 // ---------- chat text (operator 2026-11-29: short free text + a word filter + reports) ----------
 export const CHAT_MAX = 20;
@@ -150,7 +151,7 @@ export async function handle(req, env, db, { now = Math.floor(Date.now() / 1000)
       // ids first over the newest 2000 (narrow rows), then the full rows of <= 400: bounded however big the table gets
       const orns = await all(db, `SELECT ${PUB} FROM ornaments WHERE id IN (SELECT id FROM (SELECT id, at, ROW_NUMBER() OVER (PARTITION BY device ORDER BY at DESC) AS rn
         FROM (SELECT id, device, at FROM ornaments WHERE hidden = 0 ORDER BY at DESC LIMIT 2000)) WHERE rn <= 3 ORDER BY at DESC LIMIT 400) ORDER BY at DESC`);
-      const creatures = C.creatures ? await all(db, "SELECT kind, main, second, top, bottom, bald FROM creatures ORDER BY id DESC LIMIT 40") : [];
+      const creatures = C.creatures ? await all(db, "SELECT kind, main, second, third, top, bottom, bald FROM creatures ORDER BY id DESC LIMIT 40") : [];
       const ghosts = (await all(db, "SELECT path FROM ghosts ORDER BY at DESC LIMIT 30")).map(g => JSON.parse(g.path));
       const total = await getTotal(db, "mung");
       // the tree's record (operator 12-02, growth C): one row per UTC day, rewritten at most every 15 s per isolate
@@ -336,7 +337,7 @@ export async function handle(req, env, db, { now = Math.floor(Date.now() / 1000)
     if (!C.creatures) return json({ error: "off" }, 503, o);
     if (!goodCreature(b)) return json({ error: "bad creature" }, 400, o);
     if (!(await take(db, `${day}|cr|${b.id}`, C.creatureDevDay)) || !(await take(db, `${day}|crip|${dev.ipk}`, C.creatureIpDay))) return json({ error: "busy" }, 429, o);
-    await run(db, "INSERT INTO creatures (kind, main, second, top, bottom, bald, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)", b.kind, b.main, b.second, b.top, b.bottom, b.bald ? 1 : 0, now);
+    await run(db, "INSERT INTO creatures (kind, main, second, third, top, bottom, bald, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)", b.kind, b.main, b.second, b.third ?? null, b.top, b.bottom, b.bald ? 1 : 0, now);
     memo.at = 0; memo.text = null;
     return json({ ok: true }, 200, o);
   }

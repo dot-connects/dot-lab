@@ -27,7 +27,7 @@ export async function catchFrom(file) {
   try {
     const found = await ask(W, { mode: "find", img: await createImageBitmap(c) }, [], 40000);
     const a = found.animal, p = found.person;
-    const pickA = a && (!p || a.w * a.h >= p.w * p.h * 0.6);
+    const pickA = !!a;   // operator 12-02: a pet in someone's arms is the one they mean (was: the bigger of the two)
     if (!a && !p) return null;
     const kind = pickA ? a.kind : "person";
     const m = await ask(W, { mode: "cut", kind: pickA ? "animal" : "person", img: await createImageBitmap(c) }, [], 40000);

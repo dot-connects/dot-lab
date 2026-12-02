@@ -186,7 +186,10 @@ test("creature: only the small colour spec; 3 a day per device", async () => {
   const c = { id: ID(1), kind: "cat", main: "#aabbcc", second: "#112233", top: "#445566", bottom: "#778899", bald: false };
   assert.equal((await call("/creature", { ...c, kind: "dragon" })).status, 400);
   assert.equal((await call("/creature", { ...c, main: "red" })).status, 400);
-  for (let i = 0; i < 3; i++) assert.equal((await call("/creature", c)).status, 200);
+  assert.equal((await call("/creature", { ...c, third: "black" })).status, 400);
+  assert.equal((await call("/creature", { ...c, third: "#000000" })).status, 200);
+  assert.equal((await call("/state", null, { method: "GET" })).body.creatures[0].third, "#000000");
+  for (let i = 0; i < 2; i++) assert.equal((await call("/creature", c)).status, 200);
   assert.equal((await call("/creature", c)).status, 429);
 });
 

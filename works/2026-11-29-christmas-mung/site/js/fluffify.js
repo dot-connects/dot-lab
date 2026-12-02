@@ -73,11 +73,16 @@ export function palette(px, w, h) {
   const dist = c => Math.hypot(c[0] - m[0], c[1] - m[1], c[2] - m[2]);
   const m = pick(all), chroma = c => Math.max(...c) - Math.min(...c), cand = all.slice(1).filter(x => x.share >= 0.08 && dist(x.c) > 60);
   const far = cand.find(x => chroma(x.c) > 40 && chroma(x.c) > chroma(m) + 20) || cand.sort((a, b) => dist(b.c) - dist(a.c))[0], s2 = far ? far.c : m;
-  return { main: hex(soften(m)), second: hex(soften(s2, 0.5, 0.95)), top: hex(soften(pick(top), 0.45, 0.8)), bottom: hex(soften(pick(bot))),
+  // a third patch (operator 12-02 "더 맞춰보자"): a calico's black beside its orange; null when the coat has no third colour
+  const d2 = c => Math.hypot(c[0] - s2[0], c[1] - s2[1], c[2] - s2[2]), t3 = far && cand.find(x => x !== far && x.share >= 0.06 && d2(x.c) > 60);
+  return { main: hex(soften(m)), second: hex(soften(s2, 0.5, 0.95)), third: t3 ? hex(soften(t3.c)) : null, top: hex(soften(pick(top), 0.45, 0.8)), bottom: hex(soften(pick(bot))),
     bald: isSkin(pick(top)) };
 }
 
 const darker = (h, k = 0.82) => hex([1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) * k));
+
+/** The third colour as a furry patch over one side of the back (none when the coat has two colours). */
+const patch = pal => pal.third ? [{ kind: "blob", r: [0.26, 0.2, 0.2], on: "head", on_at: [1.15, 0.5], out: -0.1, fur: true, len: 0.07, color: pal.third }] : [];
 
 /** The fur spec for a caught real one. id/name come from the dex entry. */
 export function specFor(kind, pal, { id, name }) {
@@ -90,15 +95,17 @@ export function specFor(kind, pal, { id, name }) {
       { kind: "blob", r: [0.12, 0.08, 0.06], on: "head", on_at: [0, -0.12], out: 0.03, color: "#fbf5ea" },
       { kind: "blob", r: [0.035, 0.025, 0.02], on: "head", on_at: [0, -0.05], out: 0.1, color: "#3d3532" },
       { kind: "blob", r: [0.08, 0.045, 0.1], c: [0.15, -0.38, 0.16], mirror: true, color: darker(pal.main) },
+      ...patch(pal),
     ] };
   if (kind === "cat") return { ...base, color: pal.main, height: 0.3,
     body: { r: [0.44, 0.4, 0.42], flat: 0.25, len: 0.07 },
     face: { x: 0.3, y: 0.04, r: 0.045, blush: "#f1aeb0" },
     parts: [
       { kind: "cone", r: 0.12, h: 0.25, fur: true, on: "head", on_at: [0.55, 0.9], mirror: true, rot: [0, 0, -0.35], out: -0.02, color: pal.second, wob: 0.4 },
-      { kind: "blob", r: [0.05, 0.24, 0.05], on: "head", on_at: [Math.PI - 0.5, -0.35], rot: [-0.7, 0, 0.5], out: 0.1, fur: true, len: 0.05, color: pal.second, wob: 1 },
+      { kind: "blob", r: [0.05, 0.24, 0.05], on: "head", on_at: [Math.PI - 0.5, -0.35], rot: [-0.7, 0, 0.5], out: 0.1, fur: true, len: 0.05, color: pal.third || pal.second, wob: 1 },
       { kind: "blob", r: [0.2, 0.15, 0.08], on: "head", on_at: [0, -0.45], out: -0.03, fur: true, len: 0.05, color: pal.second },   // chest marking
       { kind: "blob", r: [0.07, 0.045, 0.09], c: [0.15, -0.38, 0.16], mirror: true, color: pal.second },
+      ...patch(pal),
     ] };
   // person: head = skin-ish (lightest of the top), a fur hair cap in the top colour, a shirt body in the bottom colour
   return { ...base, color: "#f8e6d6", height: 0.36,
