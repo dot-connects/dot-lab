@@ -206,7 +206,14 @@ object Sample {
 // ---- r10 preview shell: one preview per screen, full at the top of the list, a 96 dp mini once it scrolls away --------
 
 /** What a slide draws for: the device, its orientation, and the sample state (night already decided). */
-class PreviewLook(val device: PreviewDevice, val portrait: Boolean, val night: Float, val state: StandbyState) {
+class PreviewLook(
+    val device: PreviewDevice, val portrait: Boolean, val night: Float, val state: StandbyState,
+    /** r5: the screen this preview stands for, (long side, short side) in dp: this phone's own display. */
+    val long: Int = device.w, val short: Int = device.h,
+) {
+    fun width() = if (portrait) short else long
+    fun height() = if (portrait) long else short
+
     /** Night only: how much darker the night brightness cap makes the screen (mockup `0.4 + nBright/50`, dimming only). */
     var dim: Float = 0f
         internal set
@@ -275,7 +282,9 @@ private fun rememberLook(p: Preview, st: PreviewState, phone: Phone): PreviewLoo
     val portrait = p.fixed == null && st.portrait
     val night = if (st.night && p.config.nightApplies()) 1f else 0f
     val state = remember(p.config, night) { Sample.state(p.config, night) }
-    return PreviewLook(dev, portrait, night, state).also { if (night > 0f) it.dim = 1f - (0.4f + p.config.nightMaxBrightness * 2f).coerceAtMost(1f) }
+    // r5: the phone's own proportions (a Fold inner screen is near square); a fixed device keeps its own
+    val (long, short) = if (p.fixed != null) maxOf(dev.w, dev.h) to minOf(dev.w, dev.h) else screenDp()
+    return PreviewLook(dev, portrait, night, state, long, short).also { if (night > 0f) it.dim = 1f - (0.4f + p.config.nightMaxBrightness * 2f).coerceAtMost(1f) }
 }
 
 /** Two-way switch (낮|밤, 가로|세로): a navy-outlined square control, the pick filled navy; 30 dp to the eye, 48 dp to the finger. */
@@ -307,7 +316,7 @@ private fun SlideFrame(
     maxHeight: Dp = min(if (look.portrait) 300.dp else 250.dp, LocalConfiguration.current.screenHeightDp.dp * 0.5f), radius: Dp = 6.dp,
 ) {
     PreviewFrame(
-        look.device.width(look.portrait), look.device.height(look.portrait), modifier, maxHeight = maxHeight, radius = radius, night = look.night,
+        look.width(), look.height(), modifier, maxHeight = maxHeight, radius = radius, night = look.night,
         overlay = { if (look.dim > 0f) Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = look.dim))) /* literal-ok: dims the preview */ },
     ) { s.draw(this, look) }
 }
@@ -326,13 +335,16 @@ internal fun PageDots(count: Int, current: Int, modifier: Modifier = Modifier) {
 internal fun FullPreview(p: Preview, st: PreviewState, pager: PagerState, phone: Phone, onFull: (Int) -> Unit) {
     val look = rememberLook(p, st, phone)
     Column(Modifier.fillMaxWidth()) {
-        if (p.fixed == null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-            Pick("가로", "세로", st.portrait) { st.portrait = it }
-            if (p.dayNight) DayNight(st)
-        } else Gap(8.dp)
+        if (p.dayNight && p.fixed == null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { DayNight(st) }
+        // r5: the preview is this phone on a stand; 세로로/가로로 sits on its frame
+        val cap = min(if (look.portrait) 340.dp else 290.dp, LocalConfiguration.current.screenHeightDp.dp * 0.56f)
         HorizontalPager(pager, Modifier.fillMaxWidth(), pageSpacing = 10.dp, verticalAlignment = Alignment.Top) { i ->
-            Box(Modifier.fillMaxWidth()) {
-                SlideFrame(p.slides[i], look, Modifier.fillMaxWidth())
+            DeviceStand(
+                look.width(), look.height(), Modifier.fillMaxWidth(), maxHeight = cap, portrait = look.portrait, night = look.night,
+                rotate = if (p.fixed == null) ({ st.portrait = !st.portrait }) else null,
+                overlay = { if (look.dim > 0f) Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = look.dim))) /* literal-ok: dims the preview */ },
+            ) {
+                p.slides[i].draw(this, look)
                 if (p.full) Box(Modifier.matchParentSize().clickable(onClickLabel = "전체 화면으로 보기") { onFull(i) })
             }
         }
@@ -352,7 +364,7 @@ internal fun FullPreview(p: Preview, st: PreviewState, pager: PagerState, phone:
 internal fun MiniPreview(p: Preview, st: PreviewState, pager: PagerState, phone: Phone, onTop: () -> Unit, actions: (@Composable () -> Unit)?, size: Dp = 96.dp) {
     val look = rememberLook(p, st, phone)
     val s = p.slides[pager.currentPage.coerceIn(0, p.slides.lastIndex)]
-    val ratio = look.device.width(look.portrait).toFloat() / look.device.height(look.portrait)
+    val ratio = look.width().toFloat() / look.height()
     val none = remember { MutableInteractionSource() }
     val dn = p.dayNight && p.fixed == null
     Row(
@@ -441,5 +453,6 @@ internal fun pagePreview(config: AppConfig, index: Int, own: Slide, nav: Nav, ca
 @Composable
 internal fun StageFrame(config: AppConfig, slide: Slide, modifier: Modifier = Modifier) {
     val look = rememberLook(Preview(config, emptyList()), remember { PreviewState() }, LocalSettingsEnv.current.phone)
-    androidx.compose.runtime.CompositionLocalProvider(LocalOnStage provides true) { SlideFrame(slide, look, modifier, radius = 0.dp) }
+    val cap = min(280.dp, LocalConfiguration.current.screenHeightDp.dp * 0.42f)
+    DeviceStand(look.width(), look.height(), modifier, maxHeight = cap, portrait = false) { slide.draw(this, look) }
 }

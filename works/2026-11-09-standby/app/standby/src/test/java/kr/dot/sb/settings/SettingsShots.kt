@@ -82,6 +82,8 @@ abstract class SettingsShotKit {
                 androidx.compose.runtime.CompositionLocalProvider(
                     LocalTipDemoProgress provides 0.45f, // Fixed scene frame: no demo coroutine in screenshot runs.
                     kr.dot.sb.ui.cards.LocalAppLookup provides kr.dot.sb.Fixtures.appLookup,
+                    // a tall viewport is only for one PNG of the whole page: the preview keeps the real phone's shape
+                    LocalScreenDp provides screenOf(qualifiers),
                     kr.dot.sb.ui.cards.LocalUsageApps provides { _, _, n ->
                         if (e.granted[Perm.USAGE] == true) listOf("app.3", "app.1", "app.2", "app.0").take(n) else null
                     },
@@ -94,6 +96,17 @@ abstract class SettingsShotKit {
         rule.after()
         rule.waitForIdle()
         if (screen) com.github.takahirom.roborazzi.captureScreenRoboImage("build/shots/settings/$name.png") else rule.onRoot().captureRoboImage("build/shots/settings/$name.png")
+    }
+
+    /** The display a viewport stands for: tall test viewports mean the 411 x 914 phone or the 932 x 704 Fold inside. */
+    private fun screenOf(q: String): Pair<Int, Int>? {
+        val m = Regex("""w(\d+)dp-h(\d+)dp""").find(q) ?: return null
+        val (w, h) = m.destructured.let { (a, b) -> a.toInt() to b.toInt() }
+        return when {
+            h <= 1000 -> null
+            w >= 600 -> 932 to 704
+            else -> 914 to 411
+        }
     }
 
     /** Pages on/off: 사진 and 음악 switched off (dimmed, gone from 처음 보이는 페이지 and the preview). */
@@ -112,6 +125,8 @@ abstract class SettingsShotKit {
 class SettingsHomeShots : SettingsShotKit() {
     @Test fun home() = snap("home", phone, route = Routes.HOME)
     @Test fun homeFold() = snap("home-fold", fold, route = Routes.HOME)
+    /** r5: the whole Home in one PNG (it scrolls on the phone). */
+    @Test fun homeTall() = snap("home-tall", tall, route = Routes.HOME)
     @Test fun homePaper() = snap("home-paper", phone, AppConfig(theme = kr.dot.sb.model.Theme.DAYPAPER), route = Routes.HOME)
     @Test fun homeBar() = snap("home-bar", phone, route = Routes.HOME, e = bar)
     @Test fun homeMoodlight() = snap("home-moodlight", phone, AppConfig(theme = kr.dot.sb.model.Theme.MOODLIGHT), route = Routes.HOME)
