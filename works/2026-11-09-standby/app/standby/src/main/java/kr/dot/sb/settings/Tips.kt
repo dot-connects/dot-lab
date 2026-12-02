@@ -158,14 +158,14 @@ fun TipsScreen(config: AppConfig, update: Update, back: () -> Unit) {
                                     }.padding(horizontal = 16.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(if (open) acc else SK.surface2), Alignment.Center) {
-                                    GestureGlyph(t.gesture, if (open) SK.onAccent else SK.accentText, size = 32.dp)
+                                Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(if (open) SK.sel else SK.surface2), Alignment.Center) {
+                                    GestureGlyph(t.gesture, if (open) SK.onSel else SK.accentText, size = 32.dp)
                                 }
                                 Column(Modifier.weight(1f).padding(start = 14.dp)) {
                                     T(t.title, 16.sp, 500, SK.text, maxLines = 1)
                                     T(t.sub, 13.sp, 400, SK.muted, Modifier.padding(top = 2.dp), lineHeight = 18.sp)
                                 }
-                                if (new) Pill("새", acc, Modifier.padding(start = 8.dp))
+                                if (new) Pill("새", SK.text, Modifier.padding(start = 8.dp))
                             }
                             AnimatedVisibility(open, enter = expandVertically(tween(250)), exit = shrinkVertically(tween(250))) {
                                 TipDemo(t, config, active = open, modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp))

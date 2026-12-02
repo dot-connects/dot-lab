@@ -221,7 +221,7 @@ private fun LuxRow(lux: Float?, config: AppConfig) {
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         T("지금 방 밝기", 16.sp, 500, SK.text, Modifier.weight(1f))
         if (lux == null) T("—", 16.sp, 500, SK.muted)
-        else Pill(if (dark) "밤" else if (bright) "낮" else "중간", if (dark) LocalAccent.current else SK.muted)
+        else Pill(if (dark) "밤" else if (bright) "낮" else "중간", if (dark) SK.text else SK.muted)
     }
 }
 
@@ -723,6 +723,7 @@ fun AboutScreen(config: AppConfig, nav: Nav, env: SettingsEnv, back: () -> Unit)
         ActionButton("처음 설정으로", { resetting = true }, Modifier.fillMaxWidth(), danger = true)
     }
     if (resetting) androidx.compose.material3.AlertDialog(
+        shape = RoundedCornerShape(8.dp),
         onDismissRequest = { resetting = false },
         containerColor = SK.surface,
         title = { T("처음 설정으로 돌아갈까요?", 18.sp, 700) },

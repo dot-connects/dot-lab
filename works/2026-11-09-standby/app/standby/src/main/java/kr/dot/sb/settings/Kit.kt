@@ -55,6 +55,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
@@ -118,8 +119,8 @@ object SK {
     /** The one accent: fills, switches, primary buttons. */
     val accent = Color(0xFFFF6F59)
     /** Accent as text on cream (4.5:1) and the soft tint of a selected tile; ink on an accent fill. */
-    val accentText = Color(0xFFBC3319)
-    val accentSoft = Color(0xFFFFE4DC)
+    val accentText = Color(0xFF1B2238)
+    val accentSoft = Color(0xFFEAE2D3)
     val onAccent = Color(0xFF1B2238)
     /** Selected segment / chip: navy with cream text. */
     val sel = Color(0xFF1B2238)
@@ -298,7 +299,7 @@ fun Page(
             Column(Modifier.widthIn(max = if (twoPane) 1200.dp else 720.dp).fillMaxSize()) {
                 Row(Modifier.fillMaxWidth().height(64.dp).drawBehind { drawLine(SK.sel, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) }.padding(start = if (onBack != null) 4.dp else 20.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (onBack != null) { IconBtn(Ic.BACK, onBack, SK.text); Spacer(Modifier.width(4.dp)) }
-                    T(title, if (onBack != null) 22.sp else 30.sp, 700, maxLines = 1)
+                    T(title, if (onBack != null) 18.sp else 30.sp, 700, maxLines = 1)
                 }
                 if (twoPane) {
                     Row(Modifier.weight(1f).fillMaxWidth()) {
@@ -364,14 +365,19 @@ private fun StickyScroll(
 
 class GroupScope { internal val items = mutableListOf<@Composable () -> Unit>(); fun item(c: @Composable () -> Unit) { items += c } }
 
+/** Flat rows on the page (variant C): no card, a 1 dp line under every row. */
 @Composable
 fun Group(modifier: Modifier = Modifier, content: GroupScope.() -> Unit) {
     val scope = GroupScope().apply(content)
-    val shape = RoundedCornerShape(6.dp)
-    Column(modifier.fillMaxWidth().clip(shape).background(SK.surface).border(1.dp, SK.line, shape)) {
-        scope.items.forEachIndexed { i, c ->
-            if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(SK.line))
-            c()
+    Column(modifier.fillMaxWidth()) {
+        scope.items.forEach { c ->
+            // rows were drawn inside a card with 16 dp insets; on the flat page they widen by 14 dp a side so text lines up with the headings
+            Box(Modifier.layout { m, cs ->
+                val extra = 14.dp.roundToPx()
+                val p = m.measure(cs.copy(minWidth = cs.maxWidth + 2 * extra, maxWidth = cs.maxWidth + 2 * extra))
+                layout(cs.maxWidth, p.height) { p.place(-extra, 0) }
+            }) { c() }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(SK.line))
         }
     }
 }
@@ -386,7 +392,7 @@ fun Section(title: String?, footer: String? = null, content: GroupScope.() -> Un
             Spacer(Modifier.height(8.dp))
         }
         Group(content = content)
-        if (footer != null) T(footer, 13.sp, 400, SK.muted, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), lineHeight = 18.sp)
+        if (footer != null) T(footer, 13.sp, 400, SK.muted, Modifier.padding(horizontal = 2.dp, vertical = 8.dp), lineHeight = 18.sp)
     }
 }
 
@@ -798,7 +804,7 @@ fun TipLine(text: String, modifier: Modifier = Modifier) {
         buildAnnotatedString {
             parts.forEachIndexed { i, s -> if (i % 2 == 1) withStyle(SpanStyle(fontFamily = Fonts.ui(700), fontWeight = FontWeight.Bold, color = SK.text)) { append(s) } else append(s) }
         },
-        modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = SK.muted, fontSize = 13.sp, lineHeight = 18.sp, fontFamily = Fonts.ui(400), fontWeight = FontWeight(400),
+        modifier.padding(horizontal = 2.dp, vertical = 8.dp), color = SK.muted, fontSize = 13.sp, lineHeight = 18.sp, fontFamily = Fonts.ui(400), fontWeight = FontWeight(400),
     )
 }
 
@@ -808,6 +814,7 @@ fun TipLine(text: String, modifier: Modifier = Modifier) {
 @Composable
 fun DeleteDialog(title: String, onDismiss: () -> Unit, onDelete: () -> Unit) {
     androidx.compose.material3.AlertDialog(
+        shape = RoundedCornerShape(8.dp),
         onDismissRequest = onDismiss,
         containerColor = SK.surface,
         title = { T(title, 18.sp, 700) },

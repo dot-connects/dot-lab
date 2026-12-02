@@ -100,8 +100,8 @@ fun ClockScreen(config: AppConfig, update: Update, nav: Nav, back: () -> Unit) {
             }
         }
         Section(null) {
-            item { NavRow("시계 추가하기", { nav.push(Routes.CLOCKS_ROTATE) }) }
-            item { NavRow("꾸미기", { nav.push(Routes.clock(sel)) }, subtitle = spec(sel).ko, value = "색 · 글꼴 · 크기") }
+            item { NavRow("시계 추가하기", { nav.push(Routes.CLOCKS_ROTATE) }, lead = { T("01", 11.sp, 500, SK.muted, mono = true) }) }
+            item { NavRow("꾸미기", { nav.push(Routes.clock(sel)) }, subtitle = spec(sel).ko, value = "색 · 글꼴 · 크기", lead = { T("02", 11.sp, 500, SK.muted, mono = true) }) }
         }
         // plan-r15 F1b: the global time and place settings (날씨 지역 feeds the info line, 하루 막대 and the weather card)
         Section(null) {
@@ -243,7 +243,7 @@ private fun PickTile(face: FaceId, picked: Boolean, config: AppConfig, state: St
         Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(3.dp)).then(if (picked) Modifier.border(2.dp, SK.sel, RoundedCornerShape(3.dp)) else Modifier)) {
             Thumb(face, config, state, inSlot = true, border = null)
             if (picked) Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.55f)), Alignment.Center) { // literal-ok: the card picker's veil
-                Box(Modifier.size(46.dp).clip(CircleShape).background(acc), Alignment.Center) { Icon(Ic.CHECK, SK.onAccent, 24.dp) }
+                Box(Modifier.size(46.dp).clip(CircleShape).background(SK.sel), Alignment.Center) { Icon(Ic.CHECK, SK.onSel, 24.dp) }
             }
         }
         T(spec(face).ko, 13.sp, if (picked) 700 else 500, SK.text, Modifier.padding(top = 8.dp), maxLines = 1)
@@ -424,19 +424,19 @@ private fun FontTile(font: FontId, on: Boolean, sample: String, modifier: Modifi
     val th = kr.dot.sb.ui.theme.LocalTheme.current
     val w = if (font == FontId.THEME) th.tokens.digitWeight else font.defaultWeight
     val unnamed = font in UNNAMED_FONTS
-    Column(
-        modifier.clip(shape).background(if (on) SK.accentSoft else SK.surface).border(if (on) 2.dp else 1.dp, if (on) acc else SK.line, shape)
-            .clickable(onClick = onClick).then(if (unnamed) Modifier.semantics { contentDescription = font.ko } else Modifier).padding(vertical = 10.dp, horizontal = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(Modifier.height(56.dp), Alignment.Center) {
-            Text(
-                sample, color = if (on) acc else SK.text, fontSize = if (font.hangul) 30.sp else 38.sp, fontFamily = th.digits(font, w),
-                fontWeight = FontWeight(w.coerceIn(100, 900)), maxLines = 1,
-            )
+    SelectCell(on, modifier, onClick, label = font.ko + " 고르기") {
+        Column(
+            Modifier.fillMaxWidth().then(if (unnamed) Modifier.semantics { contentDescription = font.ko } else Modifier).padding(vertical = 5.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(Modifier.height(56.dp), Alignment.Center) {
+                Text(
+                    sample, color = SK.text, fontSize = if (font.hangul) 30.sp else 38.sp, fontFamily = th.digits(font, w),
+                    fontWeight = FontWeight(w.coerceIn(100, 900)), maxLines = 1,
+                )
+            }
+            if (!unnamed) T(font.ko, 12.sp, if (on) 700 else 500, if (on) SK.text else SK.muted, Modifier.padding(top = 2.dp), maxLines = 1, align = TextAlign.Center)
         }
-        if (!unnamed) T(font.ko, 12.sp, if (on) 700 else 500, if (on) SK.text else SK.muted, Modifier.padding(top = 2.dp), maxLines = 1, align = TextAlign.Center)
-
     }
 }
 
@@ -448,14 +448,11 @@ private fun AnalogStylePicker(config: AppConfig, style: ClockStyle, update: Upda
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         AnalogStyle.entries.forEach { k ->
             val on = k == config.analogStyle
-            Column(
-                Modifier.width(136.dp).clip(RoundedCornerShape(6.dp)).background(SK.surface)
-                    .clickable { update { it.copy(analogStyle = k) } }.padding(8.dp),
-            ) {
+            SelectCell(on, Modifier.width(136.dp), { update { it.copy(analogStyle = k) } }, label = k.ko + " 고르기") {
                 PreviewFrame(PreviewDevice.FOLD_COVER.w, PreviewDevice.FOLD_COVER.h, Modifier.fillMaxWidth(), radius = 8.dp) {
                     ClockFace(FaceId.ANALOG, style, state, Modifier.fillMaxSize(), analog = k)
                 }
-                T(k.ko, 13.sp, if (on) 700 else 500, if (on) SK.accentText else SK.text, Modifier.padding(top = 8.dp, start = 2.dp), maxLines = 1)
+                T(k.ko, 13.sp, if (on) 700 else 500, SK.text, Modifier.padding(top = 6.dp, start = 2.dp), maxLines = 1)
             }
         }
     }

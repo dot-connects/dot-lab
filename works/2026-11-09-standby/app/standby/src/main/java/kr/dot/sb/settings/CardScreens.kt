@@ -81,7 +81,7 @@ fun CardListScreen(config: AppConfig, nav: Nav, back: () -> Unit) {
                                 CardType.APPS -> null
                             }
                             if (icon == null) Icon(Ic.PAGES, LocalAccent.current, 22.dp)
-                            else kr.dot.sb.ui.cards.IconView(icon, LocalAccent.current, Modifier.size(22.dp), bg = SK.surface, stroke = true)
+                            else kr.dot.sb.ui.cards.IconView(icon, SK.text, Modifier.size(22.dp), bg = SK.surface, stroke = true)
                         })
                 }
             }

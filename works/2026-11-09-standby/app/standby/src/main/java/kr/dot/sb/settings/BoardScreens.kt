@@ -220,7 +220,7 @@ internal fun PageRow(
             Column(Modifier.weight(1f).padding(start = 12.dp, end = 4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     T(title, 16.sp, 600, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
-                    if (start && on) Pill("처음", LocalAccent.current, Modifier.padding(start = 6.dp))
+                    if (start && on) Pill("처음", SK.text, Modifier.padding(start = 6.dp))
                 }
                 T(if (on) subtitle else "끔", 13.sp, 400, SK.muted, Modifier.padding(top = 2.dp), maxLines = 1)
             }
@@ -512,13 +512,9 @@ fun BoardEditorScreen(id: String, config: AppConfig, update: Update, nav: Nav, e
 @Composable
 private fun LayoutThumb(layout: Layout, on: Boolean, disabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val acc = LocalAccent.current
-    val fill = if (disabled) SK.line else if (on) acc else SK.muted
-    Column(
-        modifier.clip(RoundedCornerShape(12.dp)).background(if (on) SK.surface2 else Color.Transparent)
-            .border(if (on) 2.dp else 1.dp, if (on) acc else SK.line, RoundedCornerShape(12.dp))
-            .clickable(enabled = !disabled, onClick = onClick).padding(10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
+    val fill = if (disabled) SK.line else if (on) SK.sel else SK.muted
+    SelectCell(on, modifier, if (disabled) null else onClick, label = layout.ko + " 고르기") {
+      Column(Modifier.fillMaxWidth().padding(5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Canvas(Modifier.fillMaxWidth().aspectRatio(1.6f)) {
             val rects = LayoutGeo.slots(layout, 200f, 125f)
             rects.forEach { r ->
@@ -526,6 +522,7 @@ private fun LayoutThumb(layout: Layout, on: Boolean, disabled: Boolean, modifier
             }
         }
         T(layout.ko, 12.sp, if (on) 700 else 500, if (disabled) SK.line else if (on) SK.text else SK.muted, Modifier.padding(top = 8.dp).heightIn(min = 32.dp), maxLines = 2, align = TextAlign.Center)
+      }
     }
 }
 
@@ -561,7 +558,7 @@ fun CardStackSection(
         }
         item {
             Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClick = onAdd).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Ic.PLUS, LocalAccent.current, 20.dp)
+                Icon(Ic.PLUS, SK.text, 20.dp)
                 T("카드 추가", 16.sp, 600, SK.accentText, Modifier.padding(start = 10.dp))
             }
         }

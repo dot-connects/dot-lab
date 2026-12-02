@@ -668,6 +668,7 @@ internal fun UnsavedGuard(config: AppConfig, update: Update, to: Look, done: () 
         return
     }
     androidx.compose.material3.AlertDialog(
+        shape = RoundedCornerShape(8.dp),
         onDismissRequest = done,
         containerColor = SK.surface,
         title = { T("저장하지 않은 꾸미기가 사라져요. 저장할까요?", 18.sp, 700, lineHeight = 24.sp) },
@@ -690,6 +691,7 @@ internal fun NameDialog(title: String, initial: String, dismiss: () -> Unit, tak
     var name by rememberSaveable { mutableStateOf(initial) }
     val over = taken.any { it.name == name.trim() }
     androidx.compose.material3.AlertDialog(
+        shape = RoundedCornerShape(8.dp),
         onDismissRequest = dismiss,
         containerColor = SK.surface,
         title = { T(title, 18.sp, 700) },
