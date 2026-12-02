@@ -62,7 +62,7 @@ if (SCENE === "count") {
 } else {
   // off record: sit by the fire, two fluffs already roaming
   await ev(`__dbg.me.root.position.set(2.6,0,7.4); __dbg.me.target=null; __dbg.setZoom(1.55)`);   // further back the camera ends up inside a house
-  await ev(`__dbg.arriveReal(${JSON.stringify(DOG)}, 31)`); await skip(0.5); await ev(`__dbg.arriveReal(${JSON.stringify(CAT)}, 32)`); await skip(6);
+  await skip(6);
   // 1. the whole village, me small by the fire  2. slow push in while my minute flies to the tree  3. back out: one tree for everyone
   mark("wide"); await rec(3);
   mark("push"); await zoomTo(1.55, 0.9, 4.5);
@@ -71,7 +71,9 @@ if (SCENE === "count") {
   await until(`__dbg.santa.st.phase === "walk"`, 240);
   await ev(`__dbg.approach("santa", __dbg.santa)`); await until(`__dbg.talk.open`, 40); await ev(`__dbg.setZoom(0.9)`); await skip(0.3);
   mark("santa"); await rec(1.2);
-  await click("#talkBtns button.main"); await rec(2.0);
+  // the gift button is the one with the 🎁 (the main button can be "Bye" when Santa has nothing yet)
+  const gave = await ev(`(()=>{const b=[...document.querySelectorAll("#talkBtns button")].find(x=>x.textContent.includes("🎁"));b&&b.click();return b?b.textContent:[...document.querySelectorAll("#talkBtns button")].map(x=>x.textContent).join("|")})()`);
+  console.log("santa buttons", gave); await rec(2.0);
   await ev(`__dbg.talk.close()`);
   // 5. hang it: bag -> the ornament -> hang (all off screen), walk to the tree, tap
   await click("#bagBtn"); await skip(0.4); await click("#sheet .grid .it"); await skip(0.4);
@@ -79,9 +81,14 @@ if (SCENE === "count") {
   await until(`!__dbg.me.target`, 20); await ev(`__dbg.setZoom(1.0)`); await skip(0.5);
   mark("hang"); const c = await scr(`new ${V}(0,3.2,0)`);
   await rec(0.6); await tap(c[0], c[1] + 20); await zoomTo(1.0, 1.25, 2.6);
-  // 6. a new fluff pops out of a snow puff right in front, then the camera eases out as it roams
-  await ev(`__dbg.setZoom(1.0)`); await skip(0.3);
-  await ev(`__dbg.arriveReal(${JSON.stringify(CAT)}, 38)`); mark("pet"); await rec(2.5); await zoomTo(1.0, 1.5, 3);
+  // 6. a slow walk through the village (operator 12-02: no pets in this reel, the walk should feel peaceful):
+  // along the lamps, the camera easing out as the snow falls
+  await ev(`__dbg.me.root.position.set(-1.5,0,7.2); __dbg.me.target=null; __dbg.setZoom(1.05)`); await skip(0.6);
+  mark("walk");
+  const path = [[-3.2,0,8.4],[-5,0,9.2],[-6.6,0,9.4]];
+  let leg = 0; await ev(`__dbg.me.goTo(new ${V}(${path[0]}))`);
+  await rec(6.5, async i => { if (i % 20 === 0) await ev(`__dbg.setZoom(${(1.05 + 0.4 * i / 195).toFixed(3)})`);
+    if (leg < path.length - 1 && await ev(`!__dbg.me.target`)) { leg++; await ev(`__dbg.me.goTo(new ${V}(${path[leg]}))`); } });
 }
 fs.writeFileSync(`${OUT}/marks.json`, JSON.stringify(marks)); fs.writeFileSync(`${OUT}/times.json`, JSON.stringify(times));
 // the sound: the same sound.js in an OfflineAudioContext, fed the recorded calls; WAV time 0 = the sound-on tap

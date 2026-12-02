@@ -2,7 +2,7 @@
 
 python tools/reelcut.py <scratch dir with takes> <out.mp4> <play take> <count take>
 Shots (operator 12-02 + cozy-game promo research): wide village -> push in on the sitter -> back out to the one tree ->
-Santa's gift -> hang it -> a pet fluff moves in -> countdown 10..7 (no lighting, no fireworks) -> title over the last frame.
+Santa's gift -> hang it -> a slow walk through the village -> countdown 10..7 (no lighting, no fireworks) -> title over the last frame.
 Text sits between y 270 and 1250 (Reels covers the top ~14% and bottom ~35%); the sound is the game's own, re-rendered
 once over the whole cut (tools/sndmix.mjs) so the music-box carol does not restart at each cut.
 """
@@ -57,13 +57,13 @@ def main(scratch: Path, out: Path, pn: str, kn: str) -> None:
 
     T = (lambda a, b, size=76: [(a, size, CREAM)] + ([(b, size, GOLD)] if b else []))
     segs = [  # (take, first frame, last frame, caption)
-        (pn, pm["wide"], pm["push"] - 1, [("멍 (mung)", 132, GOLD), ("Korean for staring at nothing.", 52, CREAM)]),
-        (pn, pm["push"], pm["crowd"] - 1, T("Do nothing.", "Your minute grows the tree.")),
-        (pn, pm["crowd"], pm["santa"] - 1, T("Everyone's minutes.", "One tree.")),
-        (pn, pm["santa"], pm["hang"] - 1, T("Santa has one", "for you.")),
-        (pn, pm["hang"], pm["pet"] - 1, T("Hang it", "anywhere.")),
-        (pn, pm["pet"], len(ptimes), T("One photo of your pet.", "It moves in.", 68)),
-        (kn, 1, k_end, T("Lights on at midnight,", "Dec 25.", 68)),
+        (pn, pm["wide"], pm["push"] - 1, [("멍", 170, GOLD), ("아무것도 안 하고 가만히", 60, CREAM)]),
+        (pn, pm["push"], pm["crowd"] - 1, T("가만히 있으면", "내 1분이 트리로 가요")),
+        (pn, pm["crowd"], pm["santa"] - 1, T("모두의 멍이 모여", "트리 한 그루가 자라요")),
+        (pn, pm["santa"], pm["hang"] - 1, T("산타가 장식을", "하나 줘요")),
+        (pn, pm["hang"], pm["walk"] - 1, T("마음에 드는 곳에", "걸어요")),
+        (pn, pm["walk"], len(ptimes), T("눈 오는 마을을", "천천히 걸어요")),
+        (kn, 1, k_end, T("12월 25일 0시,", "트리에 불이 켜져요")),
     ]
     frames = scratch / "cut"
     frames.mkdir(exist_ok=True)
@@ -90,7 +90,7 @@ def main(scratch: Path, out: Path, pn: str, kn: str) -> None:
             im.convert("RGB").save(frames / f"{n:05d}.jpg", quality=93)
         clock += k / FPS
     # end: the last countdown frame dims, the title and the address come up (2 s, the fire keeps going)
-    title = caption([("Mung Village", 112, GOLD), ("mung.dotconnects.kr", 54, CREAM), ("no app · no sign-up", 44, CREAM)], 640)
+    title = caption([("멍빌리지", 120, GOLD), ("mung.dotconnects.kr", 54, CREAM), ("설치·가입 없이 폰 브라우저에서", 44, CREAM)], 640)
     for j in range(60):
         u = min(1.0, j / 12)
         im = ImageEnhance.Brightness(last.convert("RGB")).enhance(1 - 0.72 * u).convert("RGBA")
