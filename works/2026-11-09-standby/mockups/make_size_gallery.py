@@ -18,7 +18,6 @@ OUT = ROOT / "mockups/size-gallery.html"
 FACES = [
     ("modular", "모듈"),
     ("fade", "흐려지는 숫자"),
-    ("weather", "날씨 시계"),
     ("big-analog", "큰 숫자 아날로그"),
     ("glass-photo", "사진 위 유리 시계"),
 ]
@@ -39,12 +38,20 @@ SCREENS = [
     ("night-fold-cover-land", "밤 · 전체 화면", "밤"),
     ("slots-small-night", "밤 · 작은 카드", "밤"),
     ("slots-mid-night", "밤 · 중간 카드", "밤"),
+    ("own-m", "시안 비율 20:9 · 자기 판", "시안과 같은 비율 · 배경 투명"),
+    ("dark-m", "배경 투명 · 어두운 보드", "시안과 같은 비율 · 배경 투명"),
+    ("paper-m", "배경 투명 · 종이 테마", "시안과 같은 비율 · 배경 투명"),
+    ("night-m", "밤 (빨강)", "시안과 같은 비율 · 배경 투명"),
+    ("rim-m", "테두리 빛 색 바꿈 (유리)", "시안과 같은 비율 · 배경 투명"),
+    ("slots-mid-clear", "배경 투명 · 중간 카드", "시안과 같은 비율 · 배경 투명"),
 ]
 CALENDAR = [
     ("calendar-bigdate-small", "작은 카드"), ("calendar-bigdate-mid", "중간 카드"),
     ("calendar-bigdate-big-a", "큰 카드 A"), ("calendar-bigdate-big-b", "큰 카드 B"),
     ("calendar-bigdate-six-weeks", "6주인 달"), ("calendar-bigdate-arrows-fold-cover-land", "누르면 나오는 화살표"),
     ("calendar-bigdate-small-night", "밤 · 작은 카드"), ("calendar-bigdate-mid-night", "밤 · 중간 카드"),
+    ("calendar-own-m", "종이 바탕 (선택)"), ("calendar-dark-m", "카드 배경 · 어두운 보드"), ("calendar-paper-m", "카드 배경 · 종이 테마"),
+    ("calendar-night-m", "밤 (빨강)"), ("calendar-accent-m", "강조 색 바꿈 (초록)"),
 ]
 
 
@@ -78,7 +85,7 @@ def main() -> None:
         if not groups:
             continue
         nav.append(f'<a href="#{key}">{name}</a>')
-        body = "".join(f'<h3>{g}</h3><div class="grid {"wide" if g != "카드 크기" else "cards"}">{"".join(f)}</div>' for g, f in groups.items())
+        body = "".join(f'<h3>{g}</h3><div class="grid {"cards" if g == "카드 크기" else "wide"}">{"".join(f)}</div>' for g, f in groups.items())
         parts.append(f'<section id="{key}"><h2>{name}</h2>{body}</section>')
     cal = [fig(src, label) for k, label in CALENDAR if (src := img(SHOTS / f"{k}.png"))]
     if cal:

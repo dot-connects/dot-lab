@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>첫 실행 2차 시안</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Noto+Serif+KR:wght@400;500;600&family=Nunito:wght@200;300;800;900&family=Space+Mono:wght@700&display=swap" rel="stylesheet">
+<style>
+/* ---------- viewer page (outside the phones) ---------- */
+:root{
+  --pg:#ECE7DE; --pg-ink:#1B2238; --pg-ink2:#545a6c; --pg-line:#D6CFC2; --pg-card:#FBF8F2;
+  /* app light palette '아이콘 그대로' — fixed, the phones are the app */
+  --cream:#F4EEE3; --paper:#FBF7EF; --sunk:#EAE2D3; --line:#DED4C2;
+  --navy:#1B2238; --ink2:#5B6176; --coral:#FF6F59; --coral-t:#BC3319; --coral-soft:#FFE4DC;
+  --ok:#2C7A4B;
+  --sans:"IBM Plex Sans KR",system-ui,sans-serif; --mono:"IBM Plex Mono","IBM Plex Sans KR",monospace;
+  --serif:"Noto Serif KR",serif; --num:"Nunito","IBM Plex Sans KR",sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--pg:#111214;--pg-ink:#ECECEF;--pg-ink2:#A4A5AD;--pg-line:#2A2B30;--pg-card:#1A1B1F;color-scheme:dark}}
+:root[data-theme="dark"]{--pg:#111214;--pg-ink:#ECECEF;--pg-ink2:#A4A5AD;--pg-line:#2A2B30;--pg-card:#1A1B1F;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--pg);color:var(--pg-ink);font-family:var(--sans);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1560px;margin:0 auto;padding:28px 16px 80px}
+.intro{max-width:760px}
+.intro h1{font-size:24px;letter-spacing:-.02em}
+.intro p{color:var(--pg-ink2);margin-top:6px}
+.refs{margin-top:14px;padding:14px 16px;background:var(--pg-card);border:1px solid var(--pg-line);border-radius:14px;font-size:14px}
+.refs b{display:block;margin-bottom:4px}
+.refs li{margin:3px 0 0 18px;color:var(--pg-ink2)}
+.refs li strong{color:var(--pg-ink);font-weight:600}
+.bar{position:sticky;top:0;z-index:9;background:var(--pg);border-bottom:1px solid var(--pg-line);margin:18px -16px 0;padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px}
+.bar a,.bar button{font:600 14px var(--sans);color:var(--pg-ink);background:var(--pg-card);border:1px solid var(--pg-line);border-radius:999px;padding:9px 15px;text-decoration:none;cursor:pointer;min-height:40px}
+.bar button{margin-left:auto}
+.var{padding-top:40px;scroll-margin-top:64px}
+.var>h2{font-size:21px;letter-spacing:-.01em}
+.var>h2 small{font:500 14px var(--sans);color:var(--pg-ink2);margin-left:8px}
+.var>p{color:var(--pg-ink2);max-width:760px;margin-top:4px;font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:28px 24px;margin-top:20px}
+.cell .cap{font-size:13px;font-weight:600;color:var(--pg-ink2);margin:0 0 8px 6px}
+.cell .cap b{color:var(--pg-ink);margin-right:6px}
+.cell.set .cap{color:var(--coral-t)}
+:root[data-theme="dark"] .cell.set .cap{color:#FF8E7C}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .cell.set .cap{color:#FF8E7C}}
+
+/* ---------- phone ---------- */
+.ph{width:360px;max-width:calc(100vw - 32px);height:780px;border-radius:38px;overflow:hidden;position:relative;background:var(--cream);color:var(--navy);
+  box-shadow:0 0 0 1px rgba(27,34,56,.10),0 30px 60px -30px rgba(27,34,56,.45);display:flex;flex-direction:column;font-family:var(--sans)}
+.sb{height:36px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 26px;font:600 13px var(--sans)}
+.sb i{width:22px;height:11px;border:1.5px solid currentColor;border-radius:3px;position:relative;opacity:.85}
+.sb i::after{content:"";position:absolute;inset:1.5px 6px 1.5px 1.5px;background:currentColor;border-radius:1px}
+.grow{flex:1;min-height:8px}
+.back{width:40px;height:40px;display:grid;place-items:center;margin-left:-10px}
+.back svg{width:22px;height:22px}
+button.x{all:unset;cursor:pointer}
+
+/* ---------- clock faces (black like the real screen; themes swap the vars) ---------- */
+.stage{container-type:inline-size;position:relative;aspect-ratio:19/12;overflow:hidden;border-radius:18px;
+  --bg:#000;--acc:#FFAB5E;--ink:#fff;--ink2:#98989F;background:var(--bg);color:var(--ink);display:flex;align-items:center;justify-content:center}
+.stage.t-paper{--bg:#EDE6D6;--acc:#2A2620;--ink:#2A2620;--ink2:#625C51}
+.stage.t-radio{--bg:#D9D8D2;--acc:#A8380E;--ink:#26251F;--ink2:#56544E}
+.stage.t-mood{--bg:radial-gradient(90% 120% at 50% 110%,#5a2c0c,#170a03 70%);--acc:#FFB066;--ink:#FFD8B0;--ink2:#A97A55}
+.stage.t-sky{--bg:linear-gradient(#24558f,#3f78ba);--acc:#fff;--ink:#fff;--ink2:#fff}
+.stage.t-neon{--bg:#07070f;--acc:#5EF1FF;--ink:#E6FDFF;--ink2:#8B8DA6}
+.stage.t-neon .dg{text-shadow:0 0 2cqw #5EF1FF,0 0 6cqw rgba(94,241,255,.55)}
+.stage.t-term{--bg:#030803;--acc:#5BF06E;--ink:#5BF06E;--ink2:#3E8F49}
+.stage.t-term .dg{font-family:"Space Mono",monospace;font-weight:700;font-size:30cqw;letter-spacing:-.04em}
+.f{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.dg{font:800 31cqw/.86 var(--num);color:var(--acc);letter-spacing:-.025em;font-variant-numeric:tabular-nums}
+.dd{font:600 4.6cqw var(--sans);color:var(--ink2);margin-top:4.2cqw;white-space:nowrap}
+.dd b{color:var(--ink);font-weight:600}
+.th{font:200 34cqw/.86 var(--num);color:var(--ink);letter-spacing:-.02em}
+.fl{display:flex;gap:2.4cqw;align-items:center}
+.fl b{position:relative;font:800 30cqw/1 var(--num);color:#EDEDF0;background:linear-gradient(#232326 50%,#1b1b1e 50%);border-radius:4cqw;padding:3cqw 3.6cqw 2.4cqw;letter-spacing:-.02em}
+.fl b::after{content:"";position:absolute;left:0;right:0;top:50%;height:.5cqw;background:#000}
+.fl i{width:1.6cqw;height:9cqw;background:radial-gradient(circle at 50% 22%,#555 0 .8cqw,transparent .9cqw),radial-gradient(circle at 50% 78%,#555 0 .8cqw,transparent .9cqw)}
+.hg{align-items:flex-start;padding-left:12cqw;font:500 13.5cqw/1.22 var(--serif);letter-spacing:-.03em}
+.hg span{color:var(--acc)} .hg em{font-style:normal;color:var(--ink)}
+.hg small{font:500 4.4cqw var(--sans);color:var(--ink2);margin-top:3cqw;letter-spacing:0}
+.f svg{width:100%;height:100%}
+
+/* =================== A · 무대 =================== */
+.A .top{background:#000;color:#fff;flex:none;padding-bottom:40px}
+.A .top .nav{height:44px;display:flex;align-items:center;padding:0 20px}
+.A .top .nav .back{color:#fff}
+.A .top .stage{border-radius:0;width:100%}
+.A .top .lab{display:flex;justify-content:center;align-items:center;gap:10px;margin-top:16px;font:500 13px var(--sans);color:#B8B8BE}
+.A .top .lab b{color:#fff;font-weight:600}
+.A .top .lab i{width:3px;height:3px;border-radius:50%;background:#5c5c62}
+.A .sheet{flex:1;background:var(--cream);border-radius:28px 28px 0 0;margin-top:-26px;padding:22px 24px 26px;display:flex;flex-direction:column;position:relative}
+.A .prog{display:flex;gap:6px;margin-bottom:20px}
+.A .prog i{flex:1;height:3px;border-radius:2px;background:var(--line)}
+.A .prog i.on{background:var(--navy)}
+.A h3{font-size:25px;font-weight:700;letter-spacing:-.035em;line-height:1.25}
+.A .lead{font-size:14px;color:var(--ink2);margin-top:8px;line-height:1.5}
+.A .pick{display:flex;justify-content:space-between;margin-top:24px}
+.A .pick .stage{width:46px;aspect-ratio:1;border-radius:14px;cursor:pointer;box-shadow:0 0 0 1px rgba(27,34,56,.12)}
+.A .pick .stage.on{box-shadow:0 0 0 2px var(--cream),0 0 0 4px var(--coral)}
+.A .sw{display:flex;justify-content:space-between;margin-top:24px}
+.A .sw .stage{width:36px;aspect-ratio:1;border-radius:50%;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(27,34,56,.18)}
+.A .sw .stage.on{box-shadow:0 0 0 2px var(--cream),0 0 0 4px var(--coral)}
+.A .sw .stage .dot{width:42%;height:42%;border-radius:50%;background:var(--acc)}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:54px;border-radius:999px;font:600 16px var(--sans);background:var(--navy);color:var(--cream)}
+.btn.sec{background:transparent;color:var(--navy)}
+.btn+.btn{margin-top:6px}
+.A .perm{margin-top:18px;border-top:1px solid var(--line)}
+.A .perm div{display:flex;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);align-items:flex-start}
+.A .perm b{display:block;font-size:14.5px;font-weight:600}
+.A .perm small{display:block;font-size:12.5px;color:var(--ink2);line-height:1.42;margin-top:1px}
+.st{width:20px;height:20px;flex:none;margin-top:1px;display:grid;place-items:center}
+.st.no::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--coral)}
+.st.ok svg{width:18px;height:18px;color:var(--ok)}
+/* charging scene on the black stage */
+.scene{width:100%;aspect-ratio:19/12;position:relative;display:flex;align-items:center;justify-content:center}
+.scene .dev{width:var(--dw,74%);aspect-ratio:2.1;border-radius:16px;background:#000;box-shadow:0 0 0 2px #2a2a2e,0 0 0 4px #121214;overflow:hidden;position:relative}
+.scene .dev .stage{position:absolute;inset:0;border-radius:0;aspect-ratio:auto}
+.scene .cable{position:absolute;left:calc(50% + var(--dw,74%)/2);right:0;top:50%;height:2px;background:#3a3a3e}
+.scene .cable::before{content:"";position:absolute;left:-6px;top:-4px;width:12px;height:10px;border-radius:2px;background:#4a4a50}
+.scene .glow{position:absolute;left:13%;right:13%;bottom:9%;height:8px;border-radius:50%;background:radial-gradient(closest-side,rgba(255,171,94,.25),transparent)}
+
+/* =================== B · 한 장 =================== */
+.B .hd{display:flex;align-items:center;justify-content:space-between;padding:4px 28px 0;height:48px}
+.B .hd .n{font:500 13px var(--mono);color:var(--ink2);letter-spacing:.04em}
+.B .hd .n b{color:var(--navy);font-weight:600}
+.B .body{padding:14px 28px 0;display:flex;flex-direction:column;flex:1}
+.B h3{font:500 30px/1.3 var(--serif);letter-spacing:-.04em}
+.B .lead{font-size:14px;color:var(--ink2);margin-top:10px;line-height:1.55}
+.B .obj{margin:30px -6px 0;position:relative}
+.B .obj .stage{border-radius:22px;box-shadow:0 0 0 1px rgba(0,0,0,.5),0 2px 0 6px #15161a,0 26px 40px -18px rgba(27,34,56,.6)}
+.B .obj .stage{margin:6px}
+.B .names{display:flex;flex-wrap:wrap;gap:6px 0;margin-top:30px;font-size:15px}
+.B .names span{cursor:pointer;color:var(--ink2);padding:6px 0;display:flex;align-items:center;gap:7px}
+.B .names span:not(:last-child)::after{content:"";width:3px;height:3px;border-radius:50%;background:#B7AE9E;margin:0 10px 0 5px}
+.B .names span.on{color:var(--navy);font-weight:600}
+.B .names span.on::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--coral)}
+.B .names .c{width:12px;height:12px;border-radius:50%;background:var(--sw);box-shadow:inset 0 0 0 1px rgba(27,34,56,.2)}
+.B .names span.on .c{box-shadow:0 0 0 2px var(--cream),0 0 0 3.5px var(--navy)}
+.B .names span.on:has(.c)::before{display:none}
+.B .foot{padding:0 28px 30px}
+.B .line{height:2px;background:var(--line);border-radius:1px;margin-bottom:20px;position:relative}
+.B .line i{position:absolute;left:0;top:0;bottom:0;background:var(--navy);border-radius:1px}
+.B .btn{justify-content:space-between;padding:0 24px}
+.B .btn svg{width:20px;height:20px}
+.B .btn.sec{justify-content:center}
+.B ol{list-style:none;margin-top:26px;border-top:1px solid var(--line)}
+.B ol li{display:flex;gap:16px;padding:14px 0;border-bottom:1px solid var(--line)}
+.B ol .k{font:500 20px/1.1 var(--serif);color:#6B6457;width:16px}
+.B ol b{display:block;font-size:15px;font-weight:600}
+.B ol small{display:block;font-size:12.5px;color:var(--ink2);line-height:1.45;margin-top:2px}
+.B ol .st{margin-left:auto}
+.B .draw{margin-top:28px;display:flex;justify-content:center}
+.B .draw svg{width:240px;height:auto;color:var(--navy)}
+
+/* =================== C · 계기판 =================== */
+.C{background:#F2ECE1}
+.C .hd{display:flex;align-items:center;gap:10px;padding:0 20px;height:48px;border-bottom:1px solid var(--navy)}
+.C .hd .t{font:600 12px var(--mono);letter-spacing:.06em}
+.C .hd .ru{margin-left:auto;display:flex;gap:3px}
+.C .hd .ru i{width:18px;height:8px;border:1px solid var(--navy)}
+.C .hd .ru i.on{background:var(--navy)}
+.C .hd .ru i.now{background:var(--coral);border-color:var(--coral)}
+.C .body{padding:22px 20px 0;flex:1;display:flex;flex-direction:column}
+.C h3{font-size:23px;font-weight:700;letter-spacing:-.035em;line-height:1.25}
+.C .lead{font-size:13.5px;color:var(--ink2);margin-top:6px;line-height:1.5}
+.C .hero{margin-top:20px}
+.C .hero .stage{border-radius:6px}
+.C .meta{display:flex;justify-content:space-between;font:500 12px var(--mono);color:var(--ink2);padding:8px 2px 0;border-bottom:1px solid var(--line);padding-bottom:8px}
+.C .meta b{color:var(--navy);font-weight:600}
+.C .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+.C .tile{cursor:pointer;background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:5px 5px 7px;position:relative}
+.C .tile .stage{border-radius:3px}
+.C .tile .nm{display:flex;justify-content:space-between;align-items:baseline;margin:6px 2px 0;font-size:12.5px;font-weight:500;white-space:nowrap}
+.C .tile .nm i{font:500 10.5px var(--mono);font-style:normal;color:#6B6457}
+.C .tile.on{border:1.5px solid var(--navy);padding:4.5px 4.5px 6.5px}
+.C .tile.on::after{content:"";position:absolute;right:-4px;top:-4px;width:9px;height:9px;border-radius:50%;background:var(--coral);box-shadow:0 0 0 2px #F2ECE1}
+.C .grid.thm{grid-template-columns:repeat(4,1fr)}
+.C .grid.thm .stage{aspect-ratio:1.15}
+.C .grid.thm .stage .dg{font-size:30cqw}
+.C .grid.thm .nm{display:block;text-align:center;font-size:12px}
+.C .foot{padding:0 20px 26px}
+.C .btn{border-radius:8px;justify-content:space-between;padding:0 20px;font-size:15.5px}
+.C .btn svg{width:20px;height:20px}
+.C .btn.sec{border:1px solid var(--navy);justify-content:center;margin-top:8px}
+.C table{width:100%;border-collapse:collapse;margin-top:20px;border-top:1px solid var(--navy)}
+.C td{border-bottom:1px solid var(--line);padding:12px 0;vertical-align:top}
+.C td.k{font:500 11px var(--mono);color:#6B6457;width:30px;padding-top:15px}
+.C td b{display:block;font-size:14.5px;font-weight:600}
+.C td small{display:block;font-size:12.5px;color:var(--ink2);line-height:1.42;margin-top:2px}
+.C td.s{width:28px}
+.C .mount{margin-top:20px;background:#000;border-radius:6px;padding:16px}
+.C .mount .stage{border-radius:3px}
+.C .mount .cap2{display:flex;justify-content:space-between;font:500 11px var(--mono);color:#A9A9B0;margin-top:10px}
+
+/* ---------- settings sample (clock list) ---------- */
+.S .bdy{flex:1;overflow:hidden;display:flex;flex-direction:column}
+.S .strip{display:flex;gap:10px;margin-top:14px}
+.S .strip .col{display:flex;flex-direction:column;gap:10px;width:104px;flex:none}
+.S .grp{margin-top:18px}
+.S .r{display:flex;align-items:center;min-height:56px;gap:12px}
+.S .r .t{flex:1;font-size:15.5px;font-weight:500}
+.S .r .t small{display:block;font-size:12.5px;color:var(--ink2);font-weight:400}
+.S .r .v{font-size:13.5px;color:var(--ink2)}
+.S .chev{width:16px;height:16px;color:var(--ink2)}
+.S .seg{display:flex;gap:2px;font-size:13px;margin-top:8px}
+.S .seg span{flex:1;text-align:center;padding:8px 2px;color:var(--ink2)}
+/* A-sample */
+.A.S .top{padding-bottom:36px}
+.A.S .sheet{padding:20px 20px 20px}
+.A.S .strip .stage{border-radius:12px}
+.A.S .strip .stage.on{box-shadow:0 0 0 2px var(--cream),0 0 0 4px var(--coral)}
+.A.S .card{background:var(--paper);border-radius:20px;padding:0 16px;margin-top:14px}
+.A.S .card .r+.r{border-top:1px solid var(--line)}
+.A.S .seg{background:var(--sunk);border-radius:999px;padding:3px}
+.A.S .seg span.on{background:var(--navy);color:var(--cream);border-radius:999px;font-weight:600}
+.A.S h4{font-size:15px;font-weight:700}
+/* B-sample */
+.B.S .strip .col{flex:1;width:auto;min-width:0}
+.B.S .strip .stage{border-radius:12px;box-shadow:0 0 0 1px rgba(0,0,0,.4),0 10px 18px -12px rgba(27,34,56,.6)}
+.B.S .strip .nm{font-size:12.5px;color:var(--ink2);margin-top:6px;text-align:center}
+.B.S .strip .nm.on{color:var(--navy);font-weight:600}
+.B.S .r{border-bottom:1px solid var(--line)}
+.B.S .seg span.on{color:var(--navy);font-weight:600;box-shadow:inset 0 -2px 0 var(--coral)}
+.B.S h4{font:600 13px var(--sans);color:var(--ink2);margin-top:26px}
+/* C-sample */
+.C.S .strip .stage{border-radius:3px}
+.C.S .strip .tile{width:104px}
+.C.S .r{border-bottom:1px solid var(--line)}
+.C.S .r .k{font:500 11px var(--mono);color:#6B6457;width:22px}
+.C.S .seg{border:1px solid var(--navy);border-radius:6px;gap:0;margin-top:0}
+.C.S .seg span{border-left:1px solid var(--navy)} .C.S .seg span:first-child{border-left:0}
+.C.S .seg span.on{background:var(--navy);color:#F2ECE1;font-weight:600}
+.C.S .sec{font:700 12.5px var(--sans);margin-top:22px;padding-bottom:6px;border-bottom:1px solid var(--navy)}
+.A .top.slim{padding-bottom:30px}
+.A .top.slim .scene{aspect-ratio:auto;height:118px;--dw:52%}
+.A .top.slim .lab{display:none}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .ph{box-shadow:0 0 0 1px #3a3b42,0 30px 60px -30px #000}}
+:root[data-theme="dark"] .ph{box-shadow:0 0 0 1px #3a3b42,0 30px 60px -30px #000}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="intro">
+  <h1>스탠드 스크린 첫 실행 — 2차 시안</h1>
+  <p>1차("설정 폼 같다")를 버리고 세 방향으로 다시. 색은 '아이콘 그대로'(크림·남색·코랄), 문구·선택지는 FirstRun.kt 그대로, 시계 미리보기는 실제 화면처럼 검정. 시계·분위기 고르기는 눌러 보면 큰 화면이 바뀝니다.</p>
+  <div class="refs"><b>레퍼런스에서 가져온 것</b><ul>
+    <li><strong>제품이 주인공</strong> — Apple Watch 페이스 갤러리·Oura: 화면 절반을 실제 제품 화면에 주고, 고르는 칸은 작게.</li>
+    <li><strong>한 화면에 한 가지</strong> — Things·Oura: 제목 한 줄, 주 버튼 하나, 나머지는 글자 버튼.</li>
+    <li><strong>적은 글자 크기, 큰 간격</strong> — 큰 제목과 작은 본문 두 단계만, 여백이 고급스러움을 만든다.</li>
+    <li><strong>강조색은 한 점</strong> — Braun·Nothing: 단색 바탕에 빨강/주황 하나(우리는 코랄)로 '지금 고른 것'만 표시.</li>
+    <li><strong>기계 같은 정확함</strong> — Teenage Engineering: 고정폭 숫자, 가는 선, 번호 붙은 칸.</li>
+    <li><strong>알약 버튼·따뜻한 미색</strong> — Oura: 크림 바탕 + 진한 글자 + 둥근 버튼이 '전자기기'보다 '물건' 느낌.</li>
+  </ul></div>
+</div>
+<nav class="bar"><a href="#A">A 무대</a><a href="#B">B 한 장</a><a href="#C">C 계기판</a><button id="mode" type="button">보는 화면 밝게/어둡게</button></nav>
+<div id="out"></div>
+</div>
+
+<script>
+const FACES=[["dig","디지털"],["flip","플립"],["ana","아날로그"],["han","한글 시계"],["dot","전광판"],["thin","가는 선"]];
+const THEMES=[["basic","기본"],["paper","종이"],["radio","라디오"],["mood","무드등"],["sky","하늘"],["neon","네온"],["term","터미널"]];
+const PERMS=[
+ ["화면 보호기 끄기","화면 보호기가 켜져 있으면 화면이 완전히 꺼지지 않아요. '없음'으로 바꿔 주세요.",1],
+ ["알림 읽기","알림, 듣는 음악, 알람을 화면에 보여줘요. 알림 내용은 폰 밖으로 나가지 않아요.",0],
+ ["알람 화면 보여주기","알람이 울릴 때 큰 화면을 띄워요.",0],
+ ["화면이 꺼져 있을 때도 바로 켜기","화면이 꺼져 있어도 알람 화면과 무드등이 바로 켜져요.",0]];
+const TITLES=["시계를 골라 주세요","분위기를 골라 주세요","충전하면 자동으로 켜지게","준비됐어요"];
+const LEAD=["누르면 바로 바뀌어요. 나중에 시계에서 언제든 바꿀 수 있어요.","테마는 나중에 테마에서 바꾸거나 직접 만들 수 있어요.","충전기에 꽂으면 스탠드 스크린이 켜지도록 아래를 차례로 허용해 주세요.","충전기에 꽂고 옆으로 눕혀 보세요."];
+const name=(L,id)=>L.find(x=>x[0]==id)[1];
+
+/* 5x7 dot font for 전광판 */
+const DF={"0":"01110100011001110101110011000101110","1":"00100011000010000100001000010001110","9":"01110100011000101111000010001001100","4":"00010001100101010010111110001000010",":":"0010100"};
+function dotFace(t){
+  let x=0,dots="";const g=1.5,r=.62;
+  for(const ch of t){const w=ch==":"?1:5,b=DF[ch];
+    for(let row=0;row<7;row++)for(let c=0;c<w;c++){const on=b[row*w+c]=="1";
+      dots+=`<circle cx="${(x+c)*g}" cy="${row*g}" r="${r}" fill="${on?"var(--acc)":"var(--ink)"}" opacity="${on?1:.09}"/>`}
+    x+=w+1}
+  const W=(x-1)*g;return `<svg viewBox="${-g*2} ${-g*3} ${W+g*4} ${7*g+g*5}" preserveAspectRatio="xMidYMid meet" style="width:86%">${dots}</svg>`}
+function anaFace(){
+  let t="";for(let i=0;i<60;i++){const a=i*6*Math.PI/180,big=i%5==0,r1=big?37:39.5;
+    t+=`<line x1="${50+r1*Math.sin(a)}" y1="${50-r1*Math.cos(a)}" x2="${50+42*Math.sin(a)}" y2="${50-42*Math.cos(a)}" stroke="${big?"var(--ink)":"var(--ink2)"}" stroke-width="${big?1.6:.6}" stroke-linecap="round" opacity="${big?1:.7}"/>`}
+  const nums=[[12,0],[3,90],[6,180],[9,270]].map(([n,d])=>{const a=d*Math.PI/180;return `<text x="${50+30*Math.sin(a)}" y="${50-30*Math.cos(a)+3.6}" text-anchor="middle" font-family="Nunito" font-weight="800" font-size="10" fill="var(--ink)">${n}</text>`}).join("");
+  const hand=(deg,len,w,col,tail=0)=>`<line x1="50" y1="50" x2="${50+len*Math.sin(deg*Math.PI/180)}" y2="${50-len*Math.cos(deg*Math.PI/180)}" stroke="${col}" stroke-width="${w}" stroke-linecap="round" transform="rotate(0)"/>`+(tail?`<line x1="50" y1="50" x2="${50-tail*Math.sin(deg*Math.PI/180)}" y2="${50+tail*Math.cos(deg*Math.PI/180)}" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>`:"");
+  return `<svg viewBox="-35 0 170 100">${t}${nums}${hand(304.5,22,3.4,"var(--ink)")}${hand(54,33,2.4,"var(--ink)")}${hand(180,36,.9,"var(--acc)",8)}<circle cx="50" cy="50" r="2.2" fill="var(--acc)"/>
+  <text x="118" y="46" text-anchor="middle" font-family="IBM Plex Sans KR" font-weight="600" font-size="6" fill="var(--acc)">수요일</text><text x="118" y="60" text-anchor="middle" font-family="Nunito" font-weight="800" font-size="13" fill="var(--ink)">2</text></svg>`}
+function face(id,theme="basic",cls="",mini=false){
+  let inner;
+  if(id=="dig") inner=`<div class="f"><div class="dg">10:09</div>${mini?"":`<div class="dd">12월 2일 수요일 · <b>맑음 3°</b></div>`}</div>`;
+  else if(id=="thin") inner=`<div class="f"><div class="th">10:09</div>${mini?"":`<div class="dd">12월 2일 수요일</div>`}</div>`;
+  else if(id=="flip") inner=`<div class="f"><div class="fl"><b>10</b><i></i><b>09</b></div></div>`;
+  else if(id=="han") inner=`<div class="f hg"><span>열 시</span><em>구 분</em>${mini?"":`<small>12월 2일 수요일</small>`}</div>`;
+  else if(id=="dot") inner=`<div class="f">${dotFace("10:09")}</div>`;
+  else inner=`<div class="f">${anaFace()}</div>`;
+  return `<div class="stage t-${theme} ${cls}">${inner}</div>`}
+const themeMini=(th,cls)=>`<div class="stage t-${th} ${cls}"><span class="dot"></span></div>`;
+const SB=`<div class="sb"><span>10:09</span><i></i></div>`;
+const BACK=`<span class="back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></span>`;
+const ARR=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>`;
+const OK=`<span class="st ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg></span>`;
+const NO=`<span class="st no"></span>`;
+const CHEV=`<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>`;
+const MY=["dig","ana","han","flip"];
+const st={A:{f:"dig",t:"basic"},B:{f:"dig",t:"basic"},C:{f:"dig",t:"basic"}};
+const btns=(s,pri,sec)=>pri?`<div class="btn">${pri}</div>${sec?`<div class="btn sec">${sec}</div>`:""}`:"";
+const BTN=["다음","다음","켜러 가기","지금 보기"],BTN2=[null,null,"나중에","설정 둘러보기"];
+
+/* ---------- A · 무대 ---------- */
+function A(s,S){
+  const hero=s==1?face(S.f,S.t):s==2?`<div class="scene"><div class="dev">${face(S.f,S.t)}</div><div class="cable"></div><div class="glow"></div></div>`:face(S.f,s==3?S.t:"basic");
+  const lab=s==0?`<b>${name(FACES,S.f)}</b>`:s==1?`<b>${name(THEMES,S.t)}</b>`:s==2?`<b>충전 중</b>`:`<b>${name(FACES,S.f)}</b><i></i>${name(THEMES,S.t)}`;
+  let mid="";
+  if(s==0) mid=`<div class="pick">${FACES.map(([id])=>`<button class="x" data-v="A" data-f="${id}">${face(id,"basic",id==S.f?"on":"",true)}</button>`).join("")}</div>`;
+  if(s==1) mid=`<div class="sw">${THEMES.map(([id,n])=>`<button class="x" data-v="A" data-t="${id}" aria-label="${n}">${themeMini(id,id==S.t?"on":"")}</button>`).join("")}</div>`;
+  if(s==2) mid=`<div class="perm">${PERMS.map(([t,w,ok])=>`<div>${ok?OK:NO}<span><b>${t}</b><small>${w}</small></span></div>`).join("")}</div>`;
+  return `<div class="ph A">${`<div class="top${s==2?" slim":""}">${SB.replace('class="sb"','class="sb" style="color:#fff"')}<div class="nav">${s?BACK:""}</div>${hero}<div class="lab">${lab}</div></div>`}
+  <div class="sheet"><div class="prog">${[0,1,2,3].map(i=>`<i class="${i<=s?"on":""}"></i>`).join("")}</div>
+  <h3>${TITLES[s]}</h3><p class="lead">${LEAD[s]}</p>${mid}<div class="grow"></div>${btns(s,BTN[s],BTN2[s])}</div></div>`}
+function AS(S){
+  return `<div class="ph A S"><div class="top">${SB.replace('class="sb"','class="sb" style="color:#fff"')}<div class="nav">${BACK}<span style="font-weight:600;font-size:17px">시계</span></div>${face(S.f,S.t)}</div>
+  <div class="sheet"><h4>내 시계</h4><div class="strip">${[[MY[0],MY[1]],[MY[2],MY[3]],["dot","thin"]].map(p=>`<div class="col">${p.map(f=>face(f,"basic",f==S.f?"on":"",true)).join("")}</div>`).join("")}</div>
+  <div class="card"><div class="r"><span class="t">시계 추가하기</span>${CHEV}</div><div class="r"><span class="t">꾸미기<small>${name(FACES,S.f)}</small></span><span class="v">색 · 글꼴 · 크기</span>${CHEV}</div></div>
+  <div class="card" style="padding:12px 16px 14px"><span class="t" style="font-size:15.5px;font-weight:500">시간 표시</span><div class="seg"><span class="on">폰 설정 따라</span><span>12시간</span><span>24시간</span></div></div></div></div>`}
+
+/* ---------- B · 한 장 ---------- */
+const DRAW=`<svg viewBox="0 0 240 150" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+<path d="M20 128h200"/><rect x="44" y="40" width="152" height="80" rx="14" fill="#000" stroke="#000"/><rect x="50" y="46" width="140" height="68" rx="9" fill="#000" stroke="#2a2a2e"/>
+<text x="120" y="91" text-anchor="middle" font-family="Nunito" font-weight="800" font-size="34" fill="#FFAB5E" stroke="none">10:09</text>
+<path d="M196 80h14c8 0 10 6 10 12v36" /><path d="M86 120l-8 8M154 120l8 8"/></svg>`;
+function B(s,S){
+  let mid="";
+  if(s==0) mid=`<div class="obj">${face(S.f,S.t)}</div><div class="names">${FACES.map(([id,n])=>`<span data-v="B" data-f="${id}" class="${id==S.f?"on":""}">${n}</span>`).join("")}</div>`;
+  if(s==1) mid=`<div class="obj">${face(S.f,S.t)}</div><div class="names">${THEMES.map(([id,n])=>`<span data-v="B" data-t="${id}" class="${id==S.t?"on":""}"><i class="c" style="--sw:${SWC[id]}"></i>${n}</span>`).join("")}</div>`;
+  if(s==2) mid=`<ol>${PERMS.map(([t,w,ok],i)=>`<li><span class="k">${i+1}</span><span><b>${t}</b><small>${w}</small></span>${ok?OK:NO}</li>`).join("")}</ol>`;
+  if(s==3) mid=`<div class="obj" style="margin-top:44px">${face(S.f,S.t)}</div>`;
+  const lead=s==3?`<p class="lead" style="font-size:16px;color:var(--navy);margin-top:14px">${LEAD[3]}</p>`:`<p class="lead">${LEAD[s]}</p>`;
+  return `<div class="ph B">${SB}<div class="hd">${s?BACK:"<span></span>"}<span class="n"><b>${s+1}</b> / 4</span></div>
+  <div class="body"><h3>${TITLES[s].replace("자동으로 ","자동으로<br>")}</h3>${lead}${mid}<div class="grow"></div></div>
+  <div class="foot"><div class="line"><i style="width:${(s+1)*25}%"></i></div><div class="btn"><span>${BTN[s]}</span>${ARR}</div>${BTN2[s]?`<div class="btn sec">${BTN2[s]}</div>`:""}</div></div>`}
+const SWC={basic:"#000",paper:"#EDE6D6",radio:"#C9C7BF",mood:"#7a3d12",sky:"#3f78ba",neon:"#5EF1FF",term:"#1d6b27"};
+function BS(S){
+  return `<div class="ph B S">${SB}<div class="hd">${BACK}<span></span></div><div class="body" style="padding-top:0">
+  <h3>시계</h3><div class="obj" style="margin-top:18px">${face(S.f,S.t)}</div>
+  <h4>내 시계</h4><div class="strip">${[MY[0],MY[1],MY[2]].map(f=>`<div class="col">${face(f,"basic","",true)}<div class="nm ${f==S.f?"on":""}">${name(FACES,f)}</div></div>`).join("")}</div>
+  <div class="grp" style="border-top:1px solid var(--line);margin-top:20px"><div class="r"><span class="t">시계 추가하기</span>${CHEV}</div><div class="r"><span class="t">꾸미기<small>${name(FACES,S.f)}</small></span><span class="v">색 · 글꼴 · 크기</span>${CHEV}</div>
+  <div class="r" style="flex-wrap:wrap;padding:12px 0 6px"><span class="t">시간 표시</span><div class="seg" style="flex-basis:100%"><span class="on">폰 설정 따라</span><span>12시간</span><span>24시간</span></div></div></div></div></div>`}
+
+/* ---------- C · 계기판 ---------- */
+function C(s,S){
+  const ru=`<span class="ru">${[0,1,2,3].map(i=>`<i class="${i<s?"on":i==s?"now":""}"></i>`).join("")}</span>`;
+  let mid="";
+  if(s==0) mid=`<div class="hero">${face(S.f,S.t)}<div class="meta"><b>${name(FACES,S.f)}</b><span>10:09</span></div></div>
+   <div class="grid">${FACES.map(([id,n],i)=>`<div class="tile ${id==S.f?"on":""}" data-v="C" data-f="${id}">${face(id,"basic","",true)}<div class="nm">${n}<i>0${i+1}</i></div></div>`).join("")}</div>`;
+  if(s==1) mid=`<div class="hero">${face(S.f,S.t)}<div class="meta"><b>${name(THEMES,S.t)}</b><span>${name(FACES,S.f)}</span></div></div>
+   <div class="grid thm">${THEMES.map(([id,n],i)=>`<div class="tile ${id==S.t?"on":""}" data-v="C" data-t="${id}">${face("dig",id,"",true)}<div class="nm">${n}</div></div>`).join("")}</div>`;
+  if(s==2) mid=`<table>${PERMS.map(([t,w,ok],i)=>`<tr><td class="k">0${i+1}</td><td><b>${t}</b><small>${w}</small></td><td class="s">${ok?OK:NO}</td></tr>`).join("")}</table>`;
+  if(s==3) mid=`<div class="mount">${face(S.f,S.t)}<div class="cap2"><span>${name(FACES,S.f)}</span><span>${name(THEMES,S.t)}</span></div></div>`;
+  return `<div class="ph C">${SB}<div class="hd">${s?BACK:""}<span class="t">${s+1} / 4</span>${ru}</div>
+  <div class="body"><h3>${TITLES[s]}</h3><p class="lead"${s==3?' style="font-size:15px;color:var(--navy)"':""}>${LEAD[s]}</p>${mid}<div class="grow"></div></div>
+  <div class="foot"><div class="btn"><span>${BTN[s]}</span>${ARR}</div>${BTN2[s]?`<div class="btn sec">${BTN2[s]}</div>`:""}</div></div>`}
+function CS(S){
+  return `<div class="ph C S">${SB}<div class="hd">${BACK}<span class="t">시계</span></div><div class="body" style="padding-top:16px">
+  ${face(S.f,S.t)}<div class="sec">내 시계</div>
+  <div class="strip">${[MY[0],MY[1],MY[2]].map(f=>`<div class="tile ${f==S.f?"on":""}">${face(f,"basic","",true)}<div class="nm">${name(FACES,f)}</div></div>`).join("")}</div>
+  <div class="grp" style="margin-top:12px"><div class="r"><span class="k">01</span><span class="t">시계 추가하기</span>${CHEV}</div><div class="r"><span class="k">02</span><span class="t">꾸미기<small>${name(FACES,S.f)}</small></span><span class="v">색 · 글꼴 · 크기</span>${CHEV}</div>
+  <div class="r"><span class="k">03</span><span class="t">시간 표시</span></div><div class="seg"><span class="on">폰 설정 따라</span><span>12시간</span><span>24시간</span></div></div></div></div>`}
+
+const V=[
+ ["A","무대","Apple Watch 페이스 갤러리처럼 위 절반은 검은 실제 화면, 아래는 크림 시트. 고르는 건 작은 썸네일 한 줄, 시계는 화면 폭 전체.",A,AS],
+ ["B","한 장","Oura·잡지처럼 크림 한 장에 큰 명조 제목, 시계는 그림자 진 '물건'으로 놓이고 고르기는 이름 한 줄. 가장 조용함.",B,BS],
+ ["C","계기판","Braun·Teenage Engineering처럼 가는 남색 선, 고정폭 번호, 네모 모서리. 코랄은 '지금 고른 것' 점 하나에만.",C,CS]];
+function render(only){
+  for(const [k,n,idea,fn,sf] of V){
+    if(only&&only!=k)continue;
+    const S=st[k];
+    const html=`<section class="var" id="${k}"><h2>${k} · ${n}</h2><p>${idea}</p>
+     <div class="row">${[0,1,2,3].map(s=>`<div class="cell"><div class="cap"><b>${s+1}</b>${TITLES[s]}</div>${fn(s,S)}</div>`).join("")}
+     <div class="cell set"><div class="cap">설정 화면 예시 · 시계</div>${sf(S)}</div></div></section>`;
+    const old=document.getElementById(k);
+    if(old)old.outerHTML=html;else document.getElementById("out").insertAdjacentHTML("beforeend",html)}}
+render();
+document.addEventListener("click",e=>{const el=e.target.closest("[data-v]");if(!el)return;const S=st[el.dataset.v];
+  if(el.dataset.f)S.f=el.dataset.f;if(el.dataset.t)S.t=el.dataset.t;render(el.dataset.v)});
+document.getElementById("mode").onclick=()=>{const r=document.documentElement,d=r.dataset.theme=="dark"||(!r.dataset.theme&&matchMedia("(prefers-color-scheme: dark)").matches);r.dataset.theme=d?"light":"dark"};
+</script>
+</body>
+</html>
