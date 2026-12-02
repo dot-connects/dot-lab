@@ -147,7 +147,7 @@ class PetService : Service() {
             handler.postDelayed(this, when {
                 hidden -> 1000L   // hidden: check the top app once a second
                 wx != null -> 42L   // the 12 fps weather act
-                brain?.act == PetBrain.Act.SLEEP -> 200L
+                brain?.act == PetBrain.Act.SLEEP -> 400L   // 3 % breathing over 5.6 s: 2.5 fps looks the same
                 brain?.act == PetBrain.Act.IDLE -> 66L
                 else -> 50L   // walking: 20 fps is enough at pet size (heat review 11-15)
             })
@@ -167,6 +167,8 @@ class PetService : Service() {
                 Intent.ACTION_USER_PRESENT -> {
                     wantTalkAt = SystemClock.uptimeMillis(); unlockAt = wantTalkAt
                     if (running) { handler.removeCallbacks(tick); handler.post(tick) }   // out of the 1 s locked wait now
+                    // the widget has no timer (updatePeriodMillis 0): its pose follows the clock only while the pet is out
+                    kr.dot.catchpet.widget.PetWidgets.refresh(this@PetService)
                 }
                 Intent.ACTION_POWER_CONNECTED -> { chargedAt = SystemClock.uptimeMillis(); wantTalkAt = chargedAt }
             }
@@ -396,7 +398,8 @@ class PetService : Service() {
     }
 
     private fun resume() {
-        if (running || view == null) return
+        // a config change after SCREEN_OFF (folding) must not restart the tick on a dark screen
+        if (running || view == null || !getSystemService(android.os.PowerManager::class.java).isInteractive) return
         running = true
         lastMs = SystemClock.uptimeMillis()
         handler.post(tick)
@@ -494,7 +497,9 @@ class PetService : Service() {
         val people = kinds.count { it == "person" }
         if (people == 0) return v.look.faces(s, kinds.size)
         // an all-person group is told apart from animals' false hits by nothing, so it may take weaker faces
-        return FaceFinder(this, if (people == kinds.size) 0.3f else 0.5f).use { f -> v.look.faces(s, kinds.size, f::refine) }
+        // the model loads only when the faces are not cached yet (the first weather act of this pet)
+        val f = lazy { FaceFinder(this, if (people == kinds.size) 0.3f else 0.5f) }
+        try { return v.look.faces(s, kinds.size) { b, h -> f.value.refine(b, h) } } finally { if (f.isInitialized()) f.value.close() }
     }
 
     private fun endWx() {

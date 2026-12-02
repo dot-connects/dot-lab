@@ -14,8 +14,8 @@ android {
         applicationId = "kr.dot.catchpet"
         minSdk = 34 // specialUse foreground service
         targetSdk = 36
-        versionCode = 707
-        versionName = "0.7.7"
+        versionCode = 708
+        versionName = "0.7.8"
         ndk { abiFilters += "arm64-v8a" }
         // the app speaks Korean only: drop the libraries' ~80 other locales from resources.arsc (size review 11-28)
         resourceConfigurations += listOf("ko", "en")
@@ -83,6 +83,8 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.ui:ui-text-google-fonts")   // Jua + Gowun Dodum for the menus (mockup A)
     implementation("androidx.activity:activity-compose:1.9.3")
+    // Play flagged fragment 1.1.0 (pulled in transitively) as outdated (11-28)
+    implementation("androidx.fragment:fragment:1.8.5")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     val camerax = "1.4.0"
