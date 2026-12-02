@@ -77,9 +77,11 @@ const PUFF_M = new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true
 const PUFF = [...Array(14)].map(() => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), PUFF_M); m.visible = false; scene.add(m); return { m, d: new THREE.Vector3() }; });
 const puffAt = new THREE.Vector3(); let puffT = -1;
 function arrive(spec, n) {
-  const p = me.root.position, toCam = new THREE.Vector3().subVectors(camera.position, p).setY(0).normalize(), side = Math.random() < 0.5 ? 2.2 : -2.2;
-  const at = p.clone().addScaledVector(toCam, 1.2).add(new THREE.Vector3(toCam.z * side, 0, -toCam.x * side));
-  const r = addCreature(spec, at); r.born = T + 0.25; r.wait = 4; r.o.scale.setScalar(0.01);
+  // just ahead of me as the camera sees it (a portrait screen is narrow: to the side is off-screen), out of the tree
+  const p = me.root.position, fwd = new THREE.Vector3().subVectors(p, camera.position).setY(0).normalize(), side = Math.random() < 0.5 ? 0.9 : -0.9;
+  const at = p.clone().addScaledVector(fwd, 2).add(new THREE.Vector3(fwd.z * side, 0, -fwd.x * side));
+  if (Math.hypot(at.x, at.z) < LIMITS.treeR + 0.8) at.setLength(LIMITS.treeR + 0.8).setY(0);
+  const r = addCreature(spec, at); r.born = T + 0.25; r.wait = 8; r.o.scale.setScalar(0.01);
   puffAt.copy(at); puffT = 0; PUFF.forEach(q => q.d.set(Math.random() - 0.5, Math.random() * 0.7 + 0.15, Math.random() - 0.5).normalize());
   sound.sfx("chime");
   // villagers on my screen say hello now; the two nearest of the rest come over to see it and say hello when they get there
@@ -474,7 +476,7 @@ function takePhoto() {
     cam.lookAt(look); cam.updateMatrixWorld();
     me.root.rotation.y = Math.atan2(cam.position.x - p.x, cam.position.z - p.z); me.root.updateMatrixWorld(true);
     orn.face(cam); meRing.visible = tapRing.visible = false; ME_VIEW.value.copy(p).setY(p.y + 0.8).applyMatrix4(cam.matrixWorldInverse);   // only what stands between the lens and me dissolves
-  }, { title: t("title"), line: myMin ? t("photoLine", { m: treeShown.toFixed(2), n: myMin }) : t("photoLine", { m: treeShown.toFixed(2), n: 0 }).split(" · ")[0], date: net.localDate().replace(/-/g, "."), url: "xmas.dotconnects.kr · D:OT" });
+  }, { title: t("title"), line: myMin ? t("photoLine", { m: treeShown.toFixed(2), n: myMin }) : t("photoLine", { m: treeShown.toFixed(2), n: 0 }).split(" · ")[0], date: net.localDate().replace(/-/g, "."), url: "mung.dotconnects.kr · D:OT" });
   sound.sfx("chime");
   const img = el("img", { src: card.toDataURL("image/jpeg", 0.9), style: "width:100%;border-radius:12px;display:block" });
   openSheet([img, el("p", { className: "muted", textContent: t("photoHint"), style: "text-align:center;margin:8px 0 0" }), el("div", { className: "row" }, [
@@ -781,7 +783,7 @@ function openRecap() {
   net.store.set("mung.giftOpened", "1"); sound.sfx("jingle"); burstAt(giftBox.position.clone().setY(0.8), 30, 2.5);
   const days = JSON.parse(net.store.get("mung.days") || "[]").length, santa = JSON.parse(net.store.get("mung.santaDays") || "[]").length;
   const card = recapCard({ title: t("recapTitle"), rows: [[t("recapMung"), t("recapMin", { n: myMin })], [t("recapOrn"), String((S.mine || []).length)], [t("recapSanta"), String(santa)], [t("recapBalls"), String(Number(net.store.get("mung.balls") || 0))], [t("recapDays"), String(days)]],
-    mine: (S.mine || []).slice(0, 6), together: t("recapTogether", { m: treeShown.toFixed(2), h: fmtHours(S.totalHours) }), url: "xmas.dotconnects.kr · D:OT" });
+    mine: (S.mine || []).slice(0, 6), together: t("recapTogether", { m: treeShown.toFixed(2), h: fmtHours(S.totalHours) }), url: "mung.dotconnects.kr · D:OT" });
   const img = el("img", { src: card.toDataURL("image/jpeg", 0.9), style: "width:100%;border-radius:12px;display:block" });
   openSheet([img, el("p", { className: "muted", textContent: t("photoHint"), style: "text-align:center;margin:8px 0 0" }), el("div", { className: "row" }, [
     el("button", { className: "btn", textContent: t("photoShare"), onclick: async () => { const r = await share(card, "my-snow-village.jpg"); if (typeof r === "string" && r.startsWith("blob:")) { const a = el("a", { href: r, download: "my-snow-village.jpg" }); document.body.append(a); a.click(); a.remove(); } } }),
@@ -934,6 +936,6 @@ net.start();
 requestAnimationFrame(frame);
 document.documentElement.classList.add("ready");
 const toScreen = v => { v.project(camera); return [Math.round((v.x + 1) / 2 * innerWidth), Math.round((1 - v.y) / 2 * innerHeight)]; };
-window.__dbg = { arrive: (n, id) => arrive(FLUFF[n % FLUFF.length], id), hang: d => setHanging(d), hangAng: () => hangAng, me, scene, talk, openRecap: () => openRecap(), light: () => ({ lightT, showT, waveDone, cue, live: show.live(), focus: !!focus, far: !!focus?.far }), approach, meet: () => meet, chat: () => chat, setSnow, takePhoto, strangers, cam: camera, zoom: () => zoom, S, T: () => T, santa, quality, orn, openBooth: () => openBooth(), roamSpecs: () => roam.map(r => r.spec?.id + ":" + r.spec?.color), calls: () => renderer.info.render.calls, tris: () => renderer.info.render.triangles,
+window.__dbg = { arrive: (n, id) => arrive(FLUFF[n % FLUFF.length], id), arriveReal: (c, id) => arrive(creatureSpec(c), id), setZoom: z => setZoom(z), hang: d => setHanging(d), hangAng: () => hangAng, me, scene, talk, openRecap: () => openRecap(), light: () => ({ lightT, showT, waveDone, cue, live: show.live(), focus: !!focus, far: !!focus?.far }), approach, meet: () => meet, chat: () => chat, setSnow, takePhoto, strangers, cam: camera, zoom: () => zoom, S, T: () => T, santa, quality, orn, openBooth: () => openBooth(), roamSpecs: () => roam.map(r => r.spec?.id + ":" + r.spec?.color), calls: () => renderer.info.render.calls, tris: () => renderer.info.render.triangles,
   treePoint: () => { const [sx, sy] = orn.scale(), u = ((Math.atan2(camera.position.x, camera.position.z) / 6.283) + 1) % 1; return toScreen(surface(u, 0.35, sx, sy).p); },
   ornPoint: () => { if (!orn.mesh.count) return null; const m = new THREE.Matrix4(); orn.mesh.getMatrixAt(0, m); return toScreen(new THREE.Vector3().setFromMatrixPosition(m)); } };

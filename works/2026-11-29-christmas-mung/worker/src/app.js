@@ -2,7 +2,7 @@
 // Rules from plan.md "Changes after the Fable review". handle(req, env, db, { now, rand }) is pure enough for node tests
 // (db = a D1-shaped object; tests use node:sqlite).
 
-export const ORIGINS = [/^https:\/\/dot-connects\.github\.io$/, /^https:\/\/xmas\.dotconnects\.kr$/,/^https:\/\/www\.dotconnects\.kr$/, /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/];
+export const ORIGINS = [/^https:\/\/dot-connects\.github\.io$/, /^https:\/\/(xmas|mung)\.dotconnects\.kr$/,/^https:\/\/www\.dotconnects\.kr$/, /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/];
 export const SHAPES = ["ball", "star", "bell", "cane", "tteok", "fluff"];
 export const BODY_MAX = 20000;
 const DAY_S = 86400, GIFT_GAP = 4 * 3600;
