@@ -66,7 +66,10 @@ fun FirstRunScreen(config: AppConfig, update: Update, env: SettingsEnv) {
     val theme = (pick as? Look.Builtin)?.theme?.ko ?: "내 테마"
     val missing = Perm.CHARGE_START.any { env.granted[it] != true }
 
-    Column(Modifier.fillMaxSize().background(SK.bg)) {
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().background(SK.bg)) {
+    // a short window (flip cover): the foot buttons scroll with the page instead of squeezing it
+    val compact = maxHeight < 560.dp
+    Column(Modifier.fillMaxSize()) {
         // header: the step as "n / 4" and a 4-cell ruler (done = navy, now = coral), one navy rule under it
         Row(
             Modifier.fillMaxWidth().height(48.dp).drawBehind { drawLine(SK.sel, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) }.padding(start = if (step > 0) 4.dp else 20.dp, end = 20.dp),
@@ -80,6 +83,11 @@ fun FirstRunScreen(config: AppConfig, update: Update, env: SettingsEnv) {
                     val fill = when { i < step -> SK.sel; i == step -> SK.accent; else -> Color.Transparent }
                     Box(Modifier.size(width = 18.dp, height = 8.dp).background(fill).border(1.dp, if (i == step) SK.accent else SK.sel))
                 }
+            }
+        }
+        val foot: @Composable () -> Unit = {
+            Column(Modifier.fillMaxWidth().padding(start = if (compact) 0.dp else 20.dp, end = if (compact) 0.dp else 20.dp, top = 8.dp, bottom = 26.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                FootButtons(step, missing, env) { step += 1 }
             }
         }
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 22.dp)) {
@@ -130,20 +138,26 @@ fun FirstRunScreen(config: AppConfig, update: Update, env: SettingsEnv) {
                 }
             }
             Spacer(Modifier.height(20.dp))
+            if (compact) foot()
         }
-        Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 26.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            when (step) {
-                2 -> {
-                    if (missing) FootButton("켜러 가기", true) { env.onPermWalkOf(Perm.CHARGE_START) }
-                    FootButton(if (missing) "나중에" else "다음", !missing, arrow = !missing) { step += 1 }
-                }
-                3 -> {
-                    FootButton("지금 보기", true) { env.onFirstRunDone(); env.onShowNow() }
-                    FootButton("설정 둘러보기", false, arrow = false, onClick = env.onFirstRunDone)
-                }
-                else -> FootButton("다음", true) { step += 1 }
-            }
+        if (!compact) Box(Modifier.padding(horizontal = 0.dp)) { foot() }
+    }
+    }
+}
+
+/** The step's buttons: [next] moves on; step 3 asks the grants first, step 4 ends the first run. */
+@Composable
+private fun FootButtons(step: Int, missing: Boolean, env: SettingsEnv, next: () -> Unit) {
+    when (step) {
+        2 -> {
+            if (missing) FootButton("켜러 가기", true) { env.onPermWalkOf(Perm.CHARGE_START) }
+            FootButton(if (missing) "나중에" else "다음", !missing, arrow = !missing, onClick = next)
         }
+        3 -> {
+            FootButton("지금 보기", true) { env.onFirstRunDone(); env.onShowNow() }
+            FootButton("설정 둘러보기", false, arrow = false, onClick = env.onFirstRunDone)
+        }
+        else -> FootButton("다음", true, onClick = next)
     }
 }
 
