@@ -7,7 +7,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../book/theme_preview.dart' show ThemeRender, samplePages;
+import '../../book/theme_preview.dart' show ThemeRender, samplePages, samplePhotoAsset, samplePhotoIds;
 import '../../core/models.dart' show BookOptions;
 import '../new_book/draft.dart';
 import '../tokens.dart';
@@ -39,6 +39,17 @@ const themeFit = {
   'c': ('일정과 먹은 것을 남기고 싶은 여행', '모눈종이 · 빨간 펜 시각 · 크라프트 표지'),
   'diary': ('글로 남기고 싶은 여행', '글이 주인공 · 날짜가 제목 · 책 같은 본문'),
   'mag': ('화보 같은 사진이 있는 여행', '영문 제호 · 2단 기사 · 뽑아 쓴 한 문장'),
+};
+
+/// What sets each theme apart, in a few plain words (≤14 characters): shown under its cover in the theme row.
+const themeCaption = {
+  'a': '큰 사진, 넓은 여백',
+  'photo': '글 없이 꽉 채워서',
+  'album': '인화 사진에 손메모',
+  'b': '장소마다 번호 카드',
+  'c': '모눈종이에 빨간 펜',
+  'diary': '글이 주인공',
+  'mag': '영문 제호, 2단 기사',
 };
 
 const pageShadow = [BoxShadow(color: Color(0x40281A0A), blurRadius: 18, offset: Offset(0, 6))];
@@ -112,11 +123,11 @@ class PagePreview extends StatelessWidget {
   }
 }
 
-/// The photos page [kind] of theme number [ti] shows (offset per theme so the fans differ).
-List<String> previewPhotos(List<String> photos, String theme, int ti, int kind) {
-  if (photos.isEmpty) return ['assets/covers/$theme.jpg'];
-  final n = photos.length, at = ti * 3 + [0, n ~/ 3, n ~/ 2][kind % 3];
-  return [photos[at % n], photos[(at + 1) % n]];
+/// The photos page [kind] of theme number [ti] shows: always the bundled samples (offset per theme so the fans differ).
+List<String> previewPhotos(String theme, int ti, int kind) {
+  const n = 10;
+  final at = ti * 3 + [0, 3, 5][kind % 3];
+  return [samplePhotoAsset(samplePhotoIds[at % n]), samplePhotoAsset(samplePhotoIds[(at + 1) % n])];
 }
 
 class ChooseThemeScreen extends StatefulWidget {
@@ -234,34 +245,59 @@ class _ChooseThemeScreenState extends State<ChooseThemeScreen> {
     if (c != null) Scrollable.ensureVisible(c, alignment: .5, duration: const Duration(milliseconds: 250));
   }
 
+  /// One theme in the row: its cover (rendered once ready, the stand-in until then), its name and what sets it apart.
   Widget _chip(int i) {
-    final t = _order[i], on = i == _i;
+    final t = _order[i], on = i == _i, shot = _shots[t], w = _cardW;
+    final cover = shot != null && shot.isNotEmpty
+        ? ClipRRect(
+            borderRadius: BorderRadius.circular(3),
+            child: Image(
+              image: ResizeImage(FileImage(File(shot[0])), width: (w * MediaQuery.devicePixelRatioOf(context)).round()),
+              width: w,
+              height: w * 4 / 3,
+              fit: BoxFit.cover,
+              gaplessPlayback: true,
+              errorBuilder: (_, e, _) => PagePreview(theme: t, title: widget.title, kind: 0, photos: previewPhotos(t, i, 0), w: w),
+            ),
+          )
+        : PagePreview(theme: t, title: widget.title, kind: 0, photos: previewPhotos(t, i, 0), w: w);
     return GestureDetector(
       key: _chipKeys[i],
+      behavior: HitTestBehavior.opaque,
       onTap: () => _select(i),
       child: Container(
-        margin: const EdgeInsets.only(right: 6),
-        padding: const EdgeInsets.symmetric(horizontal: 11),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: on ? C.ink : const Color(0xFFFBF8F3),
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: on ? C.ink : C.line),
-        ),
-        child: Text.rich(
-          TextSpan(text: themeNames[t], children: [
-            if (t == widget.recommended) TextSpan(text: ' 추천', style: ui(10, w: FontWeight.w700, color: on ? C.oak1 : C.oak2)),
-          ]),
-          style: ui(12.5, w: FontWeight.w600, color: on ? C.paper : C.ink),
-        ),
+        width: w + 6,
+        margin: const EdgeInsets.only(right: 8),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Container(
+            padding: const EdgeInsets.all(2),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(5),
+              border: Border.all(color: on ? C.ink : Colors.transparent, width: 1.5),
+            ),
+            child: cover,
+          ),
+          const SizedBox(height: 5),
+          Text.rich(
+            TextSpan(text: themeNames[t], children: [
+              if (t == widget.recommended) TextSpan(text: ' 추천', style: ui(9.5, w: FontWeight.w700, color: C.oak2)),
+            ]),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: ui(12.5, w: on ? FontWeight.w800 : FontWeight.w600, color: C.ink),
+          ),
+          Text(themeCaption[t]!, maxLines: 2, style: ui(10.5, color: C.ink2, h: 1.3)),
+        ]),
       ),
     );
   }
 
+  static const _cardW = 78.0;
+
   /// Page [k] of theme [t]: the rendered image once it is there, the light stand-in until then.
   Widget _page(String t, int k, double w) {
     final shot = _shots[t], kind = k == 0 ? 0 : 2 - k % 2;
-    Widget stand() => PagePreview(theme: t, title: widget.title, kind: kind, photos: previewPhotos(widget.photos, t, _order.indexOf(t), kind), w: w);
+    Widget stand() => PagePreview(theme: t, title: widget.title, kind: kind, photos: previewPhotos(t, _order.indexOf(t), kind), w: w);
     return Container(
       key: ValueKey('$t/$k'), // the same key for both: the image replaces the stand-in without a turn
       decoration: const BoxDecoration(boxShadow: pageShadow),
@@ -288,15 +324,15 @@ class _ChooseThemeScreenState extends State<ChooseThemeScreen> {
   Widget build(BuildContext context) {
     final s = widget.stats, t = _t, rec = t == widget.recommended, pages = samplePages[t]!;
     final mq = MediaQuery.of(context), still = MediaQuery.disableAnimationsOf(context);
-    final pageH = (mq.size.height - mq.padding.vertical - 500).clamp(200.0, 400.0), w = pageH * .75;
+    final pageH = (mq.size.height - mq.padding.vertical - 620).clamp(180.0, 400.0), w = pageH * .75;
     final lenRec = recLength(s.photos), textRec = recText(t, s.notes), noWords = t == 'photo';
     return NbScaffold(
       onBack: widget.onBack,
       title: '어떤 책으로 만들까요?',
-      lead: widget.lead ?? '고른 ${fmtInt(s.photos)}장으로 미리 만들어 봤어요',
+      lead: widget.lead ?? '샘플 사진으로 모양을 미리 봐요. 책은 고른 ${fmtInt(s.photos)}장으로 만들어요',
       body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         SizedBox(
-          height: 32,
+          height: 78 * 4 / 3 + 5 + 4 + 5 + 17 + 28,
           // all 7 built (not a lazy list), so the chosen one can always be scrolled into view
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,

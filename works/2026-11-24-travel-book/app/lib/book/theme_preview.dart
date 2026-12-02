@@ -1,5 +1,6 @@
 // 어떤 책으로 만들까요? (mockup r33 1A): a small sample book per theme (cover + 4 typical inner pages) made from the
-// person's own photos and the mockup's sample words, rendered by the real book runtime to page images.
+// bundled sample travel photos (assets/samples, operator 12-02: never the person's own) and the mockup's sample words,
+// rendered by the real book runtime to page images.
 import 'dart:io';
 
 import 'package:flutter/services.dart' show rootBundle;
@@ -7,10 +8,15 @@ import 'package:path_provider/path_provider.dart';
 
 import '../core/models.dart' show PageSpec;
 import '../pipeline.dart' show fileId;
-import '../ui/tokens.dart' show galleryThumbs;
 import 'exporter.dart';
 
-/// Renders theme [theme]'s sample pages with [photos] (`gallery:<id>` refs) and [title]; page image paths, cover first.
+/// The bundled sample photos (assets/samples/SOURCES.md), best cover first.
+const samplePhotoIds = ['s07', 's01', 's03', 's05', 's02', 's04', 's06', 's08', 's09', 's10'];
+
+/// Asset path of a sample photo.
+String samplePhotoAsset(String id) => 'assets/samples/$id.jpg';
+
+/// Renders theme [theme]'s sample pages with [photos] (ignored: the bundled samples are used) and [title]; page image paths, cover first.
 typedef ThemeRender = Future<List<String>> Function(String theme, List<String> photos, String title);
 
 /// One sample page: layout id, photo slots, words, what the page shows (under the page).
@@ -103,11 +109,13 @@ String _key(String s) {
 /// once per theme + photos + title and kept in `<temp>/preview/preview-<theme>-<key>/`
 /// (not under export/, which every start empties; [cleanPreviewCache] drops entries older than 7 days).
 ThemeRender themeRenderer(String booksDir) => (theme, photos, title) async {
-      final ids = [for (final p in photos) if (p.startsWith('gallery:')) p.substring(8)];
-      if (ids.isEmpty || samplePages[theme] == null) return const [];
+      if (samplePages[theme] == null) return const [];
+      // each theme starts at its own photo, so the seven covers do not all show the same picture
+      final shift = samplePages.keys.toList().indexOf(theme) * 3 % samplePhotoIds.length;
+      final ids = [...samplePhotoIds.skip(shift), ...samplePhotoIds.take(shift)];
       // the theme's CSS is in the key: an app update that restyles the theme does not show the old render
       final css = await rootBundle.loadString('assets/book/themes/$theme/theme.css').catchError((_) => '');
-      final n = samplePages[theme]!.length, id = 'preview-$theme-${_key('$title|${ids.join('|')}|$css')}';
+      final n = samplePages[theme]!.length, id = 'preview-$theme-${_key('$title|${ids.join('|')}|$css|samples1')}';
       final out = '${(await getTemporaryDirectory()).path}/preview/$id';
       final cached = [for (var k = 1; k <= n; k++) '$out/p$k.jpg'];
       if (cached.every((p) => File(p).existsSync())) return cached;
@@ -115,8 +123,7 @@ ThemeRender themeRenderer(String booksDir) => (theme, photos, title) async {
       for (final pid in (js['media'] as Map).keys.cast<String>()) {
         final f = File('$booksDir/_preview/img/${fileId(pid)}.jpg');
         if (f.existsSync()) continue;
-        final bytes = await galleryThumbs?.call(pid, 1280);
-        if (bytes == null) continue;
+        final bytes = (await rootBundle.load(samplePhotoAsset(pid))).buffer.asUint8List();
         f.parent.createSync(recursive: true);
         // write then rename: a kill mid-write must not leave a half JPEG that "exists" forever
         final tmp = File('${f.path}.part')..writeAsBytesSync(bytes, flush: true);

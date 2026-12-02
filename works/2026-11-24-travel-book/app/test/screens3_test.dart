@@ -41,7 +41,7 @@ void main() {
     var made = 0;
     await pump(t, choose(d, onMake: () => made++));
     expect(find.text('어떤 책으로 만들까요?'), findsOneWidget);
-    expect(find.text(kw('고른 38장으로 미리 만들어 봤어요')), findsOneWidget);
+    expect(find.text(kw('샘플 사진으로 모양을 미리 봐요. 책은 고른 38장으로 만들어요')), findsOneWidget);
     expect((d.opts.theme, d.opts.length, d.opts.textAmount), ('a', 'normal', 'caption')); // 38 photos, no notes
     expect(find.text('추천'), findsOneWidget); // the badge by the name
     expect(find.text('큰 사진 · 넓은 여백 · 한 줄 캡션'), findsOneWidget);
@@ -72,6 +72,19 @@ void main() {
     expect(d.opts.length, 'long');
     await t.tap(find.text('이 모양으로 책 만들기'));
     expect(made, 1);
+  });
+
+  testWidgets('choose theme: every theme shows its cover, name and a short plain caption; no photo of the person is used', (t) async {
+    await pump(t, choose(NewBookDraft()), 'theme-picker');
+    for (final theme in themeNames.keys) {
+      expect(themeCaption[theme]!.length, lessThanOrEqualTo(14));
+      expect(find.text(themeCaption[theme]!), findsOneWidget);
+    }
+    // the stand-in covers read only the bundled samples, never the gallery paths given to the screen
+    for (final e in find.byType(Image).evaluate()) {
+      final image = (e.widget as Image).image;
+      expect(image is ResizeImage ? image.imageProvider : image, isA<AssetImage>());
+    }
   });
 
   testWidgets('choose theme: a swipe or a tap turns the page, a chip changes the theme back at the cover', (t) async {

@@ -328,7 +328,7 @@ class _ExtrasState extends State<_Extras> {
         photos: [for (final s in sample) 'gallery:${s.id}'],
         title: '${d.start!.month}월의 여행',
         stats: stats,
-        lead: '이 여행 사진으로 미리 만들어 봤어요. 고른 모양과 길이에 맞춰 사진을 골라요.',
+        lead: '샘플 사진으로 모양을 미리 봐요. 고른 모양과 길이에 맞춰 내 사진을 골라요.',
         action: '이 모양으로 사진 고르기',
         onBack: nav.pop,
         onMake: start,

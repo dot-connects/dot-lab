@@ -140,7 +140,11 @@ void main() {
     expect(pipe.writes, 0);
     await t.tap(find.text('잡지'));
     await t.pumpAndSettle();
+    await t.ensureVisible(find.text('길게')); // the theme row is taller now: scroll the length row into view
+    await t.pumpAndSettle();
     await t.tap(find.text('길게')); // 8 photos: 짧게 is the recommendation
+    await t.ensureVisible(find.text('이 모양으로 책 만들기'));
+    await t.pumpAndSettle();
     await t.tap(find.text('이 모양으로 책 만들기'));
     await t.pumpAndSettle();
     expect(store.saved, ['mag/long']); // the choice is on the book before /layout
