@@ -506,8 +506,9 @@ function lighting(dt) {
   // the moment: live at 00:00, or the first visit on the 25th replays it once
   if (lightT < 0) {
     bigNum.classList.remove("on"); banner.classList.remove("on");
-    if (net.store.get("mung.litSeen") === String(wall().getFullYear())) { lightT = 99; waveDone = true; showT = 99; }
-    else { lightT = 0; net.store.set("mung.litSeen", String(wall().getFullYear())); pts0 = orn.points(); me.wake(); starMat.color.copy(STAR_OFF); W.halo.visible = false; }   // a replay starts dark too
+    if (!NOW_OFF && net.store.get("mung.litSeen") === String(wall().getFullYear())) {   // a ?now preview always replays and never marks the real one seen
+    lightT = 99; waveDone = true; showT = 99; }
+    else { lightT = 0; if (!NOW_OFF) net.store.set("mung.litSeen", String(wall().getFullYear())); pts0 = orn.points(); me.wake(); starMat.color.copy(STAR_OFF); W.halo.visible = false; }   // a replay starts dark too
   }
   lightT += dt;
   const WAVE_S = 4, wave = waveDone ? 2 : lightT / WAVE_S, night = clock().night, th = W.tree.scale.y * 9.3;
