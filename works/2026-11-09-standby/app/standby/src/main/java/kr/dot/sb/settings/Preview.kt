@@ -119,7 +119,8 @@ fun PreviewFrame(
         val cap = LocalPreviewPane.current ?: maxHeight
         val scale = min(maxWidth.value / w, cap.value / h)
         val shape = RoundedCornerShape(radius)
-        Box(Modifier.size((w * scale).dp, (h * scale).dp).clip(shape).border(1.dp, SK.line, shape)) {
+        val edge = if (LocalOnStage.current) Modifier else Modifier.border(1.dp, SK.line, shape)
+        Box(Modifier.size((w * scale).dp, (h * scale).dp).clip(shape).then(edge)) {
             val (bg, custom) = kr.dot.sb.ui.theme.LocalBoardBg.current
             kr.dot.sb.ui.theme.ThemeBackground(kr.dot.sb.ui.theme.LocalTheme.current, night, bg = bg, custom = custom)
             Box(
@@ -277,27 +278,16 @@ private fun rememberLook(p: Preview, st: PreviewState, phone: Phone): PreviewLoo
     return PreviewLook(dev, portrait, night, state).also { if (night > 0f) it.dim = 1f - (0.4f + p.config.nightMaxBrightness * 2f).coerceAtMost(1f) }
 }
 
-private val PILL_BG = Color(0xD917181C)
-private val PILL_LINE = Color(0x1FFFFFFF)
-
-/** Two-way pill (낮|밤): 30 dp to the eye, 48 dp to the finger. */
+/** Two-way switch (낮|밤, 가로|세로): a navy-outlined square control, the pick filled navy; 30 dp to the eye, 48 dp to the finger. */
 @Composable
 private fun Pick(a: String, b: String, second: Boolean, onPick: (Boolean) -> Unit) {
-    val acc = LocalAccent.current
-    Row(
-        Modifier.height(48.dp).drawBehind {
-            val h = 30.dp.toPx()
-            val top = (size.height - h) / 2
-            drawRoundRect(PILL_BG, Offset(0f, top), Size(size.width, h), CornerRadius(h / 2))
-            drawRoundRect(PILL_LINE, Offset(0f, top), Size(size.width, h), CornerRadius(h / 2), style = Stroke(1.dp.toPx()))
-        }.padding(horizontal = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        listOf(a to false, b to true).forEach { (t, v) ->
-            val on = v == second
-            Box(Modifier.fillMaxHeight().clickable { onPick(v) }, Alignment.Center) {
-                Box(Modifier.height(26.dp).widthIn(min = 38.dp).clip(RoundedCornerShape(50)).background(if (on) acc else Color.Transparent).padding(horizontal = 10.dp), Alignment.Center) {
-                    T(t, 12.sp, if (on) 700 else 600, if (on) SK.onAccent else SK.muted, maxLines = 1)
+    Row(Modifier.height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+        val shape = RoundedCornerShape(6.dp)
+        Row(Modifier.height(30.dp).clip(shape).border(1.dp, SK.sel, shape)) {
+            listOf(a to false, b to true).forEach { (t, v) ->
+                val on = v == second
+                Box(Modifier.fillMaxHeight().widthIn(min = 40.dp).background(if (on) SK.sel else Color.Transparent).clickable { onPick(v) }.padding(horizontal = 10.dp), Alignment.Center) {
+                    T(t, 12.sp, if (on) 700 else 600, if (on) SK.onSel else SK.text, maxLines = 1)
                 }
             }
         }
@@ -314,7 +304,7 @@ private fun DayNight(st: PreviewState) = Pick("낮", "밤", st.night) { st.night
 @Composable
 private fun SlideFrame(
     s: Slide, look: PreviewLook, modifier: Modifier = Modifier,
-    maxHeight: Dp = min(if (look.portrait) 300.dp else 250.dp, LocalConfiguration.current.screenHeightDp.dp * 0.5f), radius: Dp = 18.dp,
+    maxHeight: Dp = min(if (look.portrait) 300.dp else 250.dp, LocalConfiguration.current.screenHeightDp.dp * 0.5f), radius: Dp = 6.dp,
 ) {
     PreviewFrame(
         look.device.width(look.portrait), look.device.height(look.portrait), modifier, maxHeight = maxHeight, radius = radius, night = look.night,
@@ -325,7 +315,7 @@ private fun SlideFrame(
 /** Page dots under a multi-slide pager (plan-r15 F1/F2: they replace the page names and the "옆으로 넘기면" caption). */
 @Composable
 internal fun PageDots(count: Int, current: Int, modifier: Modifier = Modifier) {
-    val acc = LocalAccent.current
+    val acc = SK.sel
     Row(modifier.fillMaxWidth().height(20.dp), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
         repeat(count) { i -> Box(Modifier.size(if (i == current) 8.dp else 6.dp).clip(RoundedCornerShape(50)).background(if (i == current) acc else SK.line)) }
     }
@@ -372,7 +362,7 @@ internal fun MiniPreview(p: Preview, st: PreviewState, pager: PagerState, phone:
             .padding(horizontal = 16.dp, vertical = if (size < 96.dp) 4.dp else 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(size * ratio, size)) { SlideFrame(s, look, Modifier.matchParentSize(), maxHeight = size, radius = 10.dp) }
+        Box(Modifier.size(size * ratio, size)) { SlideFrame(s, look, Modifier.matchParentSize(), maxHeight = size, radius = 6.dp) }
         // the 56 dp mini (short screens) puts 낮|밤 and the actions on one line
         if (size < 96.dp) Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
             if (dn) DayNight(st)
@@ -445,4 +435,11 @@ internal fun pagePreview(config: AppConfig, index: Int, own: Slide, nav: Nav, ca
     val at = pagesWith(config, index).indexOfFirst { it.index == index }
     val slides = all.mapIndexed { i, s -> if (i == at) Slide(own.name, s.start, s.route, own.draw) else s }
     return Preview(config, slides, caption = caption, full = full, initial = at, onSettle = { i -> slides[i].route?.let(nav::replace) })
+}
+
+/** One slide on a black hero (first run): [slide] at the window's device, the day look, no cream edge. */
+@Composable
+internal fun StageFrame(config: AppConfig, slide: Slide, modifier: Modifier = Modifier) {
+    val look = rememberLook(Preview(config, emptyList()), remember { PreviewState() }, LocalSettingsEnv.current.phone)
+    androidx.compose.runtime.CompositionLocalProvider(LocalOnStage provides true) { SlideFrame(slide, look, modifier, radius = 0.dp) }
 }

@@ -201,7 +201,7 @@ private fun HourSlider(title: String, hour: Int, enabled: Boolean, why: String, 
 @Composable
 private fun NeverBanner(onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(16.dp)).background(SK.surface).clickable(onClick = onClick)
+        Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(6.dp)).background(SK.surface).clickable(onClick = onClick)
             .padding(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -632,7 +632,7 @@ fun PermsScreen(config: AppConfig, env: SettingsEnv, back: () -> Unit) {
             T("하나씩 열어 드려요. 허용하고 돌아오면 다음으로 넘어가요.", 13.sp, 400, SK.muted, Modifier.padding(start = 4.dp, top = 8.dp))
         }
         need.forEach { p ->
-            Column(Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(16.dp)).background(SK.surface).padding(16.dp)) {
+            Column(Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(6.dp)).background(SK.surface).padding(16.dp)) {
                 T(p.ko, 16.sp, 600)
                 T(p.why, 13.sp, 400, SK.muted, Modifier.padding(top = 4.dp, bottom = 12.dp), lineHeight = 18.sp)
                 ActionButton(p.button, { env.onPerm(p) }, Modifier.fillMaxWidth())

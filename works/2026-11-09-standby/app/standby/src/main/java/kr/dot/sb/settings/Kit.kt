@@ -77,6 +77,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -102,12 +103,12 @@ import kr.dot.sb.ui.theme.Fonts
 object SK {
     // 12-01: light "아이콘 그대로" (mockups/settings-light.html): cream, navy, coral. The clock previews stay black.
     val bg = Color(0xFFF4EEE3)
-    val surface = Color(0xFFFFFCF6)
+    val surface = Color(0xFFFBF7EF)
     val surface2 = Color(0xFFEAE2D3)
-    val line = Color(0xFFE4DBCB)
+    val line = Color(0xFFDED4C2)
     val text = Color(0xFF1B2238)
     val muted = Color(0xFF5B6176)
-    val danger = Color(0xFFD0382D)
+    val danger = Color(0xFFC8322A)
     val ok = Color(0xFF2E8B57)
     val scrim = Color(0xB3000000)
     /** Text and glyphs on [scrim] (a badge over a preview). */
@@ -123,7 +124,16 @@ object SK {
     /** Selected segment / chip: navy with cream text. */
     val sel = Color(0xFF1B2238)
     val onSel = Color(0xFFF4EEE3)
+    /** The black hero screen and the muted text on it. */
+    val stage = Color(0xFF000000)
+    val onStage = Color(0xFFB8B8BE)
 }
+
+/** True inside a black hero (first run): the preview draws without its cream edge. */
+val LocalOnStage = compositionLocalOf { false }
+
+/** Monospace for numbers, counters and values (variant C 계기판: "01", "3 / 4", "7개"). */
+val MonoFamily = androidx.compose.ui.text.font.FontFamily.Monospace
 
 val LocalAccent = compositionLocalOf { Color(0xFF76A6F3) }
 
@@ -153,9 +163,10 @@ fun T(
     maxLines: Int = Int.MAX_VALUE,
     align: TextAlign? = null,
     lineHeight: TextUnit = TextUnit.Unspecified,
+    mono: Boolean = false,
 ) {
     Text(
-        text, modifier, color = color, fontSize = size, fontFamily = Fonts.ui(weight), fontWeight = FontWeight(weight.coerceIn(100, 900)),
+        text, modifier, color = color, fontSize = size, fontFamily = if (mono) MonoFamily else Fonts.ui(weight), fontWeight = FontWeight(weight.coerceIn(100, 900)),
         maxLines = maxLines, overflow = TextOverflow.Ellipsis, textAlign = align, lineHeight = lineHeight,
     )
 }
@@ -285,7 +296,7 @@ fun Page(
             val twoPane = maxWidth >= 600.dp && preview != null && land
             val short = maxHeight < 420.dp
             Column(Modifier.widthIn(max = if (twoPane) 1200.dp else 720.dp).fillMaxSize()) {
-                Row(Modifier.fillMaxWidth().height(64.dp).padding(start = if (onBack != null) 4.dp else 20.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().height(64.dp).drawBehind { drawLine(SK.sel, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) }.padding(start = if (onBack != null) 4.dp else 20.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (onBack != null) { IconBtn(Ic.BACK, onBack, SK.text); Spacer(Modifier.width(4.dp)) }
                     T(title, if (onBack != null) 22.sp else 30.sp, 700, maxLines = 1)
                 }
@@ -356,9 +367,10 @@ class GroupScope { internal val items = mutableListOf<@Composable () -> Unit>();
 @Composable
 fun Group(modifier: Modifier = Modifier, content: GroupScope.() -> Unit) {
     val scope = GroupScope().apply(content)
-    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(SK.surface)) {
+    val shape = RoundedCornerShape(6.dp)
+    Column(modifier.fillMaxWidth().clip(shape).background(SK.surface).border(1.dp, SK.line, shape)) {
         scope.items.forEachIndexed { i, c ->
-            if (i > 0) Box(Modifier.padding(start = 16.dp).fillMaxWidth().height(1.dp).background(SK.line))
+            if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(SK.line))
             c()
         }
     }
@@ -368,7 +380,11 @@ fun Group(modifier: Modifier = Modifier, content: GroupScope.() -> Unit) {
 @Composable
 fun Section(title: String?, footer: String? = null, content: GroupScope.() -> Unit) {
     Column(Modifier.fillMaxWidth().padding(top = 24.dp)) {
-        if (title != null) T(title, 13.sp, 600, SK.muted, Modifier.padding(start = 16.dp, bottom = 8.dp))
+        if (title != null) {
+            T(title, 12.5.sp, 700, SK.text, Modifier.padding(start = 2.dp, bottom = 6.dp))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(SK.sel))
+            Spacer(Modifier.height(8.dp))
+        }
         Group(content = content)
         if (footer != null) T(footer, 13.sp, 400, SK.muted, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), lineHeight = 18.sp)
     }
@@ -394,7 +410,7 @@ fun NavRow(
             if (!enabled && why != null) T(why, 13.sp, 400, SK.why, Modifier.padding(top = 2.dp), lineHeight = 18.sp)
         }
         val dim = if (enabled) 1f else 0.38f
-        if (value != null) Box(Modifier.weight(1f).padding(start = 12.dp), Alignment.CenterEnd) { T(value, 14.sp, 400, SK.muted.copy(alpha = dim), maxLines = 1) }
+        if (value != null) Box(Modifier.weight(1f).padding(start = 12.dp), Alignment.CenterEnd) { T(value, 13.sp, 400, SK.muted.copy(alpha = dim), maxLines = 1, mono = true) }
         if (badge != null) Pill(badge, if (badgeOk) SK.ok else SK.danger, Modifier.padding(start = 8.dp))
         Icon(Ic.CHEVRON, SK.muted.copy(alpha = 0.7f * dim), 20.dp, Modifier.padding(start = 4.dp))
     }
@@ -441,7 +457,7 @@ private fun PermLineRow(perm: Perm, modifier: Modifier, onClick: () -> Unit) {
 @Composable
 fun Pill(text: String, color: Color, modifier: Modifier = Modifier, filled: Boolean = false) {
     Box(
-        modifier.clip(RoundedCornerShape(50)).background(if (filled) color else color.copy(alpha = 0.16f)).padding(horizontal = 10.dp, vertical = 4.dp),
+        modifier.clip(RoundedCornerShape(4.dp)).background(if (filled) color else color.copy(alpha = 0.16f)).padding(horizontal = 10.dp, vertical = 4.dp),
         Alignment.Center,
     ) { T(text, 12.sp, 700, if (filled) SK.onAccent else color, maxLines = 1) }
 }
@@ -466,7 +482,7 @@ fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit, subt
 /** plan-r15 F0: every settings switch is a Material3 switch in the theme accent (never a default or iOS green). */
 @Composable
 fun accentSwitch(): androidx.compose.material3.SwitchColors {
-    val acc = LocalAccent.current
+    val acc = SK.sel // variant C: coral is only the selection dot
     return SwitchDefaults.colors(
         checkedThumbColor = SK.surface, checkedTrackColor = acc, checkedBorderColor = acc,
         uncheckedThumbColor = SK.muted, uncheckedTrackColor = SK.surface2, uncheckedBorderColor = SK.line,
@@ -574,15 +590,16 @@ private fun T(text: String, size: TextUnit, weight: Int, modifier: Modifier) = T
 
 @Composable
 fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
-    val acc = LocalAccent.current
-    Row(modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(SK.surface2).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+    val shape = RoundedCornerShape(6.dp)
+    Row(modifier.fillMaxWidth().clip(shape).border(1.dp, SK.sel, shape)) {
         options.forEachIndexed { i, o ->
             val on = i == selected
             Box(
-                Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp)).background(if (on) SK.sel else Color.Transparent)
+                Modifier.weight(1f).heightIn(min = 48.dp).background(if (on) SK.sel else Color.Transparent)
+                    .drawBehind { if (i > 0) drawLine(SK.sel, Offset(0f, 0f), Offset(0f, size.height), 1.dp.toPx()) }
                     .clickable(enabled = enabled) { onSelect(i) }.padding(horizontal = 4.dp),
                 Alignment.Center,
-            ) { T(o, 14.sp, if (on) 700 else 500, if (on) SK.onSel else SK.muted, align = TextAlign.Center, maxLines = 1) }
+            ) { T(o, 14.sp, if (on) 700 else 500, if (on) SK.onSel else SK.text, align = TextAlign.Center, maxLines = 1) }
         }
     }
 }
@@ -595,7 +612,7 @@ fun ChipFlow(options: List<String>, selected: Int, onSelect: (Int) -> Unit, enab
             val on = i == selected
             val ok = enabled?.getOrNull(i) ?: true
             Box(
-                Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(50)).background(if (on) SK.sel else SK.surface2)
+                Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(6.dp)).background(if (on) SK.sel else SK.surface2)
                     .clickable(enabled = ok) { onSelect(i) }.padding(horizontal = 16.dp),
                 Alignment.Center,
             ) { T(o, 14.sp, if (on) 700 else 500, if (on) SK.onSel else if (ok) SK.text else SK.muted.copy(alpha = 0.5f), maxLines = 1) }
@@ -605,7 +622,7 @@ fun ChipFlow(options: List<String>, selected: Int, onSelect: (Int) -> Unit, enab
 
 @Composable
 fun SliderControl(value: Float, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit, steps: Int = 0, onChangeFinished: (() -> Unit)? = null) {
-    val acc = LocalAccent.current
+    val acc = SK.sel
     Slider(
         value, onChange, valueRange = range, steps = steps, onValueChangeFinished = onChangeFinished,
         colors = SliderDefaults.colors(thumbColor = acc, activeTrackColor = acc, inactiveTrackColor = SK.surface2, activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent),
@@ -623,7 +640,7 @@ fun SliderRow(
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = if (note != null) 12.dp else 4.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             T(title, 16.sp, 500, SK.text, Modifier.weight(1f))
-            T(valueText, 14.sp, 500, SK.muted)
+            T(valueText, 13.sp, 500, SK.muted, mono = true)
             trailing?.invoke()
         }
         SliderControl(value, range, onChange, steps, onChangeFinished)
@@ -631,13 +648,38 @@ fun SliderRow(
     }
 }
 
+/**
+ * The one button: [primary] = navy with cream text; otherwise an outlined navy button, or with [plain] just navy text.
+ * 8 dp corners (variant C); [danger] = red tint.
+ */
 @Composable
-fun ActionButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = true, danger: Boolean = false, enabled: Boolean = true, padH: Dp = 18.dp) {
-    val acc = LocalAccent.current
-    val bg = when { !enabled -> SK.surface2; danger -> SK.danger.copy(alpha = 0.16f); primary -> acc; else -> SK.surface2 }
-    val fg = when { !enabled -> SK.muted; danger -> SK.danger; primary -> SK.onAccent; else -> SK.text }
-    Box(modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp)).background(bg).clickable(enabled = enabled, onClick = onClick).padding(horizontal = padH), Alignment.Center) {
-        T(text, 15.sp, 700, fg, maxLines = 1, align = TextAlign.Center)
+fun ActionButton(
+    text: String, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = true, danger: Boolean = false, enabled: Boolean = true,
+    padH: Dp = 18.dp, plain: Boolean = false,
+) {
+    val shape = RoundedCornerShape(8.dp)
+    val bg = when { !enabled -> SK.surface2; danger -> SK.danger.copy(alpha = 0.16f); plain -> Color.Transparent; primary -> SK.sel; else -> Color.Transparent }
+    val fg = when { !enabled -> SK.muted; danger -> SK.danger; primary -> SK.onSel; else -> SK.text }
+    val edge = if (enabled && !primary && !plain && !danger) Modifier.border(1.dp, SK.sel, shape) else Modifier
+    Box(modifier.heightIn(min = 48.dp).clip(shape).background(bg).then(edge).clickable(enabled = enabled, onClick = onClick).padding(horizontal = padH), Alignment.Center) {
+        T(text, 15.sp, if (plain) 600 else 700, fg, maxLines = 1, align = TextAlign.Center)
+    }
+}
+
+/**
+ * A tile of variant C: paper, a 1 dp line, 6 dp corners; the pick has a 1.5 dp navy edge and the one coral dot at its
+ * corner. [content] is the tile's inside (a thumbnail and its name).
+ */
+@Composable
+fun SelectCell(on: Boolean, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, label: String? = null, content: @Composable ColumnScope.() -> Unit) {
+    val shape = RoundedCornerShape(6.dp)
+    Box(modifier) {
+        Column(
+            Modifier.fillMaxWidth().clip(shape).background(SK.surface).border(if (on) 1.5.dp else 1.dp, if (on) SK.sel else SK.line, shape)
+                .then(if (onClick != null) Modifier.clickable(onClickLabel = label, onClick = onClick) else Modifier).padding(5.dp),
+            content = content,
+        )
+        if (on) Box(Modifier.align(Alignment.TopEnd).offset(4.dp, (-4).dp).size(13.dp).clip(CircleShape).background(SK.accent).border(2.dp, SK.bg, CircleShape))
     }
 }
 
@@ -780,7 +822,7 @@ fun UndoBar(text: String, key: Any, onUndo: () -> Unit, onGone: () -> Unit) {
     val gone by rememberUpdatedState(onGone)
     LaunchedEffect(key) { kotlinx.coroutines.delay(4_000); gone() }
     Row(
-        Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(14.dp)).background(SK.surface2).padding(start = 16.dp, end = 4.dp),
+        Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(6.dp)).background(SK.surface2).padding(start = 16.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         T(text, 14.sp, 500, SK.text, Modifier.weight(1f), maxLines = 1)

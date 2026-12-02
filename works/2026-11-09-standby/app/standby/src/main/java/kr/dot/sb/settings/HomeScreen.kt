@@ -74,34 +74,34 @@ fun HomeScreen(config: AppConfig, nav: Nav, env: SettingsEnv) {
             item { NavRow("시계", { nav.push(Routes.CLOCKS) }, value = kr.dot.sb.ui.clock.spec(config.myClocks.firstOrNull() ?: kr.dot.sb.model.FaceId.DIGITAL).ko, lead = { HomeIcon(kr.dot.sb.ui.cards.Ic.ALARM) }) }
             item {
                 val look = (StripPick.of(config) as? Look.Mine)?.my?.name ?: if (StripPick.of(config) == StripPick.Custom) "직접 만든 테마" else config.theme.ko
-                NavRow("테마", { nav.push(Routes.THEME) }, value = look, lead = { Icon(Ic.THEME, LocalAccent.current, 22.dp) })
+                NavRow("테마", { nav.push(Routes.THEME) }, value = look, lead = { Icon(Ic.THEME, SK.text, 22.dp) })
             }
-            item { NavRow("페이지", { nav.push(Routes.PAGES) }, value = "${Pages.visible(config).size}개", lead = { Icon(Ic.PAGES, LocalAccent.current, 22.dp) }) }
+            item { NavRow("페이지", { nav.push(Routes.PAGES) }, value = "${Pages.visible(config).size}개", lead = { Icon(Ic.PAGES, SK.text, 22.dp) }) }
             item {
                 // operator 2026-11-18: 사진 (the folders) moved into 카드 › 추억; its "설정 필요" shows on 카드
                 val used = kr.dot.sb.data.Needs.photos(config) || kr.dot.sb.data.Needs.memory(config)
                 // operator 2026-11-19: 알림·알람 live in 카드 now, so their missing permission shows here too
                 val alerts = (config.showNotifications || config.alarmScreen) && Perm.NOTIFICATIONS in missing
-                NavRow("카드", { nav.push(Routes.CARD_LIST) }, badge = if (alerts || used && config.photoFolders.isEmpty()) need else null, lead = { Icon(Ic.GEAR, LocalAccent.current, 22.dp) })
+                NavRow("카드", { nav.push(Routes.CARD_LIST) }, badge = if (alerts || used && config.photoFolders.isEmpty()) need else null, lead = { Icon(Ic.GEAR, SK.text, 22.dp) })
             }
             item { NavRow("밤 화면", { nav.push(Routes.NIGHT) }, value = nightValue(config), lead = { HomeIcon(kr.dot.sb.ui.cards.Ic.MOON) }) }
             item {
                 val badge = if (config.startOnCharge && Perm.CHARGE_START.any { it in missing }) need else null
                 val v = if (config.startOnCharge) "충전하면 켜짐" else "직접 켤 때만"
-                NavRow("자동으로 켜기·끄기", { nav.push(Routes.ONOFF) }, value = if (badge != null) null else v, badge = badge, lead = { Icon(Ic.BOLT, LocalAccent.current, 22.dp) })
+                NavRow("자동으로 켜기·끄기", { nav.push(Routes.ONOFF) }, value = if (badge != null) null else v, badge = badge, lead = { Icon(Ic.BOLT, SK.text, 22.dp) })
             }
         }
         Section(null) {
             item {
                 val fresh = Tip.entries.count { it.name !in config.tipsSeen }
-                NavRow("팁", { nav.push(Routes.TIPS) }, value = if (fresh > 0) "새 팁 ${fresh}개" else null, lead = { Icon(Ic.TIP, LocalAccent.current, 22.dp) })
+                NavRow("팁", { nav.push(Routes.TIPS) }, value = if (fresh > 0) "새 팁 ${fresh}개" else null, lead = { Icon(Ic.TIP, SK.text, 22.dp) })
             }
             // operator 2026-11-18: the version, plus "권한 n개 필요" when a permission still in use is missing
             item {
                 val need = Perms.forConfig(config).count { env.granted[it] != true }
                 NavRow(
                     "정보", { nav.push(Routes.ABOUT) }, value = env.versionName.ifEmpty { null }, badge = if (need > 0) "권한 ${need}개 필요" else null,
-                    lead = { Icon(Ic.INFO, LocalAccent.current, 22.dp) },
+                    lead = { Icon(Ic.INFO, SK.text, 22.dp) },
                 )
             }
         }
@@ -125,7 +125,7 @@ internal fun hourWords(h: Int): String {
 /** A cards-set glyph as a settings row icon (outlined, in the accent). */
 @Composable
 private fun HomeIcon(ic: kr.dot.sb.ui.cards.Ic) =
-    kr.dot.sb.ui.cards.IconView(ic, LocalAccent.current, Modifier.size(22.dp), bg = SK.surface, stroke = true)
+    kr.dot.sb.ui.cards.IconView(ic, SK.text, Modifier.size(22.dp), bg = SK.surface, stroke = true)
 
 /**
  * 테마 (mockup SCREENS.theme, plan-r13 A4, plan-r15 F1): the theme strip (내 테마 · built-ins · ＋ 직접 만들기), 배경,
@@ -237,11 +237,7 @@ internal fun ThemeThumb(
     /** First run: the tile takes its cell's width. */
     wide: Boolean = false,
 ) {
-    Column(
-        (if (wide) Modifier.fillMaxWidth() else Modifier.width(132.dp)).clip(RoundedCornerShape(14.dp)).background(if (on) acc.copy(alpha = 0.16f) else SK.surface)
-            .then(if (on) Modifier.border(2.dp, acc, RoundedCornerShape(14.dp)) else Modifier)
-            .clickable(onClick = onTap).padding(8.dp),
-    ) {
+    SelectCell(on, if (wide) Modifier.fillMaxWidth() else Modifier.width(132.dp), onTap, label = name + " 고르기") {
         Box(Modifier.fillMaxWidth()) {
             if (cfg != null) kr.dot.sb.ui.theme.ProvideTheme(cfg) {
                 PreviewFrame(PreviewDevice.FOLD_COVER.w, PreviewDevice.FOLD_COVER.h, Modifier.fillMaxWidth(), radius = 8.dp) {
@@ -269,7 +265,7 @@ internal fun ThemeThumb(
 /** An inline question under the strip: a line of text and its buttons. */
 @Composable
 private fun InlineAsk(text: String, buttons: @Composable () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(14.dp)).background(SK.surface).padding(12.dp)) {
+    Column(Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(6.dp)).background(SK.surface).padding(12.dp)) {
         T(text, 15.sp, 600, SK.text, Modifier.padding(bottom = 8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { buttons() }
     }
@@ -279,7 +275,7 @@ private fun InlineAsk(text: String, buttons: @Composable () -> Unit) {
 @Composable
 private fun PermBanner(onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(top = 16.dp).clip(RoundedCornerShape(16.dp)).background(SK.surface)
+        Modifier.fillMaxWidth().padding(top = 16.dp).clip(RoundedCornerShape(6.dp)).background(SK.surface)
             .padding(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

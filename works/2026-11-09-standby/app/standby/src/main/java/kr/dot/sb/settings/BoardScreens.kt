@@ -734,7 +734,7 @@ private fun AppIcon(a: kr.dot.sb.ui.cards.AppEntry?, size: Dp, fallback: String 
 @Composable
 private fun PickedStrip(all: List<kr.dot.sb.ui.cards.AppEntry>?, picked: List<String>, full: Boolean, acc: Color, onUnpick: (String) -> Unit) {
     val max = kr.dot.sb.model.MAX_APPS
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(SK.surface).padding(12.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(SK.surface).padding(12.dp)) {
         T(if (full) "${max}개까지 고를 수 있어요." else "고른 앱 ${picked.size}/$max · 누르면 빼요", 13.sp, 500, if (full) SK.accentText else SK.muted, Modifier.padding(bottom = 4.dp))
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 8.dp, start = 6.dp, end = 6.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
             picked.forEachIndexed { i, p ->

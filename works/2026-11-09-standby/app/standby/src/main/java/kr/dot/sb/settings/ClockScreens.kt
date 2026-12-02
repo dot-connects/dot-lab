@@ -197,7 +197,7 @@ private fun MyStrip(my: List<FaceId>, config: AppConfig, state: StandbyState, up
             val dx = drag?.takeIf { it.first == i }?.second
             Column(
                 Modifier.width(TILE_W).zIndex(if (dx != null) 1f else 0f).graphicsLayer { translationX = dx ?: 0f; if (dx != null) { scaleX = 1.05f; scaleY = 1.05f } }
-                    .clip(RoundedCornerShape(14.dp)).background(SK.surface)
+                    .clip(RoundedCornerShape(6.dp)).background(SK.surface).border(1.dp, SK.line, RoundedCornerShape(6.dp))
                     .pointerInput(f, i, my.size) {
                         detectDragGesturesAfterLongPress(
                             onDragStart = { drag = i to 0f },
@@ -222,14 +222,13 @@ private fun MyStrip(my: List<FaceId>, config: AppConfig, state: StandbyState, up
 }
 
 @Composable
-internal fun GalleryCard(face: FaceId, on: Boolean, config: AppConfig, state: StandbyState, modifier: Modifier, onClick: () -> Unit) {
-    val acc = LocalAccent.current
-    Column(
-        modifier.clip(RoundedCornerShape(14.dp)).background(if (on) acc.copy(alpha = 0.16f) else SK.surface).clickable(onClick = onClick)
-            .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 10.dp),
-    ) {
-        Thumb(face, config, state, inSlot = true, border = if (on) acc else null)
-        T(spec(face).ko, 13.sp, if (on) 700 else 500, if (on) SK.accentText else SK.text, Modifier.padding(top = 8.dp), maxLines = 1)
+internal fun GalleryCard(face: FaceId, on: Boolean, config: AppConfig, state: StandbyState, modifier: Modifier, index: Int? = null, onClick: () -> Unit) {
+    SelectCell(on, modifier, onClick, label = spec(face).ko + " 고르기") {
+        Thumb(face, config, state, inSlot = true, border = null)
+        Row(Modifier.fillMaxWidth().padding(start = 2.dp, end = 2.dp, top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            T(spec(face).ko, 12.5.sp, 500, SK.text, Modifier.weight(1f, fill = false), maxLines = 1)
+            if (index != null) T("%02d".format(index), 10.5.sp, 500, SK.muted, mono = true)
+        }
     }
 }
 
@@ -238,10 +237,10 @@ internal fun GalleryCard(face: FaceId, on: Boolean, config: AppConfig, state: St
 private fun PickTile(face: FaceId, picked: Boolean, config: AppConfig, state: StandbyState, modifier: Modifier, onClick: () -> Unit) {
     val acc = LocalAccent.current
     Column(
-        modifier.clip(RoundedCornerShape(14.dp)).background(SK.surface)
-            .clickable(onClickLabel = if (picked) "빼기" else "추가", onClick = onClick).padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 10.dp),
+        modifier.clip(RoundedCornerShape(6.dp)).background(SK.surface).border(1.dp, SK.line, RoundedCornerShape(6.dp))
+            .clickable(onClickLabel = if (picked) "빼기" else "추가", onClick = onClick).padding(5.dp),
     ) {
-        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).then(if (picked) Modifier.border(2.dp, acc, RoundedCornerShape(8.dp)) else Modifier)) {
+        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(3.dp)).then(if (picked) Modifier.border(2.dp, SK.sel, RoundedCornerShape(3.dp)) else Modifier)) {
             Thumb(face, config, state, inSlot = true, border = null)
             if (picked) Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.55f)), Alignment.Center) { // literal-ok: the card picker's veil
                 Box(Modifier.size(46.dp).clip(CircleShape).background(acc), Alignment.Center) { Icon(Ic.CHECK, SK.onAccent, 24.dp) }
@@ -421,7 +420,7 @@ private fun FontGrid(fonts: List<FontId>, selected: FontId, sample: String, onPi
 @Composable
 private fun FontTile(font: FontId, on: Boolean, sample: String, modifier: Modifier, onClick: () -> Unit) {
     val acc = LocalAccent.current
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(6.dp)
     val th = kr.dot.sb.ui.theme.LocalTheme.current
     val w = if (font == FontId.THEME) th.tokens.digitWeight else font.defaultWeight
     val unnamed = font in UNNAMED_FONTS
@@ -450,7 +449,7 @@ private fun AnalogStylePicker(config: AppConfig, style: ClockStyle, update: Upda
         AnalogStyle.entries.forEach { k ->
             val on = k == config.analogStyle
             Column(
-                Modifier.width(136.dp).clip(RoundedCornerShape(14.dp)).background(if (on) acc.copy(alpha = 0.16f) else SK.surface)
+                Modifier.width(136.dp).clip(RoundedCornerShape(6.dp)).background(SK.surface)
                     .clickable { update { it.copy(analogStyle = k) } }.padding(8.dp),
             ) {
                 PreviewFrame(PreviewDevice.FOLD_COVER.w, PreviewDevice.FOLD_COVER.h, Modifier.fillMaxWidth(), radius = 8.dp) {
