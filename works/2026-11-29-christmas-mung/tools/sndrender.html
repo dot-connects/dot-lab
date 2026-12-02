@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>reel sound render</title>
+<script type="module">
+// Re-render the village sound for a reel take: the page's own sound.js, run in an OfflineAudioContext, fed the calls
+// reelcap.mjs recorded (window.__snd: [seconds, name, ...args]). window.render(events, seconds) -> WAV as base64.
+// Its setTimeout (the carol repeat) runs on the render clock, not the wall clock.
+const SR = 48000, STEP = 1 / 50;
+let ctx = null, timers = [], tid = 0;
+const realST = setTimeout, realCT = clearTimeout;
+window.setTimeout = (fn, ms) => { if (!ctx) return realST(fn, ms); timers.push({ id: ++tid, t: ctx.currentTime + ms / 1000, fn }); return tid; };
+window.clearTimeout = id => { timers = timers.filter(x => x.id !== id); realCT(id); };
+let LEN = 1;
+class Off extends OfflineAudioContext {
+  constructor() { super(2, LEN, SR); ctx = this; }
+  get state() { return "running"; }
+  close() { return Promise.resolve(); }
+  resume() { return Promise.resolve(); }
+}
+window.AudioContext = Off;
+const sound = await import("../site/js/sound.js");
+
+function wav(buf) {
+  const n = buf.length, ch = [buf.getChannelData(0), buf.getChannelData(1)], out = new DataView(new ArrayBuffer(44 + n * 4));
+  const str = (o, s) => [...s].forEach((c, i) => out.setUint8(o + i, c.charCodeAt(0)));
+  str(0, "RIFF"); out.setUint32(4, 36 + n * 4, true); str(8, "WAVEfmt "); out.setUint32(16, 16, true); out.setUint16(20, 1, true);
+  out.setUint16(22, 2, true); out.setUint32(24, SR, true); out.setUint32(28, SR * 4, true); out.setUint16(32, 4, true); out.setUint16(34, 16, true);
+  str(36, "data"); out.setUint32(40, n * 4, true);
+  for (let i = 0, o = 44; i < n; i++) for (const c of ch) { out.setInt16(o, Math.max(-1, Math.min(1, c[i])) * 32767, true); o += 2; }
+  let s = ""; const b = new Uint8Array(out.buffer); for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768));
+  return btoa(s);
+}
+
+window.render = async (events, secs) => {
+  LEN = Math.ceil(SR * secs);
+  const t0 = events.find(e => e[1] === "toggle")[0];
+  const q = events.filter(e => e[0] >= t0).map(e => ({ t: e[0] - t0, e }));
+  const apply = ([, name, a, b]) => { if (name === "toggle") sound.toggle(); else if (name === "fire") sound.setFire(a); else if (name === "sfx") sound.sfx(a, b); else if (name === "jingle") sound.jingle(a); };
+  apply(q.shift().e);   // boots the context at 0
+  let i = 0;
+  for (let k = 1; k * STEP < secs; k++) {
+    const t = k * STEP;
+    ctx.suspend(t).then(() => {
+      while (i < q.length && q[i].t <= t) apply(q[i++].e);
+      for (const x of timers.filter(x => x.t <= t)) { timers = timers.filter(y => y !== x); x.fn(); }
+      OfflineAudioContext.prototype.resume.call(ctx);
+    });
+  }
+  return wav(await ctx.startRendering());
+};
+window.ready = true;
+</script>

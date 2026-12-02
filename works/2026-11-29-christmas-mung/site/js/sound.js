@@ -1,5 +1,7 @@
 // Sound off until the 🔈 tap (D14): a fire crackle that swells near a campfire + a music-box "Silent Night"
 // (Franz Gruber, 1818, public domain) synthesised on the spot. No audio files.
+// reel capture (tools/reelcap.mjs) records what the page asked of the sound, to re-render it offline in step with the frames
+const rec = (...a) => window.__snd?.push([performance.now() / 1000, ...a]);
 let ctx = null, master = null, tuneOut = null, crackleGain = null, on = false, timer = 0;
 const SILENT_NIGHT = [["G4", 1.5], ["A4", .5], ["G4", 1], ["E4", 3], ["G4", 1.5], ["A4", .5], ["G4", 1], ["E4", 3], ["D5", 2], ["D5", 1], ["B4", 3],
   ["C5", 2], ["C5", 1], ["G4", 3], ["A4", 2], ["A4", 1], ["C5", 1.5], ["B4", .5], ["A4", 1], ["G4", 1.5], ["A4", .5], ["G4", 1], ["E4", 3],
@@ -37,18 +39,19 @@ function playTune() {
   timer = setTimeout(playTune, (t - t0 + 6) * 1000);   // a pause, then again
 }
 export function toggle() {
-  on = !on;
+  on = !on; rec("toggle");
   if (on) { boot(); playTune(); }
   else { clearTimeout(timer); ctx?.close(); ctx = null; crackleGain = null; stepBufs = null; }   // close drops the scheduled notes (review 2 #19)
   return on;
 }
 document.addEventListener("visibilitychange", () => { if (!ctx) return; document.hidden ? ctx.suspend() : ctx.resume(); });
 /** 0..1: how close the nearest fire is. */
-export function setFire(k) { if (crackleGain) crackleGain.gain.setTargetAtTime(0.05 + 0.6 * k, ctx.currentTime, 0.3); }
+export function setFire(k) { rec("fire", k); if (crackleGain) crackleGain.gain.setTargetAtTime(0.05 + 0.6 * k, ctx.currentTime, 0.3); }
 
 /** Small synthesised effects, only while sound is on: a snow crunch per step, a chime when a minute reaches the tree,
  *  a bell jingle when an ornament is hung (review 4 win 5). */
 export function sfx(kind, delay = 0) {
+  rec("sfx", kind, delay);
   if (!ctx || !on) return;
   const t = ctx.currentTime + (kind === "boom" || kind === "crackle" ? delay : 0);   // light first, sound later: a boom 60 m away lands ~0.18 s after its flash
   if (kind === "step") {   // at most 4 a second, from two prebuilt buffers (review 5 A10)
@@ -101,6 +104,7 @@ const MEL = [...A1, ["F", 1], ["F", 1], ["F", 1.5], ["F", 0.5], ["F", 1], ["E", 
 const ROOT = [130.8, 130.8, 130.8, 130.8, 174.6, 130.8, 146.8, 98, 130.8, 130.8, 130.8, 130.8, 174.6, 130.8, 98, 130.8];
 /** Play the chorus from `from` seconds after the star; the carol goes quiet meanwhile. */
 export function jingle(from = 0) {
+  rec("jingle", from);
   if (!ctx || !on) return;
   const now = ctx.currentTime, T0 = now - from, end = T0 + bt(64) + 1.5;
   tuneOut.gain.cancelScheduledValues(now); tuneOut.gain.setTargetAtTime(0, now, 0.2); tuneOut.gain.setTargetAtTime(1, end, 1.5);
