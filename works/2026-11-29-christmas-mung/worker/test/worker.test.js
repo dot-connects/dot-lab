@@ -322,7 +322,8 @@ test("12-02: feedback is kept without contact, capped per network, readable only
   assert.equal((await call("/feedback?since=0", null, { method: "GET" })).status, 403);
   env.FEEDBACK_KEY = "k";
   const req = new Request("https://w.test/feedback?since=0", { headers: { authorization: "Bearer k" } });
-  const rows = (await (await handle(req, env, db, { now, rand })).json()).feedback;
+  const got = await (await handle(req, env, db, { now, rand })).json(), rows = got.feedback;
+  assert.ok(got.stats.visitors >= 1 && typeof got.stats.total === "number" && typeof got.stats.ornaments === "number");
   assert.equal(rows.length, 5); assert.deepEqual([rows[0].kind, rows[0].text, rows[0].country, rows[0].local], [2, "이름 붙이고 싶어요", "KR", "21:14"]);
 });
 

@@ -181,7 +181,10 @@ export async function handle(req, env, db, { now = Math.floor(Date.now() / 1000)
   if (req.method === "GET" && path === "/feedback") {   // the daily Telegram digest reads here (operator 12-02); never public
     if (!env.FEEDBACK_KEY || req.headers.get("authorization") !== "Bearer " + env.FEEDBACK_KEY) return json({ error: "no" }, 403, o);
     const since = Math.max(0, Math.floor(+url.searchParams.get("since") || 0));
-    return json({ feedback: await all(db, "SELECT id, kind, text, lang, country, local, at FROM feedback WHERE at > ?1 ORDER BY at LIMIT 500", since) }, 200, o, { "cache-control": "no-store" });
+    // stats: the digest's one village line (total 멍 seconds now; visitors, their countries and new ornaments since `since`)
+    const st = await one(db, "SELECT count(*) AS visitors, count(DISTINCT country) AS countries FROM devices WHERE last > ?1", since);
+    const stats = { total: await getTotal(db, "mung"), ...st, ornaments: (await one(db, "SELECT count(*) AS n FROM ornaments WHERE at > ?1", since)).n };
+    return json({ feedback: await all(db, "SELECT id, kind, text, lang, country, local, at FROM feedback WHERE at > ?1 ORDER BY at LIMIT 500", since), stats }, 200, o, { "cache-control": "no-store" });
   }
   if (req.method !== "POST") return json({ error: "not found" }, 404, o);
   if (+(req.headers.get("content-length") || 0) > BODY_MAX) return json({ error: "too big" }, 413, o);
