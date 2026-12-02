@@ -37,11 +37,23 @@ android {
         resources.excludes += "org/bouncycastle/pqc/**"
     }
 
+    // Play upload key (12-03): ~/.tripbook-upload.jks, password only in the user env TRIPBOOK_KS_PASS (backup in
+    // C:/DC/ignore/tripbook-upload-key). Without the env var, release builds keep the debug key so sideloaded
+    // test APKs still update the installed app in place.
+    val uploadPass = System.getenv("TRIPBOOK_KS_PASS")
+    val uploadFile = file(System.getProperty("user.home") + "/.tripbook-upload.jks")
+    signingConfigs {
+        create("upload") {
+            storeFile = uploadFile
+            storePassword = uploadPass
+            keyAlias = "upload"
+            keyPassword = uploadPass
+        }
+    }
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (!uploadPass.isNullOrEmpty() && uploadFile.exists()) signingConfigs.getByName("upload")
+                else signingConfigs.getByName("debug")
         }
     }
 }
