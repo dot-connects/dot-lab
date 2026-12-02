@@ -13,6 +13,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.aspectRatio
+import kr.dot.sb.ui.theme.clockStyle
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -59,52 +65,200 @@ internal fun widgetsBoard(c: AppConfig) = BoardOps.fit(Board(BoardOps.WIDGETS, "
 internal const val PRIVACY_URL = "https://dot-connects.github.io/dot-lab/works/2026-11-09-standby/page/privacy.html"
 
 /**
- * Home (plan-r15 F1, mockup r15 "설정 · 홈 다시 묶기"): large title, one preview of the pages that are on (dots) with
- * [지금 보기], the banner only while the system screen saver is set to ours, then the seven rows by task, each with an
- * accent line icon and its current value ("설정 필요" when a default-on feature lacks its grant), then 팁 and 정보.
+ * Home (r5 "받침대 위의 물건", mockups/redesign-r5/obj.html): the title with [지금 보기] beside it, this phone on its stand
+ * showing the pages that are on, then 보이는 모습 (시계 · 테마 · 페이지 as picture cards) and 켜지는 방식 (자동으로
+ * 켜기·끄기 with the screen-saver warning inside it, 밤 화면, 카드), then 팁 and 정보 as two links.
  */
 @Composable
 fun HomeScreen(config: AppConfig, nav: Nav, env: SettingsEnv) {
     val missing = env.missing
     val need = "설정 필요"
-    Page("스탠드 스크린", null, preview = Preview(config, pageSlides(config), initial = Pages.start(config))) {
-        ActionButton("지금 보기", env.onShowNow, Modifier.fillMaxWidth().padding(top = 12.dp))
-        if (Perm.SCREEN_SAVER in missing) PermBanner { env.onPerm(Perm.SCREEN_SAVER) }
-        Section(null) {
-            item { NavRow("시계", { nav.push(Routes.CLOCKS) }, value = kr.dot.sb.ui.clock.spec(config.myClocks.firstOrNull() ?: kr.dot.sb.model.FaceId.DIGITAL).ko, lead = { HomeIcon(kr.dot.sb.ui.cards.Ic.ALARM) }) }
+    Page(
+        "스탠드 스크린", null, preview = Preview(config, pageSlides(config), initial = Pages.start(config)),
+        action = { PlayPill("지금 보기", env.onShowNow) },
+    ) {
+        HomeHeading("보이는 모습")
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            ClockCard(config, Modifier.weight(1.12f)) { nav.push(Routes.CLOCKS) }
+            ThemeCard(config, Modifier.weight(1f)) { nav.push(Routes.THEME) }
+        }
+        PagesCard(config, Modifier.padding(top = 10.dp)) { nav.push(Routes.PAGES) }
+        HomeHeading("켜지는 방식")
+        Group {
             item {
-                val look = (StripPick.of(config) as? Look.Mine)?.my?.name ?: if (StripPick.of(config) == StripPick.Custom) "직접 만든 테마" else config.theme.ko
-                NavRow("테마", { nav.push(Routes.THEME) }, value = look, lead = { Icon(Ic.THEME, SK.text, 22.dp) })
+                val saver = Perm.SCREEN_SAVER in missing
+                val badge = if (config.startOnCharge && Perm.CHARGE_START.any { it in missing }) need else null
+                val v = if (config.startOnCharge) "충전하면 켜짐" else "직접 켤 때만"
+                HowRow(
+                    "자동으로 켜기·끄기", if (saver) "화면 보호기를 꺼야 화면이 완전히 꺼져요" else v, Ic.BOLT, { nav.push(Routes.ONOFF) },
+                    alert = saver || badge != null,
+                ) {
+                    if (saver) AccentPill(Perm.SCREEN_SAVER.button) { env.onPerm(Perm.SCREEN_SAVER) }
+                    else if (badge != null) Pill(badge, SK.danger)
+                }
             }
-            item { NavRow("페이지", { nav.push(Routes.PAGES) }, value = "${Pages.visible(config).size}개", lead = { Icon(Ic.PAGES, SK.text, 22.dp) }) }
+            item { HowRow("밤 화면", nightValue(config), null, { nav.push(Routes.NIGHT) }, glyph = { HomeIcon(kr.dot.sb.ui.cards.Ic.MOON) }) }
             item {
                 // operator 2026-11-18: 사진 (the folders) moved into 카드 › 추억; its "설정 필요" shows on 카드
                 val used = kr.dot.sb.data.Needs.photos(config) || kr.dot.sb.data.Needs.memory(config)
                 // operator 2026-11-19: 알림·알람 live in 카드 now, so their missing permission shows here too
                 val alerts = (config.showNotifications || config.alarmScreen) && Perm.NOTIFICATIONS in missing
-                NavRow("카드", { nav.push(Routes.CARD_LIST) }, badge = if (alerts || used && config.photoFolders.isEmpty()) need else null, lead = { Icon(Ic.GEAR, SK.text, 22.dp) })
-            }
-            item { NavRow("밤 화면", { nav.push(Routes.NIGHT) }, value = nightValue(config), lead = { HomeIcon(kr.dot.sb.ui.cards.Ic.MOON) }) }
-            item {
-                val badge = if (config.startOnCharge && Perm.CHARGE_START.any { it in missing }) need else null
-                val v = if (config.startOnCharge) "충전하면 켜짐" else "직접 켤 때만"
-                NavRow("자동으로 켜기·끄기", { nav.push(Routes.ONOFF) }, value = if (badge != null) null else v, badge = badge, lead = { Icon(Ic.BOLT, SK.text, 22.dp) })
+                val badge = alerts || used && config.photoFolders.isEmpty()
+                HowRow("카드", "날씨 · 일정 · 추억 · 알림", Ic.GEAR, { nav.push(Routes.CARD_LIST) }) { if (badge) Pill(need, SK.danger) }
             }
         }
-        Section(null) {
-            item {
-                val fresh = Tip.entries.count { it.name !in config.tipsSeen }
-                NavRow("팁", { nav.push(Routes.TIPS) }, value = if (fresh > 0) "새 팁 ${fresh}개" else null, lead = { Icon(Ic.TIP, SK.text, 22.dp) })
+        // 팁 and 정보: two quiet links at the foot (operator 2026-11-18: 정보 shows "권한 n개 필요" while one is missing)
+        Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val fresh = Tip.entries.count { it.name !in config.tipsSeen }
+            FootLink(Ic.TIP, "팁", if (fresh > 0) "새 팁 ${fresh}개" else null, false) { nav.push(Routes.TIPS) }
+            val perms = Perms.forConfig(config).count { env.granted[it] != true }
+            FootLink(Ic.INFO, "정보", if (perms > 0) "권한 ${perms}개 필요" else env.versionName.ifEmpty { null }, perms > 0) { nav.push(Routes.ABOUT) }
+        }
+    }
+}
+
+/** A Home group heading: 18 sp, heavy, more air above than below. */
+@Composable
+private fun HomeHeading(text: String) = T(text, 18.sp, 800, SK.text, Modifier.padding(start = 6.dp, top = 30.dp, bottom = 12.dp))
+
+/** The coral 지금 보기 pill in the title bar (the one confident accent on Home). */
+@Composable
+private fun PlayPill(text: String, onClick: () -> Unit) {
+    Row(
+        Modifier.heightIn(min = 48.dp).padding(vertical = 4.dp).clip(RoundedCornerShape(50)).background(SK.accent).clickable(onClick = onClick).padding(start = 12.dp, end = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        androidx.compose.foundation.Canvas(Modifier.size(14.dp)) {
+            val s = size.minDimension
+            drawPath(androidx.compose.ui.graphics.Path().apply { moveTo(s * 0.18f, s * 0.08f); lineTo(s * 0.92f, s * 0.5f); lineTo(s * 0.18f, s * 0.92f); close() }, SK.onAccent)
+        }
+        T(text, 14.sp, 800, SK.onAccent, Modifier.padding(start = 7.dp), maxLines = 1)
+    }
+}
+
+/** A small coral action inside a row (끄러 가기). */
+@Composable
+private fun AccentPill(text: String, onClick: () -> Unit) {
+    Box(Modifier.heightIn(min = 36.dp).clip(RoundedCornerShape(50)).background(SK.accent).clickable(onClick = onClick).padding(horizontal = 13.dp), Alignment.Center) {
+        T(text, 13.sp, 800, SK.onAccent, maxLines = 1)
+    }
+}
+
+/** A white card that opens [onClick]; [title] and [sub] under the picture. */
+@Composable
+private fun LookCard(title: String, sub: String, modifier: Modifier, onClick: () -> Unit, picture: @Composable () -> Unit) {
+    Column(modifier.clip(RoundedCornerShape(26.dp)).background(SK.surface).clickable(onClickLabel = "$title 열기", onClick = onClick).padding(12.dp)) {
+        Box(Modifier.fillMaxWidth()) { picture() }
+        T(title, 16.sp, 800, SK.text, Modifier.padding(start = 4.dp, top = 12.dp), maxLines = 1)
+        T(sub, 12.5.sp, 500, SK.muted, Modifier.padding(start = 4.dp, top = 2.dp), maxLines = 1)
+    }
+}
+
+/** The look of this phone's own screen for a small picture (landscape, its real proportions). */
+@Composable
+private fun miniLook(config: AppConfig): PreviewLook {
+    val (long, short) = screenDp()
+    val state = remember(config) { Sample.state(config) }
+    return PreviewLook(PreviewDevice.BAR, false, 0f, state, long, short)
+}
+
+@Composable
+private fun ClockCard(config: AppConfig, modifier: Modifier, onClick: () -> Unit) {
+    val face = config.myClocks.firstOrNull() ?: kr.dot.sb.model.FaceId.DIGITAL
+    val look = miniLook(config)
+    val more = config.myClocks.size - 1
+    LookCard("시계", kr.dot.sb.ui.clock.spec(face).ko + if (more > 0) " 외 ${more}개" else "", modifier, onClick) {
+        PreviewFrame(look.long, look.short, Modifier.fillMaxWidth(), radius = 12.dp) {
+            kr.dot.sb.ui.clock.ClockFace(face, config.clockStyle(face), look.state, Modifier.fillMaxSize(), analog = config.analogStyle)
+        }
+    }
+}
+
+/** 테마: the picked look and two others fanned like cards on a table. */
+@Composable
+private fun ThemeCard(config: AppConfig, modifier: Modifier, onClick: () -> Unit) {
+    val look = miniLook(config)
+    val name = (StripPick.of(config) as? Look.Mine)?.my?.name ?: if (StripPick.of(config) == StripPick.Custom) "직접 만든 테마" else config.theme.ko
+    val others = Theme.entries.filter { it != config.theme }.take(2)
+    LookCard("테마", name, modifier, onClick) {
+        Box(Modifier.fillMaxWidth().aspectRatio(look.long.toFloat() / look.short / 1.12f)) {
+            others.forEachIndexed { i, th ->
+                val cfg = remember(config, th) { config.withTheme(th).withThemeEdit(th, null) }
+                FanCard(cfg, look, Modifier.align(if (i == 0) Alignment.CenterStart else Alignment.CenterEnd), if (i == 0) -9f else 8f)
             }
-            // operator 2026-11-18: the version, plus "권한 n개 필요" when a permission still in use is missing
-            item {
-                val need = Perms.forConfig(config).count { env.granted[it] != true }
-                NavRow(
-                    "정보", { nav.push(Routes.ABOUT) }, value = env.versionName.ifEmpty { null }, badge = if (need > 0) "권한 ${need}개 필요" else null,
-                    lead = { Icon(Ic.INFO, SK.text, 22.dp) },
-                )
+            FanCard(config, look, Modifier.align(Alignment.Center), -1f, top = true)
+        }
+    }
+}
+
+@Composable
+private fun FanCard(cfg: AppConfig, look: PreviewLook, modifier: Modifier, deg: Float, top: Boolean = false) {
+    Box(
+        modifier.fillMaxWidth(0.72f).graphicsLayer { rotationZ = deg }
+            .shadow(if (top) 8.dp else 4.dp, RoundedCornerShape(9.dp)).clip(RoundedCornerShape(9.dp))
+            .then(if (top) Modifier.border(2.dp, SK.surface, RoundedCornerShape(9.dp)) else Modifier),
+    ) {
+        kr.dot.sb.ui.theme.ProvideTheme(cfg) {
+            PreviewFrame(look.long, look.short, Modifier.fillMaxWidth(), radius = 9.dp) {
+                kr.dot.sb.ui.clock.ClockFace(kr.dot.sb.model.FaceId.DIGITAL, cfg.clockStyle(kr.dot.sb.model.FaceId.DIGITAL), look.state, Modifier.fillMaxSize(), analog = cfg.analogStyle)
             }
         }
+    }
+}
+
+/** 페이지: the pages that are on as a strip of little screens, in pager order. */
+@Composable
+private fun PagesCard(config: AppConfig, modifier: Modifier, onClick: () -> Unit) {
+    val look = miniLook(config)
+    val slides = pageSlides(config).take(6)
+    val all = Pages.all(config).size
+    LookCard("페이지", "${Pages.visible(config).size}개 켜짐 · 모두 ${all}개", modifier.fillMaxWidth(), onClick) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            slides.forEach { s ->
+                Box(Modifier.weight(1f)) {
+                    PreviewFrame(look.long, look.short, Modifier.fillMaxWidth(), radius = 6.dp) { s.draw(this, look) }
+                }
+            }
+            repeat(6 - slides.size) { androidx.compose.foundation.layout.Spacer(Modifier.weight(1f)) }
+        }
+    }
+}
+
+/** A 켜지는 방식 row: a 40 dp icon tile, title and its state, [end] (a pill or an action), a chevron. [alert] tints it coral. */
+@Composable
+private fun HowRow(
+    title: String, sub: String, ic: Ic?, onClick: () -> Unit, alert: Boolean = false,
+    glyph: (@Composable () -> Unit)? = null, end: @Composable () -> Unit = {},
+) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 68.dp).clickable(onClick = onClick).padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(if (alert) ALERT_TINT else SK.bg), Alignment.Center) {
+            if (glyph != null) glyph() else if (ic != null) Icon(ic, if (alert) SK.danger else SK.text, 21.dp)
+        }
+        Column(Modifier.weight(1f).padding(start = 14.dp, end = 8.dp)) {
+            T(title, 15.5.sp, 700, SK.text, maxLines = 1)
+            T(sub, 12.5.sp, 500, if (alert) SK.danger else SK.muted, Modifier.padding(top = 2.dp), maxLines = 2, lineHeight = 17.sp)
+        }
+        end()
+        Icon(Ic.CHEVRON, SK.muted.copy(alpha = 0.7f), 18.dp, Modifier.padding(start = 6.dp))
+    }
+}
+
+/** The coral tint behind a row icon that needs the operator (r5 `--tint`). */
+private val ALERT_TINT = androidx.compose.ui.graphics.Color(0xFFFFE4DC)
+
+/** 팁 / 정보 at the foot: a quiet pill link; [alert] = a missing permission (red text). */
+@Composable
+private fun androidx.compose.foundation.layout.RowScope.FootLink(ic: Ic, title: String, value: String?, alert: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.weight(1f).heightIn(min = 52.dp).clip(RoundedCornerShape(18.dp)).background(SK.surface).clickable(onClick = onClick).padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(ic, SK.text, 19.dp)
+        T(title, 14.5.sp, 700, SK.text, Modifier.padding(start = 8.dp), maxLines = 1)
+        if (value != null) T(value, 12.5.sp, 600, if (alert) SK.danger else SK.muted, Modifier.weight(1f).padding(start = 8.dp), maxLines = 1, align = TextAlign.End)
     }
 }
 
@@ -175,13 +329,6 @@ private fun ThemePicker(config: AppConfig, update: Update, onCustom: () -> Unit,
     val board = remember(config.widgetLeft, config.widgetRight) { widgetsBoard(config) }
     val acc = LocalAccent.current
     val pick = StripPick.of(config)
-    // opens with the marked tile in view (one tile of context before it)
-    val at = when (pick) {
-        is Look.Mine -> config.myThemes.indexOf(pick.my)
-        is Look.Builtin -> config.myThemes.size + Theme.entries.indexOf(pick.theme)
-        else -> config.myThemes.size + Theme.entries.size
-    }
-    val list = rememberLazyListState((at - 1).coerceAtLeast(0))
     var guard by remember { mutableStateOf<Look?>(null) }
     var menu by remember { mutableStateOf<MyTheme?>(null) }
     var renaming by remember { mutableStateOf<MyTheme?>(null) }
@@ -190,21 +337,32 @@ private fun ThemePicker(config: AppConfig, update: Update, onCustom: () -> Unit,
         menu = null
         if (pick == StripPick.Custom) guard = to else update { it.switchLook(to) }
     }
-    Column(Modifier.fillMaxWidth().padding(top = 24.dp)) {
-        T("테마", 13.sp, 600, SK.muted, Modifier.padding(start = 16.dp, bottom = 8.dp))
-        LazyRow(Modifier.fillMaxWidth(), list, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(config.myThemes) { m ->
-                val cfg = remember(config, m) { config.applyMyTheme(m) }
-                val on = pick == Look.Mine(m)
-                ThemeThumb(cfg, board, state, m.name, on, acc, { if (on) { menu = null; onEdit(m.name) } else tap(Look.Mine(m)) }, onMore = { menu = if (menu == m) null else m }, pencil = on)
+    Column(Modifier.fillMaxWidth().padding(top = 26.dp)) {
+        T("테마", 18.sp, 800, SK.text, Modifier.padding(start = 6.dp, bottom = 12.dp))
+        // r5: every look as a big tile, two to a row (내 테마 first, then the built-ins, then ＋ 직접 만들기)
+        val tiles = buildList<@Composable (Modifier) -> Unit> {
+            config.myThemes.forEach { m ->
+                add { mod ->
+                    val cfg = remember(config, m) { config.applyMyTheme(m) }
+                    val on = pick == Look.Mine(m)
+                    Box(mod) { ThemeThumb(cfg, board, state, m.name, on, acc, { if (on) { menu = null; onEdit(m.name) } else tap(Look.Mine(m)) }, onMore = { menu = if (menu == m) null else m }, pencil = on, wide = true) }
+                }
             }
-            items(Theme.entries) { th ->
-                val cfg = remember(config, th) { config.withTheme(th).withThemeEdit(th, null) }
-                ThemeThumb(cfg, board, state, th.ko, pick == Look.Builtin(th), acc, { tap(Look.Builtin(th)) })
+            Theme.entries.forEach { th ->
+                add { mod ->
+                    val cfg = remember(config, th) { config.withTheme(th).withThemeEdit(th, null) }
+                    Box(mod) { ThemeThumb(cfg, board, state, th.ko, pick == Look.Builtin(th), acc, { tap(Look.Builtin(th)) }, wide = true) }
+                }
             }
-            item {
+            add { mod ->
                 val custom = pick == StripPick.Custom
-                ThemeThumb(if (custom) config else null, board, state, "＋ 직접 만들기", custom, acc, onCustom, badge = if (custom) "저장 전" else null)
+                Box(mod) { ThemeThumb(if (custom) config else null, board, state, "＋ 직접 만들기", custom, acc, onCustom, badge = if (custom) "저장 전" else null, wide = true) }
+            }
+        }
+        tiles.chunked(2).forEachIndexed { r, row ->
+            Row(Modifier.fillMaxWidth().padding(top = if (r == 0) 0.dp else 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                row.forEach { it(Modifier.weight(1f)) }
+                if (row.size == 1) androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
             }
         }
         menu?.let { m ->
@@ -239,17 +397,19 @@ internal fun ThemeThumb(
 ) {
     SelectCell(on, if (wide) Modifier.fillMaxWidth() else Modifier.width(132.dp), onTap, label = name + " 고르기") {
         Box(Modifier.fillMaxWidth()) {
+            // r5: the tile has this phone's own proportions
+            val (long, short) = screenDp()
             if (cfg != null) kr.dot.sb.ui.theme.ProvideTheme(cfg) {
-                PreviewFrame(PreviewDevice.FOLD_COVER.w, PreviewDevice.FOLD_COVER.h, Modifier.fillMaxWidth(), radius = 8.dp) {
+                PreviewFrame(long, short, Modifier.fillMaxWidth(), radius = 11.dp) {
                     BoardView(board, state, cfg, StandbyActions.NONE, Modifier.fillMaxSize())
                 }
             } else Box(
-                Modifier.fillMaxWidth().aspectRatio(PreviewDevice.FOLD_COVER.w.toFloat() / PreviewDevice.FOLD_COVER.h).clip(RoundedCornerShape(8.dp))
+                Modifier.fillMaxWidth().aspectRatio(long.toFloat() / short).clip(RoundedCornerShape(11.dp))
                     .background(SK.surface2),
                 Alignment.Center,
             ) { T("＋", 28.sp, 500, SK.muted) }
             if (badge != null) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp)) { Pill(badge, acc, filled = true) }
-            if (pencil) Box(Modifier.matchParentSize().clip(RoundedCornerShape(8.dp)).background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.55f)), Alignment.Center) {
+            if (pencil) Box(Modifier.matchParentSize().clip(RoundedCornerShape(11.dp)).background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.55f)), Alignment.Center) {
                 Box(Modifier.size(38.dp).clip(CircleShape).background(acc), Alignment.Center) { Icon(Ic.EDIT, SK.onAccent, 20.dp) }
             }
             // the thumbnail's own cards must not take the tap
@@ -270,18 +430,3 @@ private fun InlineAsk(text: String, buttons: @Composable () -> Unit) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { buttons() }
     }
 }
-
-/** plan-r16 T9: only while the system screen saver is set to ours (the panel can never go off for real then). */
-@Composable
-private fun PermBanner(onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().padding(top = 16.dp).clip(RoundedCornerShape(6.dp)).background(SK.surface)
-            .padding(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(10.dp).clip(CircleShape).background(SK.danger))
-        T("화면 보호기를 꺼야 화면이 완전히 꺼져요", 15.sp, 700, SK.text, Modifier.weight(1f).padding(start = 12.dp, end = 8.dp), lineHeight = 20.sp)
-        ActionButton(Perm.SCREEN_SAVER.button, onClick, padH = 14.dp)
-    }
-}
-
