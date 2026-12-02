@@ -160,12 +160,12 @@ class SettingsHomeShots : SettingsShotKit() {
     @Test fun tipClockCard() = snap("tip-clock_card", tallest, route = Routes.TIPS) { onNodeWithText("시계 카드 넘기기").performScrollTo().performClick() }
     /** plan-r15 F3: the four first-run steps (phone, flip cover, 780 x 360). */
     private fun firstRun(name: String, q: String, steps: Int) = snap(name, q, route = Routes.FIRST_RUN) {
-        repeat(steps) { onNodeWithText(if (it == 2) "나중에" else "다음").performScrollTo().performClick(); waitForIdle() }
+        repeat(steps) { onNodeWithText(if (it == 2) "나중에" else "다음").performClick(); waitForIdle() }
     }
-    @Test fun firstRun1() = firstRun("first-run-1", tall, 0)
-    @Test fun firstRun2() = firstRun("first-run-2", tall, 1)
-    @Test fun firstRun3() = firstRun("first-run-3", tall, 2)
-    @Test fun firstRun4() = firstRun("first-run-4", tall, 3)
+    @Test fun firstRun1() = firstRun("first-run-1", phone, 0)
+    @Test fun firstRun2() = firstRun("first-run-2", phone, 1)
+    @Test fun firstRun3() = firstRun("first-run-3", phone, 2)
+    @Test fun firstRun4() = firstRun("first-run-4", phone, 3)
     @Test fun firstRunFlip() = firstRun("first-run-3-flip", "w400dp-h362dp-land-xhdpi", 2)
     @Test fun firstRunBar() = firstRun("first-run-1-bar", "w780dp-h360dp-land-xxhdpi", 0)
 }
