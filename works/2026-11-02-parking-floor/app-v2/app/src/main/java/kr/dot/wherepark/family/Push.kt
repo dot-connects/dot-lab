@@ -208,6 +208,8 @@ class PushService : FirebaseMessagingService() {
     }
 
     override fun onNewToken(token: String) {
+        // not in a group: no pull to schedule (Push.start cancels it for the same reason)
+        if (GroupStore.auth(this) == null) return
         Push.schedulePull(this, slow = Api.setFcmToken(this, token))
     }
 }
