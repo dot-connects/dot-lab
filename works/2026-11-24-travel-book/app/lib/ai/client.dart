@@ -1,7 +1,9 @@
 // Worker client: /pick, /write, /rewrite. The response is a stream of keep-alive spaces then one JSON object;
 // errors after the stream started arrive in the body ({error: "model" | "upstream" | "off"}), so the body decides.
 // The token and URL come from --dart-define-from-file=secrets.json (never in source).
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
@@ -24,7 +26,9 @@ class AiOff extends AiResult {
 
 class AiFailed extends AiResult {
   final String why;
-  const AiFailed(this.why);
+  final bool terminal;
+  final bool notSent;
+  const AiFailed(this.why, {this.terminal = false, this.notSent = false});
 }
 
 class AiImage {
@@ -69,24 +73,33 @@ class AiShot {
 
 class AiClient {
   final http.Client _http;
+  final http.Client Function() _newClient;
+  final Future<void> Function(Duration) _wait;
+  final Duration _requestWindow;
   final String url, token;
-  AiClient({http.Client? client, String? url, String? token})
-      : _http = client ?? http.Client(),
+  AiClient({http.Client? client, http.Client Function()? newClient, Future<void> Function(Duration)? wait,
+      Duration requestWindow = const Duration(minutes: 25), String? url, String? token})
+      : _http = client ?? (newClient ?? (() => http.Client()))(),
+        _newClient = newClient ?? (() => http.Client()),
+        _wait = wait ?? Future<void>.delayed,
+        _requestWindow = requestWindow,
         url = url ?? _url,
         token = token ?? _token;
 
   bool get configured => url.isNotEmpty && token.isNotEmpty;
 
   Future<AiResult> pick(List<AiImage> images, List<AiShot> shots,
-          {List<Map<String, String?>> notes = const [],
+          {required String job, List<Map<String, String?>> notes = const [],
+          void Function()? onRetry,
           Map<String, Object?> opts = const {},
           List<String> mustInclude = const [],
           int target = 0,
           Map<String, Object>? highlights}) =>
       _post('/pick', {
+        'job': job,
         'images': images, 'shots': shots, 'notes': notes, 'opts': opts, 'mustInclude': mustInclude, if (target > 0) 'target': target,
         'highlights': ?highlights,
-      });
+      }, onRetry: onRetry);
 
   /// The first, wide look: up to 100 small previews tagged by a small model ({tags: [{n, k, p, s, e}]}, n = index).
   Future<AiResult> scout(List<AiImage> images, List<AiShot> shots, {Map<String, Object?> opts = const {}}) =>
@@ -113,7 +126,7 @@ class AiClient {
         'job': job,
         'images': images, 'shots': shots, 'notes': notes, 'opts': opts, 'theme': theme, 'catalog': catalog, 'rules': rules,
         if (scenes.isNotEmpty) 'scenes': scenes,
-        if (fix != null) 'fix': fix, if (prev != null) 'prev': prev,
+        'fix': ?fix, 'prev': ?prev,
       });
 
   /// The layout job's state: {status: pending} | the plan {title, plan, pages} | {error} (AiFailed).
@@ -136,22 +149,77 @@ class AiClient {
     return r is AiOk && r.body['made'] is int ? r.body['made'] as int : null;
   }
 
-  Future<AiResult> _post(String path, Map<String, Object?> body) async {
-    if (!configured) return const AiFailed('not configured');
-    try {
-      final r = await _http
-          .post(Uri.parse('$url$path'),
-              headers: {'content-type': 'application/json', 'x-app-token': token}, body: jsonEncode(body))
-          .timeout(const Duration(seconds: 300));
-      if (r.statusCode == 503) return const AiOff();
-      if (r.statusCode != 200) return AiFailed('http ${r.statusCode}');
-      final j = jsonDecode(utf8.decode(r.bodyBytes).trim());
-      if (j is! Map<String, dynamic>) return const AiFailed('shape');
-      if (j['error'] == 'off') return const AiOff();
-      if (j.containsKey('error')) return AiFailed('${j['error']}');
-      return AiOk(j);
-    } catch (e) {
-      return AiFailed('$e');
+  Future<AiResult> _post(String path, Map<String, Object?> body, {void Function()? onRetry}) async {
+    if (!configured) return const AiFailed('not configured', notSent: true);
+    // only the job calls wait out the full window; the rest give up after a minute so one offline step cannot stack waits
+    final long = path == '/pick' || path == '/layout' || path == '/result';
+    final window = long || _requestWindow < const Duration(minutes: 1) ? _requestWindow : const Duration(minutes: 1);
+    final deadline = DateTime.now().add(window);
+    final payload = jsonEncode(body);
+    final backoff = [2, 4, 8, 15, 30, 60];
+    var attempt = 0;
+    while (true) {
+      AiFailed? failure;
+      var retry = false;
+      // a retry uses its own fresh client (no stale keep-alive socket); the shared one is never closed under other calls
+      final own = attempt > 0 ? _newClient() : null;
+      try {
+        final remaining = deadline.difference(DateTime.now());
+        final r = await (own ?? _http).post(Uri.parse('$url$path'),
+            headers: {'content-type': 'application/json', 'x-app-token': token,
+              if (path == '/pick' || path == '/layout') 'connection': 'close'}, body: payload)
+          .timeout(remaining < const Duration(seconds: 300) ? remaining : const Duration(seconds: 300));
+        Map<String, dynamic>? j;
+        try {
+          final decoded = jsonDecode(utf8.decode(r.bodyBytes).trim());
+          if (decoded is Map<String, dynamic>) j = decoded;
+        } catch (_) {}
+        if (j?['error'] == 'off') return const AiOff();
+        if (r.statusCode != 200) {
+          final reason = j?['reason'] ?? j?['error'] ?? '';
+          failure = AiFailed('http ${r.statusCode}${reason == '' ? '' : ':$reason'}', terminal: r.statusCode < 500 && r.statusCode != 429);
+          retry = r.statusCode == 429 || r.statusCode >= 500;
+          if (!retry) {
+            stderr.writeln('AI $path: ${failure.why}');
+            return failure;
+          }
+        } else {
+          if (j == null) return const AiFailed('shape');
+          if (j.containsKey('error')) return AiFailed('${j['error']}${j['reason'] == null ? '' : ':${j['reason']}'}', terminal: true);
+          return AiOk(j);
+        }
+      } on SocketException catch (e) {
+        final beforeSend = e.message.contains('Failed host lookup') || e.message.contains('Connection refused') ||
+            e.message.contains('Network is unreachable');
+        failure = AiFailed('$e', notSent: beforeSend);
+        retry = true;
+      } on HttpException catch (e) {
+        failure = AiFailed('$e');
+        retry = true;
+      } on http.ClientException catch (e) {
+        failure = AiFailed('$e');
+        retry = true;
+      } on HandshakeException catch (e) {
+        failure = AiFailed('$e');
+        retry = true;
+      } on TlsException catch (e) {
+        failure = AiFailed('$e');
+        retry = true;
+      } on TimeoutException catch (e) {
+        failure = AiFailed('$e');
+        retry = true;
+      } catch (e) {
+        return AiFailed('$e');
+      } finally {
+        own?.close();
+      }
+      if (!retry) return failure;
+      final remaining = deadline.difference(DateTime.now());
+      if (remaining <= Duration.zero) return failure;
+      onRetry?.call();
+      final delay = Duration(seconds: backoff[attempt < backoff.length ? attempt : backoff.length - 1]);
+      attempt++;
+      await _wait(delay < remaining ? delay : remaining);
     }
   }
 }

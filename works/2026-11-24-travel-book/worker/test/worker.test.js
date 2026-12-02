@@ -35,7 +35,7 @@ const ok = (obj, usage = { input_tokens: 20000, output_tokens: 4000 }, st = "com
 beforeEach(() => {
   counts = new MemoryCounts(); calls = []; logs = []; waits = [];
   env = { APP_TOKEN: "tok", OPENAI_KEY: "k", MONTH_CENTS: "1000", DAY_BOOKS: "20",
-    fetchModel: fakeFetch({ reply: ok({ picks: [] }) }), DB: fakeD1(), LAYOUT_IN: fakeKV(), JOBQ: fakeQ() };
+    fetchModel: fakeFetch({ reply: ok({ picks: [] }) }), sleep: async ms => waits.push(ms), DB: fakeD1(), LAYOUT_IN: fakeKV(), JOBQ: fakeQ() };
   console.log = (...a) => logs.push(a.join(" "));
 });
 
@@ -252,8 +252,8 @@ test("consumer: model error -> {error}; upstream HTTP error refunds; unknown job
   env.fetchModel = fakeFetch({ reply: ok({}, { input_tokens: 1000, output_tokens: 0 }, "incomplete") });
   await call(layoutBody(), { path: "/layout" });
   await work();
-  assert.deepEqual((await result()).body, { error: "model" });
-  assert.equal(month(), realMills({ input_tokens: 1000, output_tokens: 0 }));
+  assert.deepEqual((await result()).body, { error: "model", reason: "incomplete" });
+  assert.equal(month(), 2 * realMills({ input_tokens: 1000, output_tokens: 0 }));
   assert.deepEqual((await result("jZZZZYYYYXXXXWWWWVVVVUU1")).body, { error: "none" });
   assert.equal((await result("bad")).status, 400);
 });
@@ -272,7 +272,7 @@ test("cron: times out a job stuck 30 min (reservation kept), deletes day-old row
   ins.run("jOOOOLLLLDDDDQQQQUUUUEE1", null, "m|x", 50, "queued", null, now - 31 * 60_000);
   ins.run("jDDDDAAAAYYYYOOOOLLLLDD1", null, "m|x", 50, "done", "{}", now - 25 * 3600_000);
   await cron(env, counts, now);
-  assert.deepEqual((await result("jOOOOLLLLDDDDQQQQUUUUEE1")).body, { error: "timeout" });
+  assert.deepEqual((await result("jOOOOLLLLDDDDQQQQUUUUEE1")).body, { error: "timeout", reason: "job_expired" });
   assert.deepEqual((await result("jDDDDAAAAYYYYOOOOLLLLDD1")).body, { error: "none" });
 });
 
@@ -383,4 +383,113 @@ test("names: Korean names in the same order; a wrong count from the model is an 
   assert.deepEqual((await call({ names: ["a", "b"] }, { path: "/names" })).body, { error: "model" });
   assert.equal((await call({ names: Array(13).fill("x") }, { path: "/names" })).status, 400);
   assert.equal((await call({ names: [] }, { path: "/names" })).status, 400);
+});
+
+test("redelivered running job is acknowledged without another upstream call", async () => {
+  let release;
+  env.fetchModel = async (url, init) => {
+    calls.push(JSON.parse(init.body));
+    await new Promise(resolve => { release = resolve; });
+    return new Response(JSON.stringify(ok(PLAN)), { status: 200 });
+  };
+  await call(layoutBody(), { path: "/layout" });
+  const first = work();
+  while (!release) await new Promise(resolve => setImmediate(resolve));
+  assert.equal((await result()).body.status, "pending");
+  await work();
+  assert.equal(calls.length, 1);
+  release();
+  await first;
+  assert.deepEqual((await result()).body, PLAN);
+});
+
+test("running jobs older than 30 minutes expire", async () => {
+  const job = "jRUNNLLLLDDDDQQQQUUUUEE1";
+  db.prepare("INSERT INTO jobs (job, month, reserved, status, created) VALUES (?, ?, ?, ?, ?)")
+    .run(job, "m|x", 50, "running", Date.now() - 31 * 60_000);
+  await cron(env, counts);
+  assert.deepEqual((await result(job)).body, { error: "timeout", reason: "job_expired" });
+  await runJob(env, counts, job);
+  assert.equal(calls.length, 0);
+});
+
+test("a completed response containing JSON null fails cleanly", async () => {
+  env.fetchModel = fakeFetch({ reply: { status: "completed", usage: { input_tokens: 10, output_tokens: 10 },
+    output: [{ type: "message", content: [{ type: "output_text", text: "null" }] }] } });
+  await call(layoutBody(), { path: "/layout" });
+  await work();
+  assert.deepEqual((await result()).body, { error: "model", reason: "invalid_json" });
+});
+
+test("/pick queues once and returns its result through /result", async () => {
+  const body = { job: "jAAAABBBBCCCCDDDDEEEEFF1", images: imgs(2) };
+  env.fetchModel = fakeFetch({ reply: ok({ picks: [{ id: "p0" }] }) });
+  assert.deepEqual((await call(body)).body, { job: body.job, status: "pending" });
+  assert.deepEqual((await call(body)).body, { job: body.job, status: "pending" });
+  assert.equal(queued.length, 1);
+  assert.equal(calls.length, 0);
+  await work();
+  assert.deepEqual((await result()).body, { picks: [{ id: "p0" }] });
+  assert.equal(calls.length, 1);
+});
+
+test("queued pick expands output budget once, logs both attempts and stores final result", async () => {
+  let attempt = 0;
+  env.fetchModel = async (url, init) => {
+    calls.push(JSON.parse(init.body));
+    attempt++;
+    return new Response(JSON.stringify(attempt === 1
+      ? { status: "incomplete", incomplete_details: { reason: "max_output_tokens" }, usage: { input_tokens: 100, output_tokens: 32000 }, output: [] }
+      : ok({ picks: [{ id: "p0" }] })), { status: 200 });
+  };
+  await call({ job: "jAAAABBBBCCCCDDDDEEEEFF1", images: imgs(2) });
+  await work();
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].max_output_tokens, 48000);
+  assert.deepEqual((await result()).body, { picks: [{ id: "p0" }] });
+  assert.equal(logs.length, 2);
+  assert.equal(month(), realMills({ input_tokens: 100, output_tokens: 32000 }) + realMills({ input_tokens: 20000, output_tokens: 4000 }));
+  assert.equal(JSON.parse(logs[0]).reason, "max_output_tokens");
+  assert.equal(JSON.parse(logs[1]).attempt, 2);
+});
+
+test("queued layout retries HTTP failure three times within budget", async () => {
+  env.fetchModel = fakeFetch({ status: 429 });
+  await call(layoutBody(), { path: "/layout" });
+  await work();
+  assert.equal(calls.length, 3);
+  assert.deepEqual(waits.filter(x => typeof x === "number"), [2000, 6000]);
+  assert.deepEqual((await result()).body, { error: "upstream", reason: "http_429" });
+  const line = JSON.parse(logs.at(-1));
+  assert.equal(line.route, "/layout");
+  assert.equal(line.httpStatus, 429);
+  assert.equal(line.imageCount, 2);
+  assert.equal(line.reason, "http_429");
+  assert.ok(line.requestBytes > 0 && line.elapsedMs >= 0);
+  assert.equal(month(), 0);
+});
+
+test("queued layout recovers from two upstream 5xx responses on the third attempt", async () => {
+  let attempt = 0;
+  env.fetchModel = async (url, init) => {
+    calls.push(JSON.parse(init.body));
+    return ++attempt < 3 ? new Response("{}", { status: 502 }) : new Response(JSON.stringify(ok(PLAN, USAGE)), { status: 200 });
+  };
+  await call(layoutBody(), { path: "/layout" });
+  await work();
+  assert.equal(calls.length, 3);
+  assert.deepEqual((await result()).body, PLAN);
+  assert.deepEqual(waits.filter(x => typeof x === "number"), [2000, 6000]);
+});
+
+test("queued upstream 4xx stores bounded type and code without retry", async () => {
+  env.fetchModel = async (url, init) => {
+    calls.push(JSON.parse(init.body));
+    return new Response(JSON.stringify({ error: { type: "invalid_request_error", code: "bad_format", message: "private input" } }), { status: 400 });
+  };
+  await call(layoutBody(), { path: "/layout" });
+  await work();
+  assert.equal(calls.length, 1);
+  assert.deepEqual((await result()).body, { error: "upstream", reason: "http_400:invalid_request_error:bad_format" });
+  assert.ok(!logs.some(line => line.includes("private input")));
 });

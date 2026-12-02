@@ -4,6 +4,7 @@
 import 'dart:math' as math;
 
 import 'models.dart';
+import 'paginate.dart';
 
 class LayoutRules {
   final int lo, hi, minDistinct;
@@ -29,7 +30,7 @@ const layoutRules = {
 
 bool isIndexLayout(LayoutDef d) => d.id.contains('/ix');
 
-/// Pose-series pages (<t>/seq-*): only for a /pick 연속 group, never a home for other photos.
+/// Pose-series pages (`<t>/seq-*`): only for a /pick 연속 group, never a home for other photos.
 bool isSeriesLayout(LayoutDef d) => d.id.contains('/seq-');
 
 /// What the model chooses from (index pages are appended by code, never chosen).
@@ -128,6 +129,8 @@ List<String> checkLayout(Map<String, dynamic> body, List<LayoutDef> defs, Map<St
   used.forEach((k, v) {
     if (v > 1 && !(v == 2 && cover.contains(k))) errs.add('$k: $v번 썼다 (표지 사진만 본문에 한 번 더)');
   });
+  final missing = pool.keys.where((id) => !used.containsKey(id)).toList();
+  if (missing.isNotEmpty) errs.add('누락된 사진/영상: ${missing.take(20).join(', ')}');
   if (pages.length > 1 && _list(pages[1]['photos']).any((x) => cover.contains(_s(x['id'])))) {
     errs.add('2쪽: 표지 사진을 바로 다음 쪽에 다시 썼다 — 다른 사진으로');
   }
@@ -187,6 +190,48 @@ List<String> checkLayout(Map<String, dynamic> body, List<LayoutDef> defs, Map<St
   return errs;
 }
 
+/// Fill gaps left by the editor with the same deterministic layouts as the offline book.
+List<PageSpec> placeMissing(List<PageSpec> pages, List<Candidate> picked, BookPlan plan, BookOptions opts, List<LayoutDef> defs,
+    {required String title}) {
+  final byId = {for (final c in picked) c.id: c};
+  final by = {for (final d in defs) d.id: d};
+  final used = {for (final page in pages) ...page.ids};
+  final leftovers = [for (final p in plan.picks) if (!used.contains(p.id) && byId[p.id] != null) byId[p.id]!];
+  if (leftovers.isEmpty) return pages;
+  final byDay = <String, List<Candidate>>{};
+  for (final c in leftovers) {
+    byDay.putIfAbsent(ymd(c.local), () => []).add(c);
+  }
+  final chapters = [for (final day in (byDay.keys.toList()..sort())) Chapter(day, null, byDay[day]!)];
+  final extra = paginate(plan, chapters, opts, defs, cover: '', title: title, leftovers: true);
+  final added = <PageSpec>[];
+  for (final page in extra.pages) {
+    final d = defs.where((x) => x.id == page.layout).firstOrNull;
+    if (d == null || d.kind == 'cover' || d.kind == 'end' || isIndexLayout(d) || page.ids.any(used.contains)) continue;
+    added.add(page);
+    used.addAll(page.ids);
+  }
+  final result = [...pages];
+  for (final page in added) {
+    final day = ymd(byId[page.ids.first]!.local);
+    final ending = result.indexWhere((p) => by[p.layout]?.kind == 'end' || (by[p.layout] != null && isIndexLayout(by[p.layout]!)));
+    final limit = ending < 0 ? result.length : ending;
+    var at = limit;
+    for (var i = 1; i < limit; i++) {
+      final id = result[i].ids.where(byId.containsKey).firstOrNull;
+      if (id == null) continue;
+      final other = ymd(byId[id]!.local);
+      if (other.compareTo(day) <= 0) at = i + 1;
+      if (other.compareTo(day) > 0) {
+        at = i;
+        break;
+      }
+    }
+    result.insert(at, page);
+  }
+  return result;
+}
+
 const _months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
 /// Always a book: what the model got wrong is dropped or cut, never shown broken.
@@ -200,6 +245,7 @@ const _months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 
     if (d == null || isIndexLayout(d)) continue;
     final photos = [for (final x in _list(p['photos'])) if (pool.containsKey(_s(x['id']))) x];
     if (photos.length < d.slots.length) continue; // an empty slot would show a hole
+    if ({for (final x in photos.take(d.slots.length)) _s(x['id'])}.length != d.slots.length) continue;
     final ids = <String>[], crop = <String>[];
     for (final x in photos.take(d.slots.length)) {
       ids.add(_s(x['id']));
@@ -233,7 +279,7 @@ const _months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 
         : defs.where((d) => d.kind == 'cover' && d.slots.length == 1 && slotFits(d.slots.first, shot)).firstOrNull ?? by[c.layout]!;
     pages.insert(0, PageSpec(d.id, [coverPhoto!], text: {for (final e in c.text.entries) if (d.texts.contains(e.key)) e.key: e.value}));
   } else if (coverDef != null) {
-    final pic = coverPhoto ?? pool.values.where((c) => !c.shot.isVideo).firstOrNull?.id;
+    final pic = pool[coverPhoto] != null ? coverPhoto : pool.values.where((c) => !c.shot.isVideo).firstOrNull?.id;
     if (pic != null) pages.insert(0, PageSpec(coverDef.id, [pic], text: {'title': title}));
   }
   _stamps(pages, by, pool);

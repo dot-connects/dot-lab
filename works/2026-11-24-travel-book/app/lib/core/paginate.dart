@@ -1,7 +1,6 @@
 // Picks + chapters -> pages, using the theme's layouts (assets/book/themes/<t>/layouts.json).
 // Rules: cover -> per chapter an opener + photo pages -> numbers page; slot orientation must match the photo,
-// the same layout never twice in a row, a chapter's first photo page is a one-photo page. No pick is lost:
-// what does not fit goes to `spare` (the [사진 바꾸기] pool).
+// the same layout never twice in a row, a chapter's first photo page is a one-photo page.
 import 'dart:convert';
 import 'dart:math' as math;
 
@@ -15,8 +14,8 @@ const _dayNames = ['첫째', '둘째', '셋째', '넷째', '다섯째', '여섯�
 const _weekdays = ['월', '화', '수', '목', '금', '토', '일'];
 const _months = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
 
-String _2(int n) => n.toString().padLeft(2, '0');
-String _hm(DateTime t) => '${_2(t.hour)}:${_2(t.minute)}';
+String _two(int n) => n.toString().padLeft(2, '0');
+String _hm(DateTime t) => '${_two(t.hour)}:${_two(t.minute)}';
 /// A cover's date line in Korean: "12월 19일 – 25일", "12월 29일 – 1월 3일", one day "12월 19일".
 String koPeriod(DateTime s, DateTime e) {
   final a = '${s.month}월 ${s.day}일';
@@ -41,7 +40,7 @@ bool fixPeriods(List<PageSpec> pages, DateTime from, DateTime to) {
   return changed;
 }
 
-String _md(DateTime t) => '${_2(t.month)}.${_2(t.day)}';
+String _md(DateTime t) => '${_two(t.month)}.${_two(t.day)}';
 DateTime _day(String ymd) => DateTime.parse(ymd);
 
 bool _fits(String slot, Candidate c) => switch (slot) {
@@ -78,6 +77,7 @@ double travelKm(List<Candidate> xs) {
   List<LayoutDef> defs, {
   required String cover,
   required String title,
+  bool leftovers = false,
 }) {
   final usable = defs.where((d) => d.formats.contains(o.format)).toList();
   LayoutDef? kind(String k) => usable.where((d) => d.kind == k).firstOrNull;
@@ -85,16 +85,14 @@ double travelKm(List<Candidate> xs) {
   final videoDef = o.extras.contains('video') ? kind('video') : null;
   final score = {for (final x in p.picks) x.id: x.score};
   final caption = {for (final x in p.picks) x.id: x.caption};
-  final clipIds = {for (final c in p.clips) c.id};
-
-  // picked candidates per chapter, time order; videos without a clip or a video layout are dropped to spare
+  // picked candidates per chapter, time order
   final spare = <String>[];
   final chs = <(Chapter, List<Candidate>)>[];
   for (final ch in chapters) {
     final xs = <Candidate>[];
     for (final c in ch.items) {
       if (!score.containsKey(c.id)) continue;
-      if (c.shot.isVideo && (videoDef == null || !clipIds.contains(c.id))) {
+      if (c.shot.isVideo && videoDef == null) {
         spare.add(c.id);
         continue;
       }
@@ -114,7 +112,7 @@ double travelKm(List<Candidate> xs) {
 
   final pages = <PageSpec>[];
   var folio = 0;
-  Map<String, String> foot() => {'folio': '${++folio}', 'running': running};
+  Map<String, String> foot() => leftovers ? {} : {'folio': '${++folio}', 'running': running};
 
   // cover: the best-scored photo
   final best = ([...all.where((c) => !c.shot.isVideo)]..sort((a, b) => (score[b.id] ?? 0).compareTo(score[a.id] ?? 0))).firstOrNull;
@@ -122,7 +120,7 @@ double travelKm(List<Candidate> xs) {
   final coverDef = usable.where((d) => d.id == cover).firstOrNull ??
       (best == null ? null : usable.where((d) => d.kind == 'cover' && d.slots.length == 1 && _fits(d.slots.first, best)).firstOrNull) ??
       kind('cover');
-  if (coverDef != null && best != null) {
+  if (!leftovers && coverDef != null && best != null) {
     pages.add(PageSpec(coverDef.id, [best.id], text: {
       'period': '${first.year}.${_md(first)} — ${_md(last)}',
       'nights': nights,
@@ -136,7 +134,7 @@ double travelKm(List<Candidate> xs) {
     }));
   }
 
-  final fixed = pages.length + chs.length + (o.extras.contains('numbers') && kind('numbers') != null ? 1 : 0);
+  final fixed = pages.length + (leftovers ? 0 : chs.length) + (!leftovers && o.extras.contains('numbers') && kind('numbers') != null ? 1 : 0);
   var budget = math.max(chs.length, target - fixed);
   var leftPhotos = all.length;
   String? prev;
@@ -148,7 +146,7 @@ double travelKm(List<Candidate> xs) {
     final o0 = rest.firstWhere((c) => !c.shot.isVideo, orElse: () => rest.first);
     // a one-photo opener whose slot fits the day's first photo (designer themes have P/L/A openers)
     final opener = usable.where((d) => d.kind == 'chapter' && d.slots.length == 1 && _fits(d.slots.first, o0)).firstOrNull;
-    if (opener != null) {
+    if (!leftovers && opener != null) {
       if (!o0.shot.isVideo) {
         rest.remove(o0);
         final d = _day(ch.day);
@@ -157,7 +155,7 @@ double travelKm(List<Candidate> xs) {
           'date': '${_md(d)} ${_weekdays[d.weekday - 1]}',
           'time0': _hm(o0.local),
           'place0': o0.place ?? '',
-          'day_no': _2(dayIndex + 1),
+          'day_no': _two(dayIndex + 1),
           ...foot(),
         }));
         prev = opener.id;
@@ -174,10 +172,12 @@ double travelKm(List<Candidate> xs) {
       final head = rest.first;
       if (head.shot.isVideo) {
         rest.removeAt(0);
+        final clip = p.clips.where((c) => c.id == head.id).firstOrNull;
+        final clipLength = clip == null ? math.min(4000, head.shot.durationMs) : clip.endMs - clip.startMs;
         pages.add(PageSpec(videoDef!.id, [head.id], text: {
           'time0': _hm(head.local),
           'place0': head.place ?? '',
-          'dur': '영상 0:${_2(((p.clips.firstWhere((c) => c.id == head.id).endMs - p.clips.firstWhere((c) => c.id == head.id).startMs) / 1000).round())}',
+          'dur': '영상 0:${_two((clipLength / 1000).round())}',
           ...foot(),
         }));
         prev = videoDef.id;
@@ -202,7 +202,19 @@ double travelKm(List<Candidate> xs) {
         continue;
       }
       if (pick == null) {
-        spare.add(rest.removeAt(0).id); // orientation fits no layout
+        final one = photoDefs.where((d) => d.slots.length == 1).toList();
+        final closest = one.where((d) => slotFits(d.slots.first, head.shot)).firstOrNull ?? one.firstOrNull;
+        if (closest != null) {
+          rest.removeAt(0);
+          pages.add(PageSpec(closest.id, [head.id], text: {
+            'time0': _hm(head.local), 'place0': head.place ?? '', 'caption0': caption[head.id] ?? '', ...foot(),
+          }));
+          prev = closest.id;
+          firstPage = false;
+          pagesLeft--;
+          continue;
+        }
+        spare.add(rest.removeAt(0).id);
         continue;
       }
       final (d, used) = pick;
@@ -222,8 +234,8 @@ double travelKm(List<Candidate> xs) {
     }
   }
 
-  final numbers = o.extras.contains('numbers') ? kind('numbers') : null;
-  if (numbers != null) {
+  final numbers = !leftovers && o.extras.contains('numbers') ? kind('numbers') : null;
+  if (numbers != null && all.any((c) => !c.shot.isVideo)) {
     final photos = all.where((c) => !c.shot.isVideo).toList();
     final land = photos.where((c) => !c.shot.portrait).toList();
     final pic = (land.isNotEmpty ? land : photos).last;

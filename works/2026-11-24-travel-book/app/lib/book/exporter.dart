@@ -29,8 +29,9 @@ class BookExporter {
   BookExporter(this.booksDir);
 
   /// Renders every page to `<cache>/export/<id>/p<n>.jpg`, yielding (n, path) as each one is ready.
-  Stream<(int, String)> render(String id, Map<String, Object?> bookJs, int pages) async* {
-    final out = Directory('${(await getTemporaryDirectory()).path}/export/$id');
+  /// [dir] is the cache folder under temp: `export` (emptied at every start) or `preview` (kept up to 7 days).
+  Stream<(int, String)> render(String id, Map<String, Object?> bookJs, int pages, {String dir = 'export'}) async* {
+    final out = Directory('${(await getTemporaryDirectory()).path}/$dir/$id');
     if (out.existsSync()) out.deleteSync(recursive: true);
     out.createSync(recursive: true);
     final loaded = Completer<void>();

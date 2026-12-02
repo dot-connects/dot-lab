@@ -284,16 +284,6 @@ class _PickingScreenState extends State<PickingScreen> with SingleTickerProvider
             builder: (_, v, _) => Text(fmtInt(v.round()), style: nm(64, w: FontWeight.w300, h: 1, ls: -2.5)),
           ),
           Padding(padding: const EdgeInsets.fromLTRB(6, 0, 0, 7), child: Text('장', style: ui(14, color: C.ink2))),
-          AnimatedOpacity(
-            opacity: choosing ? 1 : 0,
-            duration: d(400),
-            child: Container(
-              margin: const EdgeInsets.fromLTRB(8, 0, 0, 9),
-              padding: const EdgeInsets.fromLTRB(5, 1, 5, 2),
-              decoration: BoxDecoration(border: Border.all(color: C.oak1), borderRadius: BorderRadius.circular(6)),
-              child: Text('어림', style: ui(10.5, w: FontWeight.w700, color: C.oak2)),
-            ),
-          ),
         ]),
         const SizedBox(height: 6),
         SizedBox(
@@ -416,7 +406,8 @@ class _PickingScreenState extends State<PickingScreen> with SingleTickerProvider
       height: math.min(rows, width * 1.15),
       child: ClipRect(
         child: Stack(children: [
-          ...tiles,
+          // own layers: the sweep repaints every frame, the tile grid must not
+          Positioned.fill(child: RepaintBoundary(child: Stack(children: tiles))),
           if (p == _Phase.choosing && w.sent.isNotEmpty)
             AnimatedPositioned(
               duration: const Duration(milliseconds: 420),
@@ -438,7 +429,8 @@ class _PickingScreenState extends State<PickingScreen> with SingleTickerProvider
           if (p == _Phase.choosing || p == _Phase.scouting)
             Positioned.fill(
               child: IgnorePointer(
-                child: AnimatedBuilder(
+                child: RepaintBoundary(
+                  child: AnimatedBuilder(
                   animation: _sweep,
                   builder: (_, _) => DecoratedBox(
                     decoration: BoxDecoration(
@@ -448,6 +440,7 @@ class _PickingScreenState extends State<PickingScreen> with SingleTickerProvider
                         colors: const [Color(0x00FFFAF0), Color(0xA6FFFAF0), Color(0x00FFFAF0)],
                       ),
                     ),
+                  ),
                   ),
                 ),
               ),

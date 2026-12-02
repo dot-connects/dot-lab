@@ -72,6 +72,7 @@ class _MakingFlowState extends State<MakingFlow> {
   @override
   void initState() {
     super.initState();
+    app.shelfChanged.addListener(_refreshPick);
     final b = widget.book;
     if (b == null) {
       _pick();
@@ -84,9 +85,17 @@ class _MakingFlowState extends State<MakingFlow> {
 
   @override
   void dispose() {
+    app.shelfChanged.removeListener(_refreshPick);
     mc.keepScreenOn(false).catchError((_) {});
     _watch?.progress.removeListener(_onProgress);
     super.dispose();
+  }
+
+  Future<void> _refreshPick() async {
+    final b = _book;
+    if (b == null || _phase != _Phase.review || !b.aiPickPending) return;
+    final latest = await app.store.load(b.id);
+    if (mounted && latest != null && !latest.aiPickPending && latest.pages.isEmpty) setState(() => _book = latest);
   }
 
   /// Leaving the picking: back to the shelf; the pick goes on (a foreground notification keeps the app alive), the
@@ -183,7 +192,7 @@ class _MakingFlowState extends State<MakingFlow> {
       setState(() {
         _notice = r.ai == AiState.off
             ? '이번 달 AI 사용량을 다 써서 폰이 직접 골랐어요. 글은 다음 달에 넣을 수 있어요.'
-            : 'AI가 이번엔 답을 끝내지 못해서(인터넷이나 서버) 폰이 직접 골랐어요. 책을 만들 때 AI가 다시 봐요.';
+            : '우선 폰이 사진을 골랐어요. AI가 고른 사진이 오면 자동으로 바꿔 드릴게요.';
         _phase = _Phase.review;
       });
       return;
@@ -225,7 +234,8 @@ class _MakingFlowState extends State<MakingFlow> {
       }
       if (r != AiState.ok) {
         try {
-          await app.pipe.finish(b); // pages without text; [다시 시도] on the book
+          await app.pipe.finishProvisional(b); // pages without text; [다시 시도] on the book
+          if (r != AiState.off) await app.pipe.deferLayout(b);
         } catch (e) {
           debugPrint('finish failed: $e'); // still open the book screen below instead of hanging on the writing screen
         }
@@ -247,15 +257,9 @@ class _MakingFlowState extends State<MakingFlow> {
   }
 
   void _open({AiState? failed}) {
-    final n = freeBooks - widget.freeLeftBefore + 1;
-    final tip = failed != null
-        ? null
-        : widget.paid || n > freeBooks
-            ? null // [완료] says it is on the shelf
-            : '이번 책은 무료예요 ($freeBooks권 중 ${n == 1 ? '첫' : '두'} 번째).';
     // The new-book steps are done: back from the book goes to the shelf, not to step 3 (emulator run 2026-11-26).
     Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute<void>(builder: (_) => BookScreen(app: app, book: _book!, failed: failed, tip: tip, notes: _notes, fresh: true)),
+      MaterialPageRoute<void>(builder: (_) => BookScreen(app: app, book: _book!, failed: failed == AiState.off ? failed : null, notes: _notes, fresh: true)),
       (r) => r.isFirst,
     );
   }
@@ -426,7 +430,6 @@ class _MakingFlowState extends State<MakingFlow> {
         photos: [for (final c in cs) 'gallery:${c.id}'],
         title: _place(cs),
         stats: stats,
-        price: widget.paid ? '1,500원' : null,
         onBack: nav.pop,
         onMake: make,
         onMore: () => nav.push(MaterialPageRoute<void>(

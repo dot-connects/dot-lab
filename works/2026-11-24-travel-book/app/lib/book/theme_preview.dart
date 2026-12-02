@@ -100,15 +100,15 @@ String _key(String s) {
 }
 
 /// The real renderer: photos copied to `<books>/_preview/img/` (the runtime only reads under /books/), pages rendered
-/// once per theme + photos + title and kept in `<temp>/export/preview-<theme>-<key>/`.
-// ponytail: old preview folders stay in the temp dir until the OS clears it; prune when the cache grows.
+/// once per theme + photos + title and kept in `<temp>/preview/preview-<theme>-<key>/`
+/// (not under export/, which every start empties; [cleanPreviewCache] drops entries older than 7 days).
 ThemeRender themeRenderer(String booksDir) => (theme, photos, title) async {
       final ids = [for (final p in photos) if (p.startsWith('gallery:')) p.substring(8)];
       if (ids.isEmpty || samplePages[theme] == null) return const [];
       // the theme's CSS is in the key: an app update that restyles the theme does not show the old render
       final css = await rootBundle.loadString('assets/book/themes/$theme/theme.css').catchError((_) => '');
       final n = samplePages[theme]!.length, id = 'preview-$theme-${_key('$title|${ids.join('|')}|$css')}';
-      final out = '${(await getTemporaryDirectory()).path}/export/$id';
+      final out = '${(await getTemporaryDirectory()).path}/preview/$id';
       final cached = [for (var k = 1; k <= n; k++) '$out/p$k.jpg'];
       if (cached.every((p) => File(p).existsSync())) return cached;
       final js = sampleBookJs(theme, ids, title);
@@ -122,5 +122,20 @@ ThemeRender themeRenderer(String booksDir) => (theme, photos, title) async {
         final tmp = File('${f.path}.part')..writeAsBytesSync(bytes, flush: true);
         tmp.renameSync(f.path);
       }
-      return [await for (final (_, path) in BookExporter(booksDir).render(id, js, n)) path];
+      return [await for (final (_, path) in BookExporter(booksDir).render(id, js, n, dir: 'preview')) path];
     };
+
+/// At app start: preview renders older than 7 days go, and `<books>/_preview` (1280 px photo copies) is emptied.
+Future<void> cleanPreviewCache(String booksDir) async {
+  try {
+    final old = DateTime.now().subtract(const Duration(days: 7));
+    final dir = Directory('${(await getTemporaryDirectory()).path}/preview');
+    if (await dir.exists()) {
+      await for (final e in dir.list()) {
+        if ((await e.stat()).modified.isBefore(old)) await e.delete(recursive: true);
+      }
+    }
+    final photos = Directory('$booksDir/_preview');
+    if (await photos.exists()) await photos.delete(recursive: true);
+  } catch (_) {}
+}

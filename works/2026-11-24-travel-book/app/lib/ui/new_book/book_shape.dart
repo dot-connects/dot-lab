@@ -234,7 +234,7 @@ class _BookShapeScreenState extends State<BookShapeScreen> {
                   if (v != 'phone') o.quality = 'original'; // print sizes want the original files
                 })),
         const OptLabel('사진·영상 화질'),
-        Sg(const [SgItem('reduced', '조금 낮추기', sub: 'PDF 약 22MB', rec: true), SgItem('original', '원본 그대로', sub: 'PDF 약 140MB')], o.quality,
+        Sg(const [SgItem('reduced', '조금 낮추기', sub: '화면으로 볼 때', rec: true), SgItem('original', '원본 그대로', sub: '인쇄용 · 2400px')], o.quality,
             (v) => _set(() => o.quality = v)),
         Padding(
           padding: const EdgeInsets.only(top: 7),

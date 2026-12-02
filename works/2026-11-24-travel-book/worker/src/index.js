@@ -1,7 +1,7 @@
 // 「여행 책자」 AI relay. The app sends 512 px previews, local times, place names and the user's notes; the model picks
 // photos and writes captions/essay. Keys stay here, a month money ceiling guards the bill.
 // /made counts the books each phone has made (free books): the phone's ANDROID_ID, hashed, and book ids (D1 `made`).
-// Stored: /layout runs as a queued job (the app may leave and come back): its request waits in KV up to 2 h (deleted when
+// Stored: /pick and /layout run as queued jobs (the app may leave and come back): requests wait in KV up to 2 h (deleted when
 // the job ends) and the plan text stays in D1 `jobs` up to 24 h. Nothing else is stored.
 // Model: OpenAI Responses API (operator 11-25: use the GPT key already on hand); the MODEL var picks the model.
 // Money unit = mills (1/10 cent, integers). Reserve the worst case before the call, settle the real cost after.
@@ -148,64 +148,130 @@ export function layoutContent(body) {
 
 const getJob = (db, job) => db.prepare("SELECT * FROM jobs WHERE job = ?1").bind(job).first();
 
-/** Where a /layout job stands: the queue consumer writes the result; until then it is pending. */
+/** Where a queued job stands: the queue consumer writes the result; until then it is pending. */
 export async function jobState(env, counts, row) {
   if (!row) return { error: "none" };
-  return row.status === "queued" ? { status: "pending" } : JSON.parse(row.body);
+  return row.status === "queued" || row.status === "running" ? { status: "pending" } : JSON.parse(row.body);
 }
 
 /** /layout on a job that already exists: the /result answer, but a pending one keeps the {job, status} shape. */
-async function layoutState(env, counts, row) {
+async function queuedState(env, counts, row) {
   const s = await jobState(env, counts, row);
   return s.status === "pending" ? { job: row.job, status: "pending" } : s;
 }
 
-/** Record a job's end once (the status='queued' guard) and settle its money: real usage, or keep the reservation. */
-async function finishJob(env, counts, row, out, usage) {
+/** Record a job's end once and release its reservation when all attempts have known billing. */
+async function finishJob(env, counts, row, out, knownBilling) {
   const status = out && !out.error ? "done" : "failed";
-  const won = await env.DB.prepare("UPDATE jobs SET status = ?2, body = ?3 WHERE job = ?1 AND status = 'queued' RETURNING job")
+  const won = await env.DB.prepare("UPDATE jobs SET status = ?2, body = ?3 WHERE job = ?1 AND status = 'running' RETURNING job")
     .bind(row.job, status, JSON.stringify(out || { error: "model" })).first();
-  if (won && usage) await counts.settle(row.month, realMills(usage) - row.reserved);
+  if (won && knownBilling) await counts.settle(row.month, -row.reserved);
 }
 
-/** Queue consumer: one /layout job, a normal (fast, not background) model call; up to 15 min of wall time here. */
+/** Queue consumer: retry transient failures under the same paid job. */
 export async function runJob(env, counts, job) {
+  const claimed = await env.DB.prepare("UPDATE jobs SET status = 'running' WHERE job = ?1 AND status = 'queued' RETURNING job")
+    .bind(job).first();
+  if (!claimed) return;
   const row = await getJob(env.DB, job);
-  if (!row || row.status !== "queued") return;
   const payload = await env.LAYOUT_IN.get(job, "json");
-  if (!payload) return finishJob(env, counts, row, { error: "none" }, null);
-  let out = { error: "model" }, usage = null;
-  try {
-    const r = await (env.fetchModel || fetch)(OPENAI_URL, {
-      method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${env.OPENAI_KEY}` },
-      body: JSON.stringify(payload),
-    });
-    if (!r.ok) { console.log("upstream", r.status); out = { error: "upstream" }; usage = { input_tokens: 0, output_tokens: 0 }; }
-    else {
-      const data = await r.json();
-      usage = data.usage || null;
-      console.log("model", data.status, data.usage?.input_tokens, data.usage?.output_tokens);   // counts only, never text
-      const text = (data.output || []).find(o => o.type === "message")?.content?.find(c => c.type === "output_text")?.text;
-      if (data.status === "completed" && text) { try { out = JSON.parse(text); } catch { out = { error: "model" }; } }
+  if (!payload) {
+    console.log(JSON.stringify({ route: "unknown", job, imageCount: 0, requestBytes: 0, httpStatus: null,
+      responseStatus: null, incompleteDetails: null, usage: null, elapsedMs: 0, attempt: 0, reason: "missing_request" }));
+    return finishJob(env, counts, row, { error: "none", reason: "missing_request" }, false);
+  }
+  const route = payload.text.format.name;
+  const imageCount = payload.input[1].content.filter(c => c.type === "input_image").length;
+  const started = Date.now();
+  let out = { error: "model", reason: "empty_output" }, usage = null, knownBilling = true;
+  let expanded = false;
+  const deadline = started + 13 * 60_000;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    let httpStatus = null, responseStatus = null, incompleteDetails = null;
+    const request = JSON.stringify(payload);
+    try {
+      const r = await (env.fetchModel || fetch)(OPENAI_URL, {
+        method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${env.OPENAI_KEY}` }, body: request,
+        signal: AbortSignal.timeout(Math.max(1, Math.min(attempt === 1 ? 7 * 60_000 : deadline - Date.now(), deadline - Date.now()))),
+      });
+      httpStatus = r.status;
+      if (!r.ok) {
+        let detail = {};
+        if (r.status >= 400 && r.status < 500 && r.status !== 429) {
+          try { const j = await r.json(); detail = { type: clean(j.error?.type, 40), code: clean(j.error?.code, 40) }; } catch {}
+        }
+        out = { error: "upstream", reason: `http_${r.status}${detail.type ? `:${detail.type}` : ""}${detail.code ? `:${detail.code}` : ""}` };
+        usage = { input_tokens: 0, output_tokens: 0 };
+      } else {
+        const data = await r.json();
+        usage = data.usage || null;
+        if (usage) await counts.settle(row.month, realMills(usage));
+        else knownBilling = false;
+        responseStatus = data.status;
+        incompleteDetails = data.incomplete_details || null;
+        const answer = (data.output || []).find(o => o.type === "message")?.content?.find(c => c.type === "output_text")?.text;
+        if (data.status === "completed" && answer) {
+          try { out = JSON.parse(answer); } catch { out = null; }
+          if (!out || typeof out !== "object" || Array.isArray(out)) out = { error: "model", reason: "invalid_json" };
+        } else {
+          out = { error: "model", reason: data.incomplete_details?.reason || data.status || "empty_output" };
+        }
+      }
+    } catch {
+      out = { error: "upstream", reason: "network" }; // billing unknown: the reservation stays
+      usage = null;
+      knownBilling = false;
     }
-  } catch { console.log("upstream network"); out = { error: "upstream" }; }   // billing unknown: the reservation stays
-  await finishJob(env, counts, row, out, usage);
+    if (out.error || expanded) {
+      console.log(JSON.stringify({ route: `/${route}`, job, imageCount, requestBytes: new TextEncoder().encode(request).length,
+        httpStatus, responseStatus, incompleteDetails, usage, elapsedMs: Date.now() - started, attempt, reason: out.reason }));
+    }
+    if (!out.error) break;
+    const transient = out.error === "upstream" && (httpStatus === null || httpStatus === 429 || httpStatus >= 500);
+    if (responseStatus === "incomplete" && out.reason === "max_output_tokens") {
+      if (route !== "pick" || attempt !== 1) break;
+      payload.max_output_tokens = Math.min(64000, Math.ceil(payload.max_output_tokens * 1.5));
+      expanded = true;
+    } else if (transient) {
+      if (attempt >= 3) break;
+      const delay = attempt === 1 ? 2000 : 6000;
+      if (deadline - Date.now() <= delay) break;
+      await (env.sleep || (ms => new Promise(resolve => setTimeout(resolve, ms))))(delay);
+    } else if (httpStatus !== null && httpStatus >= 400) {
+      break;
+    } else if (responseStatus === "completed") {
+      break;
+    } else if (attempt >= 2) {
+      break;
+    }
+    if (deadline - Date.now() < 2 * 60_000) break;
+  }
+  await finishJob(env, counts, row, out, knownBilling);
   await env.LAYOUT_IN.delete(job);
 }
 
 /** Cron: drop rows older than a day, time out jobs stuck over 30 min (reservation kept). */
 export async function cron(env, counts, now = Date.now()) {
   await env.DB.prepare("DELETE FROM jobs WHERE created < ?1").bind(now - JOB_KEEP_MS).run();
-  await env.DB.prepare("UPDATE jobs SET status = 'failed', body = ?2 WHERE status = 'queued' AND created < ?1")
-    .bind(now - JOB_MAX_MS, JSON.stringify({ error: "timeout" })).run();
+  const expired = await env.DB.prepare("UPDATE jobs SET status = 'failed', body = ?2 WHERE status IN ('queued', 'running') AND created < ?1 RETURNING job, created")
+    .bind(now - JOB_MAX_MS, JSON.stringify({ error: "timeout", reason: "job_expired" })).all();
+  for (const row of expired.results) {
+    const payload = await env.LAYOUT_IN.get(row.job, "json");
+    const content = payload?.input?.[1]?.content || [];
+    console.log(JSON.stringify({ route: payload ? `/${payload.text.format.name}` : "unknown", job: row.job,
+      imageCount: content.filter(c => c.type === "input_image").length,
+      requestBytes: payload ? new TextEncoder().encode(JSON.stringify(payload)).length : 0,
+      httpStatus: null, responseStatus: null, incompleteDetails: null, usage: null,
+      elapsedMs: now - row.created, attempt: 0, reason: "job_expired" }));
+  }
 }
 
 /** /layout: claim the job row, park the request (KV, 2 h) and queue it; answer at once. The app polls /result. */
-async function startLayout(env, counts, job, payload, kMonth, kDay, reserved) {
+async function startQueued(env, counts, job, payload, kMonth, kDay, reserved) {
   const refund = async () => { await counts.settle(kMonth, -reserved); await counts.give(kDay); };
   const claimed = await env.DB.prepare("INSERT INTO jobs (job, month, reserved, status, created) VALUES (?1, ?2, ?3, 'queued', ?4) " +
     "ON CONFLICT(job) DO NOTHING RETURNING job").bind(job, kMonth, reserved, Date.now()).first();
-  if (!claimed) { await refund(); return layoutState(env, counts, await getJob(env.DB, job)); }   // a twin request won the race
+  if (!claimed) { await refund(); return queuedState(env, counts, await getJob(env.DB, job)); }   // a twin request won the race
   try {
     await env.LAYOUT_IN.put(job, JSON.stringify(payload), { expirationTtl: 7200 });
     await env.JOBQ.send({ job });
@@ -300,13 +366,14 @@ export async function handle(req, env, ctx, counts) {
   const shape = SHAPES.includes(body.shape) ? body.shape : "short";
   const kind = url.pathname.slice(1);
   // a request without a job (app builds before 11-27) still gets the old streamed answer
-  const asJob = kind === "layout" && body.job !== undefined;
+  const asJob = (kind === "layout" || kind === "pick") && body.job !== undefined;
+  if (kind === "pick" && asJob && !JOB.test(body.job)) return json({ error: "body" }, 400);
   if (kind === "layout" && ((asJob && !JOB.test(body.job)) || !Object.hasOwn(THEMES, body.theme) || !Array.isArray(body.catalog) || !body.catalog.length ||
     body.catalog.length > MAX_CATALOG || JSON.stringify(body.prev ?? null).length > MAX_PREV)) return json({ error: "body" }, 400);
   if (!env.OPENAI_KEY) return json({ error: "off" }, 503);
   if (asJob) {   // idempotent: the same job never calls the model twice
     const row = await getJob(env.DB, body.job);
-    if (row) return json(await layoutState(env, counts, row));
+    if (row) return json(await queuedState(env, counts, row));
   }
 
   const now = kst(), kMonth = `m|${now.slice(0, 7)}`;
@@ -316,7 +383,10 @@ export async function handle(req, env, ctx, counts) {
   const maxTokens = route.tokens(shape);
   const system = kind === "pick" ? SYSTEM_PICK : kind === "scout" ? SYSTEM_SCOUT : kind === "write" ? systemWrite(shape) : kind === "rewrite" ? systemRewrite(shape)
     : systemLayout(body.theme, body.catalog, body.rules, new Set(images.map(i => i.id)).size);
-  const reserved = reserveMills(images.length, chars(body) + (kind === "layout" ? system.length : 0), maxTokens);
+  const inputReserve = images.length * IMG_TOKENS + Math.ceil((chars(body) + (kind === "layout" ? system.length : 0)) / 2) + 2500;
+  const reserved = asJob
+    ? Math.ceil(inputReserve * IN_MILLS * 3 + (maxTokens * 2 + (kind === "pick" ? Math.min(64000, Math.ceil(maxTokens * 1.5)) : maxTokens)) * OUT_MILLS)
+    : reserveMills(images.length, chars(body) + (kind === "layout" ? system.length : 0), maxTokens);
   if (cap <= 0 || !(await counts.add(kMonth, reserved, cap))) {
     await counts.give(kDay);
     return json({ error: "off" }, 503);
@@ -340,7 +410,7 @@ export async function handle(req, env, ctx, counts) {
     input: [{ role: "system", content: system }, { role: "user", content }],
     text: { format: { type: "json_schema", name: kind, schema, strict: true } },
   };
-  if (asJob) return json(await startLayout(env, counts, body.job, payload, kMonth, kDay, reserved));
+  if (asJob) return json(await startQueued(env, counts, body.job, payload, kMonth, kDay, reserved));
 
   // Stream to the app: a space every 10 s keeps the connection open while the model thinks, then one JSON object.
   // Status is already 200 by then, so errors travel in the body: {error: "model" | "upstream"}.

@@ -50,12 +50,22 @@ BookPlan fallbackPlan(List<Candidate> sent, BookOptions o, {String theme = 'a', 
   final r = [for (final c in all) if (c.shot.isVideo || keep.contains(c.id) || must.contains(c.id)) c];
   final n = r.length;
   final picks = [for (var i = 0; i < n; i++) Pick(r[i].id, '', n == 1 ? 100 : 100 - (i * 100 ~/ (n - 1)))];
+  final capped = capPicks(picks, {for (final c in sent) c.id: c}, must);
   return BookPlan(
     titles: const ['', '', ''],
     theme: o.theme ?? theme,
-    picks: capPicks(picks, {for (final c in sent) c.id: c}, must),
+    picks: capped,
+    clips: [for (final p in capped) if (sent.where((c) => c.id == p.id).first.shot.isVideo)
+      defaultClip(sent.where((c) => c.id == p.id).first.shot)],
     aiText: false,
   );
+}
+
+Clip defaultClip(Shot shot) {
+  if (shot.durationMs <= 0) return Clip(shot.id, 0, 3000);
+  final length = math.min(4000, shot.durationMs);
+  final start = math.min(shot.durationMs ~/ 3, shot.durationMs - length);
+  return Clip(shot.id, start, start + length);
 }
 
 const kinds = {'풍경', '사람', '음식', '실내', '이동', '물건', '기타'};
@@ -98,7 +108,11 @@ BookPlan checkPick(Map<String, dynamic>? ai, List<Candidate> sent, BookOptions o
     if (shot == null || !shot.isVideo || !picked.contains(shot.id) || clips.any((x) => x.id == shot.id)) continue;
     final s = (c['startMs'] as num?)?.toInt() ?? 0, e = (c['endMs'] as num?)?.toInt() ?? 0;
     final ok = s >= 0 && e > s && e <= shot.durationMs && e - s <= 6000;
-    clips.add(ok ? Clip(shot.id, s, e) : Clip(shot.id, 0, shot.durationMs < 4000 ? shot.durationMs : 4000));
+    clips.add(ok ? Clip(shot.id, s, e) : defaultClip(shot));
+  }
+  for (final p in picks) {
+    final shot = byId[p.id]?.shot;
+    if (shot != null && shot.isVideo && !clips.any((c) => c.id == p.id)) clips.add(defaultClip(shot));
   }
 
   final groups = <(String, List<String>)>[];

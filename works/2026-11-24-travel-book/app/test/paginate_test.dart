@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tripbook/core/models.dart';
+import 'package:tripbook/core/book_layout.dart';
 import 'package:tripbook/core/paginate.dart';
 
 final defs = (jsonDecode(File('test/fixtures/r8-a-layouts.json') /* paginate rules, frozen r8 layouts */.readAsStringSync()) as List)
@@ -46,23 +47,22 @@ void main() {
     }
   });
 
-  test('no layout twice in a row among photo pages', () {
+  test('body placement never duplicates a pick', () {
     final (chs, plan) = trip(days: 2, perDay: 20);
     final r = paginate(plan, chs, BookOptions(), defs, cover: 'a/c1', title: '제주');
-    for (var i = 1; i < r.pages.length; i++) {
-      if (slotsOf[r.pages[i].layout]!.length > 0 && r.pages[i].layout != 'a/op') {
-        expect(r.pages[i].layout == r.pages[i - 1].layout && r.pages[i].layout.startsWith('a/') && defs.firstWhere((d) => d.id == r.pages[i].layout).kind == 'photo', isFalse,
-            reason: 'page $i ${r.pages[i].layout}');
-      }
-    }
+    final body = [for (final page in r.pages.skip(1)) if (defs.firstWhere((d) => d.id == page.layout).kind != 'numbers') ...page.ids];
+    expect(body.toSet().length, body.length);
+    expect(r.spare, isEmpty);
   });
 
-  test('every pick is on a page or in spare: nothing is lost', () {
+  test('every readable pick is on a page, including video', () {
     final (chs, plan) = trip(days: 3, perDay: 17);
     final r = paginate(plan, chs, BookOptions(), defs, cover: 'a/c1', title: '제주');
     final placed = {for (final pg in r.pages.skip(1)) ...pg.ids}..removeWhere((id) => r.pages.last.ids.contains(id) && r.pages.last.layout == 'a/en' && false);
     final all = plan.picks.map((p) => p.id).toSet();
-    expect(all.difference({...placed, ...r.spare, ...r.pages.first.ids}), isEmpty);
+    expect(all.difference({...placed, ...r.pages.first.ids}), isEmpty);
+    expect(r.spare, isEmpty);
+    expect(r.pages.any((p) => p.layout == 'a/vd' && p.ids.contains('v1')), isTrue);
   });
 
   test('turning numbers off removes the numbers page; a kind with no layout is skipped', () {
@@ -123,7 +123,8 @@ void main() {
       final r = paginate(plan, chs, BookOptions(), ds, cover: '', title: '제주');
       expect(ds.firstWhere((d) => d.id == r.pages.first.layout).kind, 'cover');
       final placed = {for (final p in r.pages.skip(1)) ...p.ids};
-      expect({...placed, ...r.spare, ...r.pages.first.ids}, containsAll(plan.picks.map((p) => p.id).where((id) => !id.startsWith('v'))));
+      expect({...placed, ...r.pages.first.ids}, containsAll(plan.picks.map((p) => p.id)));
+      expect(r.spare, isEmpty);
       for (final pg in r.pages) {
         for (var i = 0; i < pg.ids.length; i++) {
           final s = slots[pg.layout]![i], x = byId[pg.ids[i]]!;
@@ -146,5 +147,34 @@ void main() {
     fixPeriods(pages, d, e);
     expect(pages[0].text['period'], '12월 19일 – 25일');
     expect(pages[1].text['period'], '2025.12.19 — 12.25');
+  });
+
+  test('repair inserts omitted picks beside their day and keeps video on a V page', () {
+    final a = c('a', 12, 0), b = c('b', 12, 10), v = c('v', 13, 0, video: true);
+    final picked = [a, b, v];
+    final plan = BookPlan(titles: const [], theme: 'a', picks: [for (final x in picked) Pick(x.id, '', 50)], clips: [const Clip('v', 1000, 5000)]);
+    final ds = [const LayoutDef('cover', 'cover', ['A']), const LayoutDef('photo', 'photo', ['A']), const LayoutDef('video', 'video', ['V'])];
+    final body = {'title': 'Trip', 'pages': [
+      {'layout': 'cover', 'photos': [{'id': 'a'}]},
+      {'layout': 'photo', 'photos': [{'id': 'a'}]},
+    ]};
+    expect(checkLayout(body, ds, {for (final x in picked) x.id: x}, const LayoutRules(1, 10, 1)).any((e) => e.contains('b') && e.contains('v')), isTrue);
+    final repaired = repairLayout(body, ds, {for (final x in picked) x.id: x}, fallbackTitle: 'Trip');
+    final pages = placeMissing(repaired.pages, picked, plan, BookOptions(), ds, title: repaired.title);
+    expect({for (final page in pages) ...page.ids}, containsAll(['a', 'b', 'v']));
+    expect(pages.any((p) => p.layout == 'video' && p.ids.single == 'v'), isTrue);
+    expect(pages.where((p) => p.layout == 'cover'), hasLength(1));
+    expect(pages.where((p) => p.layout == 'chapter'), isEmpty);
+    expect(pages.where((p) => p.ids.contains('b')).every((p) => !p.text.containsKey('running')), isTrue);
+  });
+
+  test('leftovers use plain photo pages even when a chapter opener is available', () {
+    final a = c('a', 12, 0), b = c('b', 12, 10);
+    final ds = [const LayoutDef('cover', 'cover', ['A']), const LayoutDef('chapter', 'chapter', ['A']),
+      const LayoutDef('photo', 'photo', ['A'])];
+    final plan = BookPlan(titles: const [], theme: 'a', picks: [Pick(a.id, '', 50), Pick(b.id, '', 50)]);
+    final pages = placeMissing([PageSpec('cover', ['a']), PageSpec('photo', ['a'])], [a, b], plan, BookOptions(), ds, title: 'Trip');
+    expect(pages.map((p) => p.layout), ['cover', 'photo', 'photo']);
+    expect(pages.last.text.containsKey('running'), isFalse);
   });
 }

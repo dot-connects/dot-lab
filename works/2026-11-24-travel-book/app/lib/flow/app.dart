@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../book/phone_source.dart';
 import '../book/store.dart';
+import '../core/book.dart';
 import '../core/prefs.dart';
 import '../pipeline.dart';
 
@@ -20,6 +21,34 @@ class App {
   PickRun? picking; // a picking still running after its screen was left: the shelf shows it, a tap goes back to it
   App({required this.prefs, required this.store, required this.pipe, required this.src});
   String get booksDir => store.root.path;
+
+  Future<bool> unlockBook(Book book) async {
+    if (book.unlocked) return true;
+    final unlocked = await unlockBookInStore(book, store);
+    if (unlocked) {
+      final local = (await store.all()).where((b) => b.written && b.unlocked && !b.aiLayoutPending).length;
+      if (local > prefs.made) { prefs.made = local; prefs.save(); }
+      shelfChanged.value++;
+    }
+    return unlocked;
+  }
+}
+
+Future<bool> unlockBookInStore(Book book, BookStore store) async {
+    if (book.unlocked) return true;
+    if (!book.written || book.aiLayoutPending) return false;
+    // TODO: Replace this immediate unlock with Play Billing before charging users.
+    book.unlocked = true;
+    // receiving the book keeps its current picks and pages: a pick or page swap still waiting is dropped
+    book
+      ..aiPickPending = false
+      ..pickJob = null
+      ..pickSentIds = const []
+      ..aiPicksReady = null
+      ..pendingAttempts = 0
+      ..nextPendingAt = null;
+    await store.save(book);
+    return true;
 }
 
 /// One /pick in flight. It outlives the picking screen ([나가 있기]); [screen] is that screen's widget, pushed again

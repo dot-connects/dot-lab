@@ -13,6 +13,7 @@ import 'book/exporter.dart';
 import 'book/phone_source.dart';
 import 'book/shelf_of.dart';
 import 'book/store.dart';
+import 'book/theme_preview.dart' show cleanPreviewCache;
 import 'core/book.dart';
 import 'core/library.dart';
 import 'core/paginate.dart' show fixPeriods;
@@ -29,6 +30,7 @@ import 'ui/onboarding.dart';
 import 'ui/settings.dart';
 import 'ui/shelf.dart';
 import 'ui/tokens.dart';
+import 'ui/widgets.dart' show isPhone, restOrientation;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -39,6 +41,7 @@ Future<void> main() async {
     // awaited: an export started right after launch must not lose its fresh folder to this delete
     if (await exports.exists()) await exports.delete(recursive: true);
   } catch (_) {}
+  await cleanPreviewCache('${docs.path}/books');
   final store = BookStore(Directory('${docs.path}/books'));
   final src = PhoneSource();
   galleryThumbs = (id, long) => src.jpeg(id, long);
@@ -71,23 +74,52 @@ class _Root extends StatefulWidget {
   State<_Root> createState() => _RootState();
 }
 
-class _RootState extends State<_Root> {
+class _RootState extends State<_Root> with WidgetsBindingObserver {
   List<Book> _books = [];
+  Timer? _pendingTimer; // runs only while some book waits for the AI
+  final _pendingPicks = <String>{};
   App get app => widget.app;
   // 'timeline' = the year view's name before 11-28
   ShelfView get _view => app.prefs.shelfView == 'timeline' ? ShelfView.year : ShelfView.values.asNameMap()[app.prefs.shelfView] ?? ShelfView.display;
   int get _free => freeLeft([for (final b in _books) shelfOf(b, app.booksDir)], made: app.prefs.made);
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // phones stay upright. Asked again only when the device class changes (a foldable opening or closing), so a book
+    // view that turned the phone is left alone
+    final phone = MediaQuery.sizeOf(context).shortestSide < 600;
+    if (phone != isPhone) {
+      isPhone = phone;
+      restOrientation();
+    }
+  }
+
+  @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _reload().then((_) async {
       _resumeJobs();
+      _resumePicks();
       final id = await takeLaunchBook(); // opened from "책이 다 됐어요"
       if (id != null) _openId(id);
     });
     onOpenBook(_openId);
     app.shelfChanged.addListener(_reload);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _reload().then((_) { _resumeJobs(); _resumePicks(); });
+  }
+
+  @override
+  void dispose() {
+    _pendingTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    app.shelfChanged.removeListener(_reload);
+    super.dispose();
   }
 
   void _openId(String id) {
@@ -98,7 +130,9 @@ class _RootState extends State<_Root> {
   /// Books whose AI layout job was running when the app closed: wait for the same job in the background (the server
   /// kept working), then refresh the shelf; "다 됐어요" if the person is away by then.
   void _resumeJobs() {
-    for (final b in _books.where((b) => b.job != null && !b.written && !app.making.contains(b.id))) {
+    for (final b in _books.where((b) => (b.aiLayoutPending || b.job != null && !b.written) &&
+        (b.nextPendingAt == null || !b.nextPendingAt!.isAfter(DateTime.now())) && !app.making.contains(b.id) && !app.writes.containsKey(b.id))) {
+      final wasPending = b.aiLayoutPending;
       app.making.add(b.id);
       // held in app.writes: opening this book now shows the making screen waiting on this same job, not the review
       app.writes[b.id] = () async {
@@ -113,7 +147,8 @@ class _RootState extends State<_Root> {
         } finally {
           if (r != AiState.ok) {
             try {
-              await app.pipe.finish(b); // pages without text and [다시 시도], as after the making screen's own run
+              await app.pipe.finishProvisional(b); // pages without text and [다시 시도]; never wipes edits on a provisional book
+              if (r != AiState.off) await app.pipe.deferLayout(b);
             } catch (e) {
               debugPrint('finish failed: $e');
             }
@@ -123,10 +158,35 @@ class _RootState extends State<_Root> {
           app.started.remove(b.id);
           app.writes.remove(b.id);
           final away = WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed;
-          await (r == AiState.ok && away ? makingDone('write:${b.id}', b.title, b.id) : makingStop('write:${b.id}')).catchError((_) {});
+          await (r == AiState.ok && (away || wasPending) ? makingDone('write:${b.id}', b.title, b.id) : makingStop('write:${b.id}')).catchError((_) {});
           await _reload();
+          app.shelfChanged.value++;
         }
         return r;
+      }();
+    }
+  }
+
+  void _resumePicks() {
+    for (final b in _books.where((b) => b.aiPickPending &&
+        (b.nextPendingAt == null || !b.nextPendingAt!.isAfter(DateTime.now())) && !_pendingPicks.contains(b.id))) {
+      _pendingPicks.add(b.id);
+      () async {
+        try {
+          final done = await app.pipe.resumePick(b);
+          if (done) {
+            if (b.pages.isNotEmpty) await makingDone('pick:${b.id}', 'AI가 다시 고른 사진을 확인해요', b.id, head: 'AI가 사진을 골랐어요');
+          } else {
+            await app.pipe.deferPick(b);
+          }
+        } catch (e) {
+          debugPrint('pending pick failed: $e');
+          await app.pipe.deferPick(b);
+        } finally {
+          _pendingPicks.remove(b.id);
+          await _reload();
+          app.shelfChanged.value++;
+        }
       }();
     }
   }
@@ -139,6 +199,13 @@ class _RootState extends State<_Root> {
       if (!app.writes.containsKey(b.id) && fixPeriods(b.pages, b.from, b.to)) await app.store.save(b);
     }
     if (mounted) setState(() => _books = bs);
+    final waiting = bs.any((b) => b.aiLayoutPending || b.aiPickPending || b.job != null && !b.written);
+    if (waiting && _pendingTimer == null) {
+      _pendingTimer = Timer.periodic(const Duration(minutes: 1), (_) { _resumeJobs(); _resumePicks(); });
+    } else if (!waiting) {
+      _pendingTimer?.cancel();
+      _pendingTimer = null;
+    }
     unawaited(_syncMade(bs));
     unawaited(_snapCovers(bs));
   }
@@ -174,7 +241,7 @@ class _RootState extends State<_Root> {
 
   /// Free books are counted per phone on the server: send the written books, keep the larger count (never goes down).
   Future<void> _syncMade(List<Book> bs) async {
-    final written = [for (final b in bs) if (b.written) b.id];
+    final written = [for (final b in bs) if (b.written && b.unlocked && !b.aiLayoutPending) b.id];
     var n = written.length;
     final id = (await deviceId())?.toLowerCase();
     if (id != null) n = (await app.pipe.ai.made(id, written)) ?? n;
@@ -219,7 +286,7 @@ class _RootState extends State<_Root> {
     final b = _book(s);
     // a book still at "picked" with no pages resumes at the photo review; one with pages opens (text or not)
     // a write still running (resumed at start-up) shows the making screen waiting on it, not a failed book
-    _go(b.pages.isEmpty || app.writes.containsKey(b.id) ? MakingFlow(app: app, book: b, freeLeftBefore: _free) : BookScreen(app: app, book: b, failed: b.written ? null : AiState.failed));
+    _go(b.pages.isEmpty || app.writes.containsKey(b.id) && !b.aiLayoutPending ? MakingFlow(app: app, book: b, freeLeftBefore: _free) : BookScreen(app: app, book: b));
   }
 
   Future<void> _rename(ShelfBook s) async {
@@ -269,6 +336,22 @@ class _RootState extends State<_Root> {
   }
 
   Future<void> _new() async {
+    final locked = _books.where((b) => b.written && !b.unlocked && !b.aiLayoutPending).toList();
+    if (!canStartPreview([for (final b in _books) shelfOf(b, app.booksDir)])) {
+      final choice = await showModalBottomSheet<(Book, bool)>(context: context, builder: (c) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const ListTile(title: Text('새 책을 만들려면 미리보기 한 권을 받거나 지워 주세요')),
+          for (final b in locked) ListTile(title: Text(b.title),
+            trailing: Wrap(children: [
+              TextButton(onPressed: () => Navigator.of(c).pop((b, true)), child: const Text('책 받기')),
+              TextButton(onPressed: () => Navigator.of(c).pop((b, false)), child: const Text('삭제')),
+            ])),
+        ])));
+      if (choice == null) return;
+      if (choice.$2) { if (!await app.unlockBook(choice.$1)) return; }
+      else await app.store.delete(choice.$1.id);
+      await _reload();
+    }
     final partial = app.limited ? await app.src.visibleCount() : null;
     await _go(NewBookFlow(app: app, freeLeft: _free, partial: partial));
   }
@@ -286,7 +369,8 @@ class _RootState extends State<_Root> {
       onOpen: _open,
       onExport: (s) {
         final b = _book(s);
-        if (b.pages.isNotEmpty) _go(ExportFlow(app: app, book: b));
+        if (!b.aiLayoutPending && !b.aiPickPending && b.aiPicksReady == null && b.aiPagesReady == null &&
+            (b.unlocked || !b.written) && b.pages.isNotEmpty) _go(ExportFlow(app: app, book: b));
       },
       onRename: _rename,
       onDelete: (s) async {

@@ -1,7 +1,20 @@
 // Small pieces shared by the app screens (mockup classes .btn .ck .sg .tg .nb .foot .fade).
+import 'dart:math' as math;
+
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'tokens.dart';
+
+/// Content and buttons stop growing here on tablets and unfolded phones, and sit centred.
+const maxContentW = 520.0;
+
+/// A phone = shortest side under 600 dp. Set by the root; tablets and unfolded foldables turn freely.
+bool isPhone = false;
+
+/// Phones stay upright (landscape breaks the start screens, the sheets and the photo grids). The book view turns the
+/// phone itself for two pages and calls this again when it closes.
+void restOrientation() => SystemChrome.setPreferredOrientations(isPhone ? const [DeviceOrientation.portraitUp] : const []);
 
 /// .btn — 50 tall pill. [ghost] = outlined. Null [onTap] = dimmed.
 class Btn extends StatelessWidget {
@@ -195,8 +208,10 @@ class NbScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final footH = foot.length * 60.0 + 22;
+    // side inset: 20, or whatever centres a [maxContentW] column on a tablet
+    final side = math.max(20.0, (MediaQuery.sizeOf(context).width - maxContentW) / 2);
     final content = Padding(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+      padding: EdgeInsets.fromLTRB(side, 4, side, 0),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         if (title != null)
           Padding(
@@ -260,8 +275,8 @@ class NbScaffold extends StatelessWidget {
               ),
             ),
           Positioned(
-            left: 20,
-            right: 20,
+            left: side,
+            right: side,
             bottom: 22,
             child: Column(children: [
               for (final (i, f) in foot.indexed) ...[if (i > 0) const SizedBox(height: 10), f],
@@ -373,7 +388,8 @@ class SheetFrame extends StatelessWidget {
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
           boxShadow: [BoxShadow(color: Color(0x3328190A), blurRadius: 24, offset: Offset(0, -8))],
         ),
-        padding: EdgeInsets.fromLTRB(20, 8, 20, 20 + MediaQuery.paddingOf(context).bottom),
+        // the keyboard lifts the whole sheet; what no longer fits scrolls, so the buttons can always be reached
+        padding: EdgeInsets.fromLTRB(20, 8, 20, 20 + math.max(MediaQuery.paddingOf(context).bottom, MediaQuery.viewInsetsOf(context).bottom)),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Center(
             child: Container(
@@ -383,7 +399,7 @@ class SheetFrame extends StatelessWidget {
               decoration: BoxDecoration(color: const Color(0xFFCFC4B3), borderRadius: BorderRadius.circular(2)),
             ),
           ),
-          child,
+          Flexible(child: SingleChildScrollView(child: child)),
         ]),
       );
 }
@@ -394,5 +410,6 @@ Future<T?> showSheet<T>(BuildContext context, Widget Function(BuildContext) chil
       backgroundColor: Colors.transparent,
       barrierColor: const Color(0x6B1E160E),
       isScrollControlled: true,
+      useSafeArea: true,
       builder: (c) => SheetFrame(child: child(c)),
     );

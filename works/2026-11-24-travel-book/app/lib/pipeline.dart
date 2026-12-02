@@ -1,6 +1,7 @@
 // The book pipeline behind the screens: trip scan -> on-phone filtering -> /pick -> the user's review -> /write ->
 // pages -> files. Every step saves the Book (books/<id>/book.json), so a restart resumes at the review.
 // Device, AI and store are injected so the order and the failure paths are tested with fakes (test/pipeline_test.dart).
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
@@ -36,6 +37,8 @@ abstract class Source {
   Future<Uint8List?> jpeg(String id, int long, {int quality = 80});
   /// Four scenes of a video (15/40/65/90 %), 512 px.
   Future<List<Uint8List>> videoFrames(String id);
+  /// Whether the phone still has this item, without decoding it.
+  Future<bool> exists(String id);
   Future<String?> trim(String id, int startMs, int endMs, String out);
   Future<String?> placeOf(double lat, double lng);
   /// The video's own file, for playing it on the review (null when the phone will not give it).
@@ -43,7 +46,7 @@ abstract class Source {
 }
 
 /// Test builds for tuning the picker (--dart-define=LAB=true): each pick keeps its previews and numbers in
-/// <cache>/lab, and 설정 offers them as one zip. Off in store builds.
+/// `<cache>/lab`, and 설정 offers them as one zip. Off in store builds.
 const kLab = bool.fromEnvironment('LAB');
 
 /// Where a LAB build keeps the last pick's previews and numbers (emptied when a new trip is scanned).
@@ -148,13 +151,24 @@ class NoteInput {
 String fileId(String id) => id.replaceAll(RegExp(r'[^\w-]'), '_');
 String _localIso(DateTime t) => t.toIso8601String().substring(0, 16);
 
+/// How long a pick or layout job is waited for.
+const _pollWindow = Duration(minutes: 25);
+
+/// Wait before the next /result ask: [base] for the first minute, 2x until minute 5, then 4x (5 s / 10 s / 20 s).
+Duration pollDelay(Duration base, Duration elapsed) => elapsed < const Duration(minutes: 1)
+    ? base
+    : elapsed < const Duration(minutes: 5)
+        ? base * 2
+        : base * 4;
+
 class Pipeline {
   final Source src;
   final AiClient ai;
   final BookStore store;
   final Future<String> Function(String theme) layoutsJson; // assets/book/themes/<t>/layouts.json
   final String Function() newId;
-  final Duration poll; // how often a running layout job is asked for its result
+  final Duration poll; // how often a running pick or layout job is asked for its result
+  final Duration waitWindow;
   final _places = <String, String?>{};
 
   Pipeline(
@@ -163,7 +177,8 @@ class Pipeline {
       required this.store,
       required this.layoutsJson,
       String Function()? newId,
-      this.poll = const Duration(seconds: 5)})
+      this.poll = const Duration(seconds: 5),
+      this.waitWindow = _pollWindow})
       : newId = newId ?? (() => DateTime.now().millisecondsSinceEpoch.toString());
 
   /// The phone's previews, never throwing: a broken clip or file is just missing (11-28 review: one bad GoPro clip
@@ -176,9 +191,20 @@ class Pipeline {
     }
   }
 
+  // a video's scenes are asked for up to 5 times in one run (look, final look, previews, existence, still), each a
+  // native decode: keep them by id (~160 KB a clip, capped). Failures and empty answers are not kept.
+  final _frameCache = <String, List<Uint8List>>{};
+
   Future<List<Uint8List>> _frames(String id) async {
+    final hit = _frameCache[id];
+    if (hit != null) return hit;
     try {
-      return await src.videoFrames(id);
+      final fs = await src.videoFrames(id);
+      if (fs.isNotEmpty) {
+        if (_frameCache.length >= 120) _frameCache.remove(_frameCache.keys.first);
+        _frameCache[id] = fs;
+      }
+      return fs;
     } catch (_) {
       return const [];
     }
@@ -211,6 +237,7 @@ class Pipeline {
     if (lab != null) await Directory('${lab.path}/thumbs').create(recursive: true);
     final byId = {for (final s in shots) s.id: s}; // one shot can sit in two albums on other platforms
     final all = byId.values.toList();
+    final thumbs256 = <String, Uint8List>{}; // measure step -> scout step; dropped once the scout is done
     // only photos are measured (videos and screen captures are never judged by sharpness); a moment with very many
     // shots is thinned evenly in its own time first (40 + 6 per sqrt of its shots), so a huge trip stays quick
     final look = [for (final (i, s) in all.indexed) if (!s.isVideo && !isScreenshot(s)) i];
@@ -237,6 +264,9 @@ class Pipeline {
     for (var at = 0; at < measuredIdx.length; at += _chunk) {
       final part = measuredIdx.sublist(at, math.min(at + _chunk, measuredIdx.length));
       final thumbs = await Future.wait([for (final i in part) _jpeg(all[i].id, 256, quality: 70)]);
+      for (final (k, i) in part.indexed) {
+        if (thumbs[k] != null && thumbs256.length < 1500) thumbs256[all[i].id] = thumbs[k]!;
+      }
       if (lab != null) {
         await Future.wait([
           for (final (k, i) in part.indexed)
@@ -285,9 +315,9 @@ class Pipeline {
     }
     final skippedIds = {for (final i in skipped) all[i].id};
 
-    final mustC = cands.where((c) => must.contains(c.id)).take(10).toList();
+    final mustC = cands.where((c) => must.contains(c.id) && (!c.shot.isVideo || opts.extras.contains('video'))).take(10).toList();
     final free = cands.where((c) => !must.contains(c.id)).toList();
-    final vids = free.where((c) => c.shot.isVideo).toList();
+    final vids = opts.extras.contains('video') ? free.where((c) => c.shot.isVideo).toList() : <Candidate>[];
     final shotsOnly = free.where((c) => !c.shot.isVideo && !isScreenshot(c.shot)).toList();
     final capture = free.length - vids.length - shotsOnly.length;
     final good = shotsOnly.where((c) => !skippedIds.contains(c.id) && !isBad(c)).toList();
@@ -331,6 +361,17 @@ class Pipeline {
     // the first, wide look: small previews in batches at once; a small model tags each one
     final tags = <String, Tag>{};
     final tops = <(String, int)>[]; // each batch's phrase for its main scenes, with how many it marked
+    final pickJobs = File('${store.root.path}/pick-jobs.json');
+    final pickKey = jsonEncode([ymd(from), ymd(to), opts.toJson(), [...must]..sort()]);
+    final savedJobs = await pickJobs.exists() ? (jsonDecode(await pickJobs.readAsString()) as Map).cast<String, dynamic>() : <String, dynamic>{};
+    final saved = savedJobs[pickKey] as Map?;
+    if (saved != null) {
+      for (final e in (saved['tags'] as Map).entries) {
+        final t = e.value as Map;
+        tags[e.key as String] = Tag(t['kind'] as String, t['people'] as int, t['score'] as int, t['eyes'] as bool, t['hl'] as int);
+      }
+      for (final t in saved['tops'] as List) { tops.add((t[0] as String, t[1] as int)); }
+    }
     var scouted = 0;
     // videos are looked at too (11-28: the diving was in 175 GoPro clips the look never saw): 3-60 s clips spread over
     // their own moments, one poster frame each, as batches of their own
@@ -343,7 +384,7 @@ class Pipeline {
     Future<void> look1(List<Candidate> batch) async {
       final ims = <AiImage>[], ids = <String>[];
       for (final c in batch) {
-        final j = await _jpeg(c.id, 256, quality: 70);
+        final j = thumbs256[c.id] ?? await _jpeg(c.id, 256, quality: 70);
         if (j == null) continue;
         ims.add(AiImage(c.id, j));
         ids.add(c.id);
@@ -361,10 +402,13 @@ class Pipeline {
       onProgress?.call(p = p.copyWith(scouted: scouted));
     }
 
-    await Future.wait([
-      for (var k = 0; k < wide.length; k += scoutBatch) look1(wide.sublist(k, math.min(k + scoutBatch, wide.length))),
-      for (var k = 0; k < wideVids.length; k += scoutBatch) look1(wideVids.sublist(k, math.min(k + scoutBatch, wideVids.length))),
-    ]);
+    if (saved == null) {
+      await Future.wait([
+        for (var k = 0; k < wide.length; k += scoutBatch) look1(wide.sublist(k, math.min(k + scoutBatch, wide.length))),
+        for (var k = 0; k < wideVids.length; k += scoutBatch) look1(wideVids.sublist(k, math.min(k + scoutBatch, wideVids.length))),
+      ]);
+    }
+    thumbs256.clear();
     lap('scout');
     if (tags.isNotEmpty) {
       int n(String k) => tags.values.where((t) => t.kind == k).length;
@@ -422,7 +466,9 @@ class Pipeline {
         final d = (tags[b.id]?.score ?? 3) - (tags[a.id]?.score ?? 3);
         return d != 0 ? d : b.sharp.compareTo(a.sharp);
       });
-    final sent = {...fin, ...sentVids, ...mustC}.toList()..sort((a, b) => a.local.compareTo(b.local));
+    final sent = (saved == null ? {...fin, ...sentVids, ...mustC}.toList()
+        : [for (final id in saved['sentIds'] as List) if (cands.any((c) => c.id == id)) cands.firstWhere((c) => c.id == id)])
+      ..sort((a, b) => a.local.compareTo(b.local));
     final sentIds = {for (final c in sent) c.id};
     // the main scenes' share, told to the final look as "about N, at most M" (photos and videos together)
     final share = highlightShare(tags.values.where((t) => t.hl == 2).length, tags.length);
@@ -462,8 +508,47 @@ class Pipeline {
         series: series[c.id] ?? 0,
         hl: tags[c.id]?.hl ?? 0);
     assert(images.length <= maxAiImages, 'final look over its image cap');
-    final r = await ai.pick(images, [for (final c in sent) shot(c)],
-        notes: noteList, opts: opts.toJson(), mustInclude: [for (final c in mustC) c.id], target: target, highlights: highlights);
+    var pickJob = saved == null ? _jobName() : saved['job'] as String;
+    savedJobs[pickKey] = saved ?? {
+      'job': pickJob, 'sentIds': sent.map((c) => c.id).toList(),
+      'tags': {for (final e in tags.entries) e.key: {'kind': e.value.kind, 'people': e.value.people,
+        'score': e.value.score, 'eyes': e.value.eyes, 'hl': e.value.hl}},
+      'tops': [for (final t in tops) [t.$1, t.$2]],
+    };
+    await pickJobs.parent.create(recursive: true);
+    await pickJobs.writeAsString(jsonEncode(savedJobs), flush: true);
+    final pickDeadline = DateTime.now().add(waitWindow);
+    var notifiedRetry = false;
+    Future<AiResult> startPick() => ai.pick(images, [for (final c in sent) shot(c)], job: pickJob,
+        notes: noteList, opts: opts.toJson(), mustInclude: [for (final c in mustC) c.id], target: target, highlights: highlights,
+        onRetry: () {
+          if (notifiedRetry) return;
+          notifiedRetry = true;
+          p = p.copyWith(found: [...p.found, '연결이 불안정해서 다시 붙이는 중이에요']);
+          onProgress?.call(p);
+        });
+    AiResult r = saved != null ? await _pollResult(pickJob, pickDeadline) : await _until(startPick(), pickDeadline);
+    if (r is AiFailed && r.why == 'none') r = await _until(startPick(), pickDeadline);
+    var restarts = 0;
+    while (r is! AiOff && (r is AiFailed || r is AiOk && r.body['status'] == 'pending') && DateTime.now().isBefore(pickDeadline)) {
+      if (r is AiFailed && r.terminal) {
+        // a failed job never answers again: start a new one, paced and at most twice (each job takes a day slot);
+        // a 4xx would fail the same way every time
+        if (!restartablePick(r) || restarts >= 2) break;
+        restarts++;
+        await Future<void>.delayed(pollDelay(poll, waitWindow - pickDeadline.difference(DateTime.now())));
+        pickJob = _jobName();
+        (savedJobs[pickKey] as Map)['job'] = pickJob;
+        await pickJobs.writeAsString(jsonEncode(savedJobs), flush: true);
+        r = await _until(startPick(), pickDeadline);
+      } else {
+        await Future<void>.delayed(pollDelay(poll, waitWindow - pickDeadline.difference(DateTime.now())));
+        r = await _pollResult(pickJob, pickDeadline);
+        if (r is AiFailed && r.why == 'none') r = await _until(startPick(), pickDeadline);
+      }
+    }
+    // still pending at the deadline is no answer either: keep the job and resume it later
+    if (r is AiOk && r.body['status'] == 'pending') r = const AiFailed('pending_timeout');
     // no answer: the recipe's own order is the book (best first), as many as the length asks for
     // no answer: the recipe once more at the book's own size (main scenes and kinds kept), then its best first
     BookPlan fallback() {
@@ -493,9 +578,15 @@ class Pipeline {
       mustInclude: must,
       cover: plan.covers.firstOrNull ?? _bestPhoto(picks, {for (final c in cands) c.id: c}),
       groups: plan.groups,
+      aiPickPending: r is! AiOk && r is! AiOff,
+      pickJob: r is! AiOk && r is! AiOff ? pickJob : null,
+      pickSentIds: r is! AiOk && r is! AiOff ? [for (final c in sent) c.id] : const [],
     );
     lap('ai');
     await store.save(book); // the answer is kept at once: a crash after this never pays twice
+    if (book.aiPickPending) await deferPick(book);
+    savedJobs.remove(pickKey);
+    await pickJobs.writeAsString(jsonEncode(savedJobs), flush: true);
     if (lab != null) {
       final picked = {for (final x in picks) x.id: x}, wideIds = {for (final x in wide) x.id};
       await File('${lab.path}/pick.json').writeAsString(jsonEncode({
@@ -534,6 +625,65 @@ class Pipeline {
     onProgress?.call(p.copyWith(picked: picks.length, pickedIds: {for (final x in picks) x.id}, found: [...found]));
     return PickResult(book, plan.ask, stateOf(r));
   }
+
+  /// Continue a phone-picked book from its original idempotent AI pick job.
+  Future<bool> resumePick(Book b) async {
+    if (!b.aiPickPending || b.pickJob == null) return false;
+    final sent = [for (final id in b.pickSentIds) ...b.pool.where((c) => c.id == id)];
+    if (sent.isEmpty) return false;
+    var r = await ai.result(b.pickJob!);
+    final live = await store.load(b.id);
+    if (live != null && (live.unlocked || !live.aiPickPending)) return false; // received or settled meanwhile
+    if (r is AiFailed && (r.why == 'none' || r.terminal && restartablePick(r))) {
+      if (r.why != 'none') b.pickJob = _jobName();
+      await _save(b);
+      final images = <AiImage>[];
+      for (final c in sent) {
+        if (c.shot.isVideo) {
+          final frames = await _frames(c.id);
+          for (final (i, frame) in frames.take(sceneAt.length).indexed) {
+            images.add(AiImage(c.id, frame, atMs: (c.shot.durationMs * sceneAt[i]).round()));
+          }
+        } else {
+          final jpg = await _jpeg(c.id, finalPx);
+          if (jpg != null) images.add(AiImage(c.id, jpg));
+        }
+      }
+      r = await ai.pick(images, [for (final c in sent) _aiShot(c)], job: b.pickJob!,
+          opts: b.opts.toJson(), mustInclude: b.mustInclude.toList(), target: lengthTarget[b.opts.length] ?? 32);
+    }
+    if (r is! AiOk || r.body['status'] == 'pending' || r.body['picks'] is! List || (r.body['picks'] as List).length < 5) return false;
+    final plan = checkPick(r.body, sent, b.opts, recommended: b.theme, must: b.mustInclude);
+    if (b.pages.isEmpty) {
+      b.picks = plan.picks;
+      b.clips = plan.clips;
+      b.pickLines = plan.chapterLines;
+      b.groups = plan.groups;
+      b.cover = plan.covers.firstOrNull ?? _bestPhoto(plan.picks, _pool(b));
+    } else {
+      b.aiPicksReady = plan.picks;
+    }
+    b.aiPickPending = false;
+    b.pickJob = null;
+    b.pickSentIds = const [];
+    if (!b.aiLayoutPending) { b.pendingAttempts = 0; b.nextPendingAt = null; }
+    await _save(b);
+    return true;
+  }
+
+  Future<void> acceptAiPicks(Book b) async {
+    final picks = b.aiPicksReady;
+    if (picks == null) return;
+    b.picks = picks;
+    b.aiPicksReady = null;
+    b.job = null;
+    b.jobFix = false;
+    b.aiLayoutPending = true;
+    b.stage = 'picked';
+    await finish(b);
+    await store.save(b);
+  }
+
 
   // ----- the user's review (each change is saved) -----
 
@@ -648,7 +798,41 @@ class Pipeline {
   /// after a restart only waits for the same job (no second model call, no second charge).
   /// One more job when checkLayout finds problems; whatever comes back is repaired into a usable book.
   /// A failure leaves the book at "picked" with its picks untouched: [다시 시도] calls this again (no new /pick).
+  /// Saves a book held by a background retry. That object can be older than the stored copy: edits made on the
+  /// provisional book and a tap on [책 받기] meanwhile must survive, so the stored state is merged in first.
+  Future<void> _save(Book b) async {
+    final stored = await store.load(b.id);
+    if (stored != null) {
+      if (stored.provisionalEdited) {
+        b
+          ..provisionalEdited = true
+          ..pages = stored.pages;
+      }
+      if (stored.unlocked && !b.unlocked) {
+        b
+          ..unlocked = true
+          ..aiPickPending = false
+          ..pickJob = null
+          ..pickSentIds = const []
+          ..aiPicksReady = null;
+      }
+    }
+    await store.save(b);
+  }
+
+  /// Edits made on the provisional book live in the stored copy (another screen's object), not necessarily in [b].
+  Future<void> _syncEdits(Book b) async {
+    final stored = await store.load(b.id);
+    if (stored != null && stored.provisionalEdited) {
+      b
+        ..provisionalEdited = true
+        ..pages = stored.pages;
+    }
+  }
+
   Future<AiState> write(Book b, {List<NoteInput> notes = const [], void Function(WriteStage stage, int done, int total)? onStage}) async {
+    _ensureClips(b);
+    await _syncEdits(b);
     final pool = _pool(b);
     final picked = [for (final p in b.picks) pool[p.id]].whereType<Candidate>().toList();
     late final List<LayoutDef> defs;
@@ -702,33 +886,72 @@ class Pipeline {
             job: job, theme: theme, catalog: layoutCatalog(defs), rules: rules.toJson(picked.length), scenes: outlineJson(scenes), notes: _notes(notes),
             opts: b.opts.toJson(), fix: fix, prev: prev));
     await previews();
+    final readable = {for (final image in images!) image.id};
+    byId.removeWhere((id, _) => !readable.contains(id));
     await mapping;
     defs = offered(await _layouts(b.theme), b);
+    final resumedFix = b.jobFix;
     final r = await run();
-    if (r is! AiOk) return r is AiOff ? AiState.off : AiState.failed;
+    if (r is! AiOk) {
+      if (b.job == null) b.jobFix = false;
+      b.aiError = r is AiFailed ? r.why : 'off';
+      if (r is! AiOff) b.aiLayoutPending = true;
+      await _save(b);
+      return r is AiOff ? AiState.off : AiState.failed;
+    }
     var body = r.body;
     final errs = checkLayout(body, defs, byId, rules, order: order, kinds: kinds);
-    if (errs.isNotEmpty) {
+    if (errs.isNotEmpty && !resumedFix) {
       b.job = null; // the retry is a new job
+      b.jobFix = true;
+      await _save(b);
       onStage?.call(WriteStage.fixing, 0, 0);
       final r2 = await run(fix: errs.take(20).toList(), prev: body);
+      if (r2 is! AiOk && b.job != null) {
+        b.aiError = r2 is AiFailed ? r2.why : 'off';
+        b.aiLayoutPending = true;
+        await _save(b);
+        return AiState.failed;
+      }
       if (r2 is AiOk && checkLayout(r2.body, defs, byId, rules, order: order, kinds: kinds).length < errs.length) body = r2.body;
     }
     final out = repairLayout(body, defs, byId, fallbackTitle: _defaultTitle(b), coverPhoto: b.cover);
-    if (out.pages.length < 2) return AiState.failed;
-    final used = {for (final p in out.pages) ...p.ids};
+    final plan = BookPlan(titles: const [], theme: b.theme, picks: b.picks, clips: b.clips);
+    final pages = placeMissing(out.pages, byId.values.toList(), plan, b.opts, defs, title: out.title);
+    if (pages.length < 2) {
+      b.job = null; // the same failed job would be polled forever
+      b.jobFix = false;
+      await _save(b);
+      return AiState.failed;
+    }
+    final used = {for (final p in pages) ...p.ids};
     if (b.title.isEmpty) b.title = out.title;
-    fixPeriods(out.pages, b.from, b.to);
+    fixPeriods(pages, b.from, b.to);
+    await _syncEdits(b);
     b
-      ..pages = out.pages
-      ..original = out.pages
+      ..pages = b.provisionalEdited ? b.pages : pages
+      ..aiPagesReady = b.provisionalEdited ? pages : null
+      ..original = pages
       ..spare = [for (final p in b.picks) if (!used.contains(p.id)) p.id]
+      ..aiError = null
+      ..aiLayoutPending = false
+      ..pendingAttempts = 0
+      ..nextPendingAt = null
       ..stage = 'written';
     onStage?.call(WriteStage.files, 0, used.length);
     await _copyMedia(b, used);
     b.job = null;
-    await store.save(b);
+    b.jobFix = false;
+    await _save(b);
     return AiState.ok;
+  }
+
+  Future<void> chooseAiPages(Book b, {required bool replace}) async {
+    if (b.aiPagesReady == null) return;
+    if (replace) b.pages = b.aiPagesReady!;
+    b.aiPagesReady = null;
+    b.provisionalEdited = false;
+    await store.save(b);
   }
 
   /// 다닌 길: the route and its maps, fetched once and saved in the book. No map (offline, Overpass busy) -> no route
@@ -778,38 +1001,66 @@ class Pipeline {
   }
 
   /// Start a layout job (unless b.job already names one) and wait for its plan. The job name is saved before the call,
-  /// so an app closed mid-way finds it again. Failed / timed out -> the name is dropped and the next try starts afresh.
-  Future<AiResult> _job(Book b, Future<AiResult> Function(String job) start) async {
-    AiResult r;
-    if (b.job == null) {
-      b.job = _jobName(); // unguessable: the job name is the only key to its result (the server checks nothing else)
-      await store.save(b);
-      r = await start(b.job!);
-    } else {
-      r = await ai.result(b.job!);
-    }
-    final deadline = DateTime.now().add(const Duration(minutes: 15));
-    while (r is AiOk && r.body['status'] == 'pending' && DateTime.now().isBefore(deadline)) {
-      await Future<void>.delayed(poll);
-      r = await ai.result(b.job!);
-    }
-    if (r is! AiOk || r.body['pages'] is! List) {
-      b.job = null; // nothing usable: the next [다시 시도] starts a new job
-      await store.save(b);
-      return r is AiOk ? const AiFailed('timeout') : r;
+  /// so an app closed mid-way finds it again.
+  Future<AiResult> _pollResult(String job, DateTime deadline) async {
+    AiResult r = await _until(ai.result(job), deadline);
+    for (var attempt = 1; attempt < 3 && r is AiFailed && !r.terminal && !r.notSent && DateTime.now().isBefore(deadline); attempt++) {
+      await Future<void>.delayed(poll * attempt);
+      r = await _until(ai.result(job), deadline);
     }
     return r;
   }
 
+  Future<AiResult> _job(Book b, Future<AiResult> Function(String job) start) async {
+    AiResult r;
+    final deadline = DateTime.now().add(waitWindow);
+    if (b.job == null) {
+      b.job = _jobName(); // unguessable: the job name is the only key to its result (the server checks nothing else)
+      await _save(b);
+      r = await _until(start(b.job!), deadline);
+    } else {
+      r = await _pollResult(b.job!, deadline);
+    }
+    if (r is AiFailed && r.why == 'none') r = await _until(start(b.job!), deadline);
+    while (r is AiOk && r.body['status'] == 'pending' && DateTime.now().isBefore(deadline)) {
+      await Future<void>.delayed(pollDelay(poll, waitWindow - deadline.difference(DateTime.now())));
+      r = await _pollResult(b.job!, deadline);
+    }
+    if (r is AiOk && r.body['status'] == 'pending') return const AiFailed('pending_timeout');
+    if (r is! AiOk || r.body['pages'] is! List) {
+      if (r is AiOk || r is AiFailed && r.terminal || r is AiOff) b.job = null;
+      await _save(b);
+      return r is AiOk ? const AiFailed('shape') : r;
+    }
+    return r;
+  }
+
+  Future<AiResult> _until(Future<AiResult> request, DateTime deadline) async {
+    final remaining = deadline.difference(DateTime.now());
+    if (remaining <= Duration.zero) return const AiFailed('deadline');
+    try {
+      return await request.timeout(remaining);
+    } on TimeoutException {
+      return const AiFailed('deadline');
+    }
+  }
+
   /// Pages + image/video files. Also used for a book without text ([글 없이 만들기] / AI off).
   Future<void> finish(Book b) async {
+    _ensureClips(b);
     final pool = _pool(b);
     final text = b.texts[shapeOf(b.theme)];
     if (b.title.isEmpty) b.title = (text?.titles.firstWhere((t) => t.isNotEmpty, orElse: () => '') ?? '').isNotEmpty ? text!.titles.first : _defaultTitle(b);
     final picks = [
       for (final p in b.picks) Pick(p.id, text?.captions[p.id] ?? '', p.id == b.cover ? 1000 : p.score), // the cover photo ranks first
     ];
-    final picked = [for (final p in picks) pool[p.id]].whereType<Candidate>().toList();
+    final candidates = [for (final p in picks) pool[p.id]].whereType<Candidate>().toList();
+    final picked = <Candidate>[];
+    for (final c in candidates) {
+      // exists only: no decode (the book's own copy is made later by _copyMedia)
+      final ok = c.shot.isVideo ? (await _frames(c.id)).isNotEmpty : await src.exists(c.id);
+      if (ok) picked.add(c);
+    }
     final chapters = b.opts.chapterBy == 'place' ? byPlace(picked) : byDay(picked);
     final plan = BookPlan(
       titles: text?.titles ?? const [],
@@ -825,9 +1076,59 @@ class Pipeline {
     b
       ..pages = out.pages
       ..original = out.pages
-      ..spare = out.spare;
+      ..spare = [...out.spare, for (final c in candidates) if (!picked.contains(c)) c.id];
     await _copyMedia(b, {for (final pg in out.pages) ...pg.ids});
     await store.save(b);
+  }
+
+  static const maxPendingAttempts = 6;
+
+  /// A pick job that failed for good may be started again unless the server called the request itself wrong (4xx).
+  static bool restartablePick(AiFailed r) => r.terminal && !RegExp(r'http_4(?!29)\d\d').hasMatch(r.why);
+
+  Future<void> deferLayout(Book b) async {
+    final hard = RegExp(r'http_4(?!29)\d\d').hasMatch(b.aiError ?? '');
+    if (b.pendingAttempts >= maxPendingAttempts || hard) {
+      // retries never end well: the provisional book is the book (unlockable); no hourly paid jobs for ever
+      b
+        ..aiLayoutPending = false
+        ..stage = b.pages.isEmpty ? b.stage : 'written'
+        ..job = null
+        ..jobFix = false
+        ..pendingAttempts = 0
+        ..nextPendingAt = null;
+      await _save(b);
+      return;
+    }
+    b.aiLayoutPending = true;
+    await _deferPending(b);
+  }
+
+  Future<void> deferPick(Book b) async {
+    if (b.pendingAttempts >= maxPendingAttempts) {
+      b
+        ..aiPickPending = false
+        ..pickJob = null
+        ..pickSentIds = const []
+        ..pendingAttempts = 0
+        ..nextPendingAt = null;
+      await _save(b);
+      return;
+    }
+    await _deferPending(b);
+  }
+
+  /// A failed retry must not re-paginate a provisional book the person already edited.
+  Future<void> finishProvisional(Book b) async {
+    final stored = await store.load(b.id);
+    if ((stored?.pages ?? b.pages).isEmpty) await finish(b);
+  }
+
+  Future<void> _deferPending(Book b) async {
+    final minutes = [1, 5, 15, 30, 60];
+    b.nextPendingAt = DateTime.now().add(Duration(minutes: minutes[b.pendingAttempts < minutes.length ? b.pendingAttempts : minutes.length - 1]));
+    b.pendingAttempts++;
+    await _save(b);
   }
 
   Future<bool> _hasTheme(String t) async {
@@ -857,7 +1158,8 @@ class Pipeline {
 
   Future<void> _copyMedia(Book b, Set<String> ids) async {
     final dir = store.dir(b.id);
-    final long = b.opts.quality == 'original' ? 4000 : 1600;
+    // every export is a ~1100-1470 px screenshot of a page, so 2400 px is plenty even for 원본 그대로
+    final long = b.opts.quality == 'original' ? 2400 : 1600;
     final pool = _pool(b);
     for (final id in ids) {
       final c = pool[id];
@@ -930,6 +1232,16 @@ class Pipeline {
     return 'j${base64Url.encode(List<int>.generate(16, (_) => r.nextInt(256))).replaceAll('=', '')}';
   }
 
+  void _ensureClips(Book b) {
+    final pool = _pool(b);
+    final clipped = {for (final c in b.clips) c.id};
+    b.clips = [
+      ...b.clips,
+      for (final p in b.picks)
+        if (!clipped.contains(p.id) && (pool[p.id]?.shot.isVideo ?? false)) defaultClip(pool[p.id]!.shot),
+    ];
+  }
+
   /// The page's own words to rewrite: its first filled text slot that is not a heading or a date.
   String _captionKey(PageSpec p) =>
       p.text.entries.where((e) => e.value.isNotEmpty && !const {'title', 'period', 'stamp', 'colophon', 'dayline', 'day', 'date'}.contains(e.key)).firstOrNull?.key ??
@@ -981,8 +1293,8 @@ Future<List<({double sharp, double luma, int dhash})>> _measureAll(List<Uint8Lis
 }
 
 /// What book.js renders: {id, theme, format, pages, media:{id:{src, video?}}}; files are served under /books/.
-/// The layouts this book may use. Pose-series pages (<t>/seq-*) only when /pick found a 연속 group with 3+ picked
-/// shots. 다닌 길 (<t>/route, route-pins, route-legs) only with its map fetched; close-ups (legs) need 2 places.
+/// The layouts this book may use. Pose-series pages (`<t>/seq-*`) only when /pick found a 연속 group with 3+ picked
+/// shots. 다닌 길 (`<t>/route`, route-pins, route-legs) only with its map fetched; close-ups (legs) need 2 places.
 /// The map pages' `when` gets this trip's facts, so the editor can judge which of the three fits (operator 11-28).
 List<LayoutDef> offered(List<LayoutDef> defs, Book b) {
   final picked = {for (final p in b.picks) p.id};
@@ -1029,13 +1341,16 @@ List<Map<String, Object>> _pins(Book b, Map<String, Candidate> pool, Set<String>
 
 Map<String, Object?> bookJs(Book b, {String base = '/books'}) {
   final pool = {for (final c in b.pool) c.id: c};
-  final ids = {for (final p in b.pages) ...p.ids};
+  final locked = b.written && !b.unlocked;
+  final visible = locked ? b.pages.take(4).toList() : b.pages;
+  final ids = {for (final p in visible) ...p.ids};
   return {
     'id': b.id,
     'theme': b.theme,
     'format': b.opts.format,
     'toneMatch': b.opts.toneMatch,
-    'pages': [for (final p in b.pages) p.toJson()],
+    'pages': [for (final (i, p) in b.pages.indexed) i < 4 || !locked ? p.toJson() : PageSpec(p.layout, const []).toJson()],
+    if (locked) 'lockedFrom': 4,
     'style': {'font': b.font, 'size': textScale[b.textSize] ?? 1.0, 'cover': b.coverColor},
     if (b.map?['base'] != null && b.pages.any((p) => p.layout.contains('/route'))) 'route': {...b.map!, 'pins': _pins(b, pool, ids)},
     'media': {

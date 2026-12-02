@@ -23,21 +23,48 @@ void main() {
   setUpAll(loadFonts);
   void no() {}
 
-  testWidgets('onboarding: 3 slides, skip jumps to the last, last button calls back', (t) async {
+  testWidgets('onboarding: pile -> date rows -> book, each resting frame; the last button calls back', (t) async {
     var allowed = false;
     await pump(t, Onboarding(onAllow: () => allowed = true), 'd1-1');
-    expect(find.text('날짜만 고르면\n그 여행이 한 권의 책이 돼요'), findsOneWidget);
+    expect(find.text('여행 사진 2천 장,\n다시 본 적 있어요?'), findsOneWidget);
+    expect(find.text('2,282'), findsOneWidget);
+    expect(find.text('제주 2박 3일, 폰에 쌓인 사진'), findsOneWidget);
     await t.tap(find.text('다음'));
     await t.pumpAndSettle();
-    expect(find.text('412'), findsOneWidget);
+    expect(find.text('44'), findsOneWidget);
+    expect(find.text('2,238장은 뺐어요'), findsOneWidget);
     await shot(t, 'd1-2');
-    await t.tap(find.text('건너뛰기'));
+    await t.tap(find.text('다음'));
     await t.pumpAndSettle();
-    expect(find.text('원본 사진은 폰을 떠나지 않아요'), findsOneWidget);
+    expect(find.text('1'), findsOneWidget);
+    expect(find.text('권'), findsOneWidget);
+    expect(find.text('여름, 섬 · 32쪽'), findsOneWidget);
+    expect(find.text('원본은 이 폰에만'), findsOneWidget);
     expect(find.text('건너뛰기'), findsNothing);
     await shot(t, 'd1-3');
     await t.tap(find.text('사진 접근 허용하고 시작'));
     expect(allowed, isTrue);
+  });
+
+  testWidgets('onboarding on a 360x640 phone, 1.3x text, reduced motion: resting frames, no overflow, skip and swipe back', (t) async {
+    await pump(
+        t,
+        Builder(
+            builder: (c) => MediaQuery(
+                data: MediaQuery.of(c).copyWith(textScaler: const TextScaler.linear(1.3), disableAnimations: true),
+                child: Onboarding(onAllow: no))),
+        'd1-1-small',
+        const Size(360, 640));
+    expect(find.text('2,282'), findsOneWidget); // no falling in: the pile is there at once
+    await t.tap(find.text('건너뛰기'));
+    await t.pump();
+    expect(find.text('1'), findsOneWidget);
+    expect(find.text('사진 접근 허용하고 시작'), findsOneWidget);
+    await shot(t, 'd1-3-small');
+    await t.drag(find.byType(PageView), const Offset(300, 0));
+    await t.pumpAndSettle();
+    expect(find.text('44'), findsOneWidget);
+    await shot(t, 'd1-2-small');
   });
 
   Widget shelf(List<ShelfBook> books, ShelfView v, {ValueChanged<ShelfBook>? onDelete}) => Shelf(

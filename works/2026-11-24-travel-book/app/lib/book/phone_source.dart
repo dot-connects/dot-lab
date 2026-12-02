@@ -61,6 +61,9 @@ class PhoneSource implements Source {
   }
 
   @override
+  Future<bool> exists(String id) async => await _asset(id) != null;
+
+  @override
   Future<List<Uint8List>> videoFrames(String id) async {
     final a = await _asset(id);
     return a == null ? const [] : mc.videoFrames(a);

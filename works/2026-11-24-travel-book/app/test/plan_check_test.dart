@@ -38,13 +38,23 @@ void main() {
       expect(checkPick(pick(theme: 'b'), sent, BookOptions()..theme = 'mag').theme, 'mag');
     });
 
-    test('a clip outside the video becomes its first 4 seconds; clips on photos or unpicked videos are dropped', () {
+    test('an invalid clip uses a centered default; clips on photos or unpicked videos are dropped', () {
       final p = checkPick(pick(picks: [for (var i = 0; i < 5; i++) {'id': 'p$i', 'score': 60}, {'id': 'v1', 'score': 70}], clips: [
         {'id': 'v1', 'startMs': 8000, 'endMs': 12000},
         {'id': 'p0', 'startMs': 0, 'endMs': 3000},
       ]), sent, o);
-      expect(p.clips.map((x) => '${x.id} ${x.startMs}-${x.endMs}'), ['v1 0-4000']);
+      expect(p.clips.map((x) => '${x.id} ${x.startMs}-${x.endMs}'), ['v1 3000-7000']);
       expect(checkPick(pick(clips: [{'id': 'v1', 'startMs': 0, 'endMs': 3000}]), sent, o).clips, isEmpty);
+    });
+
+    test('every picked video receives a bounded clip when AI omits it or the pick falls back', () {
+      final answer = checkPick(pick(picks: [for (var i = 0; i < 5; i++) {'id': 'p$i', 'score': 60}, {'id': 'v1', 'score': 70}]), sent, o);
+      expect(answer.clips.map((x) => (x.id, x.startMs, x.endMs)), [('v1', 3000, 7000)]);
+      final fallback = fallbackPlan([c('short', video: true, durMs: 2500), ...sent], o);
+      expect(fallback.clips.firstWhere((x) => x.id == 'short').endMs, 2500);
+      expect(fallback.clips.firstWhere((x) => x.id == 'short').startMs, 0);
+      final unknown = defaultClip(c('unknown', video: true).shot);
+      expect((unknown.startMs, unknown.endMs), (0, 3000));
     });
 
     test('fewer than 5 valid picks or no answer -> sharpness-ranked book without text', () {

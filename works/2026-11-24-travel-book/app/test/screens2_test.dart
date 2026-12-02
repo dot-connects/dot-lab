@@ -12,7 +12,6 @@ import 'package:tripbook/ui/new_book/dates.dart';
 import 'package:tripbook/ui/new_book/draft.dart';
 import 'package:tripbook/ui/new_book/extras.dart';
 import 'package:tripbook/ui/new_book/notes.dart';
-import 'package:tripbook/ui/price_sheet.dart';
 import 'package:tripbook/ui/sample.dart';
 import 'package:tripbook/ui/settings.dart';
 import 'package:tripbook/ui/shelf.dart';
@@ -64,7 +63,6 @@ void main() {
     await t.pump(const Duration(seconds: 1));
     expect(find.text('6'), findsOneWidget);
     expect(find.text('후보 6장에서 책에 넣을 32장쯤만 남기는 중'), findsOneWidget);
-    expect(find.text('어림'), findsOneWidget);
     expect(find.text('~32\n책에'), findsOneWidget);
     await shot(t, 'd4-1-picking-ai');
     await pump(t, picking(measured: 180, sent: true, picked: 4));
@@ -195,6 +193,15 @@ void main() {
     expect(find.text('+11'), findsOneWidget);
     expect(find.text('아까 둘 중'), findsOneWidget);
     expect(find.text('표지로 쓰기'), findsOneWidget);
+    // [+11 더 보기] on a short phone: the sheet scrolls instead of overflowing, and the buttons can be reached
+    t.view.physicalSize = const Size(360, 560) * 2;
+    await t.pumpAndSettle();
+    await t.tap(find.text('+11'));
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.text('표지로 쓰기'));
+    await t.pumpAndSettle();
+    expect(find.text('표지로 쓰기').hitTestable(), findsOneWidget);
+    await shot(t, 'd4-4-swap-more-short');
   });
 
   Widget book({BookTip? tip, BookBanner? banner, VoidCallback? onDone}) => BookView(
@@ -222,9 +229,14 @@ void main() {
 
   testWidgets('book view + page sheet (and the spent rewrite state)', (t) async {
     var ok = false;
-    await pump(t, book(tip: BookTip('이번 책은 무료예요 (2권 중 첫 번째).', onOk: () => ok = true), onDone: no), 'd5-1-book');
+    // a wide screen has room for all three; a 360 dp phone folds 다듬기·내보내기 under ⋯ so the title and [완료] fit
+    await pump(t, book(onDone: no), null, const Size(800, 400));
     expect(find.text('다듬기'), findsOneWidget);
     expect(find.text('내보내기'), findsOneWidget);
+    expect(find.text('완료'), findsOneWidget);
+    await pump(t, book(tip: BookTip('이번 책은 무료예요 (2권 중 첫 번째).', onOk: () => ok = true), onDone: no), 'd5-1-book');
+    expect(find.text('다듬기'), findsNothing);
+    expect(find.byKey(const ValueKey('book-more')), findsOneWidget);
     expect(find.text('완료'), findsOneWidget);
     await t.tap(find.text('확인'));
     expect(ok, isTrue);
@@ -249,7 +261,7 @@ void main() {
     expect(rewrote, 1);
   });
 
-  testWidgets('price: extras on a paid book, then the honest sheet', (t) async {
+  testWidgets('price appears only on the finished locked preview', (t) async {
     await pump(
         t,
         ExtrasScreen(
@@ -262,17 +274,16 @@ void main() {
             onTimeline: no,
             onMake: no),
         'd5-3-price-extras');
-    expect(find.text('사진 고르기 시작 · 1,500원'), findsOneWidget);
+    expect(find.text('사진 고르기 시작'), findsOneWidget);
     expect(find.text(kw('빠지면 안 되는 사진이 있으면 골라 두세요')), findsOneWidget);
-    var made = false;
-    showSheet<void>(t.element(find.byType(ExtrasScreen)), (_) => PriceSheet(line: '경주 10월 3–4일 · 약 16쪽', onLater: no, onMake: () => made = true));
-    await t.pumpAndSettle();
-    await shot(t, 'd5-4-price-sheet');
-    expect(find.text('세 번째 책부터는\n1권에 1,500원이에요'), findsOneWidget);
-    expect(find.text('이번엔 그냥 만들기'), findsOneWidget);
-    expect(find.text('다음에'), findsOneWidget);
-    await t.tap(find.text('이번엔 그냥 만들기'));
-    expect(made, isTrue);
+    var received = false;
+    await pump(t, BookView(title: '경주', page: const SizedBox(), onBack: no, onEdit: no, onExport: no,
+      unlockLine: '마음에 들면 결제하고 책으로 받아요 · 1,500원', unlockButton: '결제하고 책 받기', onUnlock: () => received = true),
+      'd5-4-locked-preview');
+    expect(find.text('마음에 들면 결제하고 책으로 받아요 · 1,500원'), findsOneWidget);
+    expect(find.byKey(const ValueKey('book-more')), findsNothing);
+    await t.tap(find.text('결제하고 책 받기'));
+    expect(received, isTrue);
   });
 
   testWidgets('fail: fewer than 5 photos', (t) async {

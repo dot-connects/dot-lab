@@ -25,6 +25,18 @@ class Book {
   List<PageSpec> original;
   List<String> spare;
   String? job; // the AI editor's server job while it runs (survives the app being closed); null when idle
+  bool jobFix; // the saved job is the second layout answer
+  String? aiError; // bounded failure reason for diagnostics
+  bool aiPickPending;
+  bool aiLayoutPending;
+  bool unlocked; // missing in older books: they remain unlocked
+  bool provisionalEdited;
+  String? pickJob;
+  List<String> pickSentIds;
+  List<Pick>? aiPicksReady;
+  List<PageSpec>? aiPagesReady;
+  int pendingAttempts;
+  DateTime? nextPendingAt;
   List<(String kind, List<String> ids)> groups; // /pick's page groups (연속 · 음식), handed to the layout editor
   // 다닌 길: route.dart's routeOf + the Worker's maps (base, legs[i].map), fetched once before the layout;
   // {} = this trip has no route; null = not asked yet (or the map could not be fetched: asked again next time)
@@ -53,6 +65,18 @@ class Book {
     this.original = const [],
     this.spare = const [],
     this.job,
+    this.jobFix = false,
+    this.aiError,
+    this.aiPickPending = false,
+    this.aiLayoutPending = false,
+    this.unlocked = false,
+    this.provisionalEdited = false,
+    this.pickJob,
+    this.pickSentIds = const [],
+    this.aiPicksReady,
+    this.aiPagesReady,
+    this.pendingAttempts = 0,
+    this.nextPendingAt,
     this.groups = const [],
     this.map,
   })  : mustInclude = mustInclude ?? {},
@@ -66,7 +90,12 @@ class Book {
         'clips': [for (final c in clips) c.toJson()], 'pickLines': pickLines, 'must': mustInclude.toList(),
         'texts': {for (final e in texts.entries) e.key: e.value.toJson()}, 'rewrites': rewrites, 'cover': cover,
           'coverColor': coverColor, 'font': font, 'size': textSize, 'pages': [for (final p in pages) p.toJson()],
-        'original': [for (final p in original) p.toJson()], 'spare': spare, 'job': job,
+        'original': [for (final p in original) p.toJson()], 'spare': spare, 'job': job, 'jobFix': jobFix, 'aiError': aiError,
+        'aiPickPending': aiPickPending, 'aiLayoutPending': aiLayoutPending, 'unlocked': unlocked,
+        'provisionalEdited': provisionalEdited, 'pickJob': pickJob, 'pickSentIds': pickSentIds,
+        if (aiPicksReady != null) 'aiPicksReady': [for (final p in aiPicksReady!) p.toJson()],
+        if (aiPagesReady != null) 'aiPagesReady': [for (final p in aiPagesReady!) p.toJson()],
+        'pendingAttempts': pendingAttempts, 'nextPendingAt': nextPendingAt?.toIso8601String(),
         'groups': [for (final (k, ids) in groups) {'kind': k, 'ids': ids}],
         if (map != null) 'map': map,
       };
@@ -96,6 +125,18 @@ class Book {
         original: [for (final p in j['original'] as List) PageSpec.fromJson(p as Map<String, dynamic>)],
         spare: (j['spare'] as List).cast<String>(),
         job: j['job'] as String?,
+        jobFix: j['jobFix'] as bool? ?? false,
+        aiError: j['aiError'] as String?,
+        aiPickPending: j['aiPickPending'] as bool? ?? false,
+        aiLayoutPending: j['aiLayoutPending'] as bool? ?? false,
+        unlocked: j['unlocked'] as bool? ?? true,
+        provisionalEdited: j['provisionalEdited'] as bool? ?? false,
+        pickJob: j['pickJob'] as String?,
+        pickSentIds: (j['pickSentIds'] as List? ?? const []).cast<String>(),
+        aiPicksReady: j['aiPicksReady'] is List ? [for (final p in j['aiPicksReady'] as List) Pick.fromJson(p as Map<String, dynamic>)] : null,
+        aiPagesReady: j['aiPagesReady'] is List ? [for (final p in j['aiPagesReady'] as List) PageSpec.fromJson(p as Map<String, dynamic>)] : null,
+        pendingAttempts: j['pendingAttempts'] as int? ?? 0,
+        nextPendingAt: DateTime.tryParse(j['nextPendingAt'] as String? ?? ''),
         map: j['map'] as Map<String, dynamic>?,
         groups: [
           for (final g in (j['groups'] as List? ?? const []))

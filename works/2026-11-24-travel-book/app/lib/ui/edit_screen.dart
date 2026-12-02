@@ -210,6 +210,7 @@ class _EditScreenState extends State<EditScreen> {
     final s = _step.index, last = _step == EditStep.check, ps = _pages, k = ps.indexOf(_page);
     // typing: the page takes the whole screen above the keyboard (the runtime zooms to the words)
     final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final avail = MediaQuery.sizeOf(context).height - MediaQuery.paddingOf(context).vertical;
     final events = EditEvents(
       (page, key, value) => setState(() => e.setText(page, key, value)),
       (page, slot) => setState(() {
@@ -285,7 +286,8 @@ class _EditScreenState extends State<EditScreen> {
             ),
             if (!typing) ...[
             ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .5),
+              // half the screen at most, and the page above keeps about 260 dp (445 = bars, page turner, buttons + 260)
+              constraints: BoxConstraints(maxHeight: math.max(120, math.min(avail * .5, avail - 445))),
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _card()),

@@ -25,6 +25,8 @@ ShelfBook shelfOf(Book b, String booksDir, {String? busy}) {
     cover: cover != null && File(cover).existsSync() ? cover : (picked.isEmpty ? null : 'gallery:${picked.first.id}'),
     theme: b.theme,
     stage: b.stage,
+    unlocked: b.unlocked,
+    pending: b.aiPickPending || b.aiLayoutPending || b.aiPicksReady != null || b.aiPagesReady != null,
     coverIsPage: shot != null,
     busy: busy,
   );

@@ -29,9 +29,7 @@ import '../ui/new_book/extras.dart';
 import '../ui/new_book/must_pick.dart';
 import '../ui/new_book/notes.dart';
 import '../ui/new_book/timeline_help.dart';
-import '../ui/price_sheet.dart';
 import '../ui/tokens.dart' show fmtInt;
-import '../ui/widgets.dart';
 import 'app.dart';
 import 'making_flow.dart';
 
@@ -304,17 +302,6 @@ class _ExtrasState extends State<_Extras> {
 
   Future<void> _make() async {
     final paid = widget.freeLeft == 0;
-    if (paid) {
-      final go = await showSheet<bool>(
-        context,
-        (c) => PriceSheet(
-          line: rangeShort(d.start!, d.end!),
-          onLater: () => Navigator.of(c).pop(false),
-          onMake: () => Navigator.of(c).pop(true),
-        ),
-      );
-      if (go != true || !mounted) return;
-    }
     // 어떤 책으로 만들까요? comes before the picking (operator 11-27): the length sets how many photos are picked
     // and the people share moves the mix, so the picker has to know them first. The theme must be chosen.
     final nav = Navigator.of(context), photos = widget.shots.where((s) => !s.isVideo).toList();

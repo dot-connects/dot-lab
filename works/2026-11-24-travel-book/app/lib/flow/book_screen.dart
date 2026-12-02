@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../book/web_view.dart';
 import '../core/book.dart';
 import '../core/models.dart';
+import '../device/making_channel.dart';
 import '../pipeline.dart';
 import '../ui/book_view.dart';
 import '../ui/failures.dart';
@@ -31,13 +32,25 @@ class BookScreen extends StatefulWidget {
 }
 
 class _BookScreenState extends State<BookScreen> {
+  late Book _current = widget.book;
   late AiState? _failed = widget.failed;
   bool _chrome = true, _turned = false; // the reader's bars; hidden once after the first turn
   String? _page; // "3 / 24"
   late String? _tip = widget.tip;
   int _version = 0;
-  Book get b => widget.book;
+  Book get b => _current;
   App get app => widget.app;
+
+  @override
+  void initState() {
+    super.initState();
+    app.shelfChanged.addListener(_refresh);
+  }
+
+  Future<void> _refresh() async {
+    final latest = await app.store.load(b.id);
+    if (mounted && latest != null) setState(() { _current = latest; _version++; });
+  }
 
   Future<void> _retry() async {
     // shared with a job resumed at start-up for this book: one write, not two (each one is a paid AI call)
@@ -53,6 +66,7 @@ class _BookScreenState extends State<BookScreen> {
   Candidate? _cand(String id) => b.pool.where((c) => c.id == id).firstOrNull;
 
   void _longPress(int page) {
+    if (b.written && !b.unlocked) return;
     if (page >= b.pages.length) return;
     final spec = b.pages[page];
     final c = spec.ids.isEmpty ? null : _cand(spec.ids.first);
@@ -103,28 +117,38 @@ class _BookScreenState extends State<BookScreen> {
     );
   }
 
+  bool? _two; // the person's [두 쪽으로] / [한 쪽으로]; null = follow the screen's shape
+
   /// Two pages side by side: the person's choice, else wide screens (landscape, unfolded foldables, tablets).
-  /// Two pages side by side on a wide screen only: on a portrait phone they were a third of the screen (operator
-  /// 11-29: [두 쪽] turns the phone instead).
   bool _spread(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
-    return size.width > size.height * 0.9;
+    return _two ?? size.width > size.height * 0.9;
   }
 
-  /// [두 쪽] / [한 쪽]: lock to landscape or portrait; leaving the book lets the phone turn freely again.
-  void _turnPhone(bool twoPages) => SystemChrome.setPreferredOrientations(twoPages
-      ? const [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]
-      : const [DeviceOrientation.portraitUp]);
+  /// [두 쪽으로] / [한 쪽으로]: the choice is kept, so it also works where nothing can turn (near-square foldables,
+  /// split screen). A phone turns as well: two pages on an upright phone were a third of the screen (operator 11-29).
+  void _toggleSpread() {
+    final two = !_spread(context);
+    setState(() => _two = two);
+    if (MediaQuery.sizeOf(context).shortestSide < 600) {
+      SystemChrome.setPreferredOrientations(
+          two ? const [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight] : const [DeviceOrientation.portraitUp]);
+    }
+  }
 
   @override
   void dispose() {
-    SystemChrome.setPreferredOrientations(const []);
+    app.shelfChanged.removeListener(_refresh);
+    restOrientation();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final picked = b.picks.length;
+    final locked = !b.unlocked && b.written;
+    final canUnlock = locked && !b.aiLayoutPending;
+    final exportLocked = b.aiLayoutPending || b.aiPickPending || b.aiPicksReady != null || b.aiPagesReady != null || b.written && !b.unlocked;
+    final free = app.prefs.made < 2;
     return BookView(
       title: b.title,
       onBack: Navigator.of(context).pop,
@@ -135,10 +159,63 @@ class _BookScreenState extends State<BookScreen> {
             }
           : null,
       onEdit: () async {
+        if (b.written && !b.unlocked) return;
         final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => EditFlow(app: app, book: b)));
-        if (saved == true && mounted) setState(() => _version++);
+        if (saved == true) {
+          if (b.aiLayoutPending) { b.provisionalEdited = true; await app.store.save(b); }
+          if (mounted) setState(() => _version++);
+        }
       },
-      onExport: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ExportFlow(app: app, book: b))),
+      onExport: () { if (!exportLocked) Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ExportFlow(app: app, book: b))); },
+      exportLocked: exportLocked,
+      statusLine: b.aiLayoutPending ? 'AI가 책을 마무리하는 중이에요. 끝나면 알려 드릴게요.'
+          : b.aiPickPending ? 'AI가 사진을 계속 고르고 있어요. 끝나면 알려 드릴게요.'
+          : b.aiPagesReady != null ? 'AI가 만든 책으로 바꿀까요?' : b.aiPicksReady != null ? 'AI가 다시 고른 사진을 적용할 수 있어요.' : null,
+      statusAction: b.aiPagesReady != null ? 'AI가 만든 책으로 바꾸기' : b.aiPicksReady != null ? 'AI가 다시 고른 사진으로 바꾸기' : null,
+      onStatusAction: b.aiPagesReady != null ? () async {
+        final yes = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
+          title: const Text('AI가 만든 책으로 바꿀까요?'),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(c).pop(false), child: const Text('지금 책 유지')),
+            TextButton(onPressed: () => Navigator.of(c).pop(true), child: const Text('바꾸기')),
+          ],
+        ));
+        if (yes == null) return;
+        await app.pipe.chooseAiPages(b, replace: yes);
+        if (mounted) setState(() => _version++);
+      } : b.aiPicksReady != null ? () async {
+        final yes = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
+          title: const Text('AI가 다시 고른 사진으로 바꿀까요?'),
+          content: const Text('바꾸면 책을 다시 만들어요.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(c).pop(false), child: const Text('지금 사진 유지')),
+            TextButton(onPressed: () => Navigator.of(c).pop(true), child: const Text('바꾸기')),
+          ],
+        ));
+        if (yes == null) return;
+        if (!yes) {
+          b.aiPicksReady = null;
+          await app.store.save(b);
+          if (mounted) setState(() => _version++);
+          return;
+        }
+        // one write at a time per book: the resume timer skips books held in app.writes
+        final run = app.writes[b.id] ??= (() async {
+          await app.pipe.acceptAiPicks(b);
+          if (mounted) setState(() => _version++);
+          final r = await app.pipe.write(b);
+          if (r != AiState.ok) { await app.pipe.finishProvisional(b); await app.pipe.deferLayout(b); }
+          else await makingDone('write:${b.id}', b.title, b.id);
+          return r;
+        })().whenComplete(() => app.writes.remove(b.id));
+        await run;
+        if (mounted) setState(() => _version++);
+      } : null,
+      unlockLine: canUnlock ? (free ? '무료 2권 중 ${app.prefs.made + 1}번째' : '마음에 들면 결제하고 책으로 받아요 · 1,500원') : null,
+      unlockButton: canUnlock ? (free ? '책 받기' : '결제하고 책 받기') : null,
+      onUnlock: canUnlock ? () async {
+        if (await app.unlockBook(b) && mounted) setState(() => _version++);
+      } : null,
       tip: _failed != null
           ? null
           : _tip != null
@@ -146,13 +223,13 @@ class _BookScreenState extends State<BookScreen> {
               : null,
       banner: switch (_failed) {
         AiState.off => quotaBanner(onRetry: _retry, onClose: () => setState(() => _failed = null)),
-        AiState.failed => offlineBanner(picked, onRetry: _retry, onNoText: () => setState(() => _failed = null)),
+        AiState.failed => null,
         _ => null,
       },
       chrome: _chrome,
       pageLabel: _page,
       spread: _spread(context),
-      onSpread: () => _turnPhone(!_spread(context)),
+      onSpread: _toggleSpread,
       page: BookWebView(
         book: bookJs(b),
         booksDir: app.booksDir,

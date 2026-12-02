@@ -56,7 +56,7 @@ class PicksReviewScreen extends StatelessWidget {
       onBack: onBack,
       right: topLabel(videos > 0 ? '사진 $n · 영상 $videos' : '사진 $n'),
       title: '이 $n장으로 만들어요',
-      lead: '${fmtInt(from)}장에서 골랐어요. 사진을 누르면 빼거나 바꾸고, 표지로 미리 고를 수도 있어요.',
+      lead: '${fmtInt(from)}장에서 골랐어요. 사진을 누르면 빼거나 바꿀 수 있어요.',
       fade: true,
       body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (notice != null)
@@ -81,6 +81,7 @@ class PicksReviewScreen extends StatelessWidget {
               ]),
             ),
           ),
+        _coverCard(),
         for (final (i, (day, ps)) in days.indexed) ...[
           Container(
             height: 22,
@@ -117,6 +118,52 @@ class PicksReviewScreen extends StatelessWidget {
       foot: [
         Btn('이대로 책 만들기', onTap: onMake),
       ],
+    );
+  }
+
+  /// Operator 11-30: the cover tile was hard to find in the grid -- say on top which photo is the cover and how to change it.
+  Widget _coverCard() {
+    PhotoRef? cover;
+    for (final (_, ps) in days) {
+      for (final p in ps) {
+        if (p.id == coverId) cover = p;
+      }
+    }
+    final c = cover;
+    return GestureDetector(
+      onTap: c == null ? null : () => onTapPhoto(c),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 16),
+        padding: const EdgeInsets.fromLTRB(10, 10, 14, 10),
+        decoration: BoxDecoration(border: Border.all(color: C.ink, width: 1.5), borderRadius: BorderRadius.circular(14)),
+        child: Row(children: [
+          SizedBox(
+            width: 60,
+            height: 76,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: c == null
+                  ? Container(
+                      decoration: BoxDecoration(borderRadius: BorderRadius.circular(6), border: Border.all(color: C.dash, width: 1.5)),
+                      alignment: Alignment.center,
+                      child: Text('표지', style: ui(11, w: FontWeight.w700, color: C.ink2)),
+                    )
+                  : Container(color: C.gridBg, child: Photo(c.path)),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(c == null ? '표지는 책을 만들 때 AI가 골라요' : '이 사진이 표지예요', style: ui(14, w: FontWeight.w700)),
+              const SizedBox(height: 4),
+              Text(
+                c == null ? '직접 고르려면 아래 사진을 누르고 [표지로 쓰기]를 눌러요.' : '바꾸려면 아래에서 다른 사진을 누르고 [표지로 쓰기]를 눌러요.',
+                style: ui(12, color: C.ink2, h: 1.45),
+              ),
+            ]),
+          ),
+        ]),
+      ),
     );
   }
 

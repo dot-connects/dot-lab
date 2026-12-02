@@ -482,6 +482,13 @@
       }
       const pg = t.content.firstElementChild.cloneNode(true);
       fill(pg, spec, book, n);
+      if (book.lockedFrom != null && n >= book.lockedFrom) {
+        pg.style.position = "relative";
+        const veil = document.createElement("div");
+        veil.style.cssText = "position:absolute;inset:0;display:grid;place-items:center;background:rgba(244,239,231,.68);backdrop-filter:blur(12px);z-index:8;color:#2b2621;font:600 16px sans-serif;text-align:center;padding:24px";
+        veil.textContent = "🔒 책을 받으면 나머지 쪽을 볼 수 있어요";
+        pg.append(veil);
+      }
       if (spread) pg.classList.add(n % 2 === 1 ? "left" : "right");
       sheet.append(pg);
       seen.observe(pg);

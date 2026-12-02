@@ -56,21 +56,20 @@ class ExtrasScreen extends StatelessWidget {
           decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: C.line)),
           child: Text.rich(
             TextSpan(children: [
-              TextSpan(text: kw('사진 ${fmtInt(photos)}장에서 잘 나온 것을 고르고, 그 사진으로 책 모양을 골라요. 2~3분쯤 걸려요.\n이번 책: ')),
+              TextSpan(text: kw('사진 ${fmtInt(photos)}장에서 잘 나온 것을 고르고, 그 사진으로 책 모양을 골라요. 2~3분쯤 걸려요.\n완성된 책을 보고 마음에 들면 받아요 · ')),
               if (freeLeft > 0) ...[
                 TextSpan(text: '무료', style: ui(12, w: FontWeight.w700)),
-                const TextSpan(text: ' (처음 2권) · '),
-                TextSpan(text: kw('그다음부터 1권 1,500원')),
+                const TextSpan(text: ' 2권까지'),
               ] else ...[
                 TextSpan(text: '1,500원', style: nm(12, w: FontWeight.w700)),
-                const TextSpan(text: ' · 무료 2권을 다 썼어요'),
+                const TextSpan(text: ' · 받는 순간에만'),
               ],
             ]),
             style: ui(12, color: C.body, h: 1.55),
           ),
         ),
       ]),
-      foot: [Btn(freeLeft > 0 ? '사진 고르기 시작' : '사진 고르기 시작 · 1,500원', onTap: onMake)],
+      foot: [Btn('사진 고르기 시작', onTap: onMake)],
     );
   }
 
@@ -123,19 +122,17 @@ class _ConceptSheet extends StatelessWidget {
   final BookOptions opts;
   const _ConceptSheet({required this.opts});
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('누구랑, 어떤 여행이었어요?', style: ui(17, w: FontWeight.w700)),
-          Padding(
-            padding: const EdgeInsets.only(top: 2, bottom: 14),
-            child: Text(kw('사진 고르기와 글에만 써요. 책에 이 말이 그대로 나오진 않아요'), style: ui(12, color: C.ink2, h: 1.45)),
-          ),
-          ConceptBox(opts: opts),
-          const SizedBox(height: 18),
-          Btn('넣기', onTap: () => Navigator.of(context).pop()),
-        ]),
-      );
+  Widget build(BuildContext context) => // the keyboard inset and the scrolling are SheetFrame's
+      Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('누구랑, 어떤 여행이었어요?', style: ui(17, w: FontWeight.w700)),
+        Padding(
+          padding: const EdgeInsets.only(top: 2, bottom: 14),
+          child: Text(kw('사진 고르기와 글에만 써요. 책에 이 말이 그대로 나오진 않아요'), style: ui(12, color: C.ink2, h: 1.45)),
+        ),
+        ConceptBox(opts: opts),
+        const SizedBox(height: 18),
+        Btn('넣기', onTap: () => Navigator.of(context).pop()),
+      ]);
 }
 
 /// 누구랑 + 어떤 여행: chips, "직접" for other company, one free line. Writes straight into the draft's BookOptions

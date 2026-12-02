@@ -1,4 +1,5 @@
 // The pipeline with a fake phone, a fake AI and a real store in a temp folder: order, caps and failure paths.
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -10,6 +11,7 @@ import 'package:tripbook/book/shelf_of.dart';
 import 'package:tripbook/book/store.dart';
 import 'package:tripbook/core/library.dart';
 import 'package:tripbook/core/models.dart';
+import 'package:tripbook/flow/app.dart';
 import 'package:tripbook/device/gallery.dart' as g;
 import 'package:tripbook/pipeline.dart';
 
@@ -46,6 +48,7 @@ class FakeSource implements Source {
   final Set<String> flat; // blurred photos
   final Map<String, int> sameAs; // burst: same pixels as another id
   final calls = <String>[];
+  final frameCalls = <String>[]; // one entry per native video decode
   FakeSource({this.flat = const {}, this.sameAs = const {}});
 
   @override
@@ -55,7 +58,13 @@ class FakeSource implements Source {
   }
 
   @override
-  Future<List<Uint8List>> videoFrames(String id) async => [for (var i = 0; i < 4; i++) _jpeg(i)];
+  Future<bool> exists(String id) async => true;
+
+  @override
+  Future<List<Uint8List>> videoFrames(String id) async {
+    frameCalls.add(id);
+    return [for (var i = 0; i < 4; i++) _jpeg(i)];
+  }
 
   @override
   Future<String?> trim(String id, int startMs, int endMs, String out) async {
@@ -87,7 +96,8 @@ class FakeAi implements AiClient {
 
   @override
   Future<AiResult> pick(List<AiImage> images, List<AiShot> shots,
-      {List<Map<String, String?>> notes = const [],
+      {required String job, List<Map<String, String?>> notes = const [],
+      void Function()? onRetry,
       Map<String, Object?> opts = const {},
       List<String> mustInclude = const [],
       int target = 0,
@@ -131,6 +141,7 @@ class FakeAi implements AiClient {
   final jobs = <String, AiResult>{};
   int pendingFor = 0;
   final polled = <String>[];
+  AiResult Function(String job)? onResult;
 
   @override
   Future<AiResult> map(List<double> box, {bool detail = false}) async => const AiFailed('no map');
@@ -141,11 +152,12 @@ class FakeAi implements AiClient {
   @override
   Future<AiResult> result(String job) async {
     polled.add(job);
+    if (onResult != null) return onResult!(job);
     if (pendingFor > 0) {
       pendingFor--;
       return const AiOk({'status': 'pending'});
     }
-    return jobs[job] ?? const AiFailed('none');
+    return jobs[job] ?? const AiFailed('none', terminal: true);
   }
 
   @override
@@ -214,13 +226,14 @@ void main() {
   });
   tearDown(() => tmp.deleteSync(recursive: true));
 
-  Pipeline pipe(FakeSource src) => Pipeline(
+  Pipeline pipe(FakeSource src, {Duration waitWindow = const Duration(minutes: 25)}) => Pipeline(
         src: src,
         ai: ai,
         store: store,
         layoutsJson: (t) => File('assets/book/themes/$t/layouts.json').readAsString(),
         newId: () => 'b1',
         poll: Duration.zero,
+        waitWindow: waitWindow,
       );
 
   // 3 days x 6 sharp photos, + 1 screenshot, 2 blurred (one is must-include), a 2-frame burst, 1 video
@@ -283,6 +296,25 @@ void main() {
     expect(ai.scouted.expand((b) => b).length, 92); // the first look saw every photo and both clips of this small trip
   });
 
+  test('a video is decoded once per run, however many steps look at it', () async {
+    final fs = src();
+    final p = pipe(fs);
+    final r = await p.pick(from: DateTime(2026, 6, 12), to: DateTime(2026, 6, 14), shots: trip(), inRange: 25, albums: 1, opts: BookOptions());
+    await p.write(r.book);
+    expect(fs.frameCalls, isNotEmpty);
+    expect(fs.frameCalls.toSet().length, fs.frameCalls.length, reason: 'no clip decoded twice: ${fs.frameCalls}');
+  });
+
+  test('polling waits 5 s for a minute, 10 s until minute 5, then 20 s', () {
+    const base = Duration(seconds: 5);
+    expect(pollDelay(base, Duration.zero), base);
+    expect(pollDelay(base, const Duration(seconds: 59)), base);
+    expect(pollDelay(base, const Duration(minutes: 1)), const Duration(seconds: 10));
+    expect(pollDelay(base, const Duration(minutes: 4, seconds: 59)), const Duration(seconds: 10));
+    expect(pollDelay(base, const Duration(minutes: 5)), const Duration(seconds: 20));
+    expect(pollDelay(Duration.zero, const Duration(minutes: 9)), Duration.zero); // tests run with no wait
+  });
+
   test('pick with the AI off: a fallback book (no text), still saved', () async {
     ai.onPick = (_) => const AiOff();
     final r = await pipe(src())
@@ -291,6 +323,76 @@ void main() {
     expect(r.ask, isEmpty);
     expect(r.book.picks, isNotEmpty);
     expect((await store.load('b1'))!.stage, 'picked');
+  });
+
+  test('pick without a Worker connection falls back and clears its saved job', () async {
+    ai.onPick = (_) => const AiFailed('not configured', notSent: true);
+    final r = await pipe(src(), waitWindow: Duration.zero).pick(from: DateTime(2026, 6, 12), to: DateTime(2026, 6, 14),
+        shots: trip(), inRange: 25, albums: 1, opts: BookOptions());
+    expect(r.ai, AiState.failed);
+    expect(r.book.picks, isNotEmpty);
+    expect(r.book.aiPickPending, isTrue);
+    expect(r.book.pickJob, isNotNull);
+    expect(jsonDecode(await File('${store.root.path}/pick-jobs.json').readAsString()), isEmpty);
+  });
+
+  test('video option off excludes videos from scout, pick, and saved book', () async {
+    final opts = BookOptions()..extras.remove('video');
+    final r = await pipe(src()).pick(from: DateTime(2026, 6, 12), to: DateTime(2026, 6, 14),
+        shots: trip(), inRange: 25, albums: 1, opts: opts, must: {'v1'});
+    expect(ai.scouted.expand((batch) => batch).where((i) => i.id == 'v1'), isEmpty);
+    expect(ai.picked.single.where((i) => i.id == 'v1'), isEmpty);
+    expect(r.book.picks.where((p) => p.id == 'v1'), isEmpty);
+    await pipe(src()).finish(r.book);
+    expect(r.book.pages.where((p) => p.ids.contains('v1')), isEmpty);
+  });
+
+  test('an uncertain pick saves a provisional book, then replaces its picks when the job finishes', () async {
+    final p = pipe(src(), waitWindow: Duration.zero);
+    ai.onPick = (_) => const AiFailed('network');
+    Future<PickResult> run() => p.pick(from: DateTime(2026, 6, 12), to: DateTime(2026, 6, 14),
+        shots: trip(), inRange: 25, albums: 1, opts: BookOptions());
+    final first = await run();
+    expect(first.book.aiPickPending, isTrue);
+    final saved = first.book.pickJob!;
+    final scoutCalls = ai.scouted.length;
+    ai.jobs[saved] = const AiOk({'picks': [
+      {'id': 'p12-0', 'score': 80}, {'id': 'p12-1', 'score': 79}, {'id': 'p12-2', 'score': 78},
+      {'id': 'p13-0', 'score': 77}, {'id': 'p13-1', 'score': 76}, {'id': 'v1', 'score': 75},
+    ]});
+    expect(await p.resumePick(first.book), isTrue);
+    expect(first.book.aiPickPending, isFalse);
+    expect(ai.picked, hasLength(1));
+    expect(ai.scouted, hasLength(scoutCalls));
+    expect(ai.polled.last, saved);
+    expect(jsonDecode(await File('${store.root.path}/pick-jobs.json').readAsString()), isEmpty);
+  });
+
+  test('pick waits for an online pending job before using the phone fallback', () async {
+    var polls = 0;
+    ai.onPick = (images) => const AiOk({'status': 'pending'});
+    ai.onResult = (_) => ++polls < 3 ? const AiOk({'status': 'pending'}) : const AiOk({'picks': [
+      {'id': 'p12-0', 'score': 90}, {'id': 'p12-1', 'score': 89}, {'id': 'p12-2', 'score': 88},
+      {'id': 'p13-0', 'score': 87}, {'id': 'p13-1', 'score': 86},
+    ]});
+    final r = await pipe(src(), waitWindow: const Duration(seconds: 1)).pick(
+        from: DateTime(2026, 6, 12), to: DateTime(2026, 6, 14), shots: trip(), inRange: 25, albums: 1, opts: BookOptions());
+    expect(r.ai, AiState.ok);
+    expect(r.book.aiPickPending, isFalse);
+    expect(polls, 3);
+  });
+
+  test('unknown saved pick job resends the same start request', () async {
+    final p = pipe(src(), waitWindow: Duration.zero);
+    ai.onPick = (_) => const AiFailed('network');
+    Future<PickResult> run() => p.pick(from: DateTime(2026, 6, 12), to: DateTime(2026, 6, 14),
+        shots: trip(), inRange: 25, albums: 1, opts: BookOptions());
+    final first = await run();
+    final saved = first.book.pickJob;
+    ai.onPick = (_) => const AiOff();
+    expect(await p.resumePick(first.book), isFalse);
+    expect(ai.polled.last, saved);
+    expect(ai.picked, hasLength(2));
   });
 
   test('pairs, [+], write, pages and files', () async {
@@ -324,14 +426,16 @@ void main() {
     expect(media['v1'], anyOf(isNull, containsPair('video', '/books/b1/vid/v1.mp4')));
     final shelf = shelfOf((await store.load('b1'))!, store.root.path);
     expect(shelf.stage, 'written');
-    expect(freeLeft([shelf]), 1);
+    expect(freeLeft([shelf]), 2); // a finished preview uses no free slot until it is received
+    expect((js['lockedFrom'] as int), 4);
+    expect((js['pages'] as List).skip(4).every((p) => (p as Map)['ids'].isEmpty), isTrue);
   });
 
   test('write failure keeps the picks and stage; [다시 시도] writes only', () async {
     final p = pipe(src());
     final r = await p.pick(from: DateTime(2026, 6, 12), to: DateTime(2026, 6, 14), shots: trip(), inRange: 25, albums: 1, opts: BookOptions());
     final picks = [for (final x in r.book.picks) x.id];
-    ai.onLayout = (_) => const AiFailed('offline');
+    ai.onLayout = (_) => const AiFailed('offline', terminal: true);
     expect(await p.write(r.book), AiState.failed);
     final saved = (await store.load('b1'))!;
     expect(saved.stage, 'picked');
@@ -349,6 +453,178 @@ void main() {
     await p.finish(r.book);
     expect(r.book.pages, isNotEmpty);
     expect(r.book.stage, 'picked'); // does not use a free book
+  });
+
+  test('pending layout keeps its provisional book and completes on resume', () async {
+    final p = pipe(src(), waitWindow: Duration.zero);
+    final r = await p.pick(from: DateTime(2026, 6, 12), to: DateTime(2026, 6, 14), shots: trip(), inRange: 25, albums: 1, opts: BookOptions());
+    ai.onLayout = (_) => const AiFailed('network');
+    expect(await p.write(r.book), AiState.failed);
+    await p.finish(r.book);
+    await p.deferLayout(r.book);
+    expect(r.book.pages, isNotEmpty);
+    expect(r.book.aiLayoutPending, isTrue);
+    expect(r.book.job, isNotNull);
+    ai.onLayout = null;
+    final resumed = await store.load(r.book.id);
+    expect(await pipe(src()).write(resumed!), AiState.ok);
+    expect(resumed.aiLayoutPending, isFalse);
+    expect(resumed.written, isTrue);
+    expect(resumed.pages.any((page) => page.text.values.any((t) => t.startsWith('캡션 '))), isTrue);
+  });
+
+  test('unlock is idempotent and pending books cannot unlock', () async {
+    final source = src(), p = pipe(source);
+    final r = await p.pick(from: DateTime(2026, 6, 12), to: DateTime(2026, 6, 14), shots: trip(), inRange: 25, albums: 1, opts: BookOptions());
+    expect(await unlockBookInStore(r.book, store), isFalse);
+    expect(await p.write(r.book), AiState.ok);
+    expect(freeLeft([shelfOf(r.book, store.root.path)]), 2);
+    expect(await unlockBookInStore(r.book, store), isTrue);
+    expect(await unlockBookInStore(r.book, store), isTrue);
+    expect(freeLeft([shelfOf(r.book, store.root.path)]), 1);
+  });
+
+  test('a locked finished book shows the cover and 3 inner pages, an unlocked one all', () async {
+    final p = pipe(src());
+    final r = await p.pick(from: DateTime(2026, 6, 12), to: DateTime(2026, 6, 14), shots: trip(), inRange: 25, albums: 1, opts: BookOptions());
+    expect(await p.write(r.book), AiState.ok);
+    final b = r.book..unlocked = false;
+    final locked = bookJs(b);
+    expect(locked['lockedFrom'], 4);
+    final pages = locked['pages'] as List;
+    expect(pages.length, b.pages.length);
+    for (final pg in pages.skip(4)) { expect((pg as Map)['ids'], isEmpty); }
+    b.unlocked = true;
+    expect(bookJs(b).containsKey('lockedFrom'), isFalse);
+  });
+
+  Future<PickResult> pickRun(Pipeline p) =>
+      p.pick(from: DateTime(2026, 6, 12), to: DateTime(2026, 6, 14), shots: trip(), inRange: 25, albums: 1, opts: BookOptions());
+
+  test('a pick still pending at the deadline keeps its job and is not taken as the AI answer', () async {
+    ai.onPick = (_) => const AiOk({'status': 'pending'});
+    ai.onResult = (_) => const AiOk({'status': 'pending'});
+    final r = await pickRun(pipe(src(), waitWindow: const Duration(milliseconds: 200)));
+    expect(r.ai, AiState.failed);
+    expect(r.book.aiPickPending, isTrue);
+    expect(r.book.pickJob, isNotNull);
+  });
+
+  test('a pick job that failed for good (model, timeout) restarts as a new job, at most twice', () async {
+    ai.onPick = (_) => const AiOk({'status': 'pending'});
+    ai.onResult = (_) => const AiFailed('model:invalid_json', terminal: true);
+    final r = await pickRun(pipe(src()));
+    expect(ai.picked, hasLength(3));
+    expect(r.book.aiPickPending, isTrue);
+  });
+
+  test('an upstream 4xx pick failure is never restarted (it would burn a day slot each time)', () async {
+    ai.onPick = (_) => const AiOk({'status': 'pending'});
+    ai.onResult = (_) => const AiFailed('upstream:http_400:invalid_request_error', terminal: true);
+    await pickRun(pipe(src()));
+    expect(ai.picked, hasLength(1));
+  });
+
+  test('a written book with a pick still pending can be received with its phone picks', () async {
+    final p = pipe(src());
+    final r = await pickRun(p);
+    expect(await p.write(r.book), AiState.ok);
+    r.book
+      ..aiPickPending = true
+      ..pickJob = 'jobX';
+    expect(await unlockBookInStore(r.book, store), isTrue);
+    expect(r.book.aiPickPending, isFalse);
+    expect(r.book.pickJob, isNull);
+  });
+
+  test('a locked book stays locked while an AI pick or page swap waits', () async {
+    final p = pipe(src());
+    final r = await pickRun(p);
+    expect(await p.write(r.book), AiState.ok);
+    r.book
+      ..unlocked = false
+      ..aiPickPending = true;
+    expect(bookJs(r.book)['lockedFrom'], 4);
+  });
+
+  test('a failed retry keeps the edits made on the provisional book, and a later AI layout asks instead of replacing', () async {
+    final p = pipe(src(), waitWindow: Duration.zero);
+    final r = await pickRun(p);
+    ai.onLayout = (_) => const AiFailed('network');
+    expect(await p.write(r.book), AiState.failed);
+    await p.finishProvisional(r.book);
+    await p.deferLayout(r.book);
+    final edited = (await store.load(r.book.id))!;
+    edited.pages = edited.pages.sublist(0, edited.pages.length - 1);
+    edited.provisionalEdited = true;
+    await store.save(edited);
+    final editedLength = edited.pages.length;
+    final stale = r.book; // the timer's copy, taken before the edit
+    await p.finishProvisional(stale);
+    expect((await store.load(stale.id))!.pages, hasLength(editedLength));
+    ai.onLayout = null;
+    expect(await pipe(src()).write(stale), AiState.ok);
+    final done = (await store.load(stale.id))!;
+    expect(done.pages, hasLength(editedLength));
+    expect(done.aiPagesReady, isNotNull);
+    expect(done.aiLayoutPending, isFalse);
+  });
+
+  test('an edit made while a retry fails survives the retry saves', () async {
+    final p = pipe(src(), waitWindow: Duration.zero);
+    final r = await pickRun(p);
+    ai.onLayout = (_) => const AiFailed('network');
+    expect(await p.write(r.book), AiState.failed);
+    await p.finishProvisional(r.book);
+    await p.deferLayout(r.book);
+    final stale = r.book; // the resume timer's copy
+    final edited = (await store.load(stale.id))!;
+    edited.pages = edited.pages.sublist(0, edited.pages.length - 1);
+    edited.provisionalEdited = true;
+    await store.save(edited);
+    expect(await p.write(stale), AiState.failed); // the retry fails and saves its own object
+    await p.deferLayout(stale);
+    final after = (await store.load(stale.id))!;
+    expect(after.pages, hasLength(edited.pages.length));
+    expect(after.provisionalEdited, isTrue);
+  });
+
+  test('a book received while a stale retry runs stays unlocked', () async {
+    final p = pipe(src());
+    final r = await pickRun(p);
+    expect(await p.write(r.book), AiState.ok);
+    r.book
+      ..aiPickPending = true
+      ..pickJob = 'jobX'
+      ..pickSentIds = [r.book.pool.first.id];
+    await store.save(r.book);
+    final stale = (await store.load(r.book.id))!; // the timer's snapshot
+    final live = (await store.load(r.book.id))!;
+    expect(await unlockBookInStore(live, store), isTrue);
+    expect(await p.resumePick(stale), isFalse);
+    await p.deferPick(stale);
+    await p.deferLayout(stale);
+    expect(await p.write(stale), AiState.ok);
+    final after = (await store.load(r.book.id))!;
+    expect(after.unlocked, isTrue);
+    expect(after.aiPickPending, isFalse);
+  });
+
+  test('an AI layout that keeps failing ends: after 6 tries the provisional book is final and can be received', () async {
+    final p = pipe(src(), waitWindow: Duration.zero);
+    final r = await pickRun(p);
+    ai.onLayout = (_) => const AiFailed('network');
+    expect(await p.write(r.book), AiState.failed);
+    await p.finishProvisional(r.book);
+    var tries = 0;
+    while (r.book.aiLayoutPending && tries < 10) {
+      await p.deferLayout(r.book);
+      tries++;
+    }
+    expect(tries, inInclusiveRange(5, 7));
+    expect(r.book.aiLayoutPending, isFalse);
+    expect(r.book.job, isNull);
+    expect(await unlockBookInStore(r.book, store), isTrue);
   });
 
   test('layout job: named before the call, polled until the plan; a restart only waits for the saved job', () async {
@@ -374,13 +650,34 @@ void main() {
     expect(ai.laidOut.length - started.length, lessThanOrEqualTo(1)); // at most the checkLayout retry
   });
 
-  test('a job the server no longer has: the name is dropped and the next try starts a new one', () async {
+  test('a job the server no longer has: resend start with the same name', () async {
     final p = pipe(src());
     final r = await p.pick(from: DateTime(2026, 6, 12), to: DateTime(2026, 6, 14), shots: trip(), inRange: 25, albums: 1, opts: BookOptions());
     r.book.job = 'gone-1';
-    expect(await p.write(r.book), AiState.failed);
-    expect((await store.load('b1'))!.job, isNull);
     expect(await p.write(r.book), AiState.ok);
+    expect(ai.polled.first, 'gone-1');
+    expect(ai.laidOut.first['job'], 'gone-1');
+  });
+
+  test('resumed layout fix answer places missing ids without a third paid job', () async {
+    final p = pipe(src());
+    final r = await p.pick(from: DateTime(2026, 6, 12), to: DateTime(2026, 6, 14),
+        shots: trip(), inRange: 25, albums: 1, opts: BookOptions());
+    var calls = 0;
+    ai.onLayout = (images) {
+      calls++;
+      if (calls == 2) return const AiFailed('network');
+      return const AiOk({'title': '제주', 'pages': []});
+    };
+    await p.write(r.book);
+    expect(r.book.jobFix, isTrue);
+    final fixJob = r.book.job!;
+    ai.jobs[fixJob] = const AiOk({'title': '제주', 'pages': []});
+    final saved = (await store.load('b1'))!;
+    expect(await p.write(saved), AiState.ok);
+    expect(ai.laidOut, hasLength(2));
+    expect(saved.job, isNull);
+    expect(saved.jobFix, isFalse);
   });
 
   test('rewrite a page: counts, stops at the cap', () async {
