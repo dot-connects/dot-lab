@@ -14,6 +14,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import kotlin.math.ceil
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -31,6 +32,8 @@ class WxActView(
     ctx: Context, val state: Weather.State,
     private val act: List<Bitmap>, private val loop: List<Bitmap>,
     private val pet: Rect, bodyPx: Float,
+    /** Photo pet: its faces in a box of pet.width() px (see PetLook.faces); empty = one guessed face. */
+    private val faces: List<Face> = emptyList(),
 ) : View(ctx) {
     private val seq: List<Bitmap> = if (act.isEmpty()) emptyList() else act + loop + loop + act.reversed()
     val framed = seq.isNotEmpty()
@@ -63,6 +66,8 @@ class WxActView(
         } else { x = pet.left - (pet.width() * 0.3f).roundToInt(); y = pet.top - (pet.height() * 0.5f).roundToInt() }
     }
 
+    private val guess = pet.width().toFloat().let { s -> Face.ofBox(0.3f * s, 0.7f * s, 0.2f * s, 0.6f * s, 0.1f * s, 0.35f, 0.62f, 0.80f) }
+
     fun elapsed() = SystemClock.uptimeMillis() - born
     fun done() = elapsed() >= lengthMs
 
@@ -76,7 +81,7 @@ class WxActView(
             val b = seq[frameAt(ms).coerceIn(0, seq.size - 1)]
             dst.set(0f, 0f, b.width * k, b.height * k)
             c.drawBitmap(b, null, dst, paint)
-        } else Props.draw(c, state.key, pet.width() * 0.3f, pet.height() * 0.5f, pet.width().toFloat(), ms, lengthMs)
+        } else Props.draw(c, state.key, faces.ifEmpty { listOf(guess) }, pet.width() * 0.3f, pet.height() * 0.5f, pet.width().toFloat(), ms, lengthMs)
     }
 
     fun recycle() { (act + loop).forEach(Bitmap::recycle) }
@@ -84,75 +89,115 @@ class WxActView(
     companion object { const val PROP_MS = 4000L }
 }
 
-/** Light 2D props over a photo pet in a box of s px at (ox, oy): umbrella, scarf, mask, sunglasses, snow cap, sweat. */
+/**
+ * Light 2D props over a photo pet in a box of s px at (ox, oy), each fitted to the faces on it ([faces], in box px):
+ * umbrella over all heads, scarf under each chin, mask over each nose and mouth, sunglasses over each pair of eyes,
+ * snow cap on each head, sweat beside each head.
+ */
 object Props {
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
     private val path = Path()
     private val r = RectF()
 
-    fun draw(c: Canvas, key: String, ox: Float, oy: Float, s: Float, ms: Long, len: Long) {
+    fun draw(c: Canvas, key: String, faces: List<Face>, ox: Float, oy: Float, s: Float, ms: Long, len: Long) {
         // pops on over 250 ms, off over the last 250 ms, a small bob in between
         val pop = min(1f, min(ms, len - ms).coerceAtLeast(0L) / 250f)
         val bob = sin(ms / 260f) * s * 0.015f
         c.save()
         c.translate(ox, oy + bob)
-        c.scale(pop, pop, s / 2, s / 2)
-        line.strokeWidth = s * 0.035f
-        when (key) {
-            "rain" -> {   // umbrella held over the head
-                fill.color = 0xFFE8574A.toInt()
-                r.set(s * 0.12f, -s * 0.38f, s * 0.98f, s * 0.42f)
-                path.reset(); path.arcTo(r, 180f, 180f); path.close()
-                c.drawPath(path, fill)
-                fill.color = 0xFFFFFDF6.toInt()
-                for (i in 0..3) c.drawCircle(s * (0.22f + i * 0.22f), s * 0.03f, s * 0.11f, fill)   // scalloped rim
-                fill.color = 0xFFE8574A.toInt(); c.drawCircle(s * 0.55f, -s * 0.4f, s * 0.035f, fill)
-                line.color = 0xFF6E5640.toInt()
-                c.drawLine(s * 0.55f, -s * 0.05f, s * 0.55f, s * 0.5f, line)
-                r.set(s * 0.55f, s * 0.44f, s * 0.71f, s * 0.6f); c.drawArc(r, 0f, 180f, false, line)
-            }
-            "cold" -> {   // scarf round the neck, one end hanging
-                fill.color = 0xFFD9483B.toInt()
-                r.set(s * 0.18f, s * 0.58f, s * 0.82f, s * 0.72f); c.drawRoundRect(r, s * 0.07f, s * 0.07f, fill)
-                r.set(s * 0.6f, s * 0.64f, s * 0.74f, s * 0.92f); c.drawRoundRect(r, s * 0.04f, s * 0.04f, fill)
-                line.color = 0xFFFFFDF6.toInt(); line.strokeWidth = s * 0.02f
-                for (i in 0..2) c.drawLine(s * (0.3f + i * 0.15f), s * 0.6f, s * (0.27f + i * 0.15f), s * 0.7f, line)
-            }
-            "dust" -> {   // white mask with ear strings
-                line.color = 0xFFB8B0A2.toInt(); line.strokeWidth = s * 0.018f
-                c.drawLine(s * 0.32f, s * 0.52f, s * 0.14f, s * 0.42f, line); c.drawLine(s * 0.68f, s * 0.52f, s * 0.86f, s * 0.42f, line)
-                fill.color = 0xFFF7F5F0.toInt()
-                r.set(s * 0.3f, s * 0.44f, s * 0.7f, s * 0.66f); c.drawRoundRect(r, s * 0.08f, s * 0.08f, fill)
-                line.color = 0xFFD8D2C6.toInt()
-                c.drawLine(s * 0.36f, s * 0.52f, s * 0.64f, s * 0.52f, line); c.drawLine(s * 0.36f, s * 0.58f, s * 0.64f, s * 0.58f, line)
-            }
-            "sun" -> {    // sunglasses
-                fill.color = 0xFF2A2622.toInt()
-                r.set(s * 0.26f, s * 0.32f, s * 0.47f, s * 0.46f); c.drawRoundRect(r, s * 0.06f, s * 0.06f, fill)
-                r.set(s * 0.53f, s * 0.32f, s * 0.74f, s * 0.46f); c.drawRoundRect(r, s * 0.06f, s * 0.06f, fill)
-                line.color = 0xFF2A2622.toInt(); line.strokeWidth = s * 0.025f
-                c.drawLine(s * 0.46f, s * 0.36f, s * 0.54f, s * 0.36f, line)
-                fill.color = 0x66FFFFFF; c.drawCircle(s * 0.32f, s * 0.36f, s * 0.025f, fill); c.drawCircle(s * 0.59f, s * 0.36f, s * 0.025f, fill)
-            }
-            "snow" -> {   // knitted cap with a pompom
-                fill.color = 0xFF5A8FD6.toInt()
-                r.set(s * 0.22f, -s * 0.12f, s * 0.78f, s * 0.4f)
-                path.reset(); path.arcTo(r, 180f, 180f); path.close(); c.drawPath(path, fill)
-                fill.color = 0xFFFFFDF6.toInt()
-                r.set(s * 0.18f, s * 0.08f, s * 0.82f, s * 0.2f); c.drawRoundRect(r, s * 0.06f, s * 0.06f, fill)
-                c.drawCircle(s * 0.5f, -s * 0.14f, s * 0.08f, fill)
-            }
-            "hot" -> {    // two sweat drops beside the head
-                fill.color = 0xFF7EC3F0.toInt()
-                for ((x, y, z) in listOf(Triple(0.84f, 0.18f, 1f), Triple(0.12f, 0.3f, 0.7f))) {
-                    val d = s * 0.07f * z; val cx = s * x; val cy = s * y
-                    path.reset(); path.moveTo(cx, cy - d * 1.9f)
-                    path.quadTo(cx + d * 1.1f, cy - d * 0.2f, cx, cy + d); path.quadTo(cx - d * 1.1f, cy - d * 0.2f, cx, cy - d * 1.9f)
-                    c.drawPath(path, fill)
-                }
-            }
+        val gl = faces.minOf { it.l }; val gr = faces.maxOf { it.r }
+        c.scale(pop, pop, (gl + gr) / 2, (faces.minOf { it.top } + faces.maxOf { it.bottom }) / 2)
+        if (key == "rain") umbrella(c, faces, gl, gr) else for (f in faces) when (key) {
+            "cold" -> scarf(c, f)
+            "dust" -> mask(c, f)
+            "sun" -> glasses(c, f)
+            "snow" -> cap(c, f)
+            "hot" -> sweat(c, f)
         }
         c.restore()
+    }
+
+    /** One umbrella over the whole group; its shaft runs down beside the heads, never across a face. */
+    private fun umbrella(c: Canvas, faces: List<Face>, gl: Float, gr: Float) {
+        val fw = faces.maxOf { it.w }
+        val cw = max((gr - gl) * 1.15f, fw * 1.5f)
+        val cx = (gl + gr) / 2
+        val rim = faces.minOf { it.headTop } - 0.06f * cw
+        val dome = cw * 0.4f
+        line.strokeWidth = cw * 0.035f
+        fill.color = 0xFFE8574A.toInt()
+        r.set(cx - cw / 2, rim - dome, cx + cw / 2, rim + dome)
+        path.reset(); path.arcTo(r, 180f, 180f); path.close()
+        c.drawPath(path, fill)
+        for (i in 0..3) c.drawCircle(cx - cw / 2 + cw * (i + 0.5f) / 4, rim, cw * 0.125f, fill)   // scalloped rim
+        c.drawCircle(cx, rim - dome, cw * 0.035f, fill)
+        val sx = cx + cw * 0.4f
+        val foot = faces.maxOf { it.mouthY } + 0.25f * faces.maxOf { it.h }
+        line.color = 0xFF6E5640.toInt()
+        c.drawLine(sx, rim, sx, foot, line)
+        r.set(sx, foot - cw * 0.04f, sx + cw * 0.08f, foot + cw * 0.04f); c.drawArc(r, 0f, 180f, false, line)
+    }
+
+    /** Scarf round the neck under the chin, one end hanging. */
+    private fun scarf(c: Canvas, f: Face) {
+        val y = f.bottom - 0.1f * f.h; val t = 0.26f * f.h; val cx = f.cx
+        fill.color = 0xFFD9483B.toInt()
+        r.set(cx - 0.5f * f.w, y, cx + 0.5f * f.w, y + t); c.drawRoundRect(r, t / 2, t / 2, fill)
+        r.set(cx + 0.15f * f.w, y + 0.5f * t, cx + 0.35f * f.w, y + 0.5f * t + 0.45f * f.h); c.drawRoundRect(r, t / 4, t / 4, fill)
+        line.color = 0xFFFFFDF6.toInt(); line.strokeWidth = f.w * 0.03f
+        for (i in 0..2) c.drawLine(cx - 0.33f * f.w + i * 0.25f * f.w, y + 0.1f * t, cx - 0.36f * f.w + i * 0.25f * f.w, y + 0.9f * t, line)
+    }
+
+    /** White mask over nose and mouth, strings round to the sides of the head. */
+    private fun mask(c: Canvas, f: Face) {
+        val top = max(f.noseY - 0.13f * f.h, f.eyeY + 0.45f * f.eyeDx); val bot = f.bottom + 0.02f * f.h
+        val hw = 0.4f * f.w
+        line.color = 0xFFB8B0A2.toInt(); line.strokeWidth = f.w * 0.04f
+        val sy = (top + bot) / 2
+        c.drawLine(f.cx - hw, sy, f.l - 0.06f * f.w, f.eyeY + 0.25f * f.h, line)
+        c.drawLine(f.cx + hw, sy, f.r + 0.06f * f.w, f.eyeY + 0.25f * f.h, line)
+        fill.color = 0xFFF7F5F0.toInt()
+        r.set(f.cx - hw, top, f.cx + hw, bot); c.drawRoundRect(r, f.w * 0.12f, f.w * 0.12f, fill)
+        line.color = 0xFFD8D2C6.toInt(); line.strokeWidth = f.w * 0.025f
+        for (i in 1..2) { val y = top + (bot - top) * i / 3; c.drawLine(f.cx - 0.7f * hw, y, f.cx + 0.7f * hw, y, line) }
+    }
+
+    /** Sunglasses over both eyes. */
+    private fun glasses(c: Canvas, f: Face) {
+        val lw = 0.36f * f.w; val lh = 0.25f * f.w; val y = f.eyeY
+        fill.color = 0xFF2A2622.toInt()
+        for (sgn in listOf(-1f, 1f)) {
+            val ex = f.cx + sgn * f.eyeDx
+            r.set(ex - lw / 2, y - lh / 2, ex + lw / 2, y + lh / 2); c.drawRoundRect(r, lh * 0.4f, lh * 0.4f, fill)
+        }
+        line.color = 0xFF2A2622.toInt(); line.strokeWidth = f.w * 0.05f
+        c.drawLine(f.cx - f.eyeDx + lw / 2, y - lh * 0.15f, f.cx + f.eyeDx - lw / 2, y - lh * 0.15f, line)
+        fill.color = 0x66FFFFFF
+        for (sgn in listOf(-1f, 1f)) c.drawCircle(f.cx + sgn * f.eyeDx - lw * 0.22f, y - lh * 0.22f, f.w * 0.04f, fill)
+    }
+
+    /** Knitted cap with a pompom, its cuff on the hairline. */
+    private fun cap(c: Canvas, f: Face) {
+        val cw = 1.15f * f.w
+        val band = f.headTop + 0.6f * (f.eyeY - f.headTop)
+        val dome = band - f.headTop + 0.1f * cw   // up over the top of the head
+        fill.color = 0xFF5A8FD6.toInt()
+        r.set(f.cx - cw / 2, band - dome, f.cx + cw / 2, band + dome)
+        path.reset(); path.arcTo(r, 180f, 180f); path.close(); c.drawPath(path, fill)
+        fill.color = 0xFFFFFDF6.toInt()
+        r.set(f.cx - cw * 0.54f, band - cw * 0.1f, f.cx + cw * 0.54f, band + cw * 0.1f); c.drawRoundRect(r, cw * 0.08f, cw * 0.08f, fill)
+        c.drawCircle(f.cx, band - dome - cw * 0.02f, cw * 0.1f, fill)
+    }
+
+    /** Two sweat drops beside the head. */
+    private fun sweat(c: Canvas, f: Face) {
+        fill.color = 0xFF7EC3F0.toInt()
+        for ((x, y, z) in listOf(Triple(f.r + 0.14f * f.w, f.top + 0.05f * f.h, 1f), Triple(f.l - 0.1f * f.w, f.top + 0.35f * f.h, 0.7f))) {
+            val d = f.w * 0.1f * z
+            path.reset(); path.moveTo(x, y - d * 1.9f)
+            path.quadTo(x + d * 1.1f, y - d * 0.2f, x, y + d); path.quadTo(x - d * 1.1f, y - d * 0.2f, x, y - d * 1.9f)
+            c.drawPath(path, fill)
+        }
     }
 }

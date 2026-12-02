@@ -101,6 +101,23 @@ class PetLook(private val cells: Map<String, Bitmap>) {
     /** The front picture's height (px) in a box of s px: the weather frames are scaled to match it. */
     fun frontHeight(s: Float): Float = cells.getValue("front").height * s / unit
 
+    private var faceCache: List<Face>? = null
+
+    /**
+     * The faces on the front picture, in a box of s px with the feet at its bottom centre (where [draw] puts it). Found
+     * once and kept: from the silhouette ([FaceFit]), each head then refined by [refine] (a face finder) when it can.
+     * [heads] = how many people / animals the picture holds.
+     */
+    @Synchronized fun faces(s: Float, heads: Int, refine: (Bitmap, Head) -> Face? = { _, _ -> null }): List<Face> {
+        val bmp = cells.getValue("front")
+        val found = faceCache ?: run {
+            val px = IntArray(bmp.width * bmp.height); bmp.getPixels(px, 0, bmp.width, 0, 0, bmp.width, bmp.height)
+            FaceFit.heads(px, bmp.width, bmp.height, heads).map { refine(bmp, it) ?: it.guess }
+        }.also { faceCache = it }
+        val k = s / unit
+        return found.map { it.map(s / 2 - bmp.width * k / 2, s - bmp.height * k, k) }
+    }
+
     /** How far the pet hops off its line now (in units of its size). */
     fun lift(b: PetBrain, t: Float): Float = when (b.act) {
         PetBrain.Act.SMILE -> abs(sin(t % 700f / 700f * PI)).toFloat() * 0.2f

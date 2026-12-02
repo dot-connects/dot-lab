@@ -311,7 +311,9 @@ class PetService : Service() {
         val group = getSharedPreferences("catchpet", MODE_PRIVATE).getString("pet", null)?.let { kr.dot.catchpet.dex.Dex.get(this, it) }?.kind?.contains('+') == true
         size = PetPrefs.size(this) * (if (group) 1.4f else 1f)
         petName = getSharedPreferences("catchpet", MODE_PRIVATE).getString("pet", null)?.let { kr.dot.catchpet.dex.Dex.get(this, it)?.name }.orEmpty()
-        critter = getSharedPreferences("catchpet", MODE_PRIVATE).getString("pet", null)?.let { kr.dot.catchpet.dex.Dex.get(this, it)?.critterId }
+        val entry = getSharedPreferences("catchpet", MODE_PRIVATE).getString("pet", null)?.let { kr.dot.catchpet.dex.Dex.get(this, it) }
+        critter = entry?.critterId
+        kinds = entry?.kind?.split('+').orEmpty().ifEmpty { listOf("person") }
         wxAsked = false
         usageOk = PetPrefs.usageGranted(this)
         homeOnly = PetPrefs.homeOnly(this) && usageOk
@@ -408,6 +410,8 @@ class PetService : Service() {
     private var wxTaps = 0
     private var wxAsked = false  // the frame zip was asked for once in this showing
     private var critter: String? = null
+    /** What a photo pet holds, one dex kind per head ("person", "cat", ...). */
+    private var kinds: List<String> = listOf("person")
 
     /** Standing on the floor, at home, doing nothing special: the frames are upright, so no act on a wall. */
     private fun canAct(b: PetBrain, home: Boolean) =
@@ -449,20 +453,21 @@ class PetService : Service() {
         val my = ++wxToken
         Thread {
             val fr = c?.let { WxPack.frames(this, it, st.key) }
+            val faces = if (c == null) photoFaces() else emptyList()
             handler.post {
                 if (my != wxToken || wx != null || !running || brain == null || (c != null && fr == null)) {
                     fr?.let { (a, l) -> (a + l).forEach(android.graphics.Bitmap::recycle) }
-                } else startWx(st, fr)
+                } else startWx(st, fr, faces)
             }
         }.start()
         return true
     }
 
-    private fun startWx(st: Weather.State, fr: Pair<List<android.graphics.Bitmap>, List<android.graphics.Bitmap>>?) {
+    private fun startWx(st: Weather.State, fr: Pair<List<android.graphics.Bitmap>, List<android.graphics.Bitmap>>?, faces: List<Face>) {
         val b = brain ?: return
         val v = view ?: return
         val pet = petRect()
-        val w = WxActView(winCtx ?: this, st, fr?.first.orEmpty(), fr?.second.orEmpty(), pet, v.look.frontHeight(pet.width().toFloat()))
+        val w = WxActView(winCtx ?: this, st, fr?.first.orEmpty(), fr?.second.orEmpty(), pet, v.look.frontHeight(pet.width().toFloat()), faces)
         val p = w.params()
         if (runCatching { wm.addView(w, p) }.isFailure) { w.recycle(); return }
         wx = w; wxFrame = -1
@@ -477,6 +482,19 @@ class PetService : Service() {
             val over = if (w.framed) android.graphics.Rect(pet.left, p.y, pet.right, p.y + w.hPx) else pet
             runCatching { wm.addView(t, t.params(over, screen.width(), screen.height())) }.onSuccess { talk = t }
         }
+    }
+
+    /**
+     * The faces on a photo pet, in the pet box (worker thread). BlazeFace refines each head of a person; an animal
+     * keeps the silhouette guess, where it fired on eyes and ears (research: 0.3-0.55 on the sample cat and dog).
+     */
+    private fun photoFaces(): List<Face> {
+        val v = view ?: return emptyList()
+        val s = petRect().width().toFloat()
+        val people = kinds.count { it == "person" }
+        if (people == 0) return v.look.faces(s, kinds.size)
+        // an all-person group is told apart from animals' false hits by nothing, so it may take weaker faces
+        return FaceFinder(this, if (people == kinds.size) 0.3f else 0.5f).use { f -> v.look.faces(s, kinds.size, f::refine) }
     }
 
     private fun endWx() {
