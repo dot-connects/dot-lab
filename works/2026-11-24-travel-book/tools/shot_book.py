@@ -9,9 +9,22 @@ import websocket
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "app", "assets")
 
 
+FONTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "worker", "public")
+
+
+class Handler(http.server.SimpleHTTPRequestHandler):
+    """assets/ at the root; /fonts/ comes from worker/public/fonts (the app downloads those into its storage)."""
+    def translate_path(self, path):
+        if path.startswith("/fonts/"):
+            return os.path.join(FONTS, path.lstrip("/").replace("/", os.sep))
+        return super().translate_path(path)
+
+    def log_message(self, *a, **k):
+        pass
+
+
 def serve():
-    h = functools.partial(http.server.SimpleHTTPRequestHandler, directory=ASSETS)
-    h.log_message = lambda *a, **k: None
+    h = functools.partial(Handler, directory=ASSETS)
     s = socketserver.TCPServer(("127.0.0.1", 0), h)
     threading.Thread(target=s.serve_forever, daemon=True).start()
     return s, s.server_address[1]

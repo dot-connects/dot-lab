@@ -10,6 +10,10 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.File
 
 class MainActivity : FlutterActivity() {
+    companion object {
+        const val MAX_GIFT_BYTES = 600L * 1024 * 1024 // the same ceiling as the Dart importer's
+    }
+
     private var making: MethodChannel? = null
     private var gift: MethodChannel? = null
     private var giftUri: Uri? = null // a .tbook the person opened (책 선물하기): copied to the cache when Dart asks, off the UI thread
@@ -17,6 +21,8 @@ class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         Making.launchBook = intent?.getStringExtra(Making.EXTRA_BOOK) // opened from "책이 다 됐어요"
         giftUri = giftOf(intent)
+        // a copy an earlier run never handed over: gone (they can be hundreds of MB)
+        Thread { cacheDir.listFiles { f -> f.name.startsWith("incoming-") }?.forEach { it.delete() } }.start()
         super.onCreate(savedInstanceState)
     }
 
@@ -35,9 +41,21 @@ class MainActivity : FlutterActivity() {
                 if (uri == null) return@setMethodCallHandler result.success(null)
                 Thread {
                     val path = runCatching {
-                        File(cacheDir, "incoming-${System.currentTimeMillis()}.tbook").also { out ->
-                            contentResolver.openInputStream(uri)!!.use { ins -> out.outputStream().use { ins.copyTo(it) } }
-                        }.path
+                        val out = File(cacheDir, "incoming-${System.currentTimeMillis()}.tbook")
+                        var total = 0L
+                        contentResolver.openInputStream(uri)!!.use { ins ->
+                            out.outputStream().use { os ->
+                                val buf = ByteArray(1 shl 16)
+                                while (true) {
+                                    val n = ins.read(buf)
+                                    if (n < 0) break
+                                    total += n
+                                    if (total > MAX_GIFT_BYTES) { out.delete(); return@runCatching "toobig" } // too big: Dart tells the person
+                                    os.write(buf, 0, n)
+                                }
+                            }
+                        }
+                        out.path
                     }.getOrNull()
                     runOnUiThread { result.success(path) }
                 }.start()

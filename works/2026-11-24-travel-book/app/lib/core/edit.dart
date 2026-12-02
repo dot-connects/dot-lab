@@ -79,7 +79,9 @@ const coverSwatches = <(String?, String)>[
   ('#E9DFC8', '모래'),
 ];
 
-enum EditStep { cover, type, words, photos, check }
+/// 다듬기 in six steps (operator 12-03): 표지 = the cover's shape, 색 = cover and page colours, 글자 = size and font,
+/// 문구 = title, captions, the place line, 사진 = position / zoom / swap / video range, 확인 = look through and save.
+enum EditStep { cover, color, type, words, photos, check }
 
 /// Opening 다듬기 after the confirmation uses up its one full mode: true when [b] was waiting for it (the caller saves),
 /// and from then on [Book.editLimited] holds. Books confirmed before this flow never wait and stay full.
@@ -108,7 +110,7 @@ const minClipMs = 1000, maxClipMs = 6000;
   return (start.clamp(math.max(0, e - maxClipMs), e - minClipMs), e);
 }
 
-const stepNames = ['표지', '글자', '제목·한 줄', '사진', '확인'];
+const stepNames = ['표지', '색', '글자', '문구', '사진', '확인'];
 
 /// What [BookEdit.remove] did to the page.
 enum RemoveResult { closedUp, filled, pageDropped, kept }
@@ -247,12 +249,13 @@ class BookEdit {
     _undo = null;
     switch (s) {
       case EditStep.cover:
-        b.coverColor = start.coverColor;
         setCoverLayout(start.pages.first.layout);
+      case EditStep.color:
+        b.coverColor = start.coverColor;
+        b.pageColor = start.pageColor;
       case EditStep.type:
         b.font = start.font;
         b.textSize = start.textSize;
-        b.pageColor = start.pageColor;
       case EditStep.words:
         b.title = start.title;
         for (final (i, o) in origin.indexed) {
@@ -286,8 +289,9 @@ class BookEdit {
   }
 
   bool changed(EditStep s) => switch (s) {
-        EditStep.cover => b.coverColor != start.coverColor || b.pages.first.layout != start.pages.first.layout,
-        EditStep.type => b.font != start.font || b.textSize != start.textSize || b.pageColor != start.pageColor,
+        EditStep.cover => b.pages.first.layout != start.pages.first.layout,
+        EditStep.color => b.coverColor != start.coverColor || b.pageColor != start.pageColor,
+        EditStep.type => b.font != start.font || b.textSize != start.textSize,
         EditStep.words => b.title != start.title || typedPages.isNotEmpty,
         EditStep.photos => moved + swapped + removed > 0 || trimmed.isNotEmpty,
         EditStep.check => false,

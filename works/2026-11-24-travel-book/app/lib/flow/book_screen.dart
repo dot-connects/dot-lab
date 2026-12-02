@@ -174,7 +174,6 @@ class _BookScreenState extends State<BookScreen> {
     final locked = !b.unlocked && b.written;
     final canUnlock = locked && !b.aiLayoutPending;
     final exportLocked = b.aiLayoutPending || b.aiPickPending || b.aiPicksReady != null || b.aiPagesReady != null || b.written && !b.unlocked;
-    final free = app.prefs.made < 2;
     return BookView(
       title: b.title,
       onBack: Navigator.of(context).pop,

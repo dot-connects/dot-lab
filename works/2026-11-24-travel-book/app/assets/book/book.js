@@ -314,8 +314,7 @@
     if (spec.text.where) {
       const host = pg.querySelector('[data-slot="0"]');
       if (host) {
-        let frame = host.parentElement && host.parentElement !== pg ? host.parentElement : pg;
-        if (getComputedStyle(frame).position === "static") frame.style.position = "relative";
+        const frame = host.parentElement && host.parentElement !== pg ? host.parentElement : pg;
         const w = document.createElement("div");
         w.className = "where";
         w.dataset.text = "where";
@@ -422,34 +421,95 @@
     }
   }
 
+  // ----- fonts that are downloaded, not bundled (app/lib/book/font_store.dart keeps them under /fonts/) -----
+  const FONT_FILES = {
+    "Gowun Batang": [["GowunBatang-Regular.woff2", "100 500"], ["GowunBatang-Bold.woff2", "600 900"]],
+    "Gowun Dodum": [["GowunDodum-Regular.woff2", "100 900"]],
+    "Do Hyeon": [["DoHyeon-Regular.woff2", "100 900"]],
+    "IBM Plex Sans KR": [["IBMPlexSansKR-Regular.woff2", "100 500"], ["IBMPlexSansKR-SemiBold.woff2", "600 900"]],
+    "Nanum Myeongjo": [["NanumMyeongjo-Regular.woff2", "100 500"], ["NanumMyeongjo-Bold.woff2", "600 900"]],
+    "Jua": [["Jua-Regular.woff2", "100 900"]],
+    "Hi Melody": [["HiMelody-Regular.woff2", "100 900", "112%"]],
+    "Poor Story": [["PoorStory-Regular.woff2", "100 900", "108%"]],
+    "Nanum Pen Script": [["NanumPenScript-Regular.woff2", "100 900", "128%"]],
+    "Gaegu": [["Gaegu-Regular.woff2", "100 900", "112%"]],
+  };
+  // the pen font a theme writes its notes in (--f2): fetched with the theme, the stack falls back to the sans meanwhile
+  const THEME_FONT = { album: "Nanum Pen Script", c: "Gaegu" };
+  const fontReady = new Set();
+  /** True when [family] can be used now: a bundled one always; a downloaded one once its files are in the app's storage (then
+   *  its @font-face is added once). False = not there (yet): the theme's own font stays, the app renders again when it arrives. */
+  async function ensureFont(family) {
+    const files = FONT_FILES[family];
+    if (!family || !files || fontReady.has(family)) return true;
+    try {
+      for (const [file] of files) {
+        const r = await fetch("/fonts/" + file, { method: "HEAD", cache: "no-store" });
+        if (!r.ok) return false;
+      }
+      const st = document.createElement("style");
+      st.textContent = files.map(([file, w, adj]) => `@font-face{font-family:"${family}";font-weight:${w};src:url(/fonts/${file})${adj ? `;size-adjust:${adj}` : ""}}`).join("");
+      document.head.append(st);
+      fontReady.add(family);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
   // ----- 다듬기 style: font for the whole book, size of the small text, the cover's colour -----
-  function applyFont(book) {
-    const f = book.style && book.style.font, b = document.body.style;
+  function applyFont(book, fontOk) {
+    const f = book.style && book.style.font && fontOk ? book.style.font : null, b = document.body.style;
     // one font for every text role (operator 12-02): the theme's second face (--f2: body serif, pen) and its figures (--fn)
     // follow the choice too; "테마 기본" gives each theme its own pairing back
     if (f) { for (const v of ["--f", "--f2", "--fn"]) b.setProperty(v, `"${f}","Pretendard",sans-serif`); b.fontSynthesis = "none"; }
     else { for (const v of ["--f", "--f2", "--fn"]) b.removeProperty(v); b.fontSynthesis = ""; }
   }
 
-  /** Every text on the page (titles, body, captions, place captions) times k, kept in cqw so a resize keeps the ratio.
-   *  Each role keeps its own size, so titles stay bigger than body. */
-  function sizeText(pg, k) {
-    const w = pg.clientWidth;
-    if (!k || k === 1 || !w) return;
-    for (const el of pg.querySelectorAll("[data-text]")) {
-      const fs = parseFloat(getComputedStyle(el).fontSize);
-      if (fs) { el.dataset.sk = String(fs); el.style.fontSize = (fs * k / w * 100).toFixed(3) + "cqw"; }
+  /** Every text on every page (titles, body, captions, place captions) times k, kept in cqw so a resize keeps the ratio.
+   *  Each role keeps its own size, so titles stay bigger than body. Two passes over the whole book (read every size, then
+   *  write them): a size change on a long book costs one layout, not one per text. */
+  function sizeText(pgs, k) {
+    if (!k || k === 1) return;
+    const jobs = [];
+    for (const pg of pgs) {
+      const w = pg.clientWidth;
+      if (!w) continue;
+      for (const el of pg.querySelectorAll("[data-text]")) {
+        const fs = parseFloat(getComputedStyle(el).fontSize);
+        if (fs) jobs.push([el, fs, w]);
+      }
+    }
+    for (const [el, fs, w] of jobs) {
+      el.dataset.sk = String(fs);
+      el.dataset.cur = String(fs * k);
+      el.style.fontSize = (fs * k / w * 100).toFixed(3) + "cqw";
     }
   }
 
-  /** After a larger size: a text that now sticks out of its page shrinks step by step (never under 80% of its own size). */
-  function fitOverflow(pg) {
-    const w = pg.clientWidth, pr = pg.getBoundingClientRect();
-    for (const el of pg.querySelectorAll("[data-text][data-sk]")) {
-      let fs = parseFloat(getComputedStyle(el).fontSize);
-      const floor = parseFloat(el.dataset.sk) * 0.8;
-      const out = () => { const r = el.getBoundingClientRect(); return r.bottom > pr.bottom - 1 || r.right > pr.right + 1 || el.scrollHeight > el.clientHeight + 1 && getComputedStyle(el).overflow === "hidden"; };
-      while (out() && fs > floor) { fs *= 0.94; el.style.fontSize = (fs / w * 100).toFixed(3) + "cqw"; }
+  /** After a larger size: a text that now sticks out of its page shrinks (never under 80% of its own size). At most four
+   *  rounds, each reads every rect first and then writes only the ones that stick out: about five layouts for the book. */
+  function fitOverflow(pgs) {
+    const items = [];
+    for (const pg of pgs) {
+      const w = pg.clientWidth;
+      if (!w) continue;
+      for (const el of pg.querySelectorAll("[data-text][data-sk]")) items.push({ pg, el, w, cur: parseFloat(el.dataset.cur), floor: parseFloat(el.dataset.sk) * 0.8 });
+    }
+    let active = items;
+    for (let round = 0; round < 4 && active.length; round++) {
+      const prs = new Map();
+      const out = active.filter(it => {
+        if (it.cur <= it.floor) return false;
+        if (!prs.has(it.pg)) prs.set(it.pg, it.pg.getBoundingClientRect());
+        const pr = prs.get(it.pg), r = it.el.getBoundingClientRect();
+        return r.bottom > pr.bottom - 1 || r.right > pr.right + 1 || (it.el.scrollHeight > it.el.clientHeight + 1 && getComputedStyle(it.el).overflow === "hidden");
+      });
+      for (const it of out) {
+        it.cur = Math.max(it.floor, it.cur * 0.94);
+        it.el.style.fontSize = (it.cur / it.w * 100).toFixed(3) + "cqw";
+      }
+      active = out;
     }
   }
 
@@ -527,7 +587,8 @@
     await loadTheme(book.theme);
     document.body.classList.toggle("export", !!opts.exportMode);
     document.body.classList.toggle("tone", !!book.toneMatch);
-    applyFont(book);
+    if (THEME_FONT[book.theme]) await ensureFont(THEME_FONT[book.theme]);
+    applyFont(book, await ensureFont(book.style && book.style.font));
     // a redraw builds the new pages under the old ones and swaps when they are ready: no blank flash on a font change
     const old = document.getElementById("book");
     const keep = opts.page != null ? opts.page : old.children.length ? shownPage(old) : 0;
@@ -569,9 +630,14 @@
     const pgs = [...root.querySelectorAll(".pg[data-page]")];
     if (pgs[0]) coverColor(pgs[0], st.cover);
     if (st.page) pgs.slice(1).forEach(pg => { if (!pg.classList.contains("route")) coverColor(pg, st.page); }); // every inner page, ink follows
-    pgs.forEach(pg => sizeText(pg, st.size)); // before the fit: a larger size must still fit
+    sizeText(pgs, st.size); // before the fit: a larger size must still fit
     pgs.forEach(fitBig);
-    if (st.size && st.size !== 1) pgs.forEach(fitOverflow);
+    if (st.size && st.size !== 1) fitOverflow(pgs);
+    // the place lines sit on their photo's frame: a frame that is not positioned by its theme is made so now that the pages are
+    // attached (a detached node answers "" to getComputedStyle)
+    const wheres = [...root.querySelectorAll(".where")].map(w => [w, w.parentElement]).filter(([, f]) => f && !f.classList.contains("pg"));
+    const statics = wheres.filter(([, f]) => getComputedStyle(f).position === "static");
+    for (const [, f] of statics) f.style.position = "relative";
     // land on the same page as before; its photos decode before the swap
     const target = pgs.find(p => +p.dataset.page === keep) || pgs[0];
     const sh = target ? target.closest(".sheet") : null;

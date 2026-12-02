@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/edit.dart';
 import '../core/models.dart';
+import '../book/font_store.dart';
 import 'tokens.dart';
 import 'video_trim.dart';
 import 'widgets.dart';
@@ -54,10 +55,12 @@ class EditScreen extends StatefulWidget {
   final VoidCallback onClose;
   final Future<List<Uint8List>> Function(String id)? scenes; // a video's scene frames (the trim strip)
   final Future<String?> Function(String id)? videoFile; // a video's own file (the trim preview)
+  final ValueChanged<bool>? onVideoPreview; // the trim preview opened / closed (the page's own clips pause meanwhile)
   const EditScreen(
       {super.key,
       this.scenes,
       this.videoFile,
+      this.onVideoPreview,
       required this.edit,
       required this.page,
       required this.alternatives,
@@ -74,6 +77,7 @@ class _EditScreenState extends State<EditScreen> {
   final Map<EditStep, int> _at = {}; // page shown per step
   int _slot = 0, _version = 0;
   bool _swapMode = false, _coverPaper = true, _custom = false, _saving = false;
+  bool _colorOnPage = false; // 색: the page colour row was touched last: the preview shows an inner page, else the cover
   String? _snack;
   bool _undoable = false; // the snack's change is the one undo() takes back
   Timer? _snackOff;
@@ -98,6 +102,8 @@ class _EditScreenState extends State<EditScreen> {
     final ps = e.b.pages;
     return switch (_step) {
       EditStep.cover || EditStep.check => [0],
+      // 색: the cover while a cover colour is being chosen, the inner pages (a page with words first) for the page colour
+      EditStep.color => _colorOnPage ? [for (var i = 1; i < ps.length; i++) i] : [0],
       EditStep.type => [for (var i = 0; i < ps.length; i++) i],
       EditStep.words => [for (var i = 0; i < ps.length; i++) if (e.hasWords(i)) i],
       EditStep.photos => [for (var i = 0; i < ps.length; i++) if (ps[i].ids.isNotEmpty) i],
@@ -106,7 +112,8 @@ class _EditScreenState extends State<EditScreen> {
 
   int get _page {
     // 글자 opens on a page with body text: the cover's title does not change with the text size
-    final ps = _pages, p = _at[_step] ?? (_step == EditStep.type ? ps.firstWhere((i) => i > 0 && e.hasWords(i), orElse: () => ps.first) : ps.first);
+    final ps = _pages,
+        p = _at[_step] ?? (_step == EditStep.type || _step == EditStep.color && _colorOnPage ? ps.firstWhere((i) => i > 0 && e.hasWords(i), orElse: () => ps.first) : ps.first);
     return ps.contains(p) ? p : ps.firstWhere((x) => x >= p, orElse: () => ps.last);
   }
 
@@ -387,6 +394,7 @@ class _EditScreenState extends State<EditScreen> {
 
   List<Widget> _card() => switch (_step) {
         EditStep.cover => _coverCard(),
+        EditStep.color => _colorCard(),
         EditStep.type => _typeCard(),
         EditStep.words => _wordsCard(),
         EditStep.photos => _photoCard(),
@@ -394,35 +402,58 @@ class _EditScreenState extends State<EditScreen> {
       };
 
   List<Widget> _coverCard() {
-    final covers = e.coverLayouts, now = e.b.pages.first.layout, c = e.b.coverColor;
+    final covers = e.coverLayouts, now = e.b.pages.first.layout;
     return [
-      _h('표지', '모양과 색을 골라요. 글자색은 알아서 맞춰요.'),
+      _h('표지', '표지 모양을 골라요. 색은 다음 단계에서 골라요.'),
       Sg([for (final (i, d) in covers.indexed) SgItem(d.id, '표지 ${i + 1}')], now, (id) {
         e.setCoverLayout(id);
         _withMedia(e.b.pages.first.ids.toSet(), () {});
       }),
-      const OptLabel('표지 색'),
+    ];
+  }
+
+  /// 색: the cover's colour and every inner page's colour (operator 12-03). Touching a cover swatch shows the cover, touching a
+  /// page swatch shows an inner page; the ink follows the colour on both.
+  List<Widget> _colorCard() {
+    final c = e.b.coverColor, page = e.b.pageColor;
+    return [
+      _h('색', '표지 색을 누르면 표지를, 페이지 색을 누르면 안쪽 쪽을 보여 줘요.'),
+      const OptLabel('표지 색', top: 0),
       Wrap(spacing: 8, runSpacing: 8, children: [
         for (final (hex, name) in coverSwatches) _swatch(hex, name, on: !_custom && c == hex),
         _rainbow(),
       ]),
       if (_custom) _hueSlider(),
       Padding(
-        padding: const EdgeInsets.only(top: 8),
+        padding: const EdgeInsets.only(top: 6),
         child: Text(
-          !_coverPaper
-              ? '이 표지는 사진이 꽉 차서 색이 보이지 않아요. 다른 표지를 고르면 보여요.'
+          !_coverPaper && !_colorOnPage
+              ? '이 표지는 사진이 꽉 차서 색이 보이지 않아요. 표지 단계에서 다른 모양을 고르면 보여요.'
               : c == null
-                  ? '테마의 종이 색 그대로예요.'
-                  : '글자는 ${whiteOn(c) ? '흰색' : '먹색'}으로 맞췄어요.',
-          style: ui(12.5, color: C.ink2, h: 1.4),
+                  ? '표지는 테마의 종이 색 그대로예요.'
+                  : '표지 글자는 ${whiteOn(c) ? '흰색' : '먹색'}으로 맞췄어요.',
+          style: ui(12, color: C.ink2, h: 1.4),
         ),
+      ),
+      const OptLabel('페이지 색', note: '표지는 빼고 안쪽 쪽 전체에'),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final (hex, name) in pageSwatches)
+          _dot(hex, name, on: page == hex, label: '쪽 바탕색 $name', onTap: () => _redraw(() {
+                _colorOnPage = true;
+                e.b.pageColor = hex;
+              })),
+      ]),
+      Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: Text(page == null ? '테마의 종이 색 그대로예요.' : '글자는 ${whiteOn(page) ? '흰색' : '먹색'}으로 맞췄어요.', style: ui(12, color: C.ink2, h: 1.4)),
       ),
     ];
   }
 
   Widget _swatch(String? hex, String name, {required bool on}) => _dot(hex, name, on: on, label: '표지 색 $name', onTap: () => _redraw(() {
         _custom = false;
+        _colorOnPage = false;
+        _at.remove(EditStep.color);
         e.b.coverColor = hex;
       }));
 
@@ -486,49 +517,64 @@ class _EditScreenState extends State<EditScreen> {
     ]);
   }
 
+  /// 글자: the size (three "가" tiles) and the font (tiles with "가나다" in each face and its small name, 테마 기본 first).
+  /// A font whose file is not stored yet still applies at once as the theme's own and swaps when it arrives (font_store.dart).
   List<Widget> _typeCard() {
-    final fonts = fontsOf(e.b.theme), cur = knownFont(e.b.font), page = e.b.pageColor;
-    Widget fontCard(BookFont f) => Semantics(
+    final fonts = fontsOf(e.b.theme), cur = knownFont(e.b.font);
+    Widget tile(Widget top, String name, bool on, VoidCallback onTap, {Key? key, double h = 74}) => Semantics(
           button: true,
-          selected: cur == f.css,
-          label: '글꼴 ${f.label}',
+          selected: on,
+          label: name,
           child: GestureDetector(
-            key: ValueKey('font-${f.css ?? 'theme'}'),
-            onTap: () => _redraw(() => e.b.font = f.css),
+            key: key,
+            onTap: onTap,
             child: Container(
-              height: 76,
-              padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
+              height: h,
+              alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: cur == f.css ? C.cardOn : C.card,
+                color: on ? C.ink : C.card,
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: cur == f.css ? C.ink : Colors.transparent, width: 2),
+                border: Border.all(color: on ? C.ink : Colors.transparent, width: 2),
               ),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('여행의 기록 Aa', maxLines: 1, overflow: TextOverflow.clip, style: TextStyle(fontFamily: f.preview, fontSize: 17, color: C.ink, height: 1.25)),
-                const Spacer(),
-                Text(f.label, style: ui(11.5, color: C.ink2)),
+              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                top,
+                const SizedBox(height: 3),
+                Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: ui(10.5, color: on ? C.paper.withValues(alpha: .8) : C.ink2)),
               ]),
             ),
           ),
         );
+    Widget grid(List<Widget> kids) => LayoutBuilder(builder: (_, box) {
+          final w = (box.maxWidth - 16) / 3;
+          return Wrap(spacing: 8, runSpacing: 8, children: [for (final k in kids) SizedBox(width: w, child: k)]);
+        });
+    final missing = cur != null && fontStore != null && !fontStore!.has(cur);
     return [
-      _h('글자', '글꼴과 크기는 책 전체의 글자에 한꺼번에 적용돼요. 쪽 배치는 그대로예요.'),
-      const OptLabel('글꼴', top: 0),
-      LayoutBuilder(builder: (_, box) {
-        final w = (box.maxWidth - 8) / 2;
-        return Wrap(spacing: 8, runSpacing: 8, children: [for (final f in fonts) SizedBox(width: w, child: fontCard(f))]);
-      }),
-      const OptLabel('글자 크기', note: '제목·본문·사진 설명 모두 같은 비율로 바뀌어요'),
-      Sg([for (final k in textSizeNames.keys) SgItem(k, textSizeNames[k]!)], e.b.textSize, (k) => _redraw(() => e.b.textSize = k)),
-      const OptLabel('쪽 바탕색', note: '표지는 빼고 안쪽 쪽 전체에'),
-      Wrap(spacing: 8, runSpacing: 8, children: [
-        for (final (hex, name) in pageSwatches)
-          _dot(hex, name, on: page == hex, label: '쪽 바탕색 $name', onTap: () => _redraw(() => e.b.pageColor = hex)),
+      _h('글자', '글자 크기와 글꼴은 책 전체에 한꺼번에 적용돼요.'),
+      grid([
+        for (final (k, size) in const [('s', 17.0), ('m', 21.0), ('l', 26.0)])
+          tile(Text('가', style: ui(size, w: FontWeight.w700, color: e.b.textSize == k ? C.paper : C.ink, h: 1.1)), textSizeNames[k]!, e.b.textSize == k,
+              () => _redraw(() => e.b.textSize = k), key: ValueKey('size-$k'), h: 66),
       ]),
-      Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: Text(page == null ? '테마의 종이 색 그대로예요.' : '글자는 ${whiteOn(page) ? '흰색' : '먹색'}으로 맞췄어요.', style: ui(12.5, color: C.ink2, h: 1.4)),
-      ),
+      const SizedBox(height: 10),
+      grid([
+        for (final f in fonts)
+          tile(
+            Text('가나다', maxLines: 1, style: TextStyle(fontFamily: f.preview, fontSize: 20, color: cur == f.css ? C.paper : C.ink, height: 1.15)),
+            f.css == null ? '테마 기본' : f.label,
+            cur == f.css,
+            () {
+              _redraw(() => e.b.font = f.css);
+              if (f.css != null) fontStore?.ensure(f.css!); // quiet: the page keeps the theme's font until the file is stored
+            },
+            key: ValueKey('font-${f.css ?? 'theme'}'),
+          ),
+      ]),
+      if (missing)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text(fontStore!.failed(cur) ? '인터넷 연결 후 받을 수 있어요' : '이 글꼴을 받는 중이에요 · 받으면 바로 바뀌어요', key: const ValueKey('font-wait'), style: ui(12, color: C.ink2)),
+        ),
     ];
   }
 
@@ -604,6 +650,7 @@ class _EditScreenState extends State<EditScreen> {
           scenes: () => widget.scenes!(id),
           file: () => widget.videoFile?.call(id) ?? Future.value(null),
           onChanged: (s, x, movedStart) => setState(() => e.setTrim(id, s, x, movedStart: movedStart)),
+          onPreview: widget.onVideoPreview,
         ),
       if (_swapMode)
         alts.isEmpty

@@ -2,9 +2,12 @@
 // Flutter assets are served from https://appassets.androidplatform.net/assets/flutter_assets/..., the book's own
 // image/video files from /books/<id>/... (InternalStoragePathHandler over <app documents>/books).
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'font_store.dart';
 
 const _origin = 'https://appassets.androidplatform.net';
 const bookIndex = '$_origin/assets/flutter_assets/assets/book/index.html';
@@ -14,6 +17,8 @@ InAppWebViewSettings bookSettings(String booksDir) => InAppWebViewSettings(
       webViewAssetLoader: WebViewAssetLoader(pathHandlers: [
         AssetsPathHandler(path: '/assets/'),
         InternalStoragePathHandler(path: '/books/', directory: booksDir),
+        // the downloaded fonts (font_store.dart), a sibling folder of the books
+        InternalStoragePathHandler(path: '/fonts/', directory: (Directory('${Directory(booksDir).parent.path}/fonts')..createSync(recursive: true)).path),
       ]),
       mediaPlaybackRequiresUserGesture: false,
       allowFileAccess: false,
@@ -87,6 +92,18 @@ class _BookWebViewState extends State<BookWebView> with WidgetsBindingObserver, 
   @override
   InAppWebViewController? get web => _c;
   bool _loaded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    fontStore?.changed.addListener(_render); // a font that was still downloading has arrived: draw again with it
+  }
+
+  @override
+  void dispose() {
+    fontStore?.changed.removeListener(_render);
+    super.dispose();
+  }
 
   Future<void> _render() async {
     if (_c == null || !_loaded) return;

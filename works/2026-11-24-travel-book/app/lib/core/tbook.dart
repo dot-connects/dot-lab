@@ -18,7 +18,7 @@ const tbookWarnBytes = 200 * 1024 * 1024;
 const smallLong = 1000;
 
 // what the importer accepts (a friendly error beyond these)
-const tbookMaxFile = 600 * 1024 * 1024, _maxEntries = 700, _maxEntry = 80 * 1024 * 1024, _maxTotal = 900 * 1024 * 1024, _maxPages = 300;
+const tbookMaxFile = 600 * 1024 * 1024, _maxJson = 2 * 1024 * 1024, _maxEntries = 700, _maxEntry = 80 * 1024 * 1024, _maxTotal = 900 * 1024 * 1024, _maxPages = 300;
 
 /// A reason the person can read (Korean, one line).
 class TbookError implements Exception {
@@ -95,12 +95,13 @@ Future<File> packTbook({required Book book, required Directory bookDir, required
     await out.parent.create(recursive: true);
     enc.create(out.path);
     final manifest = {'format': 'tbook', 'version': tbookVersion, 'app': '여행 한 권', 'title': book.title, 'bookId': book.id, 'shrunk': shrink};
-    enc.addArchiveFile(ArchiveFile.bytes('manifest.json', utf8.encode(jsonEncode(manifest))));
-    enc.addArchiveFile(ArchiveFile.bytes('book.json', utf8.encode(jsonEncode(giftJson(book, giver: giver)))));
+    // everything is stored, never deflated: the importer refuses compressed entries (a small file that unpacks huge)
+    enc.addArchiveFile(ArchiveFile.bytes('manifest.json', utf8.encode(jsonEncode(manifest)))..compression = CompressionType.none);
+    enc.addArchiveFile(ArchiveFile.bytes('book.json', utf8.encode(jsonEncode(giftJson(book, giver: giver))))..compression = CompressionType.none);
+    // a smaller version: all the photos in one background isolate (one core for a while, never the UI thread)
+    final small = shrink ? await _shrinkAll([for (final (n, f) in media) if (n.startsWith('img/')) (n, f.path)], tmp!.path) : const <String, String>{};
     for (final (name, f) in media) {
-      var file = f;
-      if (shrink && name.startsWith('img/')) file = await _smaller(f, File('${tmp!.path}/${name.substring(4)}'));
-      await enc.addFile(file, name, 0); // jpg and mp4 are compressed already: stored
+      await enc.addFile(small[name] == null ? f : File(small[name]!), name, 0); // jpg and mp4 are compressed already: stored
     }
     await enc.close();
   } catch (_) {
@@ -115,14 +116,20 @@ Future<File> packTbook({required Book book, required Directory bookDir, required
   return out;
 }
 
-Future<File> _smaller(File src, File dst) => Isolate.run(() {
-      final im = img.decodeJpg(src.readAsBytesSync());
-      if (im == null) return src;
-      final long = im.width > im.height ? im.width : im.height;
-      if (long <= smallLong) return src;
-      final r = img.copyResize(im, width: im.width >= im.height ? smallLong : null, height: im.height > im.width ? smallLong : null);
-      dst.writeAsBytesSync(img.encodeJpg(r, quality: 80));
-      return dst;
+/// [photos] = (name in the zip, path) -> name -> path of the smaller copy made under [outDir] (photos already small, or that
+/// cannot be decoded, are left out and travel as they are).
+Future<Map<String, String>> _shrinkAll(List<(String, String)> photos, String outDir) => Isolate.run(() {
+      final out = <String, String>{};
+      for (final (name, path) in photos) {
+        final im = img.decodeJpg(File(path).readAsBytesSync());
+        if (im == null) continue;
+        final long = im.width > im.height ? im.width : im.height;
+        if (long <= smallLong) continue;
+        final r = img.copyResize(im, width: im.width >= im.height ? smallLong : null, height: im.height > im.width ? smallLong : null);
+        final dst = File('$outDir/${name.substring(4)}')..writeAsBytesSync(img.encodeJpg(r, quality: 80));
+        out[name] = dst.path;
+      }
+      return out;
     });
 
 /// Opens [file] and checks it without writing anything: the manifest, the book JSON and every entry name and size.
@@ -156,7 +163,9 @@ Future<File> _smaller(File src, File dst) => Isolate.run(() {
   final media = <ArchiveFile>[];
   for (final f in files) {
     final name = f.name;
-    if (f.size > _maxEntry) throw const TbookError('파일 안에 너무 큰 항목이 있어요');
+    // everything in a real gift is stored: a compressed entry may unpack to far more than it says, so it is refused
+    if (f.isCompressed) throw const TbookError('파일이 이상해요 (압축된 항목이 있어요)');
+    if (f.size > _maxEntry || name.endsWith('.json') && f.size > _maxJson) throw const TbookError('파일 안에 너무 큰 항목이 있어요');
     total += f.size;
     if (total > _maxTotal) throw const TbookError('책 파일이 너무 커요');
     if (name == 'manifest.json') {
@@ -214,9 +223,14 @@ Future<Book> importTbook({required File file, required Directory booksRoot, requ
     for (final f in r.media) {
       final target = File('${tmp.path}/${f.name}'); // the name matched _mediaName: img/ or vid/ plus a plain file name
       await target.parent.create(recursive: true);
-      final bytes = f.content as List<int>;
-      if (bytes.length > _maxEntry) throw const TbookError('파일 안에 너무 큰 항목이 있어요'); // the header may lie about its size
-      await target.writeAsBytes(bytes, flush: true);
+      // straight to disk (a gift of hundreds of MB never sits in memory); the size is checked on what was written
+      final o = OutputFileStream(target.path);
+      try {
+        f.writeContent(o);
+      } finally {
+        await o.close();
+      }
+      if (await target.length() > _maxEntry) throw const TbookError('파일 안에 너무 큰 항목이 있어요');
       if (f.name.startsWith('vid/')) await target.copy('${tmp.path}/${f.name.replaceFirst('.mp4', '.orig.mp4')}'); // the source of later trims
     }
     final b = Book.fromJson({...book.toJson(), 'id': newId});

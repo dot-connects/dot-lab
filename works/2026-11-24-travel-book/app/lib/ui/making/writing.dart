@@ -145,7 +145,8 @@ class _WritingScreenState extends State<WritingScreen> with SingleTickerProvider
   Widget _coverCard(bool still) {
     final w = widget, photo = w.cover ?? (w.photos.isEmpty ? null : w.photos.first);
     const cw = 168.0, ch = 224.0;
-    return AnimatedBuilder(
+    // its own layer: the breathing repaints only this card, not the whole screen and the day lines' fade every frame
+    return RepaintBoundary(child: AnimatedBuilder(
       animation: _breath,
       builder: (_, child) => Transform.scale(scale: 1 + .012 * _breath.value, child: child),
       child: Container(
@@ -183,7 +184,7 @@ class _WritingScreenState extends State<WritingScreen> with SingleTickerProvider
           ),
         ]),
       ),
-    );
+    ));
   }
 }
 

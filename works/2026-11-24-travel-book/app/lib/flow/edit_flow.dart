@@ -18,6 +18,7 @@ class EditFlow extends StatefulWidget {
 
 class _EditFlowState extends State<EditFlow> {
   BookEdit? _edit;
+  final _previewing = ValueNotifier(false); // the trim preview plays: the page's own clips stay still
 
   @override
   void initState() {
@@ -53,7 +54,8 @@ class _EditFlowState extends State<EditFlow> {
     final app = widget.app;
     return EditScreen(
       edit: e,
-      page: (args, events) => EditWebView(book: () => bookJs(e.b), booksDir: app.booksDir, args: args, events: events),
+      page: (args, events) => EditWebView(book: () => bookJs(e.b), booksDir: app.booksDir, args: args, events: events, pauseVideos: _previewing),
+      onVideoPreview: (on) => _previewing.value = on,
       alternatives: (id) => app.pipe.alternatives(e.b, id).where((c) => !e.b.pages.any((p) => p.ids.contains(c.id))).toList(),
       copyMedia: (ids) => app.pipe.copyMedia(e.b, ids),
       scenes: (id) => app.pipe.framesOf(e.b, id),

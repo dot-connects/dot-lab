@@ -18,6 +18,8 @@ class VideoTrimCard extends StatefulWidget {
   final Future<String?> Function() file; // the video's own file, null = cannot play it here
   /// The clip as kept after the rules; [movedStart] says which handle moved.
   final void Function(int startMs, int endMs, bool movedStart) onChanged;
+  /// The preview opens or closes: the page's own looping clips stop meanwhile (two decoders at once ran the phone warm).
+  final ValueChanged<bool>? onPreview;
   const VideoTrimCard({
     super.key,
     required this.id,
@@ -27,6 +29,7 @@ class VideoTrimCard extends StatefulWidget {
     required this.scenes,
     required this.file,
     required this.onChanged,
+    this.onPreview,
   });
   @override
   State<VideoTrimCard> createState() => _VideoTrimCardState();
@@ -36,6 +39,7 @@ class _VideoTrimCardState extends State<VideoTrimCard> {
   List<Uint8List> _scenes = const [];
   VideoPlayerController? _c;
   bool _preview = false, _noPlay = false;
+  int _gen = 0; // each opening of the preview; a player that finishes starting for an older one is thrown away
   bool _drag = false; // a handle is being dragged
   bool _dragStart = false;
 
@@ -47,6 +51,8 @@ class _VideoTrimCardState extends State<VideoTrimCard> {
 
   @override
   void dispose() {
+    if (_preview) widget.onPreview?.call(false);
+    _gen++;
     _stopPlayer();
     super.dispose();
   }
@@ -67,15 +73,20 @@ class _VideoTrimCardState extends State<VideoTrimCard> {
 
   Future<void> _togglePreview() async {
     if (_preview) {
+      _gen++;
       setState(_stopPlayer);
       setState(() => _preview = false);
+      widget.onPreview?.call(false);
       return;
     }
+    final gen = ++_gen;
     setState(() {
       _preview = true;
       _noPlay = false;
     });
+    widget.onPreview?.call(true);
     final f = await widget.file().catchError((_) => null);
+    if (gen != _gen) return;
     if (f == null || !mounted || !_preview) return setState(() => _noPlay = f == null);
     final c = VideoPlayerController.file(File(f));
     try {
@@ -83,10 +94,10 @@ class _VideoTrimCardState extends State<VideoTrimCard> {
       await c.setVolume(0);
     } catch (_) {
       await c.dispose();
-      if (mounted) setState(() => _noPlay = true);
+      if (mounted && gen == _gen) setState(() => _noPlay = true);
       return;
     }
-    if (!mounted || !_preview) return c.dispose();
+    if (!mounted || gen != _gen) return c.dispose();
     c.addListener(_loop);
     setState(() => _c = c);
     await c.seekTo(Duration(milliseconds: widget.startMs));
@@ -101,9 +112,7 @@ class _VideoTrimCardState extends State<VideoTrimCard> {
         ? clampTrim(ms, widget.endMs, dur, movedStart: true)
         : clampTrim(widget.startMs, ms, dur, movedStart: false);
     if (s == widget.startMs && e == widget.endMs) return;
-    widget.onChanged(s, e, _dragStart);
-    final c = _c;
-    if (c != null) c.seekTo(Duration(milliseconds: s));
+    widget.onChanged(s, e, _dragStart); // the player is moved once, when the finger lifts (a seek per drag event re-decoded from a keyframe each time)
   }
 
   @override
@@ -131,7 +140,10 @@ class _VideoTrimCardState extends State<VideoTrimCard> {
               setState(() => _drag = true);
             },
             onHorizontalDragUpdate: (e) => _move(e.localPosition.dx, w),
-            onHorizontalDragEnd: (_) => setState(() => _drag = false),
+            onHorizontalDragEnd: (_) {
+              setState(() => _drag = false);
+              _c?.seekTo(Duration(milliseconds: widget.startMs));
+            },
             onHorizontalDragCancel: () => setState(() => _drag = false),
             child: SizedBox(
               height: 58,

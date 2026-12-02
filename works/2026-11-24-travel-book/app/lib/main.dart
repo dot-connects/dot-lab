@@ -27,6 +27,7 @@ import 'flow/book_screen.dart';
 import 'flow/export_flow.dart';
 import 'flow/gift_flow.dart';
 import 'flow/making_flow.dart';
+import 'book/font_store.dart';
 import 'flow/new_book_flow.dart';
 import 'pipeline.dart';
 import 'ui/onboarding.dart';
@@ -46,6 +47,9 @@ Future<void> main() async {
   } catch (_) {}
   await cleanPreviewCache('${docs.path}/books');
   final store = BookStore(Directory('${docs.path}/books'));
+  fontStore = FontStore(Directory('${docs.path}/fonts'), baseUrl: AiClient().url); // the picked fonts that are not bundled
+  unawaited(fontStore!.ensure('Nanum Pen Script')); // the pen fonts of themes album and c: small, wanted by the previews
+  unawaited(fontStore!.ensure('Gaegu'));
   final src = PhoneSource();
   galleryThumbs = (id, long) => src.jpeg(id, long);
   final app = App(

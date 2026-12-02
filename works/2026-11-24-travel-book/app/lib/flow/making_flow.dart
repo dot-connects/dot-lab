@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:photo_manager/photo_manager.dart' show PhotoManager;
 
+import '../book/font_store.dart';
 import '../book/theme_preview.dart' show themeRenderer;
 import '../core/book.dart';
 import '../core/library.dart' show freeBooks;
@@ -73,6 +74,7 @@ class _MakingFlowState extends State<MakingFlow> {
   void initState() {
     super.initState();
     app.shelfChanged.addListener(_refreshPick);
+    unawaited(fontStore?.prefetchAll()); // every pickable font, quietly, one file at a time: 다듬기 then applies them at once
     final b = widget.book;
     if (b == null) {
       _pick();

@@ -15,6 +15,7 @@ import 'package:tripbook/core/library.dart';
 import 'package:tripbook/core/models.dart';
 import 'package:tripbook/core/prefs.dart';
 import 'package:tripbook/flow/app.dart';
+import 'package:tripbook/flow/gift_flow.dart';
 import 'package:tripbook/flow/refund_flow.dart';
 import 'package:tripbook/pipeline.dart';
 import 'package:tripbook/ui/book_view.dart';
@@ -139,6 +140,7 @@ void main() {
     unawaited(refundBook(ctx, app, b).catchError((Object e, StackTrace st) { debugPrint('REFUND ERR $e $st'); }));
     await t.pumpAndSettle();
     expect(find.text('환불받을까요?'), findsOneWidget);
+    await shot(t, 'r38-c-popup1', settle: false);
     await t.tap(find.byKey(const ValueKey('refund-cancel-1')));
     await t.pumpAndSettle();
     expect(find.text('환불받을까요?'), findsNothing);
@@ -161,6 +163,7 @@ void main() {
     await t.pump();
     expect(submit().onPressed, isNotNull);
     await t.enterText(find.byKey(const ValueKey('feedback-text')), '같은 사진이 많았어요');
+    await shot(t, 'r38-c-popup2', settle: false);
     await t.tap(find.byKey(const ValueKey('refund-submit')));
     await t.pumpAndSettle(); // the popup closes, the refund runs up to the folder delete
     await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 400))); // the book's folder is deleted on the real clock
@@ -169,9 +172,30 @@ void main() {
     await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
     await t.pumpAndSettle();
     expect(find.byType(RefundDoneScreen), findsOneWidget);
+    await shot(t, 'r38-c-done', settle: false);
     expect(find.text('환불했어요'), findsOneWidget);
     expect(find.textContaining('1,500원'), findsOneWidget);
     expect(await t.runAsync(() => store.load('bk1')), isNull); // deleted
+  });
+
+  testWidgets('gift dialog: an optional name, the size, and a cancel that sends nothing', (t) async {
+    final b = _preview(unlocked: true, paid: true);
+    late BuildContext ctx;
+    await pump(t, Navigator(onGenerateRoute: (_) => MaterialPageRoute<void>(builder: (c) { ctx = c; return const Scaffold(body: Text('책')); })));
+    unawaited(giftBook(ctx, app, b));
+    for (var k = 0; k < 4; k++) {
+      // the folder is read on the real clock, one await at a time: let each finish, then run what follows it
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 80)));
+      await t.pump();
+    }
+    await t.pumpAndSettle();
+    expect(find.text('책 선물하기'), findsOneWidget);
+    expect(find.byKey(const ValueKey('gift-name')), findsOneWidget);
+    await t.enterText(find.byKey(const ValueKey('gift-name')), '민지');
+    await shot(t, 'r38-gift-dialog', settle: false);
+    await t.tap(find.text('취소'));
+    await t.pumpAndSettle();
+    expect(find.text('책 선물하기'), findsNothing);
   });
 
   testWidgets('limited mode on a confirmed book: PageSheet greys swap and rewrite with the reason', (t) async {

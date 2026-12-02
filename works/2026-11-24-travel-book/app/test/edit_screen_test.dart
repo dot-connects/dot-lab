@@ -53,12 +53,12 @@ void main() {
       final e = BookEdit(_book(), _defs);
       await pump(t, screen(e), 'edit-cover-$tag', size);
       expect(find.text('표지'), findsWidgets);
-      expect(find.text('1 / 5'), findsOneWidget);
-      for (final (i, name) in ['type', 'words', 'photos', 'check'].indexed) {
+      expect(find.text('1 / 6'), findsOneWidget);
+      for (final (i, name) in ['color', 'type', 'words', 'photos', 'check'].indexed) {
         await t.tap(find.text('다음'));
         await t.pumpAndSettle();
         await shot(t, 'edit-$name-$tag');
-        expect(find.text('${i + 2} / 5'), findsOneWidget);
+        expect(find.text('${i + 2} / 6'), findsOneWidget);
       }
       expect(find.text('저장하기'), findsOneWidget);
       expect(t.takeException(), isNull);
@@ -67,33 +67,42 @@ void main() {
 
   testWidgets('choices change the book; 원본 puts the step back; the last step is only the question and the buttons', (t) async {
     final e = BookEdit(_book(), _defs);
-    await pump(t, screen(e));
+    final seen = <EditPageArgs>[];
+    await pump(t, screen(e, seen: seen));
+    // 1/6 표지: the shape only (no colours here)
+    expect(find.bySemanticsLabel('표지 색 남색'), findsNothing);
+    await t.tap(find.text('다음'));
+    await t.pumpAndSettle();
+    // 2/6 색: the cover colour shows the cover, the page colour shows an inner page
     await t.tap(find.bySemanticsLabel('표지 색 남색'));
     await t.pump();
     expect(e.b.coverColor, '#1F3A6E');
-    expect(find.text('글자는 흰색으로 맞췄어요.'), findsOneWidget);
+    expect(seen.last.page, 0);
+    expect(find.text('표지 글자는 흰색으로 맞췄어요.'), findsOneWidget);
     await t.tap(find.text('원본으로'));
     await t.pump();
     expect(e.b.coverColor, isNull);
     expect(find.text('원본으로'), findsNothing); // nothing to put back: the link goes
-
-    await t.tap(find.text('다음'));
-    await t.pumpAndSettle();
-    await t.ensureVisible(find.text('개구'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('개구'));
-    await t.ensureVisible(find.text('크게'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('크게'));
-    await t.pump();
-    expect(e.b.font, 'Gaegu');
-    expect(e.b.textSize, 'l');
     await t.ensureVisible(find.bySemanticsLabel('쪽 바탕색 차콜'));
     await t.pumpAndSettle();
     await t.tap(find.bySemanticsLabel('쪽 바탕색 차콜'));
     await t.pump();
     expect(e.b.pageColor, '#2B2B2D');
+    expect(seen.last.page, greaterThan(0)); // an inner page is on show
     expect(find.text('글자는 흰색으로 맞췄어요.'), findsOneWidget); // dark page: the ink switches
+
+    await t.tap(find.text('다음'));
+    await t.pumpAndSettle();
+    // 3/6 글자: three size tiles and the font tiles, 테마 기본 first
+    await t.ensureVisible(find.byKey(const ValueKey('font-Gaegu')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('font-Gaegu')));
+    await t.ensureVisible(find.byKey(const ValueKey('size-l')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('size-l')));
+    await t.pump();
+    expect(e.b.font, 'Gaegu');
+    expect(e.b.textSize, 'l');
 
     await t.tap(find.text('다음'));
     await t.pumpAndSettle();
@@ -114,7 +123,7 @@ void main() {
     final e = BookEdit(_book(), _defs);
     final seen = <EditPageArgs>[];
     await pump(t, screen(e, seen: seen), null, const Size(412, 915));
-    for (var i = 0; i < 3; i++) {
+    for (var i = 0; i < 4; i++) {
       await t.tap(find.text('다음'));
       await t.pumpAndSettle();
     }
@@ -139,7 +148,7 @@ void main() {
     final e = BookEdit(b, _defs);
     final seen = <EditPageArgs>[];
     await pump(t, screen(e, seen: seen), 'edit-gifted', const Size(412, 915));
-    for (var i = 0; i < 3; i++) {
+    for (var i = 0; i < 4; i++) {
       await t.tap(find.text('다음'));
       await t.pumpAndSettle();
     }
@@ -161,6 +170,8 @@ void main() {
     await t.tap(find.byIcon(Icons.close_rounded));
     await t.pumpAndSettle();
     expect(closed, 1); // nothing changed: just closes
+    await t.tap(find.text('다음'));
+    await t.pumpAndSettle();
     await t.tap(find.bySemanticsLabel('표지 색 먹'));
     await t.pump();
     await t.tap(find.byIcon(Icons.close_rounded));

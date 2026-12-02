@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tripbook/core/book.dart';
+import 'package:tripbook/book/font_store.dart' show downloadableFonts;
 import 'package:tripbook/core/edit.dart';
 import 'package:tripbook/core/models.dart';
 
@@ -127,7 +128,7 @@ void main() {
     e.setText(3, 'cap', '파도');
     e.remove(2, 0, []);
     e.swap(1, 1, 'p8');
-    expect([for (final s in EditStep.values) e.changed(s)], [true, true, true, true, false]);
+    expect([for (final s in EditStep.values) e.changed(s)], [true, true, true, true, true, false]);
 
     e.reset(EditStep.photos);
     expect(e.b.pages.map((p) => p.ids), [['p0'], ['p1', 'p2', 'p3'], ['p4'], ['p5']]);
@@ -142,9 +143,12 @@ void main() {
 
     e.reset(EditStep.cover);
     expect(e.b.pages[0].layout, 'a/c-bleed');
-    expect(e.b.coverColor, isNull);
+    expect(e.b.coverColor, '#1F3A6E'); // the colours are the 색 step's
     expect(e.b.font, 'Gowun Batang');
     expect(e.anyChange, isTrue);
+    e.reset(EditStep.color);
+    expect(e.b.coverColor, isNull);
+    expect(e.b.font, 'Gowun Batang');
     e.reset(EditStep.type);
     expect(e.anyChange, isFalse);
   });
@@ -192,12 +196,22 @@ void main() {
     expect(e.hasWords(2), isFalse);
   });
 
-  test('the font list: theme default first, twelve faces, each declared for the book runtime, unknown ones fall back', () {
+  test('the font list: theme default first, twelve faces; the downloadable ones have their files on the Worker and in book.js, the rest are bundled', () {
     expect(bookFonts.first.css, isNull);
     expect(bookFonts.length, 13);
-    final html = File('assets/book/index.html').readAsStringSync();
+    final html = File('assets/book/index.html').readAsStringSync(), js = File('assets/book/book.js').readAsStringSync();
     for (final f in bookFonts.skip(1)) {
-      expect(html.contains('font-family:"${f.css}"') || f.css == 'Pretendard', isTrue, reason: f.css);
+      final family = f.css!;
+      if (downloadableFonts.containsKey(family)) {
+        expect(js.contains('"$family": [['), isTrue, reason: '$family in book.js FONT_FILES');
+        expect(html.contains('font-family:"$family"'), isFalse, reason: '$family must not be bundled');
+        for (final file in downloadableFonts[family]!) {
+          expect(File('../worker/public/fonts/$file').existsSync(), isTrue, reason: file);
+          expect(js.contains(file), isTrue, reason: file);
+        }
+      } else {
+        expect(html.contains('font-family:"$family"'), isTrue, reason: '$family is bundled');
+      }
       expect(File('assets/fonts/preview/${f.preview}-Regular.ttf').existsSync() || f.preview == 'Pretendard' || f.preview == 'Hahmlet', isTrue, reason: f.preview);
     }
     expect(knownFont('Jua'), 'Jua');
@@ -208,11 +222,12 @@ void main() {
   test('the page colour is kept in the working copy, in the book JSON, and reaches the book on applyTo; 원본 puts it back', () {
     final real = _book(), e = BookEdit(real, _defs);
     e.b.pageColor = '#2B2B2D';
-    expect(e.changed(EditStep.type), isTrue);
+    expect(e.changed(EditStep.color), isTrue);
+    expect(e.changed(EditStep.type), isFalse);
     expect(real.pageColor, isNull);
     e.applyTo(real);
     expect(Book.fromJson(jsonDecode(jsonEncode(real.toJson())) as Map<String, dynamic>).pageColor, '#2B2B2D');
-    e.reset(EditStep.type);
+    e.reset(EditStep.color);
     expect(e.b.pageColor, isNull);
   });
 }

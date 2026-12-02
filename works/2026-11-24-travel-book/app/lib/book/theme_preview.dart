@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import '../core/models.dart' show PageSpec;
 import '../pipeline.dart' show fileId;
 import 'exporter.dart';
+import 'font_store.dart';
 
 /// The bundled sample photos (assets/samples/SOURCES.md), best cover first.
 const samplePhotoIds = ['s07', 's01', 's03', 's05', 's02', 's04', 's06', 's08', 's09', 's10'];
@@ -115,7 +116,7 @@ ThemeRender themeRenderer(String booksDir) => (theme, photos, title) async {
       final ids = [...samplePhotoIds.skip(shift), ...samplePhotoIds.take(shift)];
       // the theme's CSS is in the key: an app update that restyles the theme does not show the old render
       final css = await rootBundle.loadString('assets/book/themes/$theme/theme.css').catchError((_) => '');
-      final n = samplePages[theme]!.length, id = 'preview-$theme-${_key('$title|${ids.join('|')}|$css|samples1')}';
+      final n = samplePages[theme]!.length, id = 'preview-$theme-${_key('$title|${ids.join('|')}|$css|samples1|${fontStore?.has('Nanum Pen Script')}|${fontStore?.has('Gaegu')}')}';
       final out = '${(await getTemporaryDirectory()).path}/preview/$id';
       final cached = [for (var k = 1; k <= n; k++) '$out/p$k.jpg'];
       if (cached.every((p) => File(p).existsSync())) return cached;

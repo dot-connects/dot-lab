@@ -799,8 +799,15 @@ class Pipeline {
     if (!b.gifted) return _frames(id);
     final orig = File('${store.dir(b.id).path}/vid/${fileId(id)}.orig.mp4');
     if (!await orig.exists() || fileFrames == null) return const [];
+    final key = 'gift:${orig.path}', hit = _frameCache[key];
+    if (hit != null) return hit; // a card that mounts again must not decode the four frames again
     try {
-      return await fileFrames!(orig.path);
+      final fs = await fileFrames!(orig.path);
+      if (fs.isNotEmpty) {
+        if (_frameCache.length >= 120) _frameCache.remove(_frameCache.keys.first);
+        _frameCache[key] = fs;
+      }
+      return fs;
     } catch (_) {
       return const [];
     }

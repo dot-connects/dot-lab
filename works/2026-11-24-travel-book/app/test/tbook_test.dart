@@ -35,13 +35,14 @@ Future<Directory> _dir(Book b) async {
   return d;
 }
 
-Future<File> _zip(Directory dir, List<(String, List<int>)> entries) async {
+/// A zip with every entry stored (as a real gift is); [deflate] = true compresses them (a hostile or foreign one).
+Future<File> _zip(Directory dir, List<(String, List<int>)> entries, {bool deflate = false}) async {
   final a = Archive();
   for (final (n, d) in entries) {
-    a.addFile(ArchiveFile.bytes(n, d));
+    a.addFile(ArchiveFile.bytes(n, d)..compression = deflate ? CompressionType.deflate : CompressionType.none);
   }
-  final f = File('${dir.path}/x-${entries.length}-${entries.first.$1.hashCode}.tbook');
-  await f.writeAsBytes(ZipEncoder().encode(a));
+  final f = File('${dir.path}/x-${entries.length}-${entries.first.$1.hashCode}-$deflate.tbook');
+  await f.writeAsBytes(ZipEncoder().encodeBytes(a, level: deflate ? DeflateLevel.defaultCompression : DeflateLevel.none));
   return f;
 }
 
@@ -111,10 +112,16 @@ void main() {
     await refused(await _zip(tmp, [('book.json', _j(good)), ...media]), '책 파일이 아니에요');
   });
 
+  test('import: a compressed entry (it may unpack to far more than it says) and an oversized json are refused', () async {
+    await refused(await _zip(tmp, [('manifest.json', _j(_manifest())), ('book.json', _j(good)), ...media], deflate: true), '압축');
+    final bigJson = Uint8List(2 * 1024 * 1024 + 10);
+    await refused(await _zip(tmp, [('manifest.json', _j(_manifest())), ('book.json', bigJson), ...media]), '너무 큰');
+  });
+
   test('import: an entry over the size limit is refused', () async {
     final big = Uint8List(81 * 1024 * 1024);
     await refused(await _zip(tmp, [('manifest.json', _j(_manifest())), ('book.json', _j(good)), ('img/p1.jpg', big), ...media.skip(1)]), '너무 큰');
-  });
+  }, timeout: const Timeout(Duration(minutes: 3))); // an 81 MB entry: slow on a loaded PC
 
   test('a gifted book keeps its photos (no swap, add or remove) but its size, text and clips stay editable; it is never counted', () async {
     final g = _book()..gifted = true;

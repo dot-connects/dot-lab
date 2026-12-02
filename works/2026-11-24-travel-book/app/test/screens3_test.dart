@@ -91,7 +91,7 @@ void main() {
     final d = NewBookDraft();
     await pump(t, ChooseThemeScreen(
         draft: d, recommended: 'a', photos: _photos, title: '협재 해변', stats: (photos: 38, portrait: 6, days: 3, notes: false),
-        videos: 3, onBack: no, onMake: no));
+        videos: 3, onBack: no, onMake: no), 'r38-video-option');
     await t.ensureVisible(find.text('영상 포함'));
     await t.pumpAndSettle();
     expect(find.text('영상 3개'), findsOneWidget);

@@ -2,10 +2,13 @@
 // re-renders the book (colour, font, size, photos); a new page or mode only moves the runtime to it.
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
+
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../ui/edit_screen.dart';
+import 'font_store.dart';
 import 'web_view.dart';
 
 class EditWebView extends StatefulWidget {
@@ -13,7 +16,8 @@ class EditWebView extends StatefulWidget {
   final String booksDir;
   final EditPageArgs args;
   final EditEvents events;
-  const EditWebView({super.key, required this.book, required this.booksDir, required this.args, required this.events});
+  final ValueListenable<bool>? pauseVideos; // true: the page's looping clips pause (another decoder is playing)
+  const EditWebView({super.key, required this.book, required this.booksDir, required this.args, required this.events, this.pauseVideos});
   @override
   State<EditWebView> createState() => _EditWebViewState();
 }
@@ -25,6 +29,30 @@ class _EditWebViewState extends State<EditWebView> with WidgetsBindingObserver, 
   bool _loaded = false;
   int _drawn = -1; // the version the runtime holds
   Future<void> _queue = Future.value();
+
+  @override
+  void initState() {
+    super.initState();
+    widget.pauseVideos?.addListener(_pauseClips);
+    fontStore?.changed.addListener(_fontArrived);
+  }
+
+  @override
+  void dispose() {
+    widget.pauseVideos?.removeListener(_pauseClips);
+    fontStore?.changed.removeListener(_fontArrived);
+    super.dispose();
+  }
+
+  void _fontArrived() {
+    _drawn = -1; // draw the book again, now with the font that arrived
+    _sync();
+  }
+
+  void _pauseClips() {
+    final on = widget.pauseVideos!.value;
+    _c?.evaluateJavascript(source: "document.querySelectorAll('video').forEach(v => " + (on ? "v.pause()" : "v.play().catch(() => {})") + ');');
+  }
 
   /// One sync at a time, each reading the newest args when it runs: a page turned during a slow render ends on
   /// the page the app shows, never on the one the render started with.

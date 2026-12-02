@@ -1,7 +1,7 @@
 # Sample photos for the theme previews
 
 All from Pexels, free to use under the Pexels License (https://www.pexels.com/license/), no attribution required; credited here anyway.
-Resized to 1280 px long side, JPEG q80. No faces from the front, no logos.
+Resized to 1000 px long side, JPEG q72 (APK size). No faces from the front, no logos.
 
 | file | Pexels page | photographer | what |
 |---|---|---|---|
