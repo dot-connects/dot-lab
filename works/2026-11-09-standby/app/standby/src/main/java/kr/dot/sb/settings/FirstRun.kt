@@ -10,6 +10,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -70,18 +73,16 @@ fun FirstRunScreen(config: AppConfig, update: Update, env: SettingsEnv) {
     // a short window (flip cover): the foot buttons scroll with the page instead of squeezing it
     val compact = maxHeight < 560.dp
     Column(Modifier.fillMaxSize()) {
-        // header: the step as "n / 4" and a 4-cell ruler (done = navy, now = coral), one navy rule under it
-        Row(
-            Modifier.fillMaxWidth().height(48.dp).drawBehind { drawLine(SK.sel, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) }.padding(start = if (step > 0) 4.dp else 20.dp, end = 20.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (step > 0) IconBtn(Ic.BACK, { step -= 1 }, SK.text)
-            T("${step + 1} / 4", 12.sp, 600, SK.text, Modifier.padding(start = if (step > 0) 2.dp else 0.dp), mono = true)
-            Spacer(Modifier.weight(1f))
-            Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        // r5 header: back, then four bars in the middle (done = navy, now = a longer coral bar); no rule
+        Box(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 4.dp)) {
+            if (step > 0) Box(Modifier.align(Alignment.CenterStart)) { IconBtn(Ic.BACK, { step -= 1 }, SK.text) }
+            Row(
+                Modifier.align(Alignment.Center).semantics(mergeDescendants = true) { contentDescription = "${step + 1} / 4 단계" },
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
                 repeat(4) { i ->
-                    val fill = when { i < step -> SK.sel; i == step -> SK.accent; else -> Color.Transparent }
-                    Box(Modifier.size(width = 18.dp, height = 8.dp).background(fill).border(1.dp, if (i == step) SK.accent else SK.sel))
+                    val fill = when { i < step -> SK.sel; i == step -> SK.accent; else -> SK.line }
+                    Box(Modifier.size(width = if (i == step) 36.dp else 22.dp, height = 4.dp).clip(RoundedCornerShape(2.dp)).background(fill))
                 }
             }
         }
@@ -90,12 +91,13 @@ fun FirstRunScreen(config: AppConfig, update: Update, env: SettingsEnv) {
                 FootButtons(step, missing, env) { step += 1 }
             }
         }
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 22.dp)) {
-            T(titles[step], 23.sp, 700, SK.text, lineHeight = 29.sp)
-            T(leads[step], 13.5.sp, 400, SK.muted, Modifier.padding(top = 6.dp), lineHeight = 20.sp)
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, top = 4.dp)) {
+            // r5: the phone on its stand comes first (steps 1, 2, 4), then the title in the display face
+            if (step != 2) StageFrame(config, slide, Modifier.fillMaxWidth())
+            TitleText(titles[step], 28.sp, Modifier.padding(start = 4.dp, top = if (step == 2) 18.dp else 22.dp))
+            T(leads[step], 14.sp, 400, SK.muted, Modifier.padding(start = 4.dp, top = 8.dp), lineHeight = 21.sp)
             when (step) {
                 0 -> {
-                    Hero(config, slide, spec(face).ko, "9:41")
                     MAIN_FACES.chunked(3).forEachIndexed { r, row ->
                         Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             row.forEachIndexed { c, f ->
@@ -105,36 +107,41 @@ fun FirstRunScreen(config: AppConfig, update: Update, env: SettingsEnv) {
                     }
                 }
                 1 -> {
-                    Hero(config, slide, theme, spec(face).ko)
-                    Theme.entries.chunked(4).forEach { row ->
-                        Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Theme.entries.chunked(3).forEach { row ->
+                        Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             row.forEach { th -> ThemeTile(th, config, state, pick == Look.Builtin(th), Modifier.weight(1f)) { update { it.switchLook(Look.Builtin(th)) } } }
-                            repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+                            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }
                 }
-                2 -> Column(Modifier.fillMaxWidth().padding(top = 20.dp).drawBehind { drawLine(SK.sel, Offset(0f, 0f), Offset(size.width, 0f), 1.dp.toPx()) }) {
-                    Perm.CHARGE_START.forEachIndexed { i, p ->
-                        val ok = env.granted[p] == true
-                        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.Top) {
-                            T("%02d".format(i + 1), 11.sp, 500, SK.muted, Modifier.width(30.dp).padding(top = 3.dp), mono = true)
-                            Column(Modifier.weight(1f)) {
-                                T(p.ko, 14.5.sp, 600, SK.text)
-                                T(p.why, 12.5.sp, 400, SK.muted, Modifier.padding(top = 2.dp), lineHeight = 18.sp)
-                            }
-                            Box(Modifier.width(28.dp).padding(top = 2.dp), Alignment.TopEnd) {
-                                if (ok) Icon(Ic.CHECK, SK.ok, 18.dp) else Box(Modifier.padding(top = 5.dp, end = 4.dp).size(8.dp).clip(CircleShape).background(SK.accent))
+                2 -> {
+                    val done = Perm.CHARGE_START.count { env.granted[it] == true }
+                    Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 20.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        T("$done / ${Perm.CHARGE_START.size} 허용됨", 13.5.sp, 700, SK.text)
+                        Box(Modifier.padding(start = 12.dp).weight(1f).height(6.dp).clip(RoundedCornerShape(3.dp)).background(SK.surface2)) {
+                            Box(Modifier.fillMaxWidth(done.toFloat() / Perm.CHARGE_START.size).fillMaxHeight().background(SK.sel))
+                        }
+                    }
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(SK.surface).padding(vertical = 4.dp)) {
+                        Perm.CHARGE_START.forEachIndexed { i, p ->
+                            val ok = env.granted[p] == true
+                            if (i > 0) Box(Modifier.fillMaxWidth().padding(start = 58.dp).height(1.dp).background(SK.line))
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    Modifier.size(30.dp).clip(CircleShape).then(if (ok) Modifier.background(SK.sel) else Modifier.border(1.5.dp, SK.line, CircleShape)),
+                                    Alignment.Center,
+                                ) { if (ok) Icon(Ic.CHECK, SK.onSel, 16.dp) else T("${i + 1}", 13.sp, 800, SK.muted) }
+                                Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                                    T(p.ko, 15.sp, 700, if (ok) SK.muted else SK.text)
+                                    T(p.why, 12.5.sp, 400, SK.muted, Modifier.padding(top = 3.dp), lineHeight = 18.sp)
+                                }
+                                if (ok) T("허용됨", 12.5.sp, 600, SK.muted, Modifier.padding(start = 8.dp))
                             }
                         }
-                        Box(Modifier.fillMaxWidth().height(1.dp).background(SK.line))
                     }
                 }
-                else -> Column(Modifier.fillMaxWidth().padding(top = 20.dp).clip(RoundedCornerShape(6.dp)).background(SK.stage).padding(16.dp)) {
-                    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(3.dp))) { StageFrame(config, slide, Modifier.fillMaxWidth()) }
-                    Row(Modifier.fillMaxWidth().padding(top = 10.dp), Arrangement.SpaceBetween) {
-                        T(spec(face).ko, 11.sp, 500, SK.onStage, mono = true)
-                        T(theme, 11.sp, 500, SK.onStage, mono = true)
-                    }
+                else -> Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(spec(face).ko, theme).forEach { T(it, 13.sp, 700, SK.text, Modifier.clip(RoundedCornerShape(50)).background(SK.surface).padding(horizontal = 13.dp, vertical = 7.dp)) }
                 }
             }
             Spacer(Modifier.height(20.dp))
@@ -161,43 +168,30 @@ private fun FootButtons(step: Int, missing: Boolean, env: SettingsEnv, next: () 
     }
 }
 
-/** The big black screen with a mono caption under it ([left] bold, [right] muted) over a thin rule. */
-@Composable
-private fun Hero(config: AppConfig, slide: Slide, left: String, right: String) {
-    Column(Modifier.fillMaxWidth().padding(top = 20.dp)) {
-        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(SK.stage)) { StageFrame(config, slide, Modifier.fillMaxWidth()) }
-        Row(Modifier.fillMaxWidth().padding(start = 2.dp, end = 2.dp, top = 8.dp, bottom = 8.dp), Arrangement.SpaceBetween) {
-            T(left, 12.sp, 600, SK.text, mono = true)
-            T(right, 12.sp, 500, SK.muted, mono = true)
-        }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(SK.line))
-    }
-}
-
 /** A theme as a tile: the day's digits on that theme's own page, its name under it. */
 @Composable
 private fun ThemeTile(th: Theme, config: AppConfig, state: StandbyState, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val cfg = remember(config, th) { config.withTheme(th).withThemeEdit(th, null) }
     SelectCell(on, modifier, onClick, label = th.ko + " 고르기") {
         kr.dot.sb.ui.theme.ProvideTheme(cfg) {
-            PreviewFrame(230, 200, Modifier.fillMaxWidth(), radius = 3.dp) {
-                ClockFace(FaceId.DIGITAL, cfg.clockStyle(FaceId.DIGITAL), state, Modifier.fillMaxSize(), inSlot = true, analog = cfg.analogStyle)
+            val (long, short) = screenDp()
+            PreviewFrame(long, short, Modifier.fillMaxWidth(), radius = 10.dp) {
+                ClockFace(FaceId.DIGITAL, cfg.clockStyle(FaceId.DIGITAL), state, Modifier.fillMaxSize(), analog = cfg.analogStyle)
             }
         }
-        T(th.ko, 12.sp, if (on) 700 else 500, SK.text, Modifier.fillMaxWidth().padding(top = 6.dp), maxLines = 1, align = androidx.compose.ui.text.style.TextAlign.Center)
+        T(th.ko, 13.sp, if (on) 800 else 600, if (on) SK.text else SK.muted, Modifier.fillMaxWidth().padding(top = 7.dp, start = 4.dp), maxLines = 1)
     }
 }
 
-/** The foot button: 8 dp corners; primary = navy with the label left and an arrow right, otherwise a navy outline. */
+/** r5 foot button: primary = a navy pill with a coral arrow after the label; otherwise a quiet text button. */
 @Composable
 private fun FootButton(text: String, primary: Boolean, arrow: Boolean = true, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(8.dp)
+    val shape = RoundedCornerShape(50)
     Row(
-        Modifier.fillMaxWidth().height(54.dp).clip(shape).background(if (primary) SK.sel else Color.Transparent)
-            .then(if (primary) Modifier else Modifier.border(1.dp, SK.sel, shape)).clickable(onClick = onClick).padding(horizontal = 20.dp),
-        horizontalArrangement = if (primary && arrow) Arrangement.SpaceBetween else Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+        Modifier.fillMaxWidth().height(if (primary) 56.dp else 48.dp).clip(shape).background(if (primary) SK.sel else Color.Transparent).clickable(onClick = onClick),
+        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
     ) {
-        T(text, 15.5.sp, 600, if (primary) SK.onSel else SK.text)
-        if (primary && arrow) Icon(Ic.CHEVRON, SK.onSel, 20.dp)
+        T(text, 16.sp, if (primary) 800 else 700, if (primary) SK.onSel else SK.muted)
+        if (primary && arrow) Icon(Ic.CHEVRON, SK.accent, 18.dp, Modifier.padding(start = 6.dp))
     }
 }
