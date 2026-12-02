@@ -19,7 +19,7 @@ export const id = store.get(ID_KEY) || (() => {
 export const localDate = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
 const subs = [];
-export const state = { total: Number(store.get("mung.total") || 0), live: 1, code: null, items: [], mine: [], ornaments: [], creatures: [], ghosts: null, canGift: false, offline: false, history: [], sitters: [], nations: 0, credited: 0, at: Date.now() };
+export const state = { total: Number(store.get("mung.total") || 0), live: 1, code: null, items: [], mine: [], ornaments: [], creatures: null, ghosts: null, canGift: false, offline: false, history: [], sitters: [], nations: 0, credited: 0, at: Date.now() };
 export function onState(cb) { subs.push(cb); cb(view()); }
 const view = () => ({ totalHours: state.total / 3600, live: state.live, canGift: state.canGift, items: state.items, mine: state.mine, ornaments: state.ornaments, creatures: state.creatures, ghosts: state.ghosts, code: state.code, history: state.history, sitters: state.sitters, nations: state.nations, credited: state.credited, at: state.at, offline: state.offline });
 const emit = () => { store.set("mung.total", String(state.total)); const v = view(); subs.forEach(f => f(v)); };

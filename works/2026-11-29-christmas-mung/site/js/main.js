@@ -62,13 +62,47 @@ const talk = makeTalk();
 // creatures roaming 털뭉치 들판: the cast now, people's caught ones later (booth)
 const FIELD = new THREE.Vector3(DISTRICTS[2].p[0], 0, DISTRICTS[2].p[1]);
 const roam = [];
-export function addCreature(spec) {
+export function addCreature(spec, at) {
   const c = makeCreature(spec), o = c.object3d, lg = o.userData.lights;
   if (lg) o.remove(lg.hemi, lg.key, lg.key.target);
-  o.scale.setScalar(2.4); o.position.copy(FIELD).add(new THREE.Vector3((Math.random() - 0.5) * 8, 0, (Math.random() - 0.5) * 8));
-  scene.add(o); roam.push({ c, o, spec, target: null, wait: Math.random() * 3 });
+  o.scale.setScalar(2.4); o.position.copy(at || FIELD.clone().add(new THREE.Vector3((Math.random() - 0.5) * 8, 0, (Math.random() - 0.5) * 8)));
+  const r = { c, o, spec, target: null, wait: Math.random() * 3 };
+  scene.add(o); roam.push(r);
   if (roam.length > 8) { const old = roam.shift(); scene.remove(old.o); old.o.traverse(m => { m.geometry?.dispose(); }); }   // free the fur (review 2 #13)
+  return r;
 }
+// a new fluff, mine or anyone's (operator 12-02 mockup 5 C): it pops out of a snow puff beside me, the villagers nearby
+// say hello, the tree card shows the village's fluff count, then it roams back to the field like the rest
+const PUFF_M = new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, depthWrite: false });
+const PUFF = [...Array(14)].map(() => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), PUFF_M); m.visible = false; scene.add(m); return { m, d: new THREE.Vector3() }; });
+const puffAt = new THREE.Vector3(); let puffT = -1;
+function arrive(spec, n) {
+  const p = me.root.position, toCam = new THREE.Vector3().subVectors(camera.position, p).setY(0).normalize(), side = Math.random() < 0.5 ? 2.2 : -2.2;
+  const at = p.clone().addScaledVector(toCam, 1.2).add(new THREE.Vector3(toCam.z * side, 0, -toCam.x * side));
+  const r = addCreature(spec, at); r.born = T + 0.25; r.wait = 4; r.o.scale.setScalar(0.01);
+  puffAt.copy(at); puffT = 0; PUFF.forEach(q => q.d.set(Math.random() - 0.5, Math.random() * 0.7 + 0.15, Math.random() - 0.5).normalize());
+  sound.sfx("chime");
+  // villagers on my screen say hello now; the two nearest of the rest come over to see it and say hello when they get there
+  const by = strangers.list.map(s => [s, s.root.position.distanceTo(at)]).sort((a, b) => a[1] - b[1]);
+  const seen = by.filter(([s]) => { const v = s.root.position.clone().setY(1).project(camera); return Math.abs(v.x) < 0.9 && Math.abs(v.y) < 0.9 && v.z < 1; }).slice(0, 3);
+  seen.forEach(([s], i) => setTimeout(() => welcome(s), 700 + i * 450));
+  by.filter(x => !seen.includes(x) && !x[0].talk).slice(0, 2).forEach(([s], i) => {
+    const a = (i ? 1 : -1) * 0.9 + Math.atan2(camera.position.x - at.x, camera.position.z - at.z);
+    s.path = null; s.toFire = null; s.wait = 0; s.pose = "stand"; s.target = new THREE.Vector3(at.x + Math.sin(a) * 1.8, 0, at.z + Math.cos(a) * 1.8); greeters.push({ s, at: s.target, until: T + 40 });
+  });
+  if (n) setTimeout(() => { const e = el("div", { className: "pill plus", textContent: t("fluffN", { n }) }); document.body.append(e); setTimeout(() => e.remove(), 2200); }, 1800);
+}
+const greeters = [];
+const welcome = s => { s.hopT = T; talk.bubble(s.root, LINES.welcome[Math.floor(Math.random() * LINES.welcome.length)], { secs: 2.6, y: 1.2 }); };
+function newPuff(dt) {
+  for (let i = greeters.length - 1; i >= 0; i--) { const g = greeters[i]; if (g.s.target !== g.at || T > g.until) { if (T <= g.until && !g.s.talk) welcome(g.s); greeters.splice(i, 1); } }   // arrived (or went off)
+  if (puffT < 0) return;
+  const k = (puffT += dt) / 1.1;
+  if (k >= 1) { puffT = -1; PUFF.forEach(q => q.m.visible = false); return; }
+  PUFF.forEach(q => { q.m.visible = true; q.m.position.copy(puffAt).addScaledVector(q.d, 0.3 + 1.5 * Math.sqrt(k)); q.m.position.y += 0.3; q.m.scale.setScalar(0.7 + 1.3 * k); });
+  PUFF_M.opacity = 0.95 * (1 - k) * (1 - k);
+}
+const mineCr = new Set(); let seenCr = -1;
 for (const id of ["monggeul", "ppiyak", "nyangsom", "meongsom", "kkulkkul", "gomsom"]) addCreature(SPECS.find(s => s.id === id));
 
 // ---------- soft blob shadows under everyone who moves (the phone tier has no shadow map, review 3 #5) ----------
@@ -256,7 +290,6 @@ function applyTime(c) {
 // ---------- state from the Worker ----------
 const S = { totalHours: 0, live: 1, canGift: false, items: [], mine: [], ornaments: [] };
 const orn = makeOrnaments(scene);
-let shownCreatures = 0;
 let canWas = false, grewTold = false; const seenH = Number(net.store.get("mung.lastH")) || 0;
 net.onState(st => {
   const ornChanged = st.ornaments !== S.ornaments || st.mine !== S.mine;
@@ -268,7 +301,12 @@ net.onState(st => {
   if (ornChanged) orn.set(S.ornaments || [], S.mine || []);
   $("bagN").textContent = S.items.length || "";
   // people's released creatures join the field (newest few), built on the client from the small colour spec
-  if (st.creatures?.length && !shownCreatures) { st.creatures.slice(0, 4).forEach(c => { try { addCreature(creatureSpec(c)); } catch {} }); shownCreatures = 1; }
+  if (st.creatures) {
+    const top = Math.max(0, ...st.creatures.map(c => c.id || 0));
+    if (seenCr < 0) st.creatures.slice(0, 4).forEach(c => { try { addCreature(creatureSpec(c)); } catch {} });   // the first load: the newest few, quietly
+    else st.creatures.filter(c => c.id > seenCr && !mineCr.has(c.id)).slice(0, 2).forEach((c, i) => setTimeout(() => { try { arrive(creatureSpec(c), c.id); } catch {} }, i * 2500));
+    seenCr = Math.max(seenCr, top);
+  }
 });
 window.__onGrant = g => { toast(t("got", { name: t("orn." + g[0].shape) })); $("bagBtn").classList.add("pulse"); me.wake(); };
 
@@ -548,7 +586,7 @@ $("snd").onclick = () => { $("snd").classList.remove("nudge"); $("snd").innerHTM
 // ---------- the fluff booth ----------
 let paused = false;
 const FLUFF = SPECS.filter(sp => sp.group === "fluff" || sp.group === "fluff2");
-function randomOne() { addCreature(FLUFF[Math.floor(Math.random() * FLUFF.length)]); toast(t("released")); }
+function randomOne() { arrive(FLUFF[Math.floor(Math.random() * FLUFF.length)]); }   // local only: no count
 function openBooth() {
   const input = el("input", { type: "file", accept: "image/*", style: "display:none" });
   input.onchange = async () => {
@@ -557,8 +595,8 @@ function openBooth() {
     try {
       const { catchFrom } = await import("./booth.js");
       const c = await catchFrom(f);
-      if (c) { addCreature(creatureSpec(c)); net.releaseCreature(c).catch(() => {}); toast(t("released")); } else randomOne();
-    } catch { randomOne(); } finally { paused = false; last = performance.now(); }
+      if (c) { const sp = creatureSpec(c); net.releaseCreature(c).then(j => { if (j?.cid) { mineCr.add(j.cid); arrive(sp, j.cid); } else arrive(sp); }).catch(() => arrive(sp)); } else randomOne();
+    } catch { randomOne(); } finally { paused = false; last = performance.now(); toastEl.classList.remove("on"); }
   };
   // operator 12-02 picked mockup 4 B: one real before/after pair first (the booth's own result for a Pexels tabby)
   const fig = (src, cap) => el("figure", {}, [el("img", { src: new URL("./" + src, import.meta.url).href, alt: cap }), el("figcaption", { textContent: cap })]);
@@ -796,6 +834,9 @@ function frame(now) {
       tmp.copy(r.target).sub(r.o.position); tmp.y = 0; const d = tmp.length();
       if (d < 0.1) { r.target = null; r.c.setPose("idle"); r.wait = 2 + Math.random() * 4; }
       else { r.o.position.addScaledVector(tmp.normalize(), Math.min(d, 0.8 * dt)); r.o.rotation.y = Math.atan2(tmp.x, tmp.z); }
+    } else if (r.born != null) {   // just arrived: pop out of the puff, then roam
+      const k = (T - r.born) / 0.55; r.o.scale.setScalar(k <= 0 ? 0.01 : k >= 1 ? 2.4 : 2.4 * (1 + 2.70158 * (k - 1) ** 3 + 1.70158 * (k - 1) ** 2));
+      if (k >= 1) { r.born = null; r.c.setPose("hop"); }
     } else if ((r.wait -= dt) < 0) { r.target = FIELD.clone().add(new THREE.Vector3((Math.random() - 0.5) * 9, 0, (Math.random() - 0.5) * 9)); r.c.setPose("hop"); }
     r.c.update(dt);
   }
@@ -866,7 +907,7 @@ function frame(now) {
   snow.position.set(camLook.x, 0, camLook.z);
   for (let i = 0; i < SN; i++) { sp[i * 3 + 1] -= dt * (0.5 + (i % 7) * 0.08); if (sp[i * 3 + 1] < 0) sp[i * 3 + 1] = 14; }
   snowGeo.attributes.position.needsUpdate = true;
-  placeGift(); placeBlobs(); rings(); footprints(dt); if ((frames & 1) === 0) puff(dt * 2); flyMote(dt); drift(dt); flags();
+  placeGift(); placeBlobs(); rings(); footprints(dt); if ((frames & 1) === 0) puff(dt * 2); flyMote(dt); drift(dt); flags(); newPuff(dt);
   if ((frames & 7) === 0) findNear();
   renderer.render(scene, camera);
   talk.update(camera, nearTag);
@@ -893,6 +934,6 @@ net.start();
 requestAnimationFrame(frame);
 document.documentElement.classList.add("ready");
 const toScreen = v => { v.project(camera); return [Math.round((v.x + 1) / 2 * innerWidth), Math.round((1 - v.y) / 2 * innerHeight)]; };
-window.__dbg = { hang: d => setHanging(d), hangAng: () => hangAng, me, scene, talk, openRecap: () => openRecap(), light: () => ({ lightT, showT, waveDone, cue, live: show.live(), focus: !!focus, far: !!focus?.far }), approach, meet: () => meet, chat: () => chat, setSnow, takePhoto, strangers, cam: camera, zoom: () => zoom, S, T: () => T, santa, quality, orn, openBooth: () => openBooth(), roamSpecs: () => roam.map(r => r.spec?.id + ":" + r.spec?.color), calls: () => renderer.info.render.calls, tris: () => renderer.info.render.triangles,
+window.__dbg = { arrive: (n, id) => arrive(FLUFF[n % FLUFF.length], id), hang: d => setHanging(d), hangAng: () => hangAng, me, scene, talk, openRecap: () => openRecap(), light: () => ({ lightT, showT, waveDone, cue, live: show.live(), focus: !!focus, far: !!focus?.far }), approach, meet: () => meet, chat: () => chat, setSnow, takePhoto, strangers, cam: camera, zoom: () => zoom, S, T: () => T, santa, quality, orn, openBooth: () => openBooth(), roamSpecs: () => roam.map(r => r.spec?.id + ":" + r.spec?.color), calls: () => renderer.info.render.calls, tris: () => renderer.info.render.triangles,
   treePoint: () => { const [sx, sy] = orn.scale(), u = ((Math.atan2(camera.position.x, camera.position.z) / 6.283) + 1) % 1; return toScreen(surface(u, 0.35, sx, sy).p); },
   ornPoint: () => { if (!orn.mesh.count) return null; const m = new THREE.Matrix4(); orn.mesh.getMatrixAt(0, m); return toScreen(new THREE.Vector3().setFromMatrixPosition(m)); } };

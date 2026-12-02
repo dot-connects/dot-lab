@@ -151,7 +151,7 @@ export async function handle(req, env, db, { now = Math.floor(Date.now() / 1000)
       // ids first over the newest 2000 (narrow rows), then the full rows of <= 400: bounded however big the table gets
       const orns = await all(db, `SELECT ${PUB} FROM ornaments WHERE id IN (SELECT id FROM (SELECT id, at, ROW_NUMBER() OVER (PARTITION BY device ORDER BY at DESC) AS rn
         FROM (SELECT id, device, at FROM ornaments WHERE hidden = 0 ORDER BY at DESC LIMIT 2000)) WHERE rn <= 3 ORDER BY at DESC LIMIT 400) ORDER BY at DESC`);
-      const creatures = C.creatures ? await all(db, "SELECT kind, main, second, third, top, bottom, bald FROM creatures ORDER BY id DESC LIMIT 40") : [];
+      const creatures = C.creatures ? await all(db, "SELECT id, kind, main, second, third, top, bottom, bald FROM creatures ORDER BY id DESC LIMIT 40") : [];
       const ghosts = (await all(db, "SELECT path FROM ghosts ORDER BY at DESC LIMIT 30")).map(g => JSON.parse(g.path));
       const total = await getTotal(db, "mung");
       // the tree's record (operator 12-02, growth C): one row per UTC day, rewritten at most every 15 s per isolate
@@ -337,9 +337,9 @@ export async function handle(req, env, db, { now = Math.floor(Date.now() / 1000)
     if (!C.creatures) return json({ error: "off" }, 503, o);
     if (!goodCreature(b)) return json({ error: "bad creature" }, 400, o);
     if (!(await take(db, `${day}|cr|${b.id}`, C.creatureDevDay)) || !(await take(db, `${day}|crip|${dev.ipk}`, C.creatureIpDay))) return json({ error: "busy" }, 429, o);
-    await run(db, "INSERT INTO creatures (kind, main, second, third, top, bottom, bald, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)", b.kind, b.main, b.second, b.third ?? null, b.top, b.bottom, b.bald ? 1 : 0, now);
+    const r = await one(db, "INSERT INTO creatures (kind, main, second, third, top, bottom, bald, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8) RETURNING id", b.kind, b.main, b.second, b.third ?? null, b.top, b.bottom, b.bald ? 1 : 0, now);
     memo.at = 0; memo.text = null;
-    return json({ ok: true }, 200, o);
+    return json({ ok: true, cid: r.id }, 200, o);   // cid: the page skips its own fluff when /state brings it back
   }
   return json({ error: "not found" }, 404, o);
 }

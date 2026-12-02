@@ -13,6 +13,7 @@ import { LANG } from "./i18n.js";
 
 const KO = {
   villager: "마을 주민",
+  welcome: ["반가워!", "새 친구다!", "💛", "어서 와!", "털이 복슬복슬해!", "같이 놀자!"],   // villagers near a new fluff (operator 12-02 mockup 5 C)
   moods: [
     // 0 sleepy
     ["하암… 불 앞에 앉으면 눈이 저절로 감겨.", "멍때리는 것도 재능이래. 난 천재야.", "트리 자라는 소리 들려? …나도 안 들려.", "조금만 더 앉아 있다 갈게. 아마 한참.", "꿈에서도 멍때렸어. 두 배로 쉰 셈이지.", "눈 감고 있던 거 아니야. 생각한 거야.", "담요 한 장만 있으면 여기서 살 수 있어.", "불멍 오 분이면 낮잠 한 시간이래.", "말 걸어 줘서 깼다. 고마워… 아마도.", "하품 옮았지? 방금 너도 했어.", "오늘 목표: 아무것도 안 하기. 순항 중.", "눈이 소복소복… 자장가 같지 않아?"],
@@ -65,6 +66,7 @@ const KO = {
 
 const EN = {
   villager: "Villager",
+  welcome: ["Hi there!", "A new friend!", "💛", "Welcome!", "So fluffy!", "Let's play!"],   // villagers near a new fluff (operator 12-02 mockup 5 C)
   moods: [
     ["Yawn… by the fire my eyes just close.", "Zoning out is a talent. I'm a genius.", "Can you hear the tree grow? …Me neither.", "I'll sit a little longer. Maybe a lot.", "I zoned out in my dream too. Double rest.", "My eyes weren't closed. I was thinking.", "Give me one blanket and I'll live here.", "Five minutes by the fire beats a nap.", "You woke me up. Thanks… I think.", "You just yawned. It's contagious.", "Today's goal: nothing. Going great.", "Falling snow sounds like a lullaby."],
     ["Who put the star on top? Any idea?", "I lost count of the ornaments. Again.", "Where does Santa charge his sleigh?", "No two snowflakes match. Same with us!", "Where are you from? Does it snow there?", "What do snowmen do at night, I wonder?", "Why do the fluffs only stay in that field?", "Why are those windows always so yellow?", "Why three fires? Why not four?", "What did you draw on your ornament? Tell me.", "Does Rudolph's nose run on batteries?", "Ever tasted snow? I just did."],
@@ -107,6 +109,7 @@ const EN = {
 
 const JA = {
   villager: "村の人",
+  welcome: ["よろしくね!", "新しい友だちだ!", "💛", "いらっしゃい!", "もふもふだ!", "あそぼ!"],   // villagers near a new fluff (operator 12-02 mockup 5 C)
   moods: [
     ["ふわぁ…火の前だと目が勝手に閉じちゃう。", "ぼーっとするのも才能だって。ぼく天才。", "ツリーが伸びる音、聞こえる？…ぼくも聞こえない。", "もうちょっと座ってく。たぶん、だいぶ。", "夢の中でもぼーっとしてた。休み二倍。", "目つぶってたんじゃないよ。考えてたの。", "毛布一枚あれば、ここに住めるな。", "たき火を五分見るのは昼寝一時間ぶん。", "話しかけられて起きた。ありがと…たぶん。", "今あくびしたでしょ。うつったね。", "今日の目標：なにもしない。順調。", "しんしん降る雪、子守歌みたいだよね。"],
     ["てっぺんの星、だれが付けたか知ってる？", "飾りを数えてたら忘れちゃった。また。", "サンタのソリってどこで充電するのかな？", "雪の結晶はぜんぶ形がちがうんだって。ぼくらもね！", "どこから来たの？そっちも雪ふる？", "雪だるまって夜なにしてるんだろう。", "毛玉たち、なんであの原っぱにばかりいるの？", "あの家の窓、なんでいつも黄色いのかな。", "たき火はなんで三つ？四つじゃだめ？", "きみの飾り、なに描いたの？ないしょで教えて。", "赤鼻のトナカイの鼻って電池式かな？", "雪の味、知ってる？ぼくは今知った。"],
@@ -149,6 +152,7 @@ const JA = {
 
 const ZH = {
   villager: "村民",
+  welcome: ["你好呀!", "新朋友!", "💛", "欢迎!", "好毛茸茸!", "一起玩吧!"],   // villagers near a new fluff (operator 12-02 mockup 5 C)
   moods: [
     ["哈欠…坐在火边眼睛就自己闭上了。", "发呆也是一种天赋。我是天才。", "听得到树长高的声音吗？…我也听不到。", "我再坐一会儿。可能是一大会儿。", "我在梦里也在发呆。双倍休息。", "我没闭眼，我在思考。", "给我一条毯子，我就住这儿了。", "看火五分钟，顶得上睡一小时。", "你把我叫醒了。谢谢…大概吧。", "你刚才打哈欠了。会传染的。", "今天的目标：什么都不做。进展顺利。", "雪簌簌地下，像不像摇篮曲？"],
     ["树顶的星星是谁挂的？你知道吗？", "数装饰数到一半忘了。又忘了。", "圣诞老人的雪橇在哪儿充电呢？", "每片雪花都不一样。我们也是！", "你从哪儿来？那边也下雪吗？", "雪人晚上都在干什么呢？", "毛球们为什么总待在那片草地？", "那家的窗户为什么一直是黄的？", "为什么是三堆篝火？四堆不行吗？", "你的装饰画了什么？偷偷告诉我。", "驯鹿的红鼻子是装电池的吗？", "你尝过雪吗？我刚尝了。"],
@@ -191,6 +195,7 @@ const ZH = {
 
 const ES = {
   villager: "Vecino",
+  welcome: ["¡Hola!", "¡Un amigo nuevo!", "💛", "¡Bienvenido!", "¡Qué peludito!", "¡A jugar!"],   // villagers near a new fluff (operator 12-02 mockup 5 C)
   moods: [
     ["Bostezo… junto al fuego se me cierran los ojos.", "Quedarse en blanco es un talento. Soy un genio.", "¿Oyes crecer el árbol? …Yo tampoco.", "Me quedo un ratito más. O un ratote.", "Soñé que me quedaba en blanco. Doble descanso.", "No tenía los ojos cerrados. Estaba pensando.", "Con una manta, me mudo aquí.", "Cinco minutos de fuego valen una siesta.", "Me despertaste. Gracias… creo.", "Acabas de bostezar. Se contagia.", "Meta de hoy: nada. Voy muy bien.", "La nieve cayendo suena a nana."],
     ["¿Quién puso la estrella de arriba? ¿Sabes?", "Perdí la cuenta de los adornos. Otra vez.", "¿Dónde cargará Papá Noel su trineo?", "No hay dos copos iguales. ¡Como nosotros!", "¿De dónde vienes? ¿Allí también nieva?", "¿Qué harán los muñecos de nieve de noche?", "¿Por qué las pelusas solo están en ese prado?", "¿Por qué esas ventanas siempre son amarillas?", "¿Por qué tres hogueras? ¿Por qué no cuatro?", "¿Qué dibujaste en tu adorno? Cuéntame.", "¿La nariz de Rodolfo lleva pilas?", "¿Has probado la nieve? Yo acabo de hacerlo."],
@@ -233,6 +238,7 @@ const ES = {
 
 const PT = {
   villager: "Morador",
+  welcome: ["Oi!", "Amigo novo!", "💛", "Bem-vindo!", "Que fofinho!", "Vamos brincar!"],   // villagers near a new fluff (operator 12-02 mockup 5 C)
   moods: [
     ["Bocejo… perto do fogo meus olhos fecham sozinhos.", "Ficar viajando é um talento. Sou um gênio.", "Dá pra ouvir a árvore crescer? …Nem eu.", "Vou ficar mais um pouquinho. Ou um poucão.", "Sonhei que tava viajando. Descanso em dobro.", "Eu não tava de olho fechado. Tava pensando.", "Com um cobertor, eu me mudo pra cá.", "Cinco minutos de fogueira valem uma soneca.", "Você me acordou. Obrigado… acho.", "Você bocejou agora. Pega, viu?", "Meta de hoje: nada. Indo muito bem.", "Neve caindo parece canção de ninar."],
     ["Quem pôs a estrela lá em cima? Sabe?", "Perdi a conta dos enfeites. De novo.", "Onde o Papai Noel carrega o trenó?", "Não tem dois flocos iguais. Igual a gente!", "De onde você é? Lá também neva?", "O que os bonecos de neve fazem de noite?", "Por que os pompons só ficam naquele campo?", "Por que aquelas janelas são sempre amarelas?", "Por que três fogueiras? Por que não quatro?", "O que você desenhou no seu enfeite? Conta.", "O nariz do Rudolph funciona a pilha?", "Já provou neve? Eu acabei de provar."],
