@@ -53,3 +53,4 @@ Open: village look x 썰떡 material (operator leans C in the mockups), district
 
 Open questions live in the grilling rounds; answers are added here.
 | D47 | D46 shipped to the live village as is ("일단 올리고 더 개선"); the lab popup after the first ornament is gone, the village shows only itself (the ... menu still lists the lab on tap) | operator 2026-12-02 ("그냥 마을만 보여주고 싶긴 해") | 2026-12-02 |
+| D48 | 12-02 operator picks from mockup 3: growth A+B+C all (A = one light a second while sitting), ... menu A with only 2 rows (note to the maker, who made this; the lab games link lives inside the maker card). Gift gap 12 h -> 4 h so a local-day gift after midnight works. Feedback goes to a Telegram digest once a day (A/B in mockup 4, pick pending) |
