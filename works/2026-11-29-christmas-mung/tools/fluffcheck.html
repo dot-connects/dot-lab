@@ -41,5 +41,15 @@ window.__cut = async name => {
     return { found: f, png: c.toDataURL("image/png") };
   } finally { W.terminate(); }
 };
+// one spec, transparent background, no floor: sprites for the arrival mockup
+const RA = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); RA.setSize(400, 400); RA.outputColorSpace = THREE.SRGBColorSpace; RA.setClearColor(0, 0);
+window.__sprite = spec => {
+  const scene = new THREE.Scene(), cr = makeCreature(spec); scene.add(cr.object3d);
+  for (let i = 0; i < 20; i++) cr.update(1 / 30);
+  const box = new THREE.Box3().setFromObject(cr.object3d), ctr = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3()).length();
+  const cam = new THREE.PerspectiveCamera(30, 1, 0.01, 50); cam.position.set(ctr.x + size * 0.35, ctr.y + size * 0.45, ctr.z + size * 1.6); cam.lookAt(ctr);
+  RA.render(scene, cam); return RA.domElement.toDataURL("image/png");
+};
+window.__specFor = specFor;
 window.__ready = true;
 </script></body></html>

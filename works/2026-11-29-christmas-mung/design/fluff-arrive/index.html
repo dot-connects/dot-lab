@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>눈마을 시안 5 · 털뭉치가 마을에 올 때</title>
+<style>
+/* VOICE  quiet winter night, warm light (same as mockups 3, 4)
+   IDEA   the moment my photo becomes a fluff beside me in the real village
+   PICTURE the real night village screenshot (local Worker, 12-10 21:30) with the booth's real 3D fluff render on top
+   COLOUR night navy ground, cream village UI, gold light
+   TYPE   system Korean sans; LAYOUT variants in a wrapping row, each phone replays itself */
+:root{color-scheme:dark;--bg:#0f1631;--card:#1a2350;--ink:#f4efe6;--mute:#b8c0dc;--gold:#f3c95a;--ui:#3b3331}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:0 auto;padding:20px max(16px,4vw) 60px}
+h1{font-size:24px;line-height:1.25;margin:0 0 6px}h2{font-size:19px;margin:34px 0 4px}
+p{margin:0 0 6px;color:var(--mute)}
+.sum{background:var(--card);border-radius:16px;padding:14px 16px;margin:14px 0 4px}.sum b{color:var(--ink)}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:22px;margin-top:14px}
+.v h3{font-size:16px;margin:0 0 2px;color:var(--gold)}.v .d{font-size:13.5px;min-height:4.8em}
+.v ol{font-size:12.5px;color:var(--mute);padding-left:18px;margin:6px 0 0}
+.again{background:#2a3566;color:var(--ink);border:0;border-radius:999px;padding:7px 14px;font:inherit;font-size:13px;cursor:pointer;min-height:40px}
+.ph{position:relative;aspect-ratio:390/844;width:100%;max-width:330px;border-radius:26px;overflow:hidden;background:#1b2440 url(night.jpg) center/cover;box-shadow:0 10px 30px #0008;margin:8px 0;color:var(--ui);font-size:12.5px;container-type:inline-size}
+.ph *{position:absolute}
+.ph .flow{position:static}
+/* the fluff: feet at (34%, 80%), the open snow left of the white fluff */
+.fl{left:18%;width:32%;top:70.2%;transform-origin:50% 92%;opacity:0}
+.fl img{position:static;width:100%;display:block}
+.ring{left:18%;top:77%;width:32%;height:6%;border-radius:50%;border:2px solid #ffe7a0;box-shadow:0 0 18px #ffd56a,inset 0 0 12px #ffd56a;opacity:0}
+/* the card under it all */
+.card{left:3%;right:3%;bottom:2.2%;background:#fffaf2;border-radius:18px;padding:3.6cqw 4cqw;box-shadow:0 -4px 20px #0006;transform:translateY(130%);font-size:3.5cqw;line-height:1.4}
+.card *{position:static}
+.card b{display:block;font-size:4.2cqw;margin-bottom:1px}
+.card .m{color:#3b3331a6;font-size:3.2cqw}
+.chips{display:flex;gap:1.6cqw;margin-top:2.4cqw;flex-wrap:wrap}
+.chip{border:0;border-radius:999px;padding:1.8cqw 3.2cqw;font:inherit;font-size:3.3cqw;font-weight:700;background:#efe8dc;color:#3b3331;cursor:pointer;min-height:9cqw}
+.chip.on{background:#3b3331;color:#fffaf2}
+.chip.go{background:#c2463b;color:#fff;margin-left:auto}
+.toast{left:50%;top:15.5%;transform:translateX(-50%);white-space:nowrap;background:#fffaf2;border-radius:999px;padding:1.8cqw 4cqw;font-weight:700;font-size:3.5cqw;box-shadow:0 4px 14px #0005;opacity:0}
+
+/* ---------- A: photo dissolves into snow that gathers into the fluff ---------- */
+.pol{left:30%;top:24%;width:40%;background:#fffaf2;padding:2.2cqw 2.2cqw 7cqw;border-radius:4px;box-shadow:0 8px 24px #0007;opacity:0;transform:rotate(-4deg)}
+.pol img{position:static;width:100%;display:block;background:#e9e1d3}
+.pol i{position:static;display:block;text-align:center;font-style:normal;font-size:3.2cqw;color:#3b3331a6;margin-top:1.4cqw}
+.sn{width:2.4cqw;height:2.4cqw;border-radius:50%;background:#fff;box-shadow:0 0 6px #fff,0 0 12px #ffe7a0;opacity:0;left:var(--x);top:var(--y)}
+.play.A .pol{animation:polIn 1.3s ease-out forwards,polOut .7s ease-in 1.5s forwards}
+@keyframes polIn{0%{opacity:0;transform:translateY(20px) rotate(-10deg) scale(.8)}60%{opacity:1;transform:rotate(-2deg) scale(1.04)}100%{opacity:1;transform:rotate(-4deg)}}
+@keyframes polOut{to{opacity:0;transform:rotate(8deg) scale(.6);filter:blur(4px) brightness(2)}}
+.play.A .sn{animation:snow 1.5s cubic-bezier(.5,0,.3,1) calc(1.5s + var(--d)) forwards}
+@keyframes snow{0%{opacity:0;transform:translate(0,0) scale(.6)}15%{opacity:1}70%{opacity:1;transform:translate(calc(var(--tx) * .7 + var(--wx)),calc(var(--ty) * .7)) scale(1.1)}100%{opacity:0;transform:translate(var(--tx),var(--ty)) scale(.3)}}
+.play.A .ring{animation:ring 1.2s ease-out 3.1s forwards}
+.play.A .fl{animation:pop .9s cubic-bezier(.3,1.6,.5,1) 3.2s forwards,hop 1.1s ease-in-out 4.2s 2}
+.play.A .card{animation:up .5s ease-out 5.2s forwards}
+
+/* ---------- B: a gift box lands, shakes, and pops ---------- */
+.box{left:22%;top:69.5%;width:24%;aspect-ratio:1/.82;transform:translateY(-700%);opacity:0}
+.box .b{left:0;right:0;bottom:0;height:78%;background:linear-gradient(90deg,#b23a31 0 43%,#f3c95a 43% 57%,#b23a31 57%);border-radius:2px 2px 6px 6px;box-shadow:inset -8px -6px 0 #0002,0 10px 14px -6px #000a}
+.box .lid{left:-6%;right:-6%;top:12%;height:24%;background:linear-gradient(90deg,#c8473c 0 43%,#f6d46c 43% 57%,#c8473c 57%);border-radius:4px;box-shadow:0 3px 0 #0003;transform-origin:20% 100%}
+.box .bow{left:34%;top:-10%;width:32%;height:28%;border-radius:50% 50% 30% 30%;border:2.4cqw solid #f3c95a;border-bottom:0}
+.rays{left:4%;top:50%;width:60%;aspect-ratio:1;border-radius:50%;background:repeating-conic-gradient(#ffe7a066 0 8deg,transparent 8deg 22deg);-webkit-mask:radial-gradient(circle,#000 20%,transparent 70%);mask:radial-gradient(circle,#000 20%,transparent 70%);opacity:0}
+.cf{width:1.6cqw;height:2.6cqw;left:34%;top:74%;opacity:0;background:var(--c);border-radius:1px}
+.play.B .box{animation:drop .9s cubic-bezier(.4,0,.6,1) .3s forwards,shake 1.3s ease-in-out 1.4s,boxOut .4s ease-in 3.1s forwards}
+@keyframes drop{0%{opacity:1;transform:translateY(-700%)}70%{transform:translateY(0) scale(1.08,.88)}85%{transform:translateY(-12%) scale(.96,1.04)}100%{opacity:1;transform:none}}
+@keyframes shake{0%,100%{transform:none}10%{transform:rotate(-6deg)}20%{transform:rotate(5deg)}30%{transform:none}45%{transform:rotate(-9deg) translateY(-4%)}55%{transform:rotate(8deg)}65%{transform:none}78%{transform:rotate(-13deg) translateY(-8%)}88%{transform:rotate(12deg) translateY(-4%)}}
+@keyframes boxOut{to{opacity:0;transform:scale(.6) translateY(20%)}}
+.play.B .lid{animation:lid .9s cubic-bezier(.2,.8,.4,1) 2.75s forwards}
+@keyframes lid{to{transform:translate(-90%,-420%) rotate(-200deg);opacity:0}}
+.play.B .rays{animation:rays 1.6s ease-out 2.8s forwards}
+@keyframes rays{0%{opacity:0;transform:scale(.3) rotate(0)}30%{opacity:1}100%{opacity:0;transform:scale(1.5) rotate(40deg)}}
+.play.B .cf{animation:cf 1.6s cubic-bezier(.2,.7,.4,1) calc(2.8s + var(--d)) forwards}
+@keyframes cf{0%{opacity:1;transform:translate(0,0) rotate(0)}100%{opacity:0;transform:translate(var(--tx),var(--ty)) rotate(var(--r))}}
+.play.B .fl{animation:jump 1s cubic-bezier(.3,1.5,.5,1) 2.9s forwards,hop 1.1s ease-in-out 4.2s 2}
+@keyframes jump{0%{opacity:0;transform:translateY(10%) scale(.3,.2)}50%{opacity:1;transform:translateY(-40%) scale(.9,1.15)}75%{transform:translateY(0) scale(1.15,.85)}100%{opacity:1;transform:none}}
+.play.B .card{animation:up .5s ease-out 5.2s forwards}
+
+/* ---------- C: a puff, then the village says hello ---------- */
+.puff{left:18%;top:68%;width:32%;aspect-ratio:1.4;border-radius:50%;background:radial-gradient(circle at 35% 55%,#fff 0 20%,transparent 21%),radial-gradient(circle at 60% 40%,#fff 0 24%,transparent 25%),radial-gradient(circle at 70% 65%,#fff 0 18%,transparent 19%),radial-gradient(circle at 48% 70%,#fff 0 22%,transparent 23%);filter:blur(1px) drop-shadow(0 0 8px #fff);opacity:0}
+.bub{background:#fffaf2;color:#3b3331;border-radius:12px;padding:1.2cqw 2.6cqw;font-weight:700;font-size:3.4cqw;white-space:nowrap;box-shadow:0 4px 10px #0005;opacity:0;transform-origin:50% 100%}
+.bub::after{content:"";position:absolute;left:44%;bottom:-1.6cqw;border:1.6cqw solid transparent;border-top-color:#fffaf2;border-bottom:0}
+.plus{left:5%;top:15.8%;background:#3b3331;color:#fffaf2;border-radius:999px;padding:1.4cqw 3.4cqw;font-weight:700;font-size:3.3cqw;opacity:0}
+.paw{width:2.6cqw;height:2cqw;border-radius:50%;background:#ffffffaa;opacity:0;left:var(--x);top:var(--y)}
+.play.C .puff{animation:puff 1.1s ease-out .4s forwards}
+@keyframes puff{0%{opacity:0;transform:scale(.2)}30%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.6) translateY(-10%)}}
+.play.C .fl{animation:pop .9s cubic-bezier(.3,1.6,.5,1) .6s forwards,toTree 2.6s ease-in-out 3.6s forwards}
+@keyframes toTree{0%{transform:none}12%{transform:translateY(-10%)}24%{transform:translate(4%,-12%)}36%{transform:translate(8%,-26%) scale(.92)}48%{transform:translate(11%,-22%) scale(.86)}60%{transform:translate(15%,-40%) scale(.78)}72%{transform:translate(18%,-36%) scale(.72)}100%{opacity:1;transform:translate(22%,-60%) scale(.62)}}
+.play.C .bub{animation:bub .5s cubic-bezier(.3,1.6,.5,1) var(--d) forwards}
+@keyframes bub{0%{opacity:0;transform:scale(.4) translateY(10px)}100%{opacity:1;transform:none}}
+.play.C .plus{animation:bub .5s cubic-bezier(.3,1.6,.5,1) 2.7s forwards}
+.play.C .paw{animation:paw 2.4s ease-out calc(3.9s + var(--d)) forwards}
+@keyframes paw{0%{opacity:0}10%{opacity:.9}100%{opacity:0}}
+.play.C .card{animation:up .5s ease-out 6.4s forwards}
+
+/* shared */
+@keyframes pop{0%{opacity:0;transform:scale(.1)}55%{opacity:1;transform:scale(1.18,.86)}75%{transform:scale(.94,1.08)}100%{opacity:1;transform:none}}
+@keyframes hop{0%,100%{transform:none}30%{transform:translateY(-14%) scale(.96,1.05)}55%{transform:translateY(0) scale(1.06,.94)}}
+@keyframes ring{0%{opacity:0;transform:scale(.3)}25%{opacity:1}100%{opacity:0;transform:scale(1.7)}}
+@keyframes up{to{transform:none}}
+
+/* now + others */
+.play.now .toast{animation:tIn .3s ease-out .6s forwards,tOut .4s ease-in 3.6s forwards}
+@keyframes tIn{to{opacity:1}}@keyframes tOut{from{opacity:1}to{opacity:0}}
+.oth .fl{left:100%;top:70%;width:20%;opacity:1}
+.play.oth .fl{animation:walkIn 3.4s ease-out .8s forwards}
+@keyframes walkIn{0%{transform:none}20%{transform:translate(-60%,-4%)}40%{transform:translate(-120%,0)}60%{transform:translate(-180%,-4%)}80%{transform:translate(-230%,0)}100%{transform:translate(-250%,0)}}
+.play.oth .toast{animation:tIn .3s ease-out 1s forwards,tOut .4s ease-in 5.6s forwards}
+.badge{left:3%;top:3%;background:#0f1631cc;color:#fff;border-radius:999px;padding:1cqw 3cqw;font-size:3.2cqw;font-weight:700;z-index:3}
+@media (prefers-reduced-motion:reduce){.ph *{animation-duration:.01s!important;animation-delay:0s!important}}
+</style></head><body><main>
+<h1>눈마을 시안 5 · 털뭉치가 마을에 올 때</h1>
+<p>배경은 실제 마을 밤 화면이고, 털뭉치는 부스 코드로 실제 삼색 고양이 사진을 돌려 나온 3D 털뭉치 그대로입니다(오늘 고친 세 번째 무늬 색이 들어간 판). 움직임만 그림으로 흉내 냈습니다. 각 폰 아래 "다시 보기"로 재생합니다.</p>
+<div class="sum"><b>지금 문제.</b> 사진을 고르면 "마을에 풀어 줬어요" 한 줄만 뜨고, 털뭉치는 멀리 털뭉치 들판 어딘가에 생겨서 <b>내 화면에서는 안 보입니다.</b> 세 안 모두 <b>내 캐릭터 바로 옆</b>에 태어나게 바꿉니다. 그 뒤에는 지금처럼 마을을 돌아다닙니다.<br><br>
+<b>세 안에 같이 들어가는 것.</b> 아래 카드의 "고양이로 봤어요 / 강아지예요" 칩입니다. 사진 9장으로 다시 재 보니 강아지·고양이 판정이 동물 7마리 중 3마리 틀려서(웅크린 삼색 고양이 → 강아지, 강아지 둘 → 고양이), 틀렸으면 한 번 눌러 바꾸게 합니다. 칩을 눌러 보세요. 털뭉치가 바로 바뀝니다.</div>
+
+<h2>1. 내 털뭉치가 태어날 때</h2>
+<div class="row">
+  <div class="v now"><h3>지금</h3><p class="d">토스트 한 줄. 털뭉치는 들판 어딘가에 생겨서 화면 밖.</p>
+    <div class="ph"><div class="toast">마을에 풀어 줬어요</div></div><button class="again">↻ 다시 보기</button></div>
+
+  <div class="v A"><h3>A. 눈송이로 태어나기</h3><p class="d">내가 고른 사진(오려 낸 모습)이 잠깐 뜨고, 눈송이로 부서져 내 옆으로 날아와 털뭉치로 뭉칩니다. "사진이 털뭉치가 됐다"가 그대로 보입니다.</p>
+    <div class="ph"><div class="pol"><img src="calico-cut.png" alt="오려 낸 삼색 고양이 사진"><i>우리 집 아이</i></div><div class="flow" data-snow></div>
+      <div class="ring"></div><div class="fl"><img class="sp" src="calico-cat.png" alt="삼색 털뭉치"></div><div class="card" data-card></div></div>
+    <button class="again">↻ 다시 보기</button>
+    <ol><li>사진 카드 1.3초</li><li>눈송이로 흩어져 내 옆으로</li><li>빛 고리 + 뿅, 두 번 깡충</li></ol></div>
+
+  <div class="v B"><h3>B. 선물 상자에서</h3><p class="d">크리스마스 선물 상자가 내 옆에 떨어지고, 세 번 들썩이다 뚜껑이 날아가며 털뭉치가 튀어나옵니다. 기다리는 맛이 있고 소리를 붙이기 좋습니다.</p>
+    <div class="ph"><div class="rays"></div><div class="box"><div class="b"></div><div class="lid"><div class="bow"></div></div></div><div class="flow" data-conf></div>
+      <div class="fl"><img class="sp" src="calico-cat.png" alt="삼색 털뭉치"></div><div class="card" data-card></div></div>
+    <button class="again">↻ 다시 보기</button>
+    <ol><li>상자 쿵 (0.9초)</li><li>점점 크게 세 번 들썩</li><li>뚜껑 펑 + 빛 + 색종이, 털뭉치 점프</li></ol></div>
+
+  <div class="v C"><h3>C. 마을이 반겨 줘요</h3><p class="d">눈 연기 속에서 털뭉치가 나오면 근처 주민들이 말풍선으로 반기고, 트리 칸에 "마을 털뭉치 +1"이 뜹니다. 그다음 털뭉치가 발자국을 남기며 트리 쪽으로 걸어갑니다.</p>
+    <div class="ph"><div class="puff"></div><div class="fl"><img class="sp" src="calico-cat.png" alt="삼색 털뭉치"></div>
+      <div class="bub" style="left:46%;top:55%;--d:1.4s">반가워!</div><div class="bub" style="left:70%;top:52%;--d:1.8s">💛</div><div class="bub" style="left:2%;top:62%;--d:2.2s">새 친구다!</div>
+      <div class="plus">🐾 마을 털뭉치 38마리</div><div class="flow" data-paw></div><div class="card" data-card></div></div>
+    <button class="again">↻ 다시 보기</button>
+    <ol><li>눈 연기 뿅</li><li>주민 셋이 차례로 말풍선</li><li>트리 칸 +1, 트리 쪽으로 걸어감</li></ol></div>
+</div>
+
+<h2>2. 남의 털뭉치가 들어올 때 (세 안 공통)</h2>
+<div class="row">
+  <div class="v oth"><h3>다른 사람이 막 풀어 준 털뭉치</h3><p class="d">마을에 있는 동안 누가 털뭉치를 풀면, 화면 가장자리에서 걸어 들어오고 어느 나라에서 왔는지 한 줄 뜹니다. 지금은 들어올 때 최근 4마리만 한 번 불러오고 그 뒤로는 안 늘어납니다.</p>
+    <div class="ph"><div class="toast">🇯🇵 일본에서 새 털뭉치가 왔어요</div><div class="fl"><img src="tabby.png" alt="줄무늬 털뭉치"></div></div><button class="again">↻ 다시 보기</button></div>
+  <div class="v"><h3>정해 주실 것</h3>
+    <p class="d" style="min-height:0">① A / B / C 중 하나(섞어도 됩니다. 예: B 상자 + C 말풍선).<br>② 강아지·고양이 칩: 넣을지.<br>③ 남의 털뭉치 들어오기: 넣을지.</p>
+    <p style="font-size:13.5px">셋 다 폰 부담은 거의 없습니다(이미 있는 털뭉치 하나 + 화면 위 효과 몇 초). 실제 구현은 3D 안에서 눈송이·빛을 그리고, 카메라는 털뭉치가 보이게 살짝 돌립니다.</p></div>
+</div>
+</main>
+<script>
+// particles (A snow, B confetti, C paw prints) and the shared card, built once per phone
+const rnd = (a, b) => a + Math.random() * (b - a);
+document.querySelectorAll("[data-snow]").forEach(f => { for (let i = 0; i < 30; i++) { const s = document.createElement("i"); s.className = "sn";
+  const x = rnd(32, 66), y = rnd(26, 46); s.style.cssText = `--x:${x}%;--y:${y}%;--tx:${(34 - x)}cqw;--ty:${(78 - y) * 2.164}cqw;--wx:${rnd(-14, 14)}cqw;--d:${rnd(0, .5)}s`; f.append(s); } });
+document.querySelectorAll("[data-conf]").forEach(f => { const C = ["#f3c95a", "#c2463b", "#bfe3ff", "#f6d9d4", "#9fd6a8"];
+  for (let i = 0; i < 26; i++) { const s = document.createElement("i"); s.className = "cf"; const a = rnd(-2.6, -.5);
+    s.style.cssText = `--c:${C[i % 5]};--tx:${Math.cos(a) * rnd(14, 40)}cqw;--ty:${Math.sin(a) * rnd(20, 60)}cqw;--r:${rnd(-400, 400)}deg;--d:${rnd(0, .15)}s`; f.append(s); } });
+document.querySelectorAll("[data-paw]").forEach(f => { for (let i = 0; i < 6; i++) { const s = document.createElement("i"); s.className = "paw";
+  s.style.cssText = `--x:${36 + i * 1.6 + (i % 2) * 2}%;--y:${80 - i * 3}%;--d:${i * .32}s`; f.append(s); } });
+const KIND = { cat: ["🐱", "고양이로 봤어요", "calico-cat.png"], dog: ["🐶", "강아지로 봤어요", "calico-dog.png"] };
+document.querySelectorAll("[data-card]").forEach(c => {
+  const ph = c.closest(".ph"); let k = "cat";
+  const draw = () => { c.innerHTML = `<b>${KIND[k][0]} 새 털뭉치가 마을에 왔어요</b><span class="m">세계 모든 사람의 마을을 돌아다녀요</span>
+    <div class="chips"><button class="chip on">${KIND[k][1]}</button><button class="chip sw">${k === "cat" ? "🐶 강아지예요" : "🐱 고양이예요"}</button><button class="chip go">📷 같이 찍기</button></div>`;
+    c.querySelector(".sw").onclick = () => { k = k === "cat" ? "dog" : "cat"; ph.querySelector(".sp").src = KIND[k][2]; draw(); }; };
+  draw();
+});
+// replay: drop .play, force a reflow, add it back
+const play = v => { v.classList.remove("play"); void v.offsetWidth; v.classList.add("play"); };
+document.querySelectorAll(".v").forEach(v => { v.querySelector(".again")?.addEventListener("click", () => {
+  v.querySelectorAll(".sp").forEach(i => i.src = "calico-cat.png"); v.querySelectorAll("[data-card]").forEach(c => c.querySelector(".chip.sw") && c.querySelector(".chip.on").textContent !== KIND.cat[1] && c.querySelector(".sw").click()); play(v); }); play(v); });
+</script>
+</body></html>
