@@ -14,7 +14,7 @@
 <style>
   html,body{margin:0;background:#1b2440;overscroll-behavior:none;font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Hiragino Sans","PingFang SC",sans-serif;color:#3b3331;-webkit-tap-highlight-color:transparent}
   /* README touch rule: the body scrolls 2 px so Threads' pull-down never wins; the stage is fixed */
-  html{height:100%}body{min-height:calc(100% + 2px)}
+  html{height:100%;overflow:hidden}body{min-height:calc(100% + 2px)}
   #stage{position:fixed;inset:0;touch-action:none}
   #stage canvas{display:block;opacity:0;transition:opacity .8s}
   .ready #stage canvas{opacity:1}
@@ -24,15 +24,34 @@
   .hud{position:fixed;left:10px;right:10px;top:calc(10px + env(safe-area-inset-top));display:flex;gap:6px;align-items:center;pointer-events:none}
   .pill{background:#fffaf0eb;color:#3b3331;border:1px solid #3b33311a;border-radius:999px;padding:6px 12px;font-size:12.5px;font-weight:600;box-shadow:0 3px 10px #2b3a5e26;white-space:nowrap;transition:opacity .8s}
   .back{pointer-events:auto;text-decoration:none;font-size:12px;padding:6px 10px;background:#fffaf0d9}
-  #tree{flex:1;overflow:hidden;text-overflow:ellipsis;text-align:center;display:flex;align-items:baseline;justify-content:center;gap:7px}
+  #tree{flex:1;min-width:0;max-width:420px;margin:0 auto;border-radius:16px;padding:6px 12px 7px;display:flex;flex-direction:column;gap:3px;pointer-events:auto;cursor:pointer;text-align:left}
+  #tree .h{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
   #tree b{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.3px}
-  #tree span{font-size:11px;opacity:.62;overflow:hidden;text-overflow:ellipsis}
+  #tree .lv{font-size:11px;opacity:.7;overflow:hidden;text-overflow:ellipsis}
+  #tree .bar{display:block;height:4px;border-radius:2px;background:#3b33311a;overflow:hidden}#tree .bar i{display:block;height:100%;background:linear-gradient(90deg,#3d7656,#e0b43c);transition:width 1s}
+  #tree small{font-size:10.5px;opacity:.65;font-weight:600;white-space:normal;line-height:1.3}
+  .flagfly{position:fixed;font-size:12px;padding:4px 9px;pointer-events:none;animation:flagfly 3.2s ease-in forwards}
+  @keyframes flagfly{0%{opacity:0;transform:translate(0,8px)}15%{opacity:1;transform:translate(0,0)}70%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.6)}}
+  #sheet .li,#sheet .lk{display:flex;width:100%;gap:12px;align-items:center;border:0;background:#f3ede2;border-radius:14px;padding:11px 12px;margin:0 0 8px;font:inherit;color:#3b3331;text-align:left;text-decoration:none}
+  #sheet .li i,#sheet .lk i{font-style:normal;width:36px;height:36px;flex:none;border-radius:10px;display:grid;place-items:center;font-size:18px;background:#fff;color:#fff;font-weight:800;font-size:14px}
+  #sheet .li i{font-size:19px}
+  #sheet .li b,#sheet .lk b{display:block;font-size:14.5px}#sheet .li small,#sheet .lk small{display:block;font-size:12px;color:#6d625c}
+  #sheet .lk>div{flex:1}#sheet .lk>span{font-size:20px;color:#3b333166}
+  #sheet .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}#sheet .chip{border:1px solid #3b333126;background:#fff;border-radius:999px;padding:8px 13px;font:inherit;font-size:13.5px;font-weight:600;color:#3b3331}
+  #sheet .chip.on{background:#3d7656;border-color:#3d7656;color:#fff}
+  #sheet .ta{width:100%;box-sizing:border-box;border:1px solid #3b333126;border-radius:12px;padding:10px;font:inherit;font-size:16px;resize:none;background:#fff;color:#3b3331}
+  #sheet .cnt{text-align:right;font-size:11.5px;color:#6d625c;margin-top:3px}
+  #sheet .btn:disabled{opacity:.45}#sheet .btn.wide{width:100%;margin-top:8px}
+  #sheet .maker{display:flex;gap:12px;align-items:center;margin:2px 0 12px}#sheet .maker .lg{width:52px;height:52px;border-radius:14px;background:#1b2440;color:#ffd36a;display:grid;place-items:center;font-weight:900;font-size:14px}
+  #sheet .spark{width:100%;height:84px;display:block}#sheet .spl{display:flex;justify-content:space-between;font-size:11.5px;color:#6d625c;margin:2px 0 6px}
+  #sheet .big{font-size:18px;font-weight:800;margin:4px 0 10px;color:#3d7656}
+  #sheet .steps{display:grid;gap:8px;margin:4px 0}#sheet .steps>div{display:flex;gap:12px;align-items:center;background:#f3ede2;border-radius:12px;padding:10px 12px;font-size:14px}#sheet .steps b{font-size:22px}
   .ico{width:17px;height:17px;flex:none;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-  #mung{position:fixed;left:50%;top:calc(54px + env(safe-area-inset-top));transform:translateX(-50%);opacity:0;transition:opacity .4s,font-size .8s;pointer-events:none}
+  #mung{position:fixed;left:50%;top:calc(84px + env(safe-area-inset-top));transform:translateX(-50%);opacity:0;transition:opacity .4s,font-size .8s;pointer-events:none}
   #mung.on{opacity:1}
-  #toast{position:fixed;left:50%;top:calc(92px + env(safe-area-inset-top));transform:translateX(-50%);max-width:86vw;white-space:normal;text-align:center;opacity:0;transition:opacity .3s;pointer-events:none}
+  #toast{position:fixed;left:50%;top:calc(124px + env(safe-area-inset-top));transform:translateX(-50%);max-width:min(86vw,440px);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:normal;text-align:center;opacity:0;transition:opacity .3s;pointer-events:none}
   #toast.on{opacity:1}
-  .plus{position:fixed;left:50%;top:calc(104px + env(safe-area-inset-top));transform:translateX(-50%);pointer-events:none;animation:plus 2.2s ease-out forwards}
+  .plus{position:fixed;left:50%;top:calc(132px + env(safe-area-inset-top));transform:translateX(-50%);pointer-events:none;animation:plus 2.2s ease-out forwards}
   @keyframes plus{0%{opacity:0;transform:translate(-50%,14px)}15%{opacity:1;transform:translate(-50%,0)}70%{opacity:1}100%{opacity:0;transform:translate(-50%,-6px)}}
   .dock{position:fixed;right:10px;bottom:calc(14px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;align-items:flex-end;transition:opacity .8s}
   .dock button{border:1px solid #3b33311a;background:#fffaf0eb;color:#3b3331;border-radius:999px;padding:10px 15px;font:inherit;font-size:13.5px;font-weight:600;box-shadow:0 3px 12px #2b3a5e30;display:flex;gap:7px;align-items:center}
@@ -43,14 +62,14 @@
   #vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(120% 90% at 50% 55%,#0000 55%,#1b244066);opacity:0;transition:opacity 3s}
   .zen #vig{opacity:1}.zen .hud .pill{opacity:.4}.zen .dock{opacity:0;pointer-events:none}.zen #hint{opacity:0!important}
   .zen #mung{font-size:17px;padding:8px 16px}
-  #hint{position:fixed;left:10px;right:150px;bottom:calc(14px + env(safe-area-inset-bottom));font-size:12.5px;line-height:1.45;background:#fffaf0eb;color:#3b3331;border:1px solid #3b33311a;border-radius:14px;padding:8px 11px;box-shadow:0 3px 10px #2b3a5e26;pointer-events:none;transition:opacity 1s;white-space:pre-line}
+  #hint{position:fixed;left:10px;right:150px;max-width:420px;bottom:calc(14px + env(safe-area-inset-bottom));font-size:12.5px;line-height:1.45;background:#fffaf0eb;color:#3b3331;border:1px solid #3b33311a;border-radius:14px;padding:8px 11px;box-shadow:0 3px 10px #2b3a5e26;pointer-events:none;transition:opacity 1s;white-space:pre-line}
   #snd.nudge{animation:nudge 1.2s ease-in-out 4}
   @keyframes nudge{50%{transform:scale(1.18);box-shadow:0 0 0 6px #f4c64e66}}
   .dock button.pulse{animation:nudge 1.2s ease-in-out infinite}
   .zen #snd.nudge{opacity:1}
   #hang{position:fixed;left:50%;top:calc(136px + env(safe-area-inset-top));transform:translateX(-50%);display:none;gap:8px;align-items:center;pointer-events:auto;padding:5px 6px 5px 14px;font-size:13.5px}
   #hang.on{display:flex}#hang button{border:0;background:#efe8dc;border-radius:999px;padding:6px 11px;font:inherit;font-size:12.5px;font-weight:600;color:#3b3331}
-  #sheet{position:fixed;left:0;right:0;bottom:0;max-height:78vh;overflow:auto;background:#fffaf2;border-radius:18px 18px 0 0;box-shadow:0 -4px 20px #0005;padding:14px 14px calc(16px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .3s;touch-action:pan-y}
+  #sheet{position:fixed;left:0;right:0;bottom:0;margin:0 auto;max-width:520px;max-height:min(78vh,calc(100vh - 24px));overflow:auto;background:#fffaf2;border-radius:18px 18px 0 0;box-shadow:0 -4px 20px #0005;padding:14px 14px calc(16px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .3s;touch-action:pan-y}
   #sheet.on{transform:none}
   #sheet::before{content:"";display:block;width:36px;height:4px;border-radius:2px;background:#3b333126;margin:-4px auto 10px}
   /* talk card (villagers, Santa), floating bubbles, chat bar, snow splat (operator 2026-11-29) */
@@ -89,7 +108,7 @@
   #bignum{position:fixed;left:0;right:0;top:30%;text-align:center;font-size:140px;font-weight:800;color:#fff;text-shadow:0 6px 30px #1b244099;opacity:0;pointer-events:none;font-variant-numeric:tabular-nums;transition:opacity .2s}
   #bignum.on{opacity:1}
   #flash{position:fixed;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 30%,#fff7d6,#ffe08a00 70%);opacity:0;transition:opacity 1.4s ease-out}#flash.on{opacity:.85;transition:none}
-  #banner{position:fixed;left:50%;top:calc(56px + env(safe-area-inset-top));transform:translateX(-50%);opacity:0;pointer-events:none;font-variant-numeric:tabular-nums;font-size:14px;padding:8px 16px}
+  #banner{position:fixed;left:50%;top:calc(84px + env(safe-area-inset-top));transform:translateX(-50%);opacity:0;pointer-events:none;font-variant-numeric:tabular-nums;font-size:14px;padding:8px 16px}
   #banner.on{opacity:1}#banner.big{font-size:20px;padding:12px 22px;top:calc(110px + env(safe-area-inset-top))}
   #scrim{position:fixed;inset:0;background:#1b244055;opacity:0;pointer-events:none;transition:opacity .3s}#scrim.on{opacity:1;pointer-events:auto}
 </style>
@@ -99,8 +118,8 @@
 <div id="splash"><b data-t="title">눈마을 크리스마스</b><span>❄</span></div>
 <div class="hud">
   <div class="pill" id="tree">🎄</div>
-  <button class="pill" id="snd" style="pointer-events:auto;font:inherit;display:flex;padding:6px 9px"></button>
-  <button class="pill" id="moreBtn" data-a="moreTitle" style="pointer-events:auto;font:inherit;display:flex;padding:6px 9px"><svg class="ico" viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18.5" cy="12" r="1.3"/></svg></button>
+  <button class="pill" id="snd" style="pointer-events:auto;font:inherit;display:flex;align-items:center;justify-content:center;min-width:42px;min-height:42px;padding:6px 9px"></button>
+  <button class="pill" id="moreBtn" data-a="moreTitle" style="pointer-events:auto;font:inherit;display:flex;align-items:center;justify-content:center;min-width:42px;min-height:42px;padding:6px 9px"><svg class="ico" viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18.5" cy="12" r="1.3"/></svg></button>
 </div>
 <div id="vig"></div>
 <div class="pill" id="mung"></div>
@@ -126,6 +145,6 @@
 <div id="chatBar"><div id="chatLog"></div><div class="chatRow"><button id="chatX">✕</button><input id="chatIn" enterkeyhint="send" autocomplete="off"><button id="chatSend"></button></div></div>
 <div id="scrim"></div>
 <div id="sheet"></div>
-<script type="module" src="./js/dist/app.js?v=1796175749"></script>
+<script type="module" src="./js/dist/app.js?v=1796179972"></script>
 </body>
 </html>

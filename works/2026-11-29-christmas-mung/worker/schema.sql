@@ -4,7 +4,8 @@ CREATE TABLE IF NOT EXISTS devices (
   id TEXT PRIMARY KEY, code TEXT UNIQUE NOT NULL, ipk TEXT NOT NULL, first_at INTEGER NOT NULL,
   last INTEGER NOT NULL DEFAULT 0, last_delta INTEGER NOT NULL DEFAULT 0, credited INTEGER NOT NULL DEFAULT 0,
   granted_mung INTEGER NOT NULL DEFAULT 0, from_code TEXT, invite_paid INTEGER NOT NULL DEFAULT 0,
-  gift_day TEXT, gift_at INTEGER NOT NULL DEFAULT 0, hidden_n INTEGER NOT NULL DEFAULT 0, banned INTEGER NOT NULL DEFAULT 0);
+  gift_day TEXT, gift_at INTEGER NOT NULL DEFAULT 0, hidden_n INTEGER NOT NULL DEFAULT 0, banned INTEGER NOT NULL DEFAULT 0, country TEXT);
+-- live D1 predates country: ALTER TABLE devices ADD COLUMN country TEXT (2026-12-02)
 CREATE INDEX IF NOT EXISTS devices_last ON devices(last);
 
 -- kind: orn (a random ornament) | shape (draw-your-own-shape); src: mung | santa | invite
@@ -41,3 +42,11 @@ CREATE TABLE IF NOT EXISTS chat (
 CREATE INDEX IF NOT EXISTS chat_at ON chat(at);
 CREATE INDEX IF NOT EXISTS chat_device ON chat(device, id);
 CREATE TABLE IF NOT EXISTS chat_reports (msg INTEGER NOT NULL, ipk TEXT NOT NULL, PRIMARY KEY (msg, ipk));
+
+-- the tree's record, one row per UTC day (operator 2026-12-02, growth C)
+CREATE TABLE IF NOT EXISTS days (d TEXT PRIMARY KEY, total INTEGER NOT NULL);
+-- notes to the maker from the ... menu, read by the daily Telegram digest (operator 2026-12-02); no contact details
+CREATE TABLE IF NOT EXISTS feedback (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, device TEXT NOT NULL, kind INTEGER NOT NULL, text TEXT NOT NULL,
+  lang TEXT, country TEXT, local TEXT, at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS feedback_at ON feedback(at);

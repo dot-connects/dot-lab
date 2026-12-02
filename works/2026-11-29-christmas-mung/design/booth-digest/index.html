@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>눈마을 시안 4</title>
+<style>
+/* VOICE  quiet winter night, warm light (same as mockup 3)
+   IDEA   the real phone screens: the fluff booth sheet, and the operator's Telegram chat
+   PICTURE phones side by side: today's booth vs two guides; a Telegram thread with the daily digest
+   COLOUR night navy ground, cream village UI, Telegram's own blue-grey chat
+   TYPE   system Korean sans; LAYOUT one column, variants in a wrapping row */
+:root{color-scheme:dark;--bg:#0f1631;--card:#1a2350;--ink:#f4efe6;--mute:#b8c0dc;--gold:#f3c95a;--ui:#3b3331}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;overflow-x:clip}
+main{max-width:1180px;margin:0 auto;padding:20px max(16px,4vw) 60px}
+h1{font-size:24px;line-height:1.25;margin:0 0 6px}h2{font-size:19px;margin:34px 0 4px}
+p{margin:0 0 6px;color:var(--mute)}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:22px;margin-top:14px}
+.v h3{font-size:16px;margin:0 0 2px;color:var(--gold)}.v .d{font-size:13.5px;min-height:3.2em}
+.ph{position:relative;aspect-ratio:390/844;width:100%;max-width:340px;border-radius:26px;overflow:hidden;background:#1b2440 center/cover;box-shadow:0 10px 30px #0008;margin:8px 0;font-size:12.5px;color:var(--ui)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fffaf2;border-radius:18px 18px 0 0;box-shadow:0 -4px 20px #0005;padding:14px 16px 16px}
+.sheet::before{content:"";display:block;width:36px;height:4px;border-radius:2px;background:#3b333126;margin:-4px auto 10px}
+.sheet h4{margin:0 0 6px;font-size:16px}
+.mute{font-size:12px;color:#3b3331a6;line-height:1.45}
+.btn{display:block;text-align:center;border-radius:999px;padding:11px;font-weight:700;font-size:14px;background:#c2463b;color:#fff;margin-top:8px}.btn.g{background:#efe8dc;color:#3b3331}
+.steps{display:grid;gap:8px;margin:8px 0}
+.st{display:grid;grid-template-columns:54px 1fr;gap:10px;align-items:center;background:#f3ede2;border-radius:14px;padding:8px}
+.st .ic{width:54px;height:54px;border-radius:12px;display:grid;place-items:center;font-size:24px;background:#fff;position:relative;overflow:hidden}
+.st b{display:block;font-size:13.5px}.st span{font-size:12px;color:#3b3331b8;line-height:1.4}
+.no{position:absolute;top:2px;left:4px;font-size:10px;font-weight:800;color:#c2463b}
+.ba{display:grid;grid-template-columns:1fr 30px 1fr;align-items:center;gap:4px;margin:8px 0}
+.ba img,.fluff{width:100%;aspect-ratio:3/4;border-radius:14px;object-fit:cover;display:block}
+.fluff{background:#e9e4dc;display:grid;place-items:center;position:relative}
+.ball{width:70%;aspect-ratio:1/1.05;border-radius:50% 50% 46% 46%;background:radial-gradient(circle at 35% 30%,#8b7a6c,#4a3c33 55%,#2e2621);box-shadow:inset -6px -8px 14px #0005,0 8px 10px -6px #0006;position:relative;filter:url(#fur)}
+.ball::before,.ball::after{content:"";position:absolute;top:38%;width:9%;height:6%;border-radius:50%;background:#1b1512}.ball::before{left:30%}.ball::after{right:30%}
+.cap{font-size:11px;text-align:center;color:#3b3331a6;margin-top:3px}
+.arrow{text-align:center;font-size:20px;color:#c2463b}
+.priv{display:flex;gap:8px;align-items:flex-start;background:#eaf3ec;border-radius:12px;padding:8px 10px;font-size:12px;color:#2f5a42;margin-top:8px}
+/* Telegram */
+.tg{max-width:420px;background:#0e1621 url() ;border-radius:22px;padding:14px 12px 18px;box-shadow:0 10px 30px #0008;margin-top:10px;font-size:14.5px;line-height:1.5}
+.tg .bar{display:flex;gap:10px;align-items:center;color:#fff;padding:0 4px 12px;border-bottom:1px solid #ffffff14;margin-bottom:12px}
+.tg .av{width:36px;height:36px;border-radius:50%;background:#2f6fe4;display:grid;place-items:center;font-weight:800;font-size:12px}
+.tg .bar small{display:block;color:#7f91a4;font-size:12px}
+.msg{background:#182533;color:#e9eef3;border-radius:14px 14px 14px 4px;padding:10px 12px 6px;max-width:94%;white-space:pre-wrap;word-break:keep-all}
+.msg .t{display:block;text-align:right;color:#6d8399;font-size:11px;margin-top:2px}
+.kb{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:4px;max-width:94%}.kb span{background:#1f2f3f;color:#cfe3f5;border-radius:8px;text-align:center;padding:8px;font-size:13px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style></head><body><main>
+<svg width="0" height="0" style="position:absolute"><filter id="fur"><feTurbulence type="fractalNoise" baseFrequency="1.6" numOctaves="2" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="5"/></filter></svg>
+<h1>눈마을 시안 4 · 털뭉치 부스 안내, 텔레그램 의견 묶음</h1>
+<p>부스 화면은 지금 마을을 폰에서 연 실제 화면입니다. 고양이 사진은 리얼뽑기 릴스에 쓴 Pexels 영상의 한 장면이고, 오른쪽 털뭉치는 설명용으로 그린 그림입니다(실제 결과는 마을 안의 3D 털뭉치).</p>
+
+<h2>1. 털뭉치 부스를 눌렀을 때</h2>
+<p>지금은 두 줄 설명과 버튼 셋뿐이라 무엇이 나오는지, 어디로 가는지 모릅니다. 고친 안 두 개입니다.</p>
+<div class="row">
+  <div class="v"><h3>지금</h3><p class="d">사진 한 장으로 털뭉치를 만들어 풀어 준다는 두 줄과 버튼 셋.</p><div class="ph" style="background-image:url(now.jpg)"></div></div>
+  <div class="v"><h3>A. 세 단계 안내</h3><p class="d">무엇을 하면 무엇이 되는지 세 칸으로. 마지막 칸에 "다른 사람 마을에도 돌아다녀요"를 넣어 풀어 주는 재미를 알립니다.</p>
+    <div class="ph" style="background-image:url(day.jpg)"><div class="sheet"><h4>🧸 털뭉치 뽑기</h4>
+      <div class="steps">
+        <div class="st"><div class="ic"><i class="no">1</i>📷</div><div><b>우리 집 아이 사진 한 장</b><span>강아지·고양이·사람 다 돼요. 찍거나 앨범에서 골라요</span></div></div>
+        <div class="st"><div class="ic"><i class="no">2</i>🧶</div><div><b>폰 안에서 털뭉치로</b><span>털 색과 무늬를 그대로 따서 10초쯤 걸려요</span></div></div>
+        <div class="st"><div class="ic"><i class="no">3</i>🏘️</div><div><b>마을에 풀어 줘요</b><span>세계 모든 사람의 마을을 돌아다녀요. 따라오진 않아요</span></div></div>
+      </div>
+      <div class="priv">🔒<span>사진은 폰 밖으로 나가지 않아요. 털 색 몇 개만 마을로 가요.</span></div>
+      <div class="btn">📷 사진으로 뽑기</div><div class="btn g">사진 없이 하나 뽑기</div></div></div></div>
+  <div class="v"><h3>B. 예시 한 쌍 먼저</h3><p class="d">사진 → 털뭉치 예시를 크게 보여 주고 그 아래 한 줄 설명. 보는 순간 알게 하는 쪽입니다.</p>
+    <div class="ph" style="background-image:url(day.jpg)"><div class="sheet"><h4>🧸 우리 집 아이를 털뭉치로</h4>
+      <div class="ba"><div><img src="cat.jpg" alt="창가에 앉은 얼룩 고양이 사진"><div class="cap">사진 한 장</div></div><div class="arrow">→</div><div><div class="fluff"><div class="ball"></div></div><div class="cap">마을을 걷는 털뭉치</div></div></div>
+      <p class="mute">털 색과 무늬를 따서 폰 안에서 만들어요. 다 되면 마을에 풀려서 세계 모든 사람의 마을을 돌아다녀요.</p>
+      <div class="priv">🔒<span>사진은 폰 밖으로 나가지 않아요.</span></div>
+      <div class="btn">📷 사진으로 뽑기</div><div class="btn g">사진 없이 하나 뽑기</div></div></div></div>
+</div>
+
+<h2>2. 텔레그램 dot · 하루 한 번 의견 묶음</h2>
+<p>매일 아침 9시(한국), 전날 들어온 의견만 한 통으로. 의견이 없는 날은 보내지 않습니다. 마을 숫자 한 줄을 같이 붙일지는 골라 주세요. 아래 내용은 예시입니다.</p>
+<div class="row">
+  <div class="v"><h3>A. 의견만</h3>
+    <div class="tg"><div class="bar"><div class="av">dot</div><div>dot<small>bot</small></div></div>
+<div class="msg">📮 눈마을 의견 3건 · 12-02
+
+🇰🇷 좋았어요 · 21:14
+트리 점등 같이 보려고 친구랑 25일 밤에 들어올게요!
+
+🇯🇵 이상해요 · 18:02
+雪合戦のボタンが小さくて押しにくい
+→ 눈싸움 버튼이 작아서 누르기 어려워요
+
+🇧🇷 이런 게 있으면 · 03:40
+Queria poder dar nome ao meu bichinho
+→ 내 털뭉치에 이름을 붙이고 싶어요<span class="t">09:00</span></div></div></div>
+  <div class="v"><h3>B. 의견 + 마을 숫자 한 줄</h3>
+    <div class="tg"><div class="bar"><div class="av">dot</div><div>dot<small>bot</small></div></div>
+<div class="msg">📮 눈마을 · 12-02
+🎄 7.56m (+0.9m) · 다녀간 사람 142명 · 14개국 · 새 장식 61개
+
+의견 3건
+🇰🇷 좋았어요 · 21:14
+트리 점등 같이 보려고 친구랑 25일 밤에 들어올게요!
+
+🇯🇵 이상해요 · 18:02
+雪合戦のボタンが小さくて押しにくい
+→ 눈싸움 버튼이 작아서 누르기 어려워요
+
+🇧🇷 이런 게 있으면 · 03:40
+Queria poder dar nome ao meu bichinho
+→ 내 털뭉치에 이름을 붙이고 싶어요<span class="t">09:00</span></div><div class="kb"><span>✅ 다 읽음</span><span>📝 작업으로</span></div></div></div>
+</div>
+<p style="margin-top:14px">외국어 의견은 원문 아래에 한국어 번역을 붙입니다(번역은 묶음을 만들 때 한 번). 시간은 보낸 사람의 현지 시각, 국기는 들어온 시간대 기준입니다. "📝 작업으로"는 누르면 다음 lab 세션 할 일에 붙는 버튼입니다(B만).</p>
+</main></body></html>

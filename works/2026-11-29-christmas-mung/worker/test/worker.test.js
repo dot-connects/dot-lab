@@ -104,12 +104,12 @@ test("invite: paid once the friend has sat a minute; not on the same network; on
   assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM items WHERE device = ?").get(ID(1)).n, 2);
 });
 
-test("gift: the first is free, later ones need a minute of 멍; one per local day and 12 h apart, date near UTC", async () => {
+test("gift: the first is free, later ones need a minute of 멍; one per local day and 4 h apart, date near UTC", async () => {
   await hello(ID(1));
   const g = await call("/gift", { id: ID(1), date: "2026-12-05" });   // a newcomer's first gift needs no 멍
   assert.equal(g.status, 200); assert.ok(g.body.item.id);
   assert.equal((await call("/gift", { id: ID(1), date: "2026-12-05" })).status, 409);
-  now += 3600; assert.equal((await call("/gift", { id: ID(1), date: "2026-12-06" })).status, 409);   // < 12 h
+  now += 3600; assert.equal((await call("/gift", { id: ID(1), date: "2026-12-06" })).status, 409);   // < 4 h
   now += 12 * 3600; assert.equal((await call("/gift", { id: ID(1), date: "2026-12-06" })).status, 409);   // mung first
   await sitFor(ID(1), 60);
   assert.equal((await call("/gift", { id: ID(1), date: "2026-12-06" })).status, 200);
@@ -299,4 +299,30 @@ test("chat filter: unicode tricks caught, everyday words pass", async () => {
   for (const bad of ["시\u00ad발", "씨\u2060발", "\u3164", "a\u202eb"]) assert.equal(cleanChat(bad), null, bad);
   for (const ok of ["보지 마", "새끼 고양이", "3시 발표", "다시 발견", "불이 꺼져", "배고파 죽어", "sussex"]) assert.equal(blockedChat(ok), false, ok);
   assert.equal(cleanChat(" 안녕  하세요 "), "안녕 하세요");
+});
+
+test("12-02: 23:00 then 00:30 the next local day is a new gift (was refused by the old 12 h gap)", async () => {
+  await hello(ID(7)); await sitFor(ID(7), 60);
+  assert.equal((await call("/gift", { id: ID(7), date: "2026-12-05" })).status, 200);
+  now += 90 * 60; assert.equal((await call("/gift", { id: ID(7), date: "2026-12-06" })).status, 409);   // 1.5 h later: still too soon
+  now += 3 * 3600; assert.equal((await call("/gift", { id: ID(7), date: "2026-12-06" })).status, 200);   // 4.5 h later, next local day
+});
+
+test("12-02: feedback is kept without contact, capped per network, readable only with the key", async () => {
+  await hello(ID(8));
+  assert.equal((await call("/feedback", { id: ID(8), kind: 2, text: "  이름 붙이고 싶어요  ", lang: "ko", local: "21:14" })).status, 200);
+  assert.equal((await call("/feedback", { id: ID(8), kind: 0, text: "   " })).status, 400);
+  for (let k = 0; k < 4; k++) await call("/feedback", { id: ID(8), kind: 0, text: "x" + k });
+  assert.equal((await call("/feedback", { id: ID(8), kind: 0, text: "too many" })).status, 429);
+  assert.equal((await call("/feedback?since=0", null, { method: "GET" })).status, 403);
+  env.FEEDBACK_KEY = "k";
+  const req = new Request("https://w.test/feedback?since=0", { headers: { authorization: "Bearer k" } });
+  const rows = (await (await handle(req, env, db, { now, rand })).json()).feedback;
+  assert.equal(rows.length, 5); assert.deepEqual([rows[0].kind, rows[0].text, rows[0].country, rows[0].local], [2, "이름 붙이고 싶어요", "KR", "21:14"]);
+});
+
+test("12-02: /state carries the tree's daily record, the countries sitting now, and how many countries ever added 멍", async () => {
+  await hello(ID(9)); await sitFor(ID(9), 120, { country: "JP" });
+  const st = (await call("/state", null, { method: "GET" })).body;
+  assert.deepEqual(st.history, [["2026-12-05", total()]]); assert.deepEqual(st.sitters, ["JP"]); assert.equal(st.nations, 1);
 });

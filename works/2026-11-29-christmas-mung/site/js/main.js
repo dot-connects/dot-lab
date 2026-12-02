@@ -6,7 +6,7 @@ import { makeSanta } from "./santa.js";
 import { makeCreature, SPECS, setShells } from "./creatures.js";
 import { furTint, canvasTex } from "./tteok3d.js";
 import { FIRES } from "./world.js";
-import { t, fmtHours, phrase } from "./i18n.js";
+import { t, fmtHours, phrase, flag, LANG } from "./i18n.js";
 import { makeOrnaments, openBag, showOrnament, uvOf, surface, el, open as openSheet, closeSheet, paintTile } from "./ornaments.js";
 import { specFor } from "./fluffify.js";
 const creatureSpec = c => specFor(c.kind, c, { id: "real", name: "" });
@@ -162,9 +162,27 @@ function flyMote(dt) {
   if (k >= 1) { moteT = -1; treePulse = T; plusOne(); sound.sfx("chime"); }   // the minute lands: the tree answers (review 4 win 1)
 }
 let myMin = Number(net.store.get("mung.myMin") || 0), toldGift = false, treePulse = -9;
+/** How much one more minute of 멍 grows the tree right now, in mm (the log curve: it shrinks as the total grows). */
+const mmPerMin = () => Math.max(0.01, (treeMetres(S.totalHours + 1 / 60) - treeMetres(S.totalHours)) * 1000);
+const fmtMm = mm => mm >= 10 ? Math.round(mm).toString() : mm >= 1 ? mm.toFixed(1) : mm.toFixed(2);
 function plusOne() {
-  const e = document.createElement("div"); e.className = "pill plus"; e.textContent = t("plusMin"); document.body.append(e);
+  const e = document.createElement("div"); e.className = "pill plus"; e.textContent = t("plusMine", { mm: fmtMm(mmPerMin()) }); document.body.append(e);
   setTimeout(() => e.remove(), 2200);
+}
+// growth A (operator 12-02: "1초에 빛 하나씩"): a pool of small lights, one a second while I sit, each to a point on the tree
+const DRIFT = [...Array(6)].map(() => { const s = new THREE.Sprite(mote.material); s.visible = false; scene.add(s); return { s, t: -1, from: new THREE.Vector3(), to: new THREE.Vector3() }; });
+let driftNext = 0;
+function drift(dt) {
+  if (me.sitting && T > driftNext && T - me.sitStart > 1) {
+    driftNext = T + 1; const d = DRIFT.find(x => x.t < 0);
+    if (d) { const p = me.root.position, a = Math.atan2(p.x, p.z) + (Math.random() - 0.5) * 1.2, y = (1.5 + Math.random() * 6) * W.tree.scale.y;
+      d.t = 0; d.from.copy(p).setY(p.y + 1.3); d.to.set(Math.sin(a), 0, Math.cos(a)).multiplyScalar(treeRadius(y / W.tree.scale.y) * W.tree.scale.x * 0.8).setY(y); }
+  }
+  for (const d of DRIFT) {
+    if (d.t < 0) continue; d.t += dt / 1.8; const k = Math.min(1, d.t);
+    d.s.position.lerpVectors(d.from, d.to, k * k * (3 - 2 * k)); d.s.position.y += Math.sin(k * Math.PI) * 1.4; d.s.scale.setScalar(0.22 * Math.sin(Math.min(1, k * 1.3) * Math.PI) + 0.04); d.s.visible = true;
+    if (k >= 1) { d.t = -1; d.s.visible = false; }
+  }
 }
 
 const SPK = 12, sparkGeo = new THREE.BufferGeometry(), sparkP = new Float32Array(SPK * 4 * 3), sparkA = new Float32Array(SPK * 4);
@@ -259,7 +277,7 @@ const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
 let hanging = null, hangAng = 0;   // a finished draft waiting for a tap on the tree; hangAng = how far I have turned the tree (operator 12-02: hang it anywhere)
 // gestures: a tap acts on release (so a pinch never walks); two fingers pinch-zoom, a mouse wheel zooms
 const pts = new Map(), ZOOM = [0.7, 2.0];   // closer loses me, further costs draw calls (review 3 #3)
-let zoom = 1.4, pinch = null, press = null;   // start zoomed out: the whole plaza in view (operator 2026-11-30)
+let zoom = innerWidth > innerHeight ? 1.0 : 1.4, pinch = null, press = null;   // start zoomed out: the whole plaza in view (operator 2026-11-30)
 const setZoom = z => { zoom = Math.min(ZOOM[1], Math.max(ZOOM[0], z)); };
 const spread = () => { const [a, b] = [...pts.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]) || 1; };
 const cv = renderer.domElement;
@@ -343,7 +361,7 @@ function walkToMeet() {
   } else if (T - meet.re > 0.4) { meet.re = T; me.goTo(tmp.set(tp.x + (p.x - tp.x) / d * 1.6, 0, tp.z + (p.z - tp.z) / d * 1.6)); }
 }
 function villagerTalk(s) {
-  const c = clock(), ctx = { night: c.night, xmas: c.xmas, hour: new Date().getHours(), treeM: treeShown, hasMine: (S.mine || []).length > 0, newbie: myMin < 1,
+  const c = clock(), ctx = { night: c.night, xmas: c.xmas, hour: wall().getHours(), treeM: treeShown, hasMine: (S.mine || []).length > 0, newbie: myMin < 1,
     santaFlying: santa.st.phase === "fly", sitting: me.sitting, snow: snowMode };
   const say = () => { s.hopT = T; talk.show(s.v.name, s.v.line(ctx), [{ label: LINES.more, fn: say }, { label: LINES.bye, main: true, fn: endMeet }], endMeet); };
   say();
@@ -353,13 +371,13 @@ function santaTalk() {
   santa.st.hop = T;
   const chatBtns = () => [{ label: LINES.more, fn: () => talk.show(L.name, santaChat(), chatBtns(), endMeet) }, { label: LINES.bye, main: !S.canGift, fn: endMeet }];
   if (S.canGift) talk.show(L.name, net.store.get("mung.giftDay") ? L.ready : L.first, [{ label: "🎁 " + L.take, main: true, fn: takeGift }, ...chatBtns()], endMeet);
-  else talk.show(L.name, today ? L.done : L.needMung, chatBtns(), endMeet);
+  else talk.show(L.name, today ? L.done : (S.credited || 0) >= 60 && Date.now() - Number(net.store.get("mung.giftAt") || 0) < 4 * 3600e3 ? L.soon : L.needMung, chatBtns(), endMeet);   // 4 h between gifts (audit 12-02)
 }
 function takeGift() {
   const L = LINES.santa;
   net.claimGift().then(r => {
     if (!r) { talk.show(L.name, L.done, [{ label: LINES.bye, main: true, fn: endMeet }], endMeet); return; }
-    net.store.set("mung.giftDay", net.localDate()); sound.sfx("jingle"); addDay("mung.santaDays"); santa.st.hop = T; burstAt(tmp.copy(santa.walker.root.position).setY(2.2), 24, 2);
+    net.store.set("mung.giftDay", net.localDate()); net.store.set("mung.giftAt", String(Date.now())); sound.sfx("jingle"); addDay("mung.santaDays"); santa.st.hop = T; burstAt(tmp.copy(santa.walker.root.position).setY(2.2), 24, 2);
     talk.show(L.name, L.got + "  🎁 " + t("orn." + r.shape), [{ label: t("bag"), main: true, fn: () => { endMeet(); openBagNow(); } }, { label: LINES.bye, fn: endMeet }], endMeet);
     $("bagBtn").classList.add("pulse");
   });
@@ -440,17 +458,80 @@ $("hangX").onclick = () => { if (snowMode) setSnow(false); else setHanging(null)
 $("snowBtn").onclick = () => setSnow(!snowMode);
 $("photoBtn").onclick = takePhoto;
 $("moreBtn").onclick = showMore;
-// ---------- where this comes from (operator 2026-11-29): no lab button up front; other works only after the fun ----------
-const LAB = "https://dot-connects.github.io/dot-lab/";
-const WORKS = [["works/2026-11-04-dalgona/site/ar/", "thumbs/004.jpg", "달고나"], ["works/2026-10-26-photo-booth/site/", "thumbs/003.jpg", "따로 같이 네컷"],
-  ["works/2026-10-23-kimchi-fried-rice/site/", "thumbs/002.jpg", "김치볶음밥 한 그릇"], ["works/2026-10-21-draw-korea/site/", "thumbs/001.jpg", "한반도를 그릴 수 있나?"]];
+// ---------- the ... menu (operator 12-02, mockup 3 A): a note to the maker, and who made this ----------
+const LINKS = [["B", "#2f6fe4", "lkBlog", "lkBlogSub", "https://www.dotconnects.kr/"], ["IG", "#d6336c", "lkIg", null, "https://www.instagram.com/nerdai.lab/", "@nerdai.lab"],
+  ["@", "#17202a", "lkTh", null, "https://www.threads.com/@nerdai.lab", "@nerdai.lab"], ["▶", "#c2410c", "lkGames", "lkGamesSub", "https://dot-connects.github.io/dot-lab/"]];
+const menuRow = (icon, title, sub, onclick) => el("button", { className: "li", onclick }, [el("i", { textContent: icon }), el("div", {}, [el("b", { textContent: title }), el("small", { textContent: sub })])]);
 function showMore() {
   if (window.__uiOpen) return;
-  openSheet([el("h3", { textContent: t("moreTitle") }), el("p", { className: "muted", textContent: t("moreNote"), style: "margin:0 0 10px" }),
-    el("div", { className: "works" }, WORKS.map(([href, img, name]) => el("a", { href: LAB + href, target: "_blank", rel: "noopener" }, [el("img", { src: LAB + img, alt: "", loading: "lazy" }), el("span", { textContent: name })]))),
-    el("div", { className: "row" }, [el("a", { className: "btn ghost", href: LAB, target: "_blank", rel: "noopener", textContent: t("moreAll"), style: "text-decoration:none" }),
-      el("button", { className: "btn ghost", textContent: t("cancel"), onclick: closeSheet })])]);
+  openSheet([el("h3", { textContent: t("menuTitle") }), menuRow("💌", t("fbRow"), t("fbRowSub"), showFeedback), menuRow("🙋", t("makerRow"), t("makerRowSub"), showMaker),
+    el("div", { className: "row" }, [el("button", { className: "btn ghost", textContent: t("cancel"), onclick: closeSheet })])]);
 }
+function showFeedback() {
+  let kind = 0;
+  const chips = [0, 1, 2].map(k => el("button", { className: "chip" + (k ? "" : " on"), textContent: t("fbK" + k), onclick: () => { kind = k; chips.forEach((c, j) => c.classList.toggle("on", j === k)); } }));
+  const ta = el("textarea", { className: "ta", maxLength: 300, placeholder: t("fbPh"), rows: 4 }), n = el("div", { className: "cnt", textContent: "0 / 300" });
+  const send = el("button", { className: "btn", textContent: t("fbSend"), disabled: true });
+  ta.oninput = () => { n.textContent = `${ta.value.length} / 300`; send.disabled = !ta.value.trim(); };
+  send.onclick = async () => {
+    send.disabled = true;
+    try { await net.feedback(kind, ta.value.trim(), LANG); }
+    catch (e) { send.disabled = false; toast(e.status === 429 ? t("fbBusy") : t("offline")); return; }
+    openSheet([el("h3", { textContent: t("fbThanks"), style: "text-align:center" }), el("p", { textContent: t("fbThanks2"), style: "text-align:center;margin:4px 0" }),
+      el("p", { className: "muted", textContent: t("fbThanks3"), style: "text-align:center;margin:0 0 6px" }), el("button", { className: "btn ghost wide", textContent: t("fbBack"), onclick: closeSheet })]);
+  };
+  openSheet([el("h3", { textContent: t("fbTitle") }), el("div", { className: "chips" }, chips), ta, n, el("div", { className: "row" }, [el("button", { className: "btn ghost", textContent: t("cancel"), onclick: closeSheet }), send])]);
+}
+function showMaker() {
+  openSheet([el("div", { className: "maker" }, [el("div", { className: "lg", textContent: "D:OT" }), el("div", {}, [el("b", { textContent: "D:OT" }), el("div", { className: "muted", textContent: t("makerLine") })])]),
+    ...LINKS.map(([ic, bg, k, sub, href, handle]) => el("a", { className: "lk", href, target: "_blank", rel: "noopener" }, [el("i", { textContent: ic, style: "background:" + bg }), el("div", {}, [el("b", { textContent: t(k) }), el("small", { textContent: sub ? t(sub) : handle })]), el("span", { textContent: "›" })])),
+    el("div", { className: "row" }, [el("button", { className: "btn ghost", textContent: t("cancel"), onclick: closeSheet })])]);
+}
+// ---------- the growing tree, told (operator 12-02, mockup 3 A+B+C) ----------
+// B: the tree card - the height to 4 places, ticking on between server answers at the rate of the people sitting now
+treePill.innerHTML = '<span class="h"><b></b><span class="lv"></span></span><span class="bar"><i></i></span><small></small>';
+const [tcNum, tcLive] = treePill.querySelectorAll(".h > *"), tcBar = treePill.querySelector(".bar i"), tcSmall = treePill.querySelector("small");
+const hoursNow = () => S.totalHours + Math.min(30, (Date.now() - (S.at || Date.now())) / 1000) * (S.sitters?.length || 0) / 3600;
+function treeCard() {
+  const h = hoursNow(), m = treeMetres(h), lo = Math.floor(m * 2) / 2, next = lo + 0.5, need = (10 ** ((next - 4) / 3.2) - 1) - h;
+  tcNum.textContent = "🎄 " + m.toFixed(4) + "m"; tcLive.textContent = t("treeLive", { n: S.live });
+  tcBar.style.width = ((m - lo) / 0.5 * 100).toFixed(1) + "%";
+  const dd = banner.classList.contains("on") ? "" : dday();   // the last hour's banner already counts down: once is enough (audit 12-02)
+  const txt = [dd, t("toNext", { m: next.toFixed(1), h: fmtHours(Math.max(0, need)) })].filter(Boolean).join(" · "); if (tcSmall.textContent !== txt) tcSmall.textContent = txt;
+}
+// B: a flag flies into the card for the people sitting right now, about one per person a minute
+let flagNext = 4;
+function flags() {
+  const n = S.sitters?.length || 0; if (!n || T < flagNext || window.__uiOpen || document.hidden) return;
+  flagNext = T + Math.max(2.5, 60 / n);
+  const e = document.createElement("div"), x = Math.random() < 0.5 ? 8 + Math.random() * 25 : 62 + Math.random() * 25, y = 45 + Math.random() * 25;
+  e.className = "pill flagfly"; e.textContent = flag(S.sitters[Math.floor(Math.random() * n)]) + " " + t("plusMin");
+  e.style.left = x + "vw"; e.style.top = y + "vh"; e.style.setProperty("--dx", (50 - x - 10) + "vw"); e.style.setProperty("--dy", (6 - y) + "vh");
+  document.body.append(e); setTimeout(() => e.remove(), 3300);
+}
+// C: tap the card - how the tree grew since it was planted, countries, my share
+function showRecord() {
+  if (window.__uiOpen) return;
+  const H = S.history || [], pts = H.map(([d, tot]) => [d, treeMetres(tot / 3600)]); if (!pts.length) pts.push([net.localDate(), treeMetres(S.totalHours)]);
+  if (pts.length < 2) pts.unshift(["", 4]);   // the first day: draw from the 4 m it was planted at
+  const lo = Math.min(4, ...pts.map(p => p[1])), hi = Math.max(...pts.map(p => p[1])) + 0.05, X = i => pts.length < 2 ? 300 : i / (pts.length - 1) * 300, Y = v => 66 - (v - lo) / (hi - lo) * 58;
+  const line = pts.map((p, i) => `${i ? "L" : "M"}${X(i).toFixed(1)} ${Y(p[1]).toFixed(1)}`).join(" ");
+  const svg = `<svg viewBox="0 0 300 70" preserveAspectRatio="none" class="spark"><path d="${line} L300 70 L0 70Z" fill="#3d765622"/><path d="${line}" fill="none" stroke="#3d7656" stroke-width="3" vector-effect="non-scaling-stroke"/></svg>`;
+  const today = pts.length > 1 ? pts.at(-1)[1] - pts.at(-2)[1] : pts.at(-1)[1] - 4, mineH = (S.credited || 0) / 3600, mineMm = (treeMetres(S.totalHours) - treeMetres(Math.max(0, S.totalHours - mineH))) * 1000;
+  const g = el("div"); g.innerHTML = svg;
+  openSheet([el("h3", { textContent: t("recTitle") }), g,
+    el("div", { className: "spl" }, [el("span", { textContent: `${pts[0][0] ? pts[0][0].slice(5) : "🌱"} · ${pts[0][1].toFixed(2)}m` }), el("span", { textContent: `${t("recToday")} · ${treeMetres(S.totalHours).toFixed(2)}m` })]),
+    el("p", { className: "big", textContent: t("recDay", { m: today.toFixed(2) }) }),
+    menuRow("🌍", t("recNations", { n: S.nations || 1 }), "", null), menuRow("🪑", t("recMine", { n: Math.round((S.credited || 0) / 60) }), mineMm >= 0.01 ? t("recMineSub", { mm: fmtMm(mineMm) }) : "", null),
+    el("div", { className: "row" }, [el("button", { className: "btn ghost", textContent: t("cancel"), onclick: closeSheet })])]);
+}
+treePill.addEventListener("click", showRecord);
+// C: the first visit only - three steps
+if (!net.store.get("mung.intro")) setTimeout(() => {
+  if (window.__uiOpen) return; net.store.set("mung.intro", "1"); $("hint").style.display = "none";
+  openSheet([el("h3", { textContent: t("introTitle") }), el("div", { className: "steps" }, [["🪑", "intro1"], ["✨", "intro2"], ["🎄", "intro3"]].map(([i, k]) => el("div", {}, [el("b", { textContent: i }), el("span", { textContent: t(k) })]))),
+    el("button", { className: "btn wide", textContent: t("introGo"), onclick: closeSheet })]);
+}, 2200);
 for (const b of document.querySelectorAll("[data-a]")) b.setAttribute("aria-label", t(b.dataset.a));
 function openBagNow() { $("bagBtn").classList.remove("pulse"); openBag(S.items || [], d => { setHanging(d); me.goTo(new THREE.Vector3(0, 0, 6.5)); }); }
 $("bagBtn").onclick = openBagNow;
@@ -726,8 +807,7 @@ function frame(now) {
   { const fl = Math.max(0, 1 - (T - treePulse) / 1.2); W.halo.material.opacity = (c.night ? 0.75 : 0.35) + 0.15 * Math.sin(T * 2) + 0.5 * fl; W.halo.scale.setScalar(2.4 * (1 + fl)); }
   lighting(dt);
   if ((frames & 7) === 0) {   // big height, quiet rest (review 3 #12)
-    const [, ...rest] = t("tree", { m: treeShown.toFixed(1), h: fmtHours(S.totalHours), n: S.live }).split(" · ");
-    const html = `<b>🎄 ${treeShown.toFixed(2)}m</b><span>${[dday(), ...rest].join(" · ")}</span>`; if (treePill.innerHTML !== html) treePill.innerHTML = html;
+    treeCard();
   }
   // fire + lights
   W.flames.forEach((f, i) => { const s = 1 + 0.12 * Math.sin(T * (9 + i % 3 * 3) + i); f.scale.set(1 / Math.sqrt(s), s, 1 / Math.sqrt(s)); f.rotation.set(Math.sin(T * 5 + i) * 0.08, 0, Math.cos(T * 4.3 + i) * 0.08); });
@@ -783,7 +863,7 @@ function frame(now) {
   snow.position.set(camLook.x, 0, camLook.z);
   for (let i = 0; i < SN; i++) { sp[i * 3 + 1] -= dt * (0.5 + (i % 7) * 0.08); if (sp[i * 3 + 1] < 0) sp[i * 3 + 1] = 14; }
   snowGeo.attributes.position.needsUpdate = true;
-  placeGift(); placeBlobs(); rings(); footprints(dt); if ((frames & 1) === 0) puff(dt * 2); flyMote(dt);
+  placeGift(); placeBlobs(); rings(); footprints(dt); if ((frames & 1) === 0) puff(dt * 2); flyMote(dt); drift(dt); flags();
   if ((frames & 7) === 0) findNear();
   renderer.render(scene, camera);
   talk.update(camera, nearTag);

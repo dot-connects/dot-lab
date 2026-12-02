@@ -1,0 +1,48 @@
+// talk / chat / snowball / photo with real CDP touch
+import { spawn } from "node:child_process";
+import fs from "node:fs";
+const [OUT, URL_] = process.argv.slice(2);
+fs.mkdirSync(OUT, { recursive: true });
+const CH = "C:/Program Files/Google/Chrome/Application/chrome.exe", DP = 9381;
+const p = spawn(CH, ["--headless=new", `--remote-debugging-port=${DP}`, `--user-data-dir=${OUT}/prof`, "--window-size=500,1000", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "about:blank"], { stdio: "ignore" });
+const sleep = ms => new Promise(r => setTimeout(r, ms)); const errors = [], log = [];
+let tg; for (let i = 0; i < 80 && !tg; i++) { try { tg = (await (await fetch(`http://127.0.0.1:${DP}/json`)).json()).find(x => x.type === "page"); } catch {} if (!tg) await sleep(250); }
+const ws = new WebSocket(tg.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r);
+let id = 0; const pend = {};
+ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && pend[m.id]) { pend[m.id](m); delete pend[m.id]; return; }
+  if (m.method === "Runtime.exceptionThrown") errors.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text);
+  if (m.method === "Runtime.consoleAPICalled" && m.params.type === "error") errors.push(m.params.args.map(a => a.value ?? a.description).join(" ").slice(0, 300)); };
+const send = (method, params = {}) => new Promise(r => { const i = ++id; pend[i] = r; ws.send(JSON.stringify({ id: i, method, params })); });
+const ev = async e => { const r = (await send("Runtime.evaluate", { expression: e, awaitPromise: true, returnByValue: true })).result; if (r?.exceptionDetails) errors.push("eval: " + (r.exceptionDetails.exception?.description || r.exceptionDetails.text)); return r?.result?.value; };
+const shot = async n => { const r = await send("Page.captureScreenshot", { format: "png" }); fs.writeFileSync(`${OUT}/${n}.png`, Buffer.from(r.result.data, "base64")); };
+const touch = async (type, x, y) => send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+const tap = async (x, y) => { await touch("touchStart", x, y); await sleep(40); await touch("touchEnd"); await sleep(150); };
+const center = async sel => ev(`(()=>{const r=document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()`);
+const scr = expr => ev(`(()=>{const v=(${expr}).clone();v.project(__dbg.cam);return [Math.round((v.x+1)/2*innerWidth),Math.round((1-v.y)/2*innerHeight)]})()`);
+const [W, H, MOB] = (process.argv[4] || "430,932,1").split(",").map(Number);
+await send("Runtime.enable"); await send("Page.enable");
+await send("Emulation.setDeviceMetricsOverride", { width: W, height: H, deviceScaleFactor: 1, mobile: !!MOB });
+if (MOB) await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+await send("Page.navigate", { url: URL_ }); await sleep(+(process.env.WAIT || 6000));
+await shot("01-intro");
+log.push("intro open: " + await ev(`document.getElementById("sheet").textContent.slice(0,60)`));
+await ev(`document.querySelector("#sheet .btn.wide")?.click()`); await sleep(1500);
+await shot("02-first");
+await sleep(25000);
+log.push("sitting: " + await ev(`__dbg.me?.sitting ?? "?"`) + " tree: " + await ev(`document.getElementById("tree").textContent`));
+await shot("03-sitting");
+await ev(`document.getElementById("tree").click()`); await sleep(1500); await shot("04-record");
+log.push("record: " + await ev(`document.getElementById("sheet").textContent.slice(0,200)`));
+await ev(`document.querySelector("#sheet .btn.ghost").click()`); await sleep(1200);
+await ev(`document.getElementById("moreBtn").click()`); await sleep(1200); await shot("05-menu");
+await ev(`document.querySelector("#sheet .li").click()`); await sleep(800);
+await ev(`(()=>{const c=document.querySelectorAll("#sheet .chip")[2];c.click();const t=document.querySelector("#sheet .ta");t.value="헤드리스 테스트 의견";t.dispatchEvent(new Event("input"))})()`); await sleep(500); await shot("06-feedback");
+await ev(`[...document.querySelectorAll("#sheet .btn")].at(-1).click()`); await sleep(2500); await shot("07-thanks");
+log.push("thanks: " + await ev(`document.getElementById("sheet").textContent.slice(0,80)`));
+await ev(`document.querySelector("#sheet .btn").click()`); await sleep(1000);
+await ev(`document.getElementById("moreBtn").click()`); await sleep(1000);
+await ev(`document.querySelectorAll("#sheet .li")[1].click()`); await sleep(1000); await shot("08-maker");
+log.push("sizes: " + await ev(`["snd","moreBtn","tree"].map(i=>{const r=document.getElementById(i).getBoundingClientRect();return i+" "+Math.round(r.width)+"x"+Math.round(r.height)}).join(", ")`));
+log.push("scroll: " + await ev(`document.documentElement.scrollHeight+"/"+innerHeight`));
+fs.writeFileSync(`${OUT}/log.txt`, log.join("\n") + "\nERR\n" + errors.join("\n"));
+p.kill(); process.exit(0);

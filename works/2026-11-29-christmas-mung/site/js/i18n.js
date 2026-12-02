@@ -9,6 +9,7 @@ const L = {
     hangPill: "옆으로 밀어 트리를 돌리고, 탭해서 달아요",
     why: "앉아서 멍때리면 다 같이 키우는 트리가 자라요", myMung: "내 멍 {n}분", santaHas: "🎁 산타가 선물을 들고 있어요. 산타에게 가서 말을 걸어요", grew: "🎄 지난번보다 {d}m 자랐어요", soundHint: "🔈 소리를 켜면 장작 소리와 오르골이 나와요", tapMe: "나",
     plusMin: "+1분 🎄",
+    treeLive: "지금 {n}명이 같이 멍", toNext: "{m}m까지 멍 {h}", plusMine: "내 1분 → 트리 +{mm}mm", introTitle: "이 트리는 다 같이 키워요", intro1: "가만히 있으면 앉아서 멍", intro2: "세계 모든 사람의 멍 시간이 모여", intro3: "트리가 자라요. 25일 0시엔 다 같이 점등", introGo: "멍때리러 가기", recTitle: "🎄 트리가 자란 기록", recToday: "오늘", recDay: "오늘 다 같이 +{m}m", recNations: "멍을 보탠 나라 {n}곳", recMine: "내가 보탠 멍 {n}분", recMineSub: "트리 약 +{mm}mm", fbRow: "만든 사람에게 의견 보내기", fbRowSub: "버그, 좋았던 것, 이런 게 있으면", makerRow: "만든 사람", makerRowSub: "D:OT · 블로그 · 인스타 · 스레드", fbTitle: "💌 만든 사람에게", fbK0: "좋았어요", fbK1: "이상해요", fbK2: "이런 게 있으면", fbPh: "하고 싶은 말을 적어 주세요", fbSend: "보내기", fbThanks: "고마워요 🎄", fbThanks2: "보내 준 말은 꼭 읽을게요.", fbThanks3: "다음에 들렀을 때 바뀌어 있을지도 몰라요.", fbBack: "마을로 돌아가기", fbBusy: "오늘은 충분히 받았어요. 내일 또 보내 주세요", makerLine: "궁금한 게 생기면 그냥 시켜 봐요", lkBlog: "블로그", lkBlogSub: "만든 이야기 · dotconnects.kr", lkIg: "인스타그램", lkTh: "스레드", lkGames: "그냥 시켜봄 게임 모음", lkGamesSub: "이 마을을 만든 곳의 다른 것들", menuTitle: "눈마을",
     undo: "되돌리기", clear: "지우기", brush: "붓",
     santaHi: "🎅 호호! 1분 멍때린 친구에게 하루 한 번 선물을 줘요", santaSky: "🎅 앉아서 멍때리면 썰매에서 선물이 떨어져요", santaDone: "🎅 오늘 선물은 받았어요. 내일 또 만나요",
     best: "최고",
@@ -33,6 +34,7 @@ const L = {
     hangPill: "Swipe to turn the tree, tap to hang it",
     why: "Sit and zone out: the tree everyone grows gets taller", myMung: "my 멍 {n} min", santaHas: "🎁 Santa is holding a gift. Walk up and talk to him", grew: "🎄 {d} m taller since last time", soundHint: "🔈 Turn sound on for the fire and a music box", tapMe: "me",
     plusMin: "+1 min 🎄",
+    treeLive: "{n} sitting together now", toNext: "{h} of zoning out to {m}m", plusMine: "My minute → tree +{mm}mm", introTitle: "We all grow this tree", intro1: "Stay still and you sit and zone out", intro2: "Everyone's time, from all over the world, adds up", intro3: "and the tree grows. Lights on together at 00:00 on the 25th", introGo: "Go zone out", recTitle: "🎄 How the tree grew", recToday: "Today", recDay: "Today, together +{m}m", recNations: "{n} countries added time", recMine: "I added {n} min", recMineSub: "about +{mm}mm of tree", fbRow: "Send the maker a note", fbRowSub: "Bugs, things you liked, wishes", makerRow: "Who made this", makerRowSub: "D:OT · blog · Instagram · Threads", fbTitle: "💌 To the maker", fbK0: "Loved it", fbK1: "Something's off", fbK2: "I wish", fbPh: "Write anything you like", fbSend: "Send", fbThanks: "Thank you 🎄", fbThanks2: "I'll read every word.", fbThanks3: "It might look different next time you drop by.", fbBack: "Back to the village", fbBusy: "That's plenty for today. Send more tomorrow", makerLine: "Got a strange question? We just try it.", lkBlog: "Blog", lkBlogSub: "How it was made · dotconnects.kr", lkIg: "Instagram", lkTh: "Threads", lkGames: "Just Tried It · all games", lkGamesSub: "Other things from the same maker", menuTitle: "Snow Village",
     undo: "Undo", clear: "Clear", brush: "Brush",
     santaHi: "🎅 Ho ho! Zone out for a minute and I give you a gift, once a day", santaSky: "🎅 Sit and zone out: a gift drops from the sleigh", santaDone: "🎅 You got today's gift. See you tomorrow",
     best: "best",
@@ -55,8 +57,9 @@ const L = {
     drawHint: "線で形を描くとガラスの飾りになります", samples: "描くのが面倒なら：色を選んでサンプルをタップ",
     chat: "話す", chatPh: "20文字まで、みんなに見えます", chatSend: "送る", chatMute: "非表示", chatBlocked: "その言葉は送れません", chatSlow: "少しゆっくり話してね", chatOff: "今は話せません", snowPill: "タップした所に雪玉を投げます", snowBtn: "雪合戦", photoBtn: "記念写真", photoLine: "🎄 ツリー {m}m · わたしの멍 {n}分", photoHint: "写真を長押しして保存", photoShare: "共有", photoSave: "保存",
     hangPill: "横にスワイプで回して、タップで飾る",
-    why: "座ってぼーっとすると、みんなで育てるツリーが伸びます", myMung: "わたしのぼーっと {n}分", santaHas: "🎁 サンタがプレゼントを持っています。タップして", grew: "🎄 前回より{d}m伸びました", soundHint: "🔈 音をオンにすると焚き火とオルゴール", tapMe: "わたし",
+    why: "座ってぼーっとすると、みんなで育てるツリーが伸びます", myMung: "わたしのぼーっと {n}分", santaHas: "🎁 サンタがプレゼントを持っています。そばに行って話しかけてね", grew: "🎄 前回より{d}m伸びました", soundHint: "🔈 音をオンにすると焚き火とオルゴール", tapMe: "わたし",
     plusMin: "+1分 🎄",
+    treeLive: "いま{n}人がいっしょにぼーっと", toNext: "{m}mまで あと{h}", plusMine: "わたしの1分 → ツリー +{mm}mm", introTitle: "このツリーはみんなで育てます", intro1: "じっとしていると座ってぼーっと", intro2: "世界中のみんなのぼーっと時間が集まって", intro3: "ツリーが育ちます。25日0時にみんなで点灯", introGo: "ぼーっとしに行く", recTitle: "🎄 ツリーが育った記録", recToday: "今日", recDay: "今日みんなで +{m}m", recNations: "時間をくれた国 {n}か国", recMine: "わたしのぼーっと {n}分", recMineSub: "ツリー 約+{mm}mm", fbRow: "作った人に意見を送る", fbRowSub: "バグ、よかったこと、ほしいもの", makerRow: "作った人", makerRowSub: "D:OT · ブログ · Instagram · Threads", fbTitle: "💌 作った人へ", fbK0: "よかった", fbK1: "へんだった", fbK2: "こんなのがほしい", fbPh: "伝えたいことを書いてください", fbSend: "送る", fbThanks: "ありがとう 🎄", fbThanks2: "ちゃんと読みます。", fbThanks3: "次に来たときには変わっているかも。", fbBack: "村にもどる", fbBusy: "今日はもう十分もらいました。また明日", makerLine: "気になったら、とりあえずやってみる", lkBlog: "ブログ", lkBlogSub: "作った話 · dotconnects.kr", lkIg: "Instagram", lkTh: "Threads", lkGames: "ためしてみた ゲーム集", lkGamesSub: "同じところが作った他のもの", menuTitle: "雪の村",
     undo: "戻す", clear: "消す", brush: "筆",
     santaHi: "🎅 ほっほー!1分ぼーっとしたら1日1回プレゼント", santaSky: "🎅 座ってぼーっとするとソリからプレゼントが落ちてくるよ", santaDone: "🎅 今日のプレゼントはもう渡したよ。また明日",
     best: "最高",
@@ -79,8 +82,9 @@ const L = {
     drawHint: "用线画出形状，就会变成玻璃装饰", samples: "懒得画？选个颜色，点一个样品",
     chat: "说话", chatPh: "最多20字，大家都能看到", chatSend: "发送", chatMute: "隐藏", chatBlocked: "这句话不能发送", chatSlow: "慢一点说", chatOff: "暂时不能说话", snowPill: "点哪里就把雪球扔到哪里", snowBtn: "打雪仗", photoBtn: "纪念照", photoLine: "🎄 树 {m}米 · 我的멍 {n}分钟", photoHint: "长按照片保存", photoShare: "分享", photoSave: "保存",
     hangPill: "左右滑动转树，点一下挂上去",
-    why: "坐下发呆,大家一起养的树就会长高", myMung: "我的发呆 {n}分钟", santaHas: "🎁 圣诞老人拿着礼物,点他", grew: "🎄 比上次长高了{d}m", soundHint: "🔈 打开声音:篝火和八音盒", tapMe: "我",
+    why: "坐下发呆,大家一起养的树就会长高", myMung: "我的发呆 {n}分钟", santaHas: "🎁 圣诞老人拿着礼物,走过去和他说话吧", grew: "🎄 比上次长高了{d}m", soundHint: "🔈 打开声音:篝火和八音盒", tapMe: "我",
     plusMin: "+1分钟 🎄",
+    treeLive: "现在{n}人一起发呆", toNext: "离{m}米还差发呆{h}", plusMine: "我的1分钟 → 树 +{mm}毫米", introTitle: "这棵树大家一起养", intro1: "不动就会坐下发呆", intro2: "全世界每个人的发呆时间加起来", intro3: "树就会长高。25日0点大家一起点灯", introGo: "去发呆", recTitle: "🎄 树长高的记录", recToday: "今天", recDay: "今天大家一起 +{m}米", recNations: "{n}个国家贡献了时间", recMine: "我发呆了{n}分钟", recMineSub: "树约 +{mm}毫米", fbRow: "给作者留言", fbRowSub: "bug、喜欢的地方、想要的功能", makerRow: "作者", makerRowSub: "D:OT · 博客 · Instagram · Threads", fbTitle: "💌 给作者", fbK0: "喜欢", fbK1: "有点怪", fbK2: "希望有", fbPh: "想说什么都可以写", fbSend: "发送", fbThanks: "谢谢 🎄", fbThanks2: "每一句我都会读。", fbThanks3: "下次来的时候也许就变了。", fbBack: "回到村子", fbBusy: "今天已经收到很多啦，明天再来吧", makerLine: "好奇就先试试看", lkBlog: "博客", lkBlogSub: "制作故事 · dotconnects.kr", lkIg: "Instagram", lkTh: "Threads", lkGames: "试试看 游戏合集", lkGamesSub: "同一作者的其他作品", menuTitle: "雪村",
     undo: "撤销", clear: "清除", brush: "笔刷",
     santaHi: "🎅 呵呵!发呆一分钟,每天送你一份礼物", santaSky: "🎅 坐下发呆,礼物会从雪橇上掉下来", santaDone: "🎅 今天的礼物已经送了,明天见",
     best: "最长",
@@ -103,8 +107,9 @@ const L = {
     drawHint: "Dibuja una forma: se vuelve un adorno de cristal", samples: "O elige un color y toca una muestra",
     chat: "Hablar", chatPh: "Hasta 20 caracteres, todos lo ven", chatSend: "Enviar", chatMute: "Ocultar", chatBlocked: "Eso no se puede enviar", chatSlow: "Un poco más despacio", chatOff: "El chat está cerrado para ti", snowPill: "Toca para lanzar una bola de nieve", snowBtn: "Guerra de nieve", photoBtn: "Foto", photoLine: "🎄 Árbol {m} m · mi 멍 {n} min", photoHint: "Mantén pulsada la foto para guardarla", photoShare: "Compartir", photoSave: "Guardar",
     hangPill: "Desliza para girar el árbol, toca para colgar",
-    why: "Siéntate y desconecta: el árbol de todos crece", myMung: "mi 멍 {n} min", santaHas: "🎁 Papá Noel tiene un regalo. Tócalo", grew: "🎄 {d} m más alto que la última vez", soundHint: "🔈 Activa el sonido: fuego y caja de música", tapMe: "yo",
+    why: "Siéntate y desconecta: el árbol de todos crece", myMung: "mi 멍 {n} min", santaHas: "🎁 Papá Noel tiene un regalo. Acércate y háblale", grew: "🎄 {d} m más alto que la última vez", soundHint: "🔈 Activa el sonido: fuego y caja de música", tapMe: "yo",
     plusMin: "+1 min 🎄",
+    treeLive: "{n} desconectando juntos ahora", toNext: "{h} de desconexión hasta {m} m", plusMine: "Mi minuto → árbol +{mm} mm", introTitle: "Este árbol lo hacemos crecer entre todos", intro1: "Si te quedas quieto, te sientas a desconectar", intro2: "El tiempo de todos, de todo el mundo, se suma", intro3: "y el árbol crece. Se enciende entre todos el 25 a las 00:00", introGo: "A desconectar", recTitle: "🎄 Cómo creció el árbol", recToday: "Hoy", recDay: "Hoy, entre todos +{m} m", recNations: "{n} países sumaron tiempo", recMine: "Yo sumé {n} min", recMineSub: "unos +{mm} mm de árbol", fbRow: "Escribir a quien lo hizo", fbRowSub: "Errores, lo que te gustó, deseos", makerRow: "Quién lo hizo", makerRowSub: "D:OT · blog · Instagram · Threads", fbTitle: "💌 Para quien lo hizo", fbK0: "Me gustó", fbK1: "Algo raro", fbK2: "Ojalá", fbPh: "Escribe lo que quieras", fbSend: "Enviar", fbThanks: "Gracias 🎄", fbThanks2: "Leeré cada palabra.", fbThanks3: "Quizá la próxima vez esté distinto.", fbBack: "Volver al pueblo", fbBusy: "Por hoy es suficiente. Escribe mañana", makerLine: "Si algo te da curiosidad, simplemente pruébalo", lkBlog: "Blog", lkBlogSub: "Cómo se hizo · dotconnects.kr", lkIg: "Instagram", lkTh: "Threads", lkGames: "Todos los juegos", lkGamesSub: "Otras cosas del mismo autor", menuTitle: "Pueblo nevado",
     undo: "Deshacer", clear: "Borrar", brush: "Pincel",
     santaHi: "🎅 ¡Jo jo! Desconecta un minuto y te doy un regalo, una vez al día", santaSky: "🎅 Siéntate y desconecta: cae un regalo del trineo", santaDone: "🎅 Ya tienes el regalo de hoy. Hasta mañana",
     best: "récord",
@@ -127,8 +132,9 @@ const L = {
     drawHint: "Desenhe uma forma: ela vira um enfeite de vidro", samples: "Ou escolha uma cor e toque num modelo",
     chat: "Falar", chatPh: "Até 20 caracteres, todos veem", chatSend: "Enviar", chatMute: "Ocultar", chatBlocked: "Isso não pode ser enviado", chatSlow: "Um pouco mais devagar", chatOff: "O chat está fechado para você", snowPill: "Toque para jogar uma bola de neve", snowBtn: "Guerra de neve", photoBtn: "Foto", photoLine: "🎄 Árvore {m} m · meu 멍 {n} min", photoHint: "Segure a foto para salvar", photoShare: "Compartilhar", photoSave: "Salvar",
     hangPill: "Deslize para girar a árvore, toque para pendurar",
-    why: "Sente e relaxe: a árvore de todos cresce", myMung: "meu 멍 {n} min", santaHas: "🎁 O Papai Noel tem um presente. Toque nele", grew: "🎄 {d} m mais alta que da última vez", soundHint: "🔈 Ligue o som: fogueira e caixinha de música", tapMe: "eu",
+    why: "Sente e relaxe: a árvore de todos cresce", myMung: "meu 멍 {n} min", santaHas: "🎁 O Papai Noel tem um presente. Chegue perto e fale com ele", grew: "🎄 {d} m mais alta que da última vez", soundHint: "🔈 Ligue o som: fogueira e caixinha de música", tapMe: "eu",
     plusMin: "+1 min 🎄",
+    treeLive: "{n} desligando juntos agora", toNext: "{h} de pausa até {m} m", plusMine: "Meu minuto → árvore +{mm} mm", introTitle: "Esta árvore todo mundo faz crescer", intro1: "Fique parado e você senta para desligar", intro2: "O tempo de todo mundo, do mundo inteiro, se soma", intro3: "e a árvore cresce. Acendemos juntos dia 25 à 00:00", introGo: "Ir desligar", recTitle: "🎄 Como a árvore cresceu", recToday: "Hoje", recDay: "Hoje, juntos +{m} m", recNations: "{n} países somaram tempo", recMine: "Eu somei {n} min", recMineSub: "cerca de +{mm} mm de árvore", fbRow: "Mandar um recado para quem fez", fbRowSub: "Bugs, o que você gostou, desejos", makerRow: "Quem fez", makerRowSub: "D:OT · blog · Instagram · Threads", fbTitle: "💌 Para quem fez", fbK0: "Adorei", fbK1: "Algo estranho", fbK2: "Queria que tivesse", fbPh: "Escreva o que quiser", fbSend: "Enviar", fbThanks: "Obrigado 🎄", fbThanks2: "Vou ler cada palavra.", fbThanks3: "Talvez esteja diferente na próxima visita.", fbBack: "Voltar à vila", fbBusy: "Já chega por hoje. Mande mais amanhã", makerLine: "Ficou curioso? A gente só tenta", lkBlog: "Blog", lkBlogSub: "Como foi feito · dotconnects.kr", lkIg: "Instagram", lkTh: "Threads", lkGames: "Todos os jogos", lkGamesSub: "Outras coisas do mesmo autor", menuTitle: "Vila da neve",
     undo: "Desfazer", clear: "Limpar", brush: "Pincel",
     santaHi: "🎅 Ho ho! Fique um minuto no vazio e eu te dou um presente, uma vez por dia", santaSky: "🎅 Sente e relaxe: um presente cai do trenó", santaDone: "🎅 Você já ganhou o presente de hoje. Até amanhã",
     best: "recorde",
@@ -167,5 +173,6 @@ export const S = L[LANG];
 export function t(key, vars = {}) { return String(S[key] ?? L.en[key] ?? key).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? ""); }
 export const phrase = i => S.phrases[i] ?? "";
 export const tierName = i => S.tier[i] ?? "";
-export function fmtHours(h) { return (h < 10 ? h.toFixed(1) : Math.round(h).toLocaleString(LANG)) + S.hoursUnit; }
+export function fmtHours(h) { return (h < 10 ? h.toLocaleString(LANG, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : Math.round(h).toLocaleString(LANG)) + S.hoursUnit; }
+document.documentElement.lang = LANG;
 export function flag(cc) { return /^[A-Z]{2}$/.test(cc || "") ? String.fromCodePoint(...[...cc].map(c => 0x1f1a5 + c.charCodeAt(0))) : "🏳️"; }

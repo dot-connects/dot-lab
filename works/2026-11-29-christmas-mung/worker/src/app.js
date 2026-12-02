@@ -5,7 +5,7 @@
 export const ORIGINS = [/^https:\/\/dot-connects\.github\.io$/, /^https:\/\/xmas\.dotconnects\.kr$/,/^https:\/\/www\.dotconnects\.kr$/, /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/];
 export const SHAPES = ["ball", "star", "bell", "cane", "tteok", "fluff"];
 export const BODY_MAX = 20000;
-const DAY_S = 86400;
+const DAY_S = 86400, GIFT_GAP = 4 * 3600;
 const num = (v, d) => (v === undefined || v === "" || isNaN(+v) ? d : +v);
 const cfg = env => ({
   beatCap: num(env.BEAT_CAP_S, 70),            // seconds credited per beat at most
@@ -123,13 +123,14 @@ async function grant(db, device, kind, src, now, rand) {
 }
 const myItems = (db, id) => all(db, "SELECT id, kind, shape, tier, src FROM items WHERE device = ?1 AND used = 0 ORDER BY id", id);
 const PUB = "id, country, shape, tier, u, v, pattern, outline, phrase";
+const cc = req => (req.cf && typeof req.cf.country === "string" && /^[A-Z]{2}$/.test(req.cf.country)) ? req.cf.country : null;
 const pub = o => o && ({ ...o, outline: o.outline ? JSON.parse(o.outline) : null });
 const myOrnaments = async (db, id) => (await all(db, `SELECT ${PUB}, hidden FROM ornaments WHERE device = ?1 ORDER BY id DESC LIMIT 100`, id)).map(pub);
 let liveMemo = { at: 0, n: 0 };   // counted at most every 15 s per isolate (review 2: reads grow with live users squared)
 async function live(db, now) { if (now - liveMemo.at >= 15) liveMemo = { at: now, n: (await one(db, "SELECT COUNT(*) AS n FROM devices WHERE last > ?1", now - 150))?.n || 0 }; return liveMemo.n; }
-// a gift is claimable once per local day, 12 h apart; after the first one only with a minute of credited 멍
+// a gift is claimable once per local day, 4 h apart (was 12 h: 23:00 then 00:30 next day was refused, audit 12-02); after the first one only with a minute of credited 멍
 // (the very first gift is free so a newcomer has something to paint within seconds, review 4 B1) - same rule as /gift
-function canGift(d, date, now) { return !!d && (d.credited >= 60 || !d.gift_day) && (!d.gift_day || d.gift_day < date) && now - d.gift_at >= 12 * 3600; }
+function canGift(d, date, now) { return !!d && (d.credited >= 60 || !d.gift_day) && (!d.gift_day || d.gift_day < date) && now - d.gift_at >= GIFT_GAP; }
 
 let memo = { at: 0, text: null, etag: "" }, chatMemo = { at: 0, rows: [] };   // /state as a ready JSON string + ETag, per isolate (review 9, review 2 #3)
 export const resetMemo = () => { memo = { at: 0, text: null, etag: "" }; liveMemo = { at: 0, n: 0 }; chatMemo = { at: 0, rows: [] }; };
@@ -151,7 +152,14 @@ export async function handle(req, env, db, { now = Math.floor(Date.now() / 1000)
         FROM (SELECT id, device, at FROM ornaments WHERE hidden = 0 ORDER BY at DESC LIMIT 2000)) WHERE rn <= 3 ORDER BY at DESC LIMIT 400) ORDER BY at DESC`);
       const creatures = C.creatures ? await all(db, "SELECT kind, main, second, top, bottom, bald FROM creatures ORDER BY id DESC LIMIT 40") : [];
       const ghosts = (await all(db, "SELECT path FROM ghosts ORDER BY at DESC LIMIT 30")).map(g => JSON.parse(g.path));
-      const text = JSON.stringify({ total: await getTotal(db, "mung"), live: await live(db, now), ornaments: orns.map(pub), creatures: creatures.map(c => ({ ...c, bald: !!c.bald })), ghosts });
+      const total = await getTotal(db, "mung");
+      // the tree's record (operator 12-02, growth C): one row per UTC day, rewritten at most every 15 s per isolate
+      await run(db, "INSERT INTO days (d, total) VALUES (?1, ?2) ON CONFLICT(d) DO UPDATE SET total = max(total, ?2)", day, total);
+      const history = (await all(db, "SELECT d, total FROM days ORDER BY d DESC LIMIT 40")).reverse().map(r => [r.d, r.total]);
+      // countries of people sitting right now (growth B flags) and of everyone who ever added 멍
+      const sitters = (await all(db, "SELECT country FROM devices WHERE last > ?1 AND last_delta > 0 AND country IS NOT NULL LIMIT 40", now - 90)).map(r => r.country);
+      const nations = (await one(db, "SELECT COUNT(DISTINCT country) AS n FROM devices WHERE credited > 0 AND country IS NOT NULL"))?.n || 0;
+      const text = JSON.stringify({ total, live: await live(db, now), ornaments: orns.map(pub), creatures: creatures.map(c => ({ ...c, bald: !!c.bald })), ghosts, history, sitters, nations });
       memo = { at: now, text, etag: `"${now}-${text.length}"` };
     }
     const h = { "cache-control": "public, max-age=15", etag: memo.etag, ...(o ? cors(o) : {}) };
@@ -168,6 +176,11 @@ export async function handle(req, env, db, { now = Math.floor(Date.now() / 1000)
     }
     const a = +url.searchParams.get("after"), after = Number.isSafeInteger(a) && a > 0 ? a : 0;
     return json({ chat: chatMemo.rows.filter(r => r.id > after) }, 200, o, { "cache-control": "no-store" });
+  }
+  if (req.method === "GET" && path === "/feedback") {   // the daily Telegram digest reads here (operator 12-02); never public
+    if (!env.FEEDBACK_KEY || req.headers.get("authorization") !== "Bearer " + env.FEEDBACK_KEY) return json({ error: "no" }, 403, o);
+    const since = Math.max(0, Math.floor(+url.searchParams.get("since") || 0));
+    return json({ feedback: await all(db, "SELECT id, kind, text, lang, country, local, at FROM feedback WHERE at > ?1 ORDER BY at LIMIT 500", since) }, 200, o, { "cache-control": "no-store" });
   }
   if (req.method !== "POST") return json({ error: "not found" }, 404, o);
   if (+(req.headers.get("content-length") || 0) > BODY_MAX) return json({ error: "too big" }, 413, o);
@@ -189,7 +202,7 @@ export async function handle(req, env, db, { now = Math.floor(Date.now() / 1000)
     }
     await run(db, "UPDATE devices SET last = ?2 WHERE id = ?1 AND ?2 - last >= 5", b.id, now);   // counted as here now
     const date = goodDate(b.date, now) ? b.date : day;
-    return json({ code: d.code, items: await myItems(db, b.id), mine: await myOrnaments(db, b.id), canGift: canGift(d, date, now),
+    return json({ code: d.code, credited: d.credited, items: await myItems(db, b.id), mine: await myOrnaments(db, b.id), canGift: canGift(d, date, now),
                   total: await getTotal(db, "mung"), live: await live(db, now) }, 200, o);
   }
   const dev = await one(db, "SELECT * FROM devices WHERE id = ?1", b.id);
@@ -198,8 +211,8 @@ export async function handle(req, env, db, { now = Math.floor(Date.now() / 1000)
   if (path === "/beat") {
     const sat = Math.max(0, Math.min(C.beatCap, Math.floor(+b.sat || 0)));
     // one atomic statement: concurrent beats cannot credit the same gap twice (review 7)
-    const r = await one(db, `UPDATE devices SET last_delta = max(0, min(?2, ?3 - last)), credited = credited + max(0, min(?2, ?3 - last)), last = ?3
-      WHERE id = ?1 AND ?3 - last >= 5 RETURNING last_delta, credited, granted_mung, from_code, invite_paid`, b.id, sat, now);
+    const r = await one(db, `UPDATE devices SET last_delta = max(0, min(?2, ?3 - last)), credited = credited + max(0, min(?2, ?3 - last)), last = ?3, country = coalesce(?4, country)
+      WHERE id = ?1 AND ?3 - last >= 5 RETURNING last_delta, credited, granted_mung, from_code, invite_paid`, b.id, sat, now, cc(req));
     const granted = [];
     if (r && r.last_delta > 0 && (await take(db, `${day}|mung|${dev.ipk}`, C.ipMungDay, r.last_delta))) {
       // the global ceiling only caps the shared tree; my own ornaments and invite pay stay per device / network (security review)
@@ -222,15 +235,24 @@ export async function handle(req, env, db, { now = Math.floor(Date.now() / 1000)
       await run(db, "INSERT INTO ghosts (slot, path, at) VALUES (?1, ?2, ?3) ON CONFLICT(slot) DO UPDATE SET path = ?2, at = ?3", slot, JSON.stringify(path_), now);
     }
     const fresh = await one(db, "SELECT * FROM devices WHERE id = ?1", b.id);
-    const out = { total: await getTotal(db, "mung"), live: await live(db, now), granted, canGift: canGift(fresh, goodDate(b.date, now) ? b.date : day, now) };
+    const out = { total: await getTotal(db, "mung"), credited: fresh.credited, live: await live(db, now), granted, canGift: canGift(fresh, goodDate(b.date, now) ? b.date : day, now) };
     out.items = await myItems(db, b.id);   // invite grants arrive on the inviter's next beat
     return json(out, 200, o);
+  }
+
+  if (path === "/feedback") {   // a note to the maker from the ... menu: kind 0 liked / 1 odd / 2 wish, <= 300 chars, no contact kept
+    const t = typeof b.text === "string" ? b.text.trim().slice(0, 300) : "", kind = [0, 1, 2].includes(b.kind) ? b.kind : 0;
+    if (!t) return json({ error: "empty" }, 400, o);
+    if (!(await take(db, `${day}|fb|${dev.ipk}`, 5))) return json({ error: "busy" }, 429, o);
+    const lang = typeof b.lang === "string" && /^[a-z]{2}(-[A-Za-z]{2,4})?$/.test(b.lang) ? b.lang : null, local = typeof b.local === "string" && /^\d{2}:\d{2}$/.test(b.local) ? b.local : null;
+    await run(db, "INSERT INTO feedback (device, kind, text, lang, country, local, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)", b.id, kind, t, lang, cc(req), local, now);
+    return json({ ok: true }, 200, o);
   }
 
   if (path === "/gift") {
     if (!goodDate(b.date, now)) return json({ error: "bad date" }, 400, o);
     if (dev.credited < 60 && dev.gift_day) return json({ error: "mung first" }, 409, o);
-    const r = await one(db, "UPDATE devices SET gift_day = ?2, gift_at = ?3 WHERE id = ?1 AND (gift_day IS NULL OR gift_day < ?2) AND ?3 - gift_at >= 43200 RETURNING id", b.id, b.date, now);
+    const r = await one(db, "UPDATE devices SET gift_day = ?2, gift_at = ?3 WHERE id = ?1 AND (gift_day IS NULL OR gift_day < ?2) AND ?3 - gift_at >= ?4 RETURNING id", b.id, b.date, now, GIFT_GAP);
     if (!r) return json({ error: "already" }, 409, o);
     if (!(await take(db, `${day}|gift|${dev.ipk}`, C.giftIpDay))) return json({ error: "busy" }, 429, o);
     const item = await grant(db, b.id, "orn", "santa", now, rand);

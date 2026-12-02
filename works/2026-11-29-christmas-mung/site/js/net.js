@@ -19,9 +19,9 @@ export const id = store.get(ID_KEY) || (() => {
 export const localDate = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
 const subs = [];
-export const state = { total: Number(store.get("mung.total") || 0), live: 1, code: null, items: [], mine: [], ornaments: [], creatures: [], ghosts: null, canGift: false, offline: false };
+export const state = { total: Number(store.get("mung.total") || 0), live: 1, code: null, items: [], mine: [], ornaments: [], creatures: [], ghosts: null, canGift: false, offline: false, history: [], sitters: [], nations: 0, credited: 0, at: Date.now() };
 export function onState(cb) { subs.push(cb); cb(view()); }
-const view = () => ({ totalHours: state.total / 3600, live: state.live, canGift: state.canGift, items: state.items, mine: state.mine, ornaments: state.ornaments, creatures: state.creatures, ghosts: state.ghosts, code: state.code, offline: state.offline });
+const view = () => ({ totalHours: state.total / 3600, live: state.live, canGift: state.canGift, items: state.items, mine: state.mine, ornaments: state.ornaments, creatures: state.creatures, ghosts: state.ghosts, code: state.code, history: state.history, sitters: state.sitters, nations: state.nations, credited: state.credited, at: state.at, offline: state.offline });
 const emit = () => { store.set("mung.total", String(state.total)); const v = view(); subs.forEach(f => f(v)); };
 
 let backoff = 0;
@@ -49,6 +49,11 @@ function absorb(j) {
   if (j.ornaments) state.ornaments = j.ornaments;
   if (j.creatures) state.creatures = j.creatures;
   if (j.ghosts) state.ghosts = j.ghosts;
+  if (j.history) state.history = j.history;
+  if (j.sitters) state.sitters = j.sitters;
+  if (j.nations != null) state.nations = j.nations;
+  if (j.credited != null) state.credited = j.credited;
+  if (j.total != null) state.at = Date.now();   // when the total was true: the card ticks on from here
   emit();
 }
 
@@ -93,5 +98,7 @@ export async function releaseCreature(c) { const j = await call("/creature", { i
 export const inviteLink = () => state.code ? `${location.origin}${location.pathname}?from=${state.code}` : null;
 // chat (operator 2026-11-29): GET /chat?after=, POST /say, POST /chat-report
 export const say = text => call("/say", { id, text });
+/** A note to the maker (kind 0 liked / 1 odd / 2 wish); the local time goes along so the digest reads it in the sender's day. */
+export const feedback = (kind, text, lang) => { const d = new Date(); return call("/feedback", { id, kind, text, lang, local: `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}` }); };
 export const listen = after => call(`/chat?after=${after || 0}`);
 export const reportChat = msg => call("/chat-report", { id, msg });
