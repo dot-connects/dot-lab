@@ -84,7 +84,7 @@ class AppShots {
         GroupStore.save(ctx, "m1", "s1", Kit.me.copy(name = "아빠"), listOf(kr.dot.wherepark.data.Group("g1", "민지네 가족", true, listOf(Kit.me.copy(name = "아빠"), Member("m2", "엄마", false, false, now), Member("m3", "민지", false, false, now)))))
         CarStore.upsert(ctx, white); CarStore.upsert(ctx, grey)
         ParkStore.save(ctx, gPark); ParkStore.save(ctx, wPark)
-        CarLinkStore.set(ctx, "w", "AA:BB:CC:DD:EE:01"); CarLinkStore.set(ctx, "g", "AA:BB:CC:DD:EE:02")
+        CarLinkStore.set(ctx, "g", "AA:BB:CC:DD:EE:02")
     }
 
     @Composable

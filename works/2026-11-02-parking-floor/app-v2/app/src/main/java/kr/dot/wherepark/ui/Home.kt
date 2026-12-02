@@ -176,6 +176,7 @@ class AppActions(
     val addGroup: () -> Unit = {},
     val addCar: () -> Unit = {},
     val invite: (String) -> Unit = {},
+    val linkBt: (String) -> Unit = {},
 )
 
 /** Compose keeps a line as tall as the font; CSS line-height under 1 (.spot .f .95) trims it. */
@@ -208,7 +209,7 @@ fun WhoLine(who: String?, whenText: String?) = Text(buildAnnotatedString {
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun HomeCard(car: Car, park: Park?, ui: CardUi, acts: AppActions, big: Boolean = true, chips: Boolean = true, label: String? = null) {
+fun HomeCard(car: Car, park: Park?, ui: CardUi, acts: AppActions, big: Boolean = true, chips: Boolean = true, label: String? = null, linked: Boolean = true) {
     WCard(onClick = { acts.openCar(car.id) }) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(label ?: car.name, Modifier.weight(1f), style = ts(13.5.sp, color = Wp.MU), maxLines = 1)
@@ -228,6 +229,9 @@ fun HomeCard(car: Car, park: Park?, ui: CardUi, acts: AppActions, big: Boolean =
                 Text("켜기", Modifier.clickable(onClick = acts.fixMic).padding(horizontal = 4.dp), style = ts(13.5.sp, FontWeight.Bold))
             }) else null)
         }
+        if (!linked) MemoLine("bt", "이 폰은 블루투스 미연결", trail = {
+            Text("연결", Modifier.clickable { acts.linkBt(car.id) }.padding(horizontal = 4.dp), style = ts(13.5.sp, FontWeight.Bold))
+        })
         if (chips) FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Chip(null, { acts.speak(car.id) }, label = "${car.name} 자리 말하기", icon = "mic")
             if (!car.plate.isNullOrBlank()) Chip(car.plate, { acts.plate(car.id) }, label = "차량번호 크게", icon = "car", iconTint = Wp.FG)
@@ -273,12 +277,12 @@ fun HomeScreen(d: HomeData, acts: AppActions) = WScreen(null, gap = 10.dp, foote
         }
         d.cars.forEach { c ->
             val p = d.parks[c.id]
-            HomeCard(c, p, HomeCards.of(p, c.id in d.pending, d.micReady, c.id in d.linked, d.now, p?.iAmDriver(d.meId) ?: true), acts)
+            HomeCard(c, p, HomeCards.of(p, c.id in d.pending, d.micReady, c.id in d.linked, d.now, p?.iAmDriver(d.meId) ?: true), acts, linked = c.id in d.linked)
         }
         var all by remember { mutableStateOf(false) }
         (if (all) d.others else d.others.take(3)).forEach { (c, label) ->
             val p = d.parks[c.id]
-            HomeCard(c, p, HomeCards.of(p, c.id in d.pending, d.micReady, c.id in d.linked, d.now, false), acts, label = label)
+            HomeCard(c, p, HomeCards.of(p, c.id in d.pending, d.micReady, c.id in d.linked, d.now, false), acts, label = label, linked = c.id in d.linked)
         }
         if (!all && d.others.size > 3) Btn("${d.others.size - 3}대 더 보기", BtnKind.GHOST, h = 44.dp, size = 14.sp, onClick = { all = true })
     }

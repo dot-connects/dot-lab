@@ -98,6 +98,7 @@ class JoinModel(private val ctx: Context, private val bg: (() -> Unit) -> Unit =
 
     private fun joined(groupId: String) {
         joinedGroup = groupId
+        kr.dot.wherepark.data.LinkAsk.arm(ctx, groupId)
         waiting = null; fromRequest = false  // Api.join already cleared the stored request
         Referrer.consume(ctx)
         finished = true

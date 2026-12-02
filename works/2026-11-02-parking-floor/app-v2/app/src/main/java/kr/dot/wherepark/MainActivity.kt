@@ -55,6 +55,8 @@ import kr.dot.wherepark.core.newCarId
 import kr.dot.wherepark.data.Api
 import kr.dot.wherepark.data.ApiException
 import kr.dot.wherepark.data.CarLinkStore
+import kr.dot.wherepark.data.LinkAsk
+import kr.dot.wherepark.family.josa
 import kr.dot.wherepark.data.CarStore
 import kr.dot.wherepark.data.GroupStore
 import kr.dot.wherepark.data.LocalData
@@ -123,6 +125,7 @@ class MainActivity : ComponentActivity() {
     private var pendingShot: Pair<Park, File>? = null
     private var rec: SpeechRecognizer? = null
     private var packInstalled: Boolean? = null   // null = not checked yet
+    private var linkAsk by mutableStateOf<Car?>(null)
     private var afterBt: (() -> Unit)? = null
     private var btPick by mutableStateOf<Pair<String, () -> Unit>?>(null)
 
@@ -156,7 +159,7 @@ class MainActivity : ComponentActivity() {
         bigText = AppPrefs.bigText(this)
         route()
         openCar(intent)
-        setContent { WpTheme(bigText) { App(); BtPicker() } }
+        setContent { WpTheme(bigText) { App(); BtPicker(); LinkAskDialog() } }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -211,6 +214,7 @@ class MainActivity : ComponentActivity() {
             }
             // a merged pull refreshes widgets itself; otherwise refresh once here (re-reads the wallpaper colours, no broadcast for wallpaper changes)
             if (GroupStore.joined(app) && SyncEngine.pull(app)) onUi { tick++ } else WidgetRefresh.request(app)
+            LinkAsk.next(app, CarStore.cars(app), GroupStore.me(app)?.id)?.let { c -> onUi { if (linkAsk == null && btPick == null) linkAsk = c } }
         }.start()
         publishShortcuts()
     }
@@ -279,7 +283,7 @@ class MainActivity : ComponentActivity() {
         HomeScreen(d, AppActions(
             speak = ::listen, openCar = { go(Nav.Detail(it)) }, plate = { go(Nav.Plate(it)) }, settings = { go(Nav.Settings) },
             fixMic = { listen(null) }, addGroup = { startActivity(Intent(this, AddGroupActivity::class.java)) },
-            addCar = { go(Nav.Edit(null)) },
+            addCar = { go(Nav.Edit(null)) }, linkBt = { id -> linkBt(id) { tick++ } },
             invite = { startActivity(Intent(this, InviteActivity::class.java).putExtra("groupId", it)) },
         ))
     }
@@ -405,6 +409,20 @@ class MainActivity : ComponentActivity() {
     private fun linkBt(carId: String, done: () -> Unit) {
         val run = { btPick = carId to done }
         if (CarLink.hasPermission(this)) run() else { afterBt = run; btAsk.launch(Manifest.permission.BLUETOOTH_CONNECT) }
+    }
+
+    /** After joining a group: one ask per car to link its Bluetooth on this phone too. */
+    @Composable
+    private fun LinkAskDialog() {
+        val c = linkAsk ?: return
+        val close = { linkAsk = null; LinkAsk.markAsked(applicationContext, c.id) }
+        AlertDialog(
+            onDismissRequest = { close() }, containerColor = Wp.SF,
+            title = { Text(if (c.ownerName.isNullOrBlank()) "${josa(c.name, "을", "를")} 이 폰에도 연결할까요?" else "${c.ownerName}님 차를 이 폰에도 연결할까요?", color = Wp.FG) },
+            text = { Text("차 블루투스를 연결해 두면 내릴 때 \"어디에 댔어요?\" 하고 물어봐요.", color = Wp.MU) },
+            confirmButton = { TextButton({ close(); linkBt(c.id) { tick++ } }) { Text("연결", color = Wp.FG) } },
+            dismissButton = { TextButton({ close() }) { Text("나중에", color = Wp.MU) } },
+        )
     }
 
     @Composable
