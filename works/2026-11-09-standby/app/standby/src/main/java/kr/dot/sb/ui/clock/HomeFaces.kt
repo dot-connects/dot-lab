@@ -694,6 +694,9 @@ internal fun ModularFace(
                     val dotC = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accC }
                     drawCircle(b.l + p * b.w, barY + barH / 2, dr + 0.5f * hq, ring); drawCircle(b.l + p * b.w, barY + barH / 2, dr, dotC)
                     ui.textSize = 0.92f * fl; ui.color = inkC
+                    // narrow column (fold inner): shrink the two range labels until they stop touching
+                    val need = ui.measureText(lo) + ui.measureText(hi) + 0.6f * fl
+                    if (need > b.w) ui.textSize *= b.w / need
                     drawText(lo, b.l, b.b, ui); drawText(hi, b.r - ui.measureText(hi), b.b, ui)
                     return
                 }
