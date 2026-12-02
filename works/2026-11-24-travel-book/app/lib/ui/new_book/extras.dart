@@ -12,6 +12,9 @@ class ExtrasScreen extends StatelessWidget {
   final int photos; // photos in the chosen albums and range
   final List<String> mustThumbs; // paths of the chosen must-include photos
   final int freeLeft;
+  final String? price; // "1,500원" when this book is paid; null = free
+  final String? summary; // "제주 6월 12–14일 · 약 24쪽" beside the price
+  final String? blockReason; // the start button is off and says why (this month's refunds are used up)
   final VoidCallback onBack, onMust, onNotes, onTimeline, onMake;
   const ExtrasScreen({
     super.key,
@@ -19,6 +22,9 @@ class ExtrasScreen extends StatelessWidget {
     required this.photos,
     this.mustThumbs = const [],
     required this.freeLeft,
+    this.price,
+    this.summary,
+    this.blockReason,
     required this.onBack,
     required this.onMust,
     required this.onNotes,
@@ -54,22 +60,27 @@ class ExtrasScreen extends StatelessWidget {
           margin: const EdgeInsets.only(top: 12),
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: C.line)),
-          child: Text.rich(
-            TextSpan(children: [
-              TextSpan(text: kw('사진 ${fmtInt(photos)}장에서 잘 나온 것을 고르고, 그 사진으로 책 모양을 골라요. 2~3분쯤 걸려요.\n완성된 책을 보고 마음에 들면 받아요 · ')),
-              if (freeLeft > 0) ...[
-                TextSpan(text: '무료', style: ui(12, w: FontWeight.w700)),
-                const TextSpan(text: ' 2권까지'),
-              ] else ...[
-                TextSpan(text: '1,500원', style: nm(12, w: FontWeight.w700)),
-                const TextSpan(text: ' · 받는 순간에만'),
-              ],
-            ]),
+          child: Text(
+            kw('사진 ${fmtInt(photos)}장에서 잘 나온 것을 골라 책을 만들어요 · 2~3분') + '\n' + (price == null ? '책을 보고 마음에 안 들면 지울 수 있어요' : '책을 보고 마음에 안 들면 환불받을 수 있어요'),
             style: ui(12, color: C.body, h: 1.55),
           ),
         ),
+        if (price != null && summary != null)
+          Container(
+            margin: const EdgeInsets.only(top: 12),
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            decoration: const BoxDecoration(border: Border.symmetric(horizontal: BorderSide(color: C.line))),
+            child: Row(children: [
+              Expanded(child: Text(summary!, style: ui(12.5, color: C.body))),
+              Text(price!, key: const ValueKey('extras-price'), style: nm(18, w: FontWeight.w700)),
+            ]),
+          ),
       ]),
-      foot: [Btn('사진 고르기 시작', onTap: onMake)],
+      foot: [
+        if (blockReason != null)
+          Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(blockReason!, key: const ValueKey('extras-block'), textAlign: TextAlign.center, style: ui(12.5, w: FontWeight.w600, color: const Color(0xFFA3261B)))),
+        Btn(price == null ? '무료로 사진 고르기 시작' : '$price 결제하고 사진 고르기 시작', onTap: blockReason == null ? onMake : null),
+      ],
     );
   }
 

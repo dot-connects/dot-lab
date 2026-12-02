@@ -261,29 +261,25 @@ void main() {
     expect(rewrote, 1);
   });
 
-  testWidgets('price appears only on the finished locked preview', (t) async {
+  testWidgets('price shows on the extras screen of a paid book and the start button is the payment', (t) async {
     await pump(
         t,
         ExtrasScreen(
             draft: NewBookDraft(),
             photos: 96,
             freeLeft: 0,
+            price: '1,500원',
+            summary: '제주 6월 12–14일 · 약 24쪽',
             onBack: no,
             onMust: no,
             onNotes: no,
             onTimeline: no,
             onMake: no),
         'd5-3-price-extras');
-    expect(find.text('사진 고르기 시작'), findsOneWidget);
+    expect(find.text('1,500원 결제하고 사진 고르기 시작'), findsOneWidget);
+    expect(find.byKey(const ValueKey('extras-price')), findsOneWidget);
+    expect(find.textContaining('마음에 안 들면 환불받을 수 있어요'), findsOneWidget);
     expect(find.text(kw('빠지면 안 되는 사진이 있으면 골라 두세요')), findsOneWidget);
-    var received = false;
-    await pump(t, BookView(title: '경주', page: const SizedBox(), onBack: no, onEdit: no, onExport: no,
-      unlockLine: '마음에 들면 결제하고 책으로 받아요 · 1,500원', unlockButton: '결제하고 책 받기', onUnlock: () => received = true),
-      'd5-4-locked-preview');
-    expect(find.text('마음에 들면 결제하고 책으로 받아요 · 1,500원'), findsOneWidget);
-    expect(find.byKey(const ValueKey('book-more')), findsNothing);
-    await t.tap(find.text('결제하고 책 받기'));
-    expect(received, isTrue);
   });
 
   testWidgets('fail: fewer than 5 photos', (t) async {

@@ -114,6 +114,11 @@ class _RootState extends State<_Root> with WidgetsBindingObserver {
     onOpenBook(_openId);
     onIncomingGift(_takeGift);
     app.shelfChanged.addListener(_reload);
+    app.capHit.addListener(_capChanged);
+  }
+
+  void _capChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
@@ -126,6 +131,7 @@ class _RootState extends State<_Root> with WidgetsBindingObserver {
     _pendingTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     app.shelfChanged.removeListener(_reload);
+    app.capHit.removeListener(_capChanged);
     super.dispose();
   }
 
@@ -165,7 +171,7 @@ class _RootState extends State<_Root> with WidgetsBindingObserver {
           if (r != AiState.ok) {
             try {
               await app.pipe.finishProvisional(b); // pages without text and [다시 시도]; never wipes edits on a provisional book
-              if (r != AiState.off) { await app.pipe.deferLayout(b); } else { await app.pipe.keepPhoneBook(b); }
+              if (r != AiState.off) { await app.pipe.deferLayout(b); } else { await app.capStop(b); }
             } catch (e) {
               debugPrint('finish failed: $e');
             }
@@ -210,6 +216,7 @@ class _RootState extends State<_Root> with WidgetsBindingObserver {
 
   Future<void> _reload() async {
     if (app.prefs.onboarded) app.limited = await app.src.isLimited().catchError((_) => false);
+    if (app.prefs.onboarded) unawaited(app.checkCap());
     final bs = await app.store.all();
     for (final b in bs) {
       // books made before 11-29 carry the AI's "12월 19일부터 이레": fix once (the cover snapshot re-renders after)
@@ -353,6 +360,7 @@ class _RootState extends State<_Root> with WidgetsBindingObserver {
   }
 
   Future<void> _new() async {
+    if (app.capHit.value) return; // 서비스 점검 중: the shelf shows the button off
     final locked = _books.where((b) => b.written && !b.unlocked && !b.aiLayoutPending).toList();
     if (!canStartPreview([for (final b in _books) shelfOf(b, app.booksDir)])) {
       final choice = await showModalBottomSheet<(Book, bool)>(context: context, builder: (c) => SafeArea(
@@ -396,6 +404,7 @@ class _RootState extends State<_Root> with WidgetsBindingObserver {
       },
       onSettings: _settings,
       onNew: _new,
+      newBlocked: app.capHit.value,
     );
   }
 }

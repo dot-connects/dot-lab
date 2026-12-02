@@ -29,6 +29,7 @@ import '../ui/new_book/extras.dart';
 import '../ui/new_book/must_pick.dart';
 import '../ui/new_book/notes.dart';
 import '../ui/new_book/timeline_help.dart';
+import '../ui/price_sheet.dart' show bookPrice;
 import '../ui/tokens.dart' show fmtInt;
 import 'app.dart';
 import 'making_flow.dart';
@@ -174,6 +175,16 @@ class _Extras extends StatefulWidget {
 
 class _ExtrasState extends State<_Extras> {
   Timeline? _timeline;
+  String? _blocked; // this month's refunds are used up: the start button says why
+
+  @override
+  void initState() {
+    super.initState();
+    app.refundsUsed().then((r) {
+      if (mounted && r != null && r.refunds >= r.limit) setState(() => _blocked = '이번 달 환불은 ${r.limit}번까지예요');
+    }).catchError((_) {});
+  }
+
   NewBookDraft get d => widget.draft;
   App get app => widget.app;
 
@@ -316,6 +327,11 @@ class _ExtrasState extends State<_Extras> {
     );
     final rec = stats.notes ? 'diary' : 'a';
     Future<void> start() async {
+      // the payment hook: charged here, where the AI work begins (a free book passes); no charge, no picking
+      if (!await app.chargeForBook(free: !paid)) {
+        if (mounted) toast(context, '결제하지 못했어요');
+        return;
+      }
       d.opts.theme ??= rec;
       nav.pushReplacement(MaterialPageRoute<void>(builder: (_) => _making(paid)));
     }
@@ -330,7 +346,7 @@ class _ExtrasState extends State<_Extras> {
         title: '${d.start!.month}월의 여행',
         stats: stats,
         lead: '샘플 사진으로 모양을 미리 봐요. 고른 모양과 길이에 맞춰 내 사진을 골라요.',
-        action: '이 모양으로 사진 고르기',
+        action: paid ? '$bookPrice 결제하고 사진 고르기 시작' : '이 모양으로 사진 고르기',
         onBack: nav.pop,
         onMake: start,
         onMore: () => nav.push(MaterialPageRoute<void>(
@@ -375,6 +391,9 @@ class _ExtrasState extends State<_Extras> {
         photos: widget.shots.length,
         mustThumbs: [for (final id in d.mustInclude) 'gallery:$id'],
         freeLeft: widget.freeLeft,
+        price: widget.freeLeft > 0 ? null : bookPrice,
+        summary: d.start == null || d.end == null ? null : '${d.start!.month}월 ${d.start!.day}–${d.end!.day}일 · 약 ${lengthPages[d.opts.length] ?? 24}쪽',
+        blockReason: _blocked,
         onBack: Navigator.of(context).pop,
         onMust: () => _push((back) => MustPickScreen(days: _byDay, draft: d, onDone: back)),
         onNotes: _notes,

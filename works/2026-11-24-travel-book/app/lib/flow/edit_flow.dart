@@ -23,7 +23,10 @@ class _EditFlowState extends State<EditFlow> {
   void initState() {
     super.initState();
     widget.app.pipe.layouts(widget.book.theme).then((defs) {
-      if (mounted) setState(() => _edit = BookEdit(widget.book, defs));
+      if (!mounted) return;
+      setState(() => _edit = BookEdit(widget.book, defs)); // the copy is made first: this open is still the full one
+      // the one full 다듬기 is used up by opening it: from the next time on this book is in the limited mode
+      if (consumeFullEdit(widget.book)) widget.app.store.save(widget.book);
     });
   }
 

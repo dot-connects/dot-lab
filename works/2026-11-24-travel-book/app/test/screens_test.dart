@@ -252,7 +252,7 @@ void main() {
             onMake: no),
         'd3-3-extras');
     expect(find.text(kw('3장 골랐어요')), findsOneWidget);
-    expect(find.text('사진 고르기 시작'), findsOneWidget);
+    expect(find.text('무료로 사진 고르기 시작'), findsOneWidget);
     expect(find.text('테마·길이 먼저 고르기'), findsNothing); // the theme comes after the photos now
     // 누구랑 · 어떤 여행: a row that opens a sheet; a chip, own words, and the row shows what was said
     await t.tap(find.text('누구랑 · 어떤 여행'));

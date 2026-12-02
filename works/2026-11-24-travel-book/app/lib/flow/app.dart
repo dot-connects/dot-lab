@@ -5,6 +5,7 @@ import '../book/phone_source.dart';
 import '../book/store.dart';
 import '../core/book.dart';
 import '../core/prefs.dart';
+import '../device/making_channel.dart' show deviceId;
 import '../pipeline.dart';
 
 class App {
@@ -21,6 +22,46 @@ class App {
   PickRun? picking; // a picking still running after its screen was left: the shelf shows it, a tap goes back to it
   App({required this.prefs, required this.store, required this.pipe, required this.src});
   String get booksDir => store.root.path;
+
+  /// The month's AI money ceiling is reached: the shelf's 새 책 is off ("서비스 점검 중입니다") until it clears.
+  final capHit = ValueNotifier(false);
+  DateTime? _capChecked;
+
+  /// Asks the Worker (GET /usage) at most every 5 minutes; an unreachable Worker changes nothing.
+  Future<void> checkCap({bool force = false}) async {
+    final at = _capChecked;
+    if (!force && at != null && DateTime.now().difference(at) < const Duration(minutes: 5)) return;
+    _capChecked = DateTime.now();
+    final c = await pipe.ai.capHit();
+    if (c != null) capHit.value = c;
+  }
+
+  /// The payment hook: charged when the picking starts (a free book passes with nothing). Play Billing goes here.
+  Future<bool> chargeForBook({required bool free}) async {
+    // TODO: Replace with Play Billing before charging users; a failed or cancelled purchase returns false.
+    return true;
+  }
+
+  /// The refund hook for a book that was charged ([cancel] / the AI could not make it). Play Billing refund goes here.
+  Future<void> refundPayment(Book b) async {
+    // TODO: Replace with the Play Billing refund before charging users.
+  }
+
+  /// The AI stopped because the month ceiling is reached while a book was being made: an unconfirmed book is taken back
+  /// (its payment refunded) instead of being kept as a phone-made book; a confirmed book is left as it is.
+  Future<void> capStop(Book b) async {
+    capHit.value = true;
+    if (b.unlocked || b.gifted) return;
+    await refundPayment(b);
+    await store.delete(b.id);
+    shelfChanged.value++;
+  }
+
+  /// Refunded books of this phone this month, null when unknown (no device id, no Worker).
+  Future<({int refunds, int limit})?> refundsUsed() async {
+    final id = (await deviceId())?.toLowerCase();
+    return id == null ? null : pipe.ai.refunds(id);
+  }
 
   Future<bool> unlockBook(Book book) async {
     if (book.unlocked) return true;
@@ -39,6 +80,7 @@ Future<bool> unlockBookInStore(Book book, BookStore store) async {
     if (!book.written || book.aiLayoutPending) return false;
     // TODO: Replace this immediate unlock with Play Billing before charging users.
     book.unlocked = true;
+    book.editOnce = true; // the full 다듬기 that follows the confirmation, once
     // receiving the book keeps its current picks and pages: a pick or page swap still waiting is dropped
     book
       ..aiPickPending = false

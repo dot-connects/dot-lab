@@ -83,6 +83,22 @@ test("/usage: aggregates only, capHit once a request was refused for the month c
   assert.equal(after.body.capCents, 1);
 });
 
+test("/refund: one per book, counted per phone and month, feedback stored without the device; /refunds reads the count", async () => {
+  const dev = "a1b2c3d4e5f60718";
+  const r1 = await call({ device: dev, book: "bk1", chips: ["photos", "other"], text: "같은 사진이 많아요" }, { path: "/refund" });
+  assert.deepEqual(r1.body, { refunds: 1, limit: 3 });
+  assert.equal((await call({ device: dev, book: "bk1", chips: ["text"], text: "again" }, { path: "/refund" })).body.refunds, 1);   // same book twice: once
+  assert.equal((await call({ device: dev, book: "bk2", chips: [], text: "" }, { path: "/refund" })).body.refunds, 2);
+  assert.equal((await call({ device: "ffffffffffff0000", book: "bk3" }, { path: "/refund" })).body.refunds, 1);   // another phone has its own
+  assert.deepEqual((await call({ device: dev }, { path: "/refunds" })).body, { refunds: 2, limit: 3 });
+  const rows = db.prepare("SELECT book, chips, text FROM feedback ORDER BY id").all();
+  assert.deepEqual(rows.map(r => r.book), ["bk1"]);   // the repeat and the empty one added no feedback
+  assert.equal(rows[0].chips, "photos,other");
+  assert.ok(!JSON.stringify(rows).includes(dev));
+  for (const bad of [{ device: dev, book: "bk9", chips: ["nope"] }, { device: dev, book: "bk9", text: "x".repeat(301) }, { device: "zz", book: "bk9" }, { device: dev, book: "bad book!" }])
+    assert.equal((await call(bad, { path: "/refund" })).status, 400);
+});
+
 test("day books cap refuses the 21st book", async () => {
   env.DAY_BOOKS = "1";
   assert.equal((await call({ images: imgs(2) })).status, 200);

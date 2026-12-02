@@ -204,6 +204,15 @@ class FakeAi implements AiClient {
   Future<int?> made(String device, List<String> books) async => null;
 
   @override
+  Future<bool?> capHit() async => false;
+
+  @override
+  Future<({int refunds, int limit})?> refunds(String device) async => (refunds: 0, limit: 3);
+
+  @override
+  Future<bool> refund(String device, String book, List<String> chips, String text) async => true;
+
+  @override
   Future<AiResult> rewrite(List<AiImage> images, Map<String, String> page, String shape, {List<Map<String, String?>> notes = const []}) async =>
       onRewrite;
 
@@ -608,24 +617,6 @@ void main() {
     final after = (await store.load(r.book.id))!;
     expect(after.unlocked, isTrue);
     expect(after.aiPickPending, isFalse);
-  });
-
-  test('month cap reached: the phone-made book is locked, counts as a preview, and counts as free only once received', () async {
-    final p = pipe(src());
-    final r = await pickRun(p);
-    ai.onLayout = (_) => const AiOff();
-    expect(await p.write(r.book), AiState.off);
-    await p.finishProvisional(r.book);
-    await p.keepPhoneBook(r.book);
-    final b = (await store.load(r.book.id))!;
-    expect(b.written, isTrue);
-    expect(b.unlocked, isFalse);
-    expect(bookJs(b)['lockedFrom'], 4);
-    final shelf = shelfOf(b, store.root.path);
-    expect(canStartPreview([shelf, shelf]), isFalse);
-    expect(freeLeft([shelf]), 2);
-    expect(await unlockBookInStore(b, store), isTrue);
-    expect(freeLeft([shelfOf(b, store.root.path)]), 1);
   });
 
   test('an AI layout that keeps failing ends: after 6 tries the provisional book is final and can be received', () async {

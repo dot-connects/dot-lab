@@ -81,6 +81,16 @@ const coverSwatches = <(String?, String)>[
 
 enum EditStep { cover, type, words, photos, check }
 
+/// Opening 다듬기 after the confirmation uses up its one full mode: true when [b] was waiting for it (the caller saves),
+/// and from then on [Book.editLimited] holds. Books confirmed before this flow never wait and stay full.
+bool consumeFullEdit(Book b) {
+  if (!b.editOnce) return false;
+  b
+    ..editOnce = false
+    ..editLocked = true;
+  return true;
+}
+
 /// A clip in the book plays at least [minClipMs] and at most [maxClipMs] (the longest /pick may ask for).
 const minClipMs = 1000, maxClipMs = 6000;
 

@@ -45,6 +45,7 @@ const KEEPALIVE_MS = 10_000;
 const OPENAI_URL = "https://api.openai.com/v1/responses";
 const JOB = /^[A-Za-z0-9_-]{23,64}$/;   // the app sends 128 random bits: the name is the only key to a result
 const MADE_CAP = 200;
+const FEEDBACK_CHIPS = ["photos", "text", "design", "pages", "other"];   // the refund popup's quick chips
 const DEVICE = /^[0-9a-f]{8,32}$/, BOOK = /^[A-Za-z0-9_-]{1,64}$/;   // ANDROID_ID is 16 hex
 const JOB_MAX_MS = 30 * 60_000, JOB_KEEP_MS = 24 * 3600_000;
 
@@ -324,7 +325,8 @@ export async function handle(req, env, ctx, counts) {
       offToday: await counts.get(`of|${now.slice(0, 10)}`) });
   }
   const route = ROUTES[url.pathname], result = url.pathname === "/result", made = url.pathname === "/made", map = url.pathname === "/map", names = url.pathname === "/names";
-  if (req.method !== "POST" || !(route || result || made || map || names)) return json({ error: "not found" }, 404);
+  const refunds = url.pathname === "/refunds", refund = url.pathname === "/refund";
+  if (req.method !== "POST" || !(route || result || made || map || names || refunds || refund)) return json({ error: "not found" }, 404);
   if (!env.APP_TOKEN || req.headers.get("x-app-token") !== env.APP_TOKEN) return json({ error: "token" }, 401);
   if (map) {   // 다닌 길: OpenStreetMap shapes for a box, no model, no money (map.js); 1-4 calls a book
     if (env.SCOUT_LIMIT && !(await env.SCOUT_LIMIT.limit({ key: req.headers.get("cf-connecting-ip") || "?" })).success) return json({ error: "slow" }, 429);
@@ -357,6 +359,16 @@ export async function handle(req, env, ctx, counts) {
     } catch {
       return json({ error: "model" });
     }
+  }
+  if (refunds || refund) {   // 환불: how many this phone refunded this month / record one with its feedback
+    let b;
+    try { b = await req.json(); } catch { return json({ error: "body" }, 400); }
+    if (!DEVICE.test(b?.device)) return json({ error: "body" }, 400);
+    const limit = num(env.REFUND_MONTH, 3), month = kst().slice(0, 7);
+    if (refunds) return json({ refunds: await refundCount(env.DB, b.device, month), limit });
+    const chips = Array.isArray(b.chips) ? b.chips : [], text = typeof b.text === "string" ? b.text : "";
+    if (!BOOK.test(b.book) || chips.length > 6 || !chips.every(c => typeof c === "string" && FEEDBACK_CHIPS.includes(c)) || text.length > 300) return json({ error: "body" }, 400);
+    return json({ refunds: await recordRefund(env.DB, b.device, month, b.book, chips, text.trim()), limit });
   }
   if (made) {   // the app's written books (idempotent) in, how many this phone has ever made out
     let b;
@@ -469,6 +481,24 @@ export async function handle(req, env, ctx, counts) {
   })();
   ctx?.waitUntil?.(work);
   return new Response(readable, { status: 200, headers: { "content-type": "application/json" } });
+}
+
+const hashDevice = async device => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`tripbook|${device}`)))]
+  .map(x => x.toString(16).padStart(2, "0")).join("");
+
+/** Refunded books of this phone in [month] (a "YYYY-MM" KST). */
+export async function refundCount(db, device, month) {
+  return (await db.prepare("SELECT COUNT(*) AS n FROM refunds WHERE month = ?1 AND dev = ?2").bind(month, await hashDevice(device)).first()).n;
+}
+
+/** One refund (idempotent per book) with its feedback; returns this month's count. The feedback row keeps no device. */
+export async function recordRefund(db, device, month, book, chips, text) {
+  const dev = await hashDevice(device);
+  const r = await db.prepare("INSERT OR IGNORE INTO refunds (month, dev, book, ts) VALUES (?1, ?2, ?3, ?4)").bind(month, dev, book, Date.now()).run();
+  if ((r.meta?.changes ?? r.changes) !== 0 && (chips.length || text)) {
+    await db.prepare("INSERT INTO feedback (book, chips, text, ts) VALUES (?1, ?2, ?3, ?4)").bind(book, chips.join(","), text, Date.now()).run();
+  }
+  return refundCount(db, device, month);
 }
 
 /** Records [books] for the phone (already-known ones change nothing) and returns how many it has made in all. */

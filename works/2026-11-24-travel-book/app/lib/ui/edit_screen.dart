@@ -592,7 +592,7 @@ class _EditScreenState extends State<EditScreen> {
       if (gifted)
         Padding(
           padding: const EdgeInsets.only(top: 8),
-          child: Text('선물받은 책은 사진을 바꾸거나 뺄 수 없어요. 크기·위치와 영상 구간은 고칠 수 있어요.', key: const ValueKey('gift-reason'), style: ui(12, color: C.ink2, h: 1.4)),
+          child: Text('${e.b.gifted ? '선물받은' : '확정한'} 책은 사진을 바꾸거나 뺄 수 없어요. 크기·위치와 영상 구간은 고칠 수 있어요.', key: const ValueKey('gift-reason'), style: ui(12, color: C.ink2, h: 1.4)),
         ),
       if (id != null && widget.scenes != null && (e.b.pool.where((x) => x.id == id).firstOrNull?.shot.isVideo ?? false) && e.clipOf(id) != null)
         VideoTrimCard(

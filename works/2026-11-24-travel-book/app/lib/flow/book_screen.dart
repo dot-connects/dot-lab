@@ -17,6 +17,7 @@ import 'app.dart';
 import 'edit_flow.dart';
 import 'export_flow.dart';
 import 'gift_flow.dart';
+import 'refund_flow.dart';
 
 String whenOf(DateTime t) => '${t.month}.${t.day} ${weekdays[t.weekday - 1]} ${two(t.hour)}:${two(t.minute)}';
 
@@ -64,6 +65,29 @@ class _BookScreenState extends State<BookScreen> {
     });
   }
 
+  /// [결제 확정하고 다듬기]: the payment is confirmed (the unlock hook, which also counts a free book), then 다듬기 opens at
+  /// once in its one full mode; the notice rides over it for a few seconds.
+  Future<void> _confirm() async {
+    if (!await app.unlockBook(b)) return;
+    if (!mounted) return;
+    setState(() => _version++);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        duration: const Duration(seconds: 4),
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: C.ink,
+        content: Text('${b.paid ? '결제를' : '책을'} 확정했어요 · 이제 ${b.pages.length}쪽 전체를 다듬어요', style: ui(12.5, color: C.paper))));
+    await _edit();
+  }
+
+  Future<void> _edit() async {
+    if (b.written && !b.unlocked) return;
+    final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => EditFlow(app: app, book: b)));
+    if (saved == true) {
+      if (b.aiLayoutPending) { b.provisionalEdited = true; await app.store.save(b); }
+      if (mounted) setState(() => _version++);
+    }
+  }
+
   Candidate? _cand(String id) => b.pool.where((c) => c.id == id).firstOrNull;
 
   void _longPress(int page) {
@@ -76,7 +100,7 @@ class _BookScreenState extends State<BookScreen> {
     showSheet<void>(
       context,
       (sc) => PageSheet(
-        gifted: b.editLimited,
+        limitedWhy: b.editLimited ? (b.gifted ? '선물받은 책은 사진을 바꿀 수 없어요.' : '확정한 책은 사진을 바꿀 수 없어요.') : null,
         heading: '${page + 1}쪽${c.place == null ? '' : ' · ${c.place}'}',
         when: whenOf(c.local),
         samePlace: alts.length,
@@ -160,14 +184,7 @@ class _BookScreenState extends State<BookScreen> {
               Navigator.of(context).pop();
             }
           : null,
-      onEdit: () async {
-        if (b.written && !b.unlocked) return;
-        final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => EditFlow(app: app, book: b)));
-        if (saved == true) {
-          if (b.aiLayoutPending) { b.provisionalEdited = true; await app.store.save(b); }
-          if (mounted) setState(() => _version++);
-        }
-      },
+      onEdit: _edit,
       onExport: () { if (!exportLocked) Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ExportFlow(app: app, book: b))); },
       exportLocked: exportLocked,
       statusLine: b.gifted ? (b.giftFrom == null ? '선물받은 책' : '선물받은 책 · from ${b.giftFrom}')
@@ -207,7 +224,7 @@ class _BookScreenState extends State<BookScreen> {
           await app.pipe.acceptAiPicks(b);
           if (mounted) setState(() => _version++);
           final r = await app.pipe.write(b);
-          if (r != AiState.ok) { await app.pipe.finishProvisional(b); if (r == AiState.off) { await app.pipe.keepPhoneBook(b); } else { await app.pipe.deferLayout(b); } }
+          if (r != AiState.ok) { await app.pipe.finishProvisional(b); if (r == AiState.off) { await app.capStop(b); } else { await app.pipe.deferLayout(b); } }
           else await makingDone('write:${b.id}', b.title, b.id);
           return r;
         })().whenComplete(() => app.writes.remove(b.id));
@@ -216,11 +233,12 @@ class _BookScreenState extends State<BookScreen> {
       } : null,
       onGift: b.gifted ? null : () => giftBook(context, app, b),
       giftLocked: !b.unlocked || !b.written,
-      unlockLine: canUnlock ? (free ? '무료 2권 중 ${app.prefs.made + 1}번째' : '마음에 들면 결제하고 책으로 받아요 · 1,500원') : null,
-      unlockButton: canUnlock ? (free ? '책 받기' : '결제하고 책 받기') : null,
-      onUnlock: canUnlock ? () async {
-        if (await app.unlockBook(b) && mounted) setState(() => _version++);
-      } : null,
+      previewTitle: locked ? (b.paid ? '아직 결제 확정 전이에요 · 마음에 안 들면 전액 환불' : '아직 확정 전이에요 · 마음에 안 들면 지울 수 있어요') : null,
+      previewNote: locked ? '표지와 3쪽까지 미리 볼 수 있어요. 확정하면 나머지 쪽이 열리고 바로 다듬을 수 있어요.' : null,
+      confirmLabel: b.paid ? '결제 확정하고 다듬기' : '확정하고 다듬기',
+      refundLabel: b.paid ? '취소하고 환불받기' : '취소하고 지우기',
+      onConfirm: canUnlock ? _confirm : null,
+      onRefund: canUnlock ? () => refundBook(context, app, b) : null,
       tip: _failed != null
           ? null
           : _tip != null

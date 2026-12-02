@@ -141,6 +141,29 @@ class AiClient {
   Future<AiResult> rewrite(List<AiImage> images, Map<String, String> page, String shape, {List<Map<String, String?>> notes = const []}) =>
       _post('/rewrite', {'images': images, 'page': page, 'notes': notes, 'shape': shape});
 
+  /// The month's AI money ceiling is reached (Worker GET /usage, aggregates only): new books cannot be made. Null when the
+  /// Worker cannot be asked (the app then lets the person try).
+  Future<bool?> capHit() async {
+    if (!configured) return null;
+    try {
+      final r = await _http.get(Uri.parse('$url/usage')).timeout(const Duration(seconds: 8));
+      final j = jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
+      return r.statusCode == 200 && j['capHit'] is bool ? j['capHit'] as bool : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Refunded books of this phone this month and the monthly limit ({refunds, limit}), or null when unknown.
+  Future<({int refunds, int limit})?> refunds(String device) async {
+    final r = await _post('/refunds', {'device': device});
+    return r is AiOk && r.body['refunds'] is int ? (refunds: r.body['refunds'] as int, limit: r.body['limit'] as int? ?? 3) : null;
+  }
+
+  /// One refund with the person's feedback (quick-chip keys + a note); false when the server could not be reached.
+  Future<bool> refund(String device, String book, List<String> chips, String text) async =>
+      await _post('/refund', {'device': device, 'book': book, 'chips': chips, 'text': text}) is AiOk;
+
   /// Tells the server this phone's written [books] (already-known ones change nothing) and returns how many books the
   /// phone has ever made, or null when the server cannot be reached. Free books are counted by this, so deleting a
   /// book or reinstalling the app never gives one back.

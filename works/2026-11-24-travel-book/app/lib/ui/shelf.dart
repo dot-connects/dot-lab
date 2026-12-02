@@ -29,6 +29,7 @@ class Shelf extends StatefulWidget {
   final ValueChanged<ShelfView> onViewChanged; // the caller remembers the choice (settings)
   final ValueChanged<ShelfBook> onOpen, onExport, onRename, onDelete;
   final VoidCallback onNew, onSettings;
+  final bool newBlocked; // the month's AI ceiling is reached: 새 책 is off with a line saying so
   final DateTime? now;
   const Shelf({
     super.key,
@@ -41,6 +42,7 @@ class Shelf extends StatefulWidget {
     required this.onDelete,
     required this.onNew,
     required this.onSettings,
+    this.newBlocked = false,
     this.now,
   });
   @override
@@ -239,13 +241,15 @@ class _ShelfState extends State<Shelf> {
     );
   }
 
-  Widget _fab(String label) => GestureDetector(
-        onTap: widget.onNew,
+  Widget _fab(String label) {
+    final off = widget.newBlocked;
+    final button = GestureDetector(
+        onTap: off ? null : widget.onNew,
         child: Container(
           height: 54,
           padding: const EdgeInsets.fromLTRB(18, 0, 22, 0),
           decoration: BoxDecoration(
-            color: C.ink,
+            color: off ? C.ink.withValues(alpha: .35) : C.ink,
             borderRadius: BorderRadius.circular(27),
             boxShadow: const [BoxShadow(color: Color(0x5928190A), blurRadius: 24, spreadRadius: -10, offset: Offset(0, 12))],
           ),
@@ -256,6 +260,13 @@ class _ShelfState extends State<Shelf> {
           ]),
         ),
       );
+    if (!off) return button;
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
+      button,
+      const SizedBox(height: 6),
+      Text('서비스 점검 중입니다', key: const ValueKey('cap-notice'), style: ui(12, w: FontWeight.w600, color: C.ink2)),
+    ]);
+  }
 
   String _short(DateTime d) {
     final now = widget.now ?? DateTime.now();

@@ -3,6 +3,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'tokens.dart';
+import 'widgets.dart' show Btn;
 
 const bookBg = Color(0xFFE6DDCF);
 const maxRewrites = 20; // [글 다시 쓰기] per book
@@ -31,9 +32,9 @@ class BookView extends StatelessWidget {
   final String? statusLine;
   final String? statusAction;
   final VoidCallback? onStatusAction;
-  final String? unlockLine;
-  final String? unlockButton;
-  final VoidCallback? onUnlock;
+  // the finished book before it is confirmed (cover + a few pages, the rest veiled): a line, a primary and a secondary button
+  final String? previewTitle, previewNote, confirmLabel, refundLabel;
+  final VoidCallback? onConfirm, onRefund;
   final VoidCallback? onGift; // 책 선물하기; null = not offered (a gifted book)
   final bool giftLocked; // an unpaid preview cannot be gifted
   final bool spread; // two pages per screen
@@ -61,9 +62,12 @@ class BookView extends StatelessWidget {
     this.statusLine,
     this.statusAction,
     this.onStatusAction,
-    this.unlockLine,
-    this.unlockButton,
-    this.onUnlock,
+    this.previewTitle,
+    this.previewNote,
+    this.confirmLabel,
+    this.refundLabel,
+    this.onConfirm,
+    this.onRefund,
     this.onGift,
     this.giftLocked = false,
   });
@@ -165,7 +169,7 @@ class BookView extends StatelessWidget {
                   ),
                   const SizedBox(width: 10),
                 ],
-                if (onUnlock != null) const SizedBox(width: 44)
+                if (onConfirm != null) const SizedBox(width: 44)
                 else if (onDone == null)
                   more
                 else ...[
@@ -232,13 +236,21 @@ class BookView extends StatelessWidget {
                       Text(statusLine!, style: ui(12, color: C.body)),
                       if (statusAction != null) TextButton(onPressed: onStatusAction, child: Text(statusAction!)),
                     ]))),
-              if (onUnlock != null)
+              if (onConfirm != null)
                 Positioned(left: 0, right: 0, bottom: 0,
-                  child: Container(padding: const EdgeInsets.fromLTRB(16, 12, 16, 16), color: C.paper,
-                    child: Row(children: [
-                      Expanded(child: Text(unlockLine ?? '', style: ui(12, color: C.body))),
-                      const SizedBox(width: 8),
-                      TextButton(onPressed: onUnlock, child: Text(unlockButton ?? '책 받기')),
+                  child: Container(
+                    padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+                    decoration: const BoxDecoration(color: C.paper, borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+                        boxShadow: [BoxShadow(color: Color(0x2E3C2814), blurRadius: 18, offset: Offset(0, -4))]),
+                    child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      Text(previewTitle ?? '', key: const ValueKey('preview-title'), style: ui(14.5, w: FontWeight.w800, h: 1.35)),
+                      if (previewNote != null) Padding(padding: const EdgeInsets.only(top: 3), child: Text(kw(previewNote!), style: ui(12, color: C.body, h: 1.45))),
+                      const SizedBox(height: 12),
+                      Btn(confirmLabel ?? '확정하고 다듬기', key: const ValueKey('confirm'), onTap: onConfirm),
+                      if (onRefund != null) ...[
+                        const SizedBox(height: 8),
+                        Btn(refundLabel ?? '취소하고 환불받기', key: const ValueKey('refund'), ghost: true, onTap: onRefund),
+                      ],
                     ]))),
               if (t != null)
                 Positioned(
@@ -289,9 +301,9 @@ class PageSheet extends StatelessWidget {
   final int samePlace; // photos to swap from
   final int rewrites; // used so far in this book
   final VoidCallback onSwapPhoto, onRewrite;
-  final bool gifted; // a gifted book keeps its photos and has no AI to rewrite with
+  final String? limitedWhy; // the limited 다듬기 mode (gifted or confirmed book): why photos cannot be swapped; null = not limited
   const PageSheet({
-    this.gifted = false,
+    this.limitedWhy,
     super.key,
     required this.heading,
     required this.when,
@@ -338,10 +350,10 @@ class PageSheet extends StatelessWidget {
           Text(when, style: nm(11, color: C.ink2)),
         ]),
       ),
-      opt(Icons.swap_horiz, '사진 바꾸기', gifted ? '선물받은 책은 사진을 바꿀 수 없어요. 크기·위치는 [다듬기]에서' : '같은 곳·같은 날 사진 $samePlace장 중에서. 빼기·표지는 [다듬기]에서', gifted ? null : onSwapPhoto),
+      opt(Icons.swap_horiz, '사진 바꾸기', limitedWhy != null ? '$limitedWhy 크기·위치는 [다듬기]에서' : '같은 곳·같은 날 사진 $samePlace장 중에서. 빼기·표지는 [다듬기]에서', limitedWhy != null ? null : onSwapPhoto),
       const SizedBox(height: 8),
-      opt(Icons.edit_outlined, '글 다시 쓰기', gifted ? '선물받은 책은 글을 직접 고칠 수 있어요 · [다듬기]' : spent ? '이 책은 다시 쓰기를 다 썼어요' : '이 쪽 글만 새로 받아요. 5초쯤 · 직접 고치려면 [다듬기]',
-          gifted || spent ? null : onRewrite),
+      opt(Icons.edit_outlined, '글 다시 쓰기', limitedWhy != null ? '이 책은 글을 직접 고칠 수 있어요 · [다듬기]' : spent ? '이 책은 다시 쓰기를 다 썼어요' : '이 쪽 글만 새로 받아요. 5초쯤 · 직접 고치려면 [다듬기]',
+          limitedWhy != null || spent ? null : onRewrite),
     ]);
   }
 }

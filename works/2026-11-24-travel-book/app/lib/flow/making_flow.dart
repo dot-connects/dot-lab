@@ -185,6 +185,12 @@ class _MakingFlowState extends State<MakingFlow> {
     }
     if (!mounted) return;
     _book = r.book;
+    r.book.paid = widget.paid; // charged at the start: the preview's wording and the refund follow it
+    await app.store.save(r.book);
+    if (r.ai == AiState.off) {
+      await _capGone(); // the month's ceiling was reached while this book was being made
+      return;
+    }
     if (r.ai != AiState.ok) {
       // the picker did not answer: the phone's own choice goes on to the same review, theme and making steps
       // (operator 11-27: offline skipped all of them); the write tries the AI again
@@ -207,6 +213,25 @@ class _MakingFlowState extends State<MakingFlow> {
     });
   }
 
+  /// The AI stopped on the month's ceiling: the unconfirmed book is taken back (payment refunded) and the person is told
+  /// plainly; nothing phone-made is kept as a book.
+  Future<void> _capGone() async {
+    final b = _book;
+    if (b != null) await app.capStop(b);
+    unawaited(mc.keepScreenOn(false).catchError((_) {}));
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (c) => AlertDialog(
+        backgroundColor: C.paper,
+        title: Text('서비스 점검 중이에요', style: ui(17, w: FontWeight.w800)),
+        content: Text('지금은 책을 만들 수 없어요. 결제했다면 환불돼요. 잠시 뒤에 다시 해 주세요.', style: ui(13.5, color: C.body, h: 1.45)),
+        actions: [TextButton(onPressed: () => Navigator.of(c).pop(), child: const Text('확인'))],
+      ),
+    );
+    if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
+  }
+
   Future<void> _write() async {
     final b = _book!;
     setState(() => _phase = _Phase.writing);
@@ -214,6 +239,10 @@ class _MakingFlowState extends State<MakingFlow> {
     final r = await (app.writes[b.id] ??= _run(b, _notes));
     if (!mounted) return; // left for the shelf: _run reports to it
     // the write filled the Book object it was started with; this screen may hold a newer copy from a shelf reload
+    if (r == AiState.off) {
+      await _capGone();
+      return;
+    }
     _book = await app.store.load(b.id) ?? b;
     if (!mounted) return;
     _open(failed: r == AiState.ok ? null : r);
@@ -235,7 +264,7 @@ class _MakingFlowState extends State<MakingFlow> {
       if (r != AiState.ok) {
         try {
           await app.pipe.finishProvisional(b); // pages without text; [다시 시도] on the book
-          if (r != AiState.off) { await app.pipe.deferLayout(b); } else { await app.pipe.keepPhoneBook(b); }
+          if (r != AiState.off) { await app.pipe.deferLayout(b); } else { await app.capStop(b); }
         } catch (e) {
           debugPrint('finish failed: $e'); // still open the book screen below instead of hanging on the writing screen
         }

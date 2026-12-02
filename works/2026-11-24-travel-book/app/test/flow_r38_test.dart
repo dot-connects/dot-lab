@@ -1,0 +1,186 @@
+// 12-02 flow: the month cap switches 새 책 off, payment moves to the pick step, the finished book asks to confirm or refund,
+// the refund asks twice and takes the feedback, a confirmed book opens 다듬기 once in full and then in the limited mode.
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:tripbook/book/phone_source.dart';
+import 'package:tripbook/book/store.dart';
+import 'package:tripbook/core/book.dart';
+import 'package:tripbook/core/edit.dart';
+import 'package:tripbook/core/library.dart';
+import 'package:tripbook/core/models.dart';
+import 'package:tripbook/core/prefs.dart';
+import 'package:tripbook/flow/app.dart';
+import 'package:tripbook/flow/refund_flow.dart';
+import 'package:tripbook/pipeline.dart';
+import 'package:tripbook/ui/book_view.dart';
+import 'package:tripbook/ui/new_book/draft.dart';
+import 'package:tripbook/ui/new_book/extras.dart';
+import 'package:tripbook/ui/shelf.dart';
+import 'package:tripbook/ui/tokens.dart';
+
+import 'harness.dart';
+import 'pipeline_test.dart' show FakeAi, FakeSource;
+
+Book _preview({bool paid = true, bool unlocked = false, String id = 'bk1'}) => Book(
+    id: id, from: DateTime(2026, 6, 12), to: DateTime(2026, 6, 14), opts: BookOptions(), theme: 'a', pool: const [], picks: const [], title: '제주',
+    stage: 'written', unlocked: unlocked, paid: paid, pages: [PageSpec('a/c-bleed', const []), PageSpec('a/text', const [])]);
+
+void main() {
+  setUpAll(loadFonts);
+  void no() {}
+  late Directory tmp;
+  late BookStore store;
+  late FakeAi ai;
+  late App app;
+  setUp(() {
+    tmp = Directory.systemTemp.createTempSync('r38');
+    store = BookStore(Directory('${tmp.path}/books'));
+    ai = FakeAi();
+    app = App(prefs: Prefs(File('${tmp.path}/prefs.json')), store: store,
+        pipe: Pipeline(src: FakeSource(), ai: ai, store: store, layoutsJson: (_) async => '[]'), src: _NoSrc());
+  });
+  tearDown(() => tmp.deleteSync(recursive: true));
+
+  test('the book carries paid, editOnce and editLocked through JSON; only gifted or edit-locked books are limited', () {
+    final b = _preview()..editOnce = true;
+    final back = Book.fromJson(jsonDecode(jsonEncode(b.toJson())) as Map<String, dynamic>);
+    expect((back.paid, back.editOnce, back.editLocked, back.editLimited), (true, true, false, false));
+    expect(consumeFullEdit(back), isTrue);
+    expect((back.editOnce, back.editLocked, back.editLimited), (false, true, true));
+    expect(consumeFullEdit(back), isFalse); // the full mode is used once
+    expect(Book.fromJson(jsonDecode(jsonEncode(back.toJson())) as Map<String, dynamic>).editLimited, isTrue);
+    final old = Book.fromJson(jsonDecode(jsonEncode(_preview(unlocked: true).toJson())) as Map<String, dynamic>);
+    expect(consumeFullEdit(old), isFalse); // a book confirmed before this flow stays full
+    expect(old.editLimited, isFalse);
+    expect((_preview()..gifted = true).editLimited, isTrue);
+  });
+
+  test('confirming counts the book once and queues the one full 다듬기; a refunded (deleted) book counts for nothing', () async {
+    final b = _preview();
+    await store.save(b);
+    expect(freeLeft([]), 2);
+    expect(await app.unlockBook(b), isTrue);
+    expect((b.unlocked, b.editOnce), (true, true));
+    expect(await app.unlockBook(b), isTrue); // a second tap changes nothing
+    expect(app.prefs.made, 1);
+    final other = _preview(id: 'bk2');
+    await store.save(other);
+    await store.delete(other.id); // refunded
+    expect(await store.load('bk2'), isNull);
+    expect((await store.all()).length, 1);
+  });
+
+  test('the month cap during making: an unconfirmed book is taken back, a confirmed one is left; the cap flag goes on', () async {
+    final fresh = _preview(), done = _preview(unlocked: true, id: 'bk2');
+    await store.save(fresh);
+    await store.save(done);
+    expect(app.capHit.value, isFalse);
+    await app.capStop(fresh);
+    await app.capStop(done);
+    expect(app.capHit.value, isTrue);
+    expect(await store.load('bk1'), isNull);
+    expect(await store.load('bk2'), isNotNull);
+  });
+
+  testWidgets('the shelf: with the cap reached 새 책 is off and says 서비스 점검 중입니다', (t) async {
+    var made = 0;
+    Widget shelf(bool blocked) => Shelf(
+        books: const [], view: ShelfView.display, onViewChanged: (_) {}, onOpen: (_) {}, onExport: (_) {}, onRename: (_) {}, onDelete: (_) {},
+        onNew: () => made++, onSettings: no, newBlocked: blocked, now: DateTime(2026, 11, 25));
+    await pump(t, shelf(false));
+    expect(find.byKey(const ValueKey('cap-notice')), findsNothing);
+    await t.tap(find.text('첫 책 만들기'));
+    expect(made, 1);
+    await pump(t, shelf(true), 'r38-a-cap');
+    expect(find.text('서비스 점검 중입니다'), findsOneWidget);
+    await t.tap(find.text('첫 책 만들기'));
+    expect(made, 1);
+  });
+
+  testWidgets('extras: free books say so, a paid one shows the price and the payment button; used-up refunds switch it off with the reason', (t) async {
+    var started = 0;
+    Widget extras({String? price, String? block}) => ExtrasScreen(draft: NewBookDraft(), photos: 96, freeLeft: price == null ? 1 : 0, price: price,
+        summary: '제주 6월 12–14일 · 약 24쪽', blockReason: block, onBack: no, onMust: no, onNotes: no, onTimeline: no, onMake: () => started++);
+    await pump(t, extras());
+    expect(find.text('무료로 사진 고르기 시작'), findsOneWidget);
+    expect(find.byKey(const ValueKey('extras-price')), findsNothing);
+    await pump(t, extras(price: '1,500원', block: '이번 달 환불은 3번까지예요'));
+    expect(find.text('이번 달 환불은 3번까지예요'), findsOneWidget);
+    await t.tap(find.text('1,500원 결제하고 사진 고르기 시작'));
+    expect(started, 0);
+    await pump(t, extras(price: '1,500원'));
+    await t.tap(find.text('1,500원 결제하고 사진 고르기 시작'));
+    expect(started, 1);
+  });
+
+  testWidgets('the finished book before confirming: the line and the two buttons', (t) async {
+    var confirm = 0, refund = 0;
+    await pump(t, BookView(title: '제주', page: const SizedBox(), onBack: no, onEdit: no, onExport: no,
+        previewTitle: '아직 결제 확정 전이에요 · 마음에 안 들면 전액 환불', previewNote: '표지와 3쪽까지 미리 볼 수 있어요.',
+        confirmLabel: '결제 확정하고 다듬기', refundLabel: '취소하고 환불받기', onConfirm: () => confirm++, onRefund: () => refund++), 'r38-b-preview');
+    expect(find.text('아직 결제 확정 전이에요 · 마음에 안 들면 전액 환불'), findsOneWidget);
+    await t.tap(find.text('결제 확정하고 다듬기'));
+    await t.tap(find.text('취소하고 환불받기'));
+    expect((confirm, refund), (1, 1));
+  });
+
+  testWidgets('refund: [취소] only closes a popup; feedback needs a chip or a note; the end deletes the book; limited mode shows no swap', (t) async {
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('kr.dot.tripbook/device'), (_) async => null); // no ANDROID_ID here
+    final b = _preview();
+    await t.runAsync(() => store.save(b));
+    late BuildContext ctx;
+    final nav = GlobalKey<NavigatorState>();
+    await pump(t, Navigator(key: nav, onGenerateRoute: (_) => MaterialPageRoute<void>(builder: (c) { ctx = c; return const Scaffold(body: Text('책')); })));
+    unawaited(refundBook(ctx, app, b).catchError((Object e, StackTrace st) { debugPrint('REFUND ERR $e $st'); }));
+    await t.pumpAndSettle();
+    expect(find.text('환불받을까요?'), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('refund-cancel-1')));
+    await t.pumpAndSettle();
+    expect(find.text('환불받을까요?'), findsNothing);
+    expect(await t.runAsync(() => store.load('bk1')), isNotNull); // cancel = only the popup closed
+    unawaited(refundBook(ctx, app, b).catchError((Object e, StackTrace st) { debugPrint('REFUND ERR $e $st'); }));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('refund-go-1')));
+    await t.pumpAndSettle();
+    expect(find.text('어떤 점이 마음에 안 들었나요?'), findsOneWidget);
+    TextButton submit() => t.widget<TextButton>(find.byKey(const ValueKey('refund-submit')));
+    expect(submit().onPressed, isNull); // nothing said yet
+    await t.tap(find.byKey(const ValueKey('refund-cancel-2')));
+    await t.pumpAndSettle();
+    expect(await t.runAsync(() => store.load('bk1')), isNotNull);
+    unawaited(refundBook(ctx, app, b).catchError((Object e, StackTrace st) { debugPrint('REFUND ERR $e $st'); }));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('refund-go-1')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('chip-photos')));
+    await t.pump();
+    expect(submit().onPressed, isNotNull);
+    await t.enterText(find.byKey(const ValueKey('feedback-text')), '같은 사진이 많았어요');
+    await t.tap(find.byKey(const ValueKey('refund-submit')));
+    await t.pumpAndSettle(); // the popup closes, the refund runs up to the folder delete
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 400))); // the book's folder is deleted on the real clock
+    await t.pumpAndSettle();
+    expect(await t.runAsync(() => store.load('bk1')), isNull, reason: 'deleted');
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await t.pumpAndSettle();
+    expect(find.byType(RefundDoneScreen), findsOneWidget);
+    expect(find.text('환불했어요'), findsOneWidget);
+    expect(find.textContaining('1,500원'), findsOneWidget);
+    expect(await t.runAsync(() => store.load('bk1')), isNull); // deleted
+  });
+
+  testWidgets('limited mode on a confirmed book: PageSheet greys swap and rewrite with the reason', (t) async {
+    await pump(t, PageSheet(heading: '2쪽', when: '', samePlace: 3, rewrites: 0, limitedWhy: '확정한 책은 사진을 바꿀 수 없어요.', onSwapPhoto: no, onRewrite: no));
+    expect(find.textContaining(kw('확정한 책은 사진을 바꿀 수 없어요. 크기·위치는 [다듬기]에서')), findsOneWidget);
+  });
+}
+
+class _NoSrc implements PhoneSource {
+  @override
+  dynamic noSuchMethod(Invocation i) => throw UnimplementedError('${i.memberName}');
+}

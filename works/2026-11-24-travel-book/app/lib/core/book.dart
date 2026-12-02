@@ -31,6 +31,9 @@ class Book {
   bool aiPickPending;
   bool aiLayoutPending;
   bool unlocked; // missing in older books: they remain unlocked
+  bool paid; // charged at the start of the picking (a free book is not): the refund wording and the unlock follow it
+  bool editOnce; // confirmed in the new flow: the one full 다듬기 is still to come (opening it makes the book limited)
+  bool editLocked; // the one full 다듬기 after confirming has been opened: from now on the limited mode
   bool gifted; // a book received as a gift (.tbook): unlocked, not counted, no theme change / photo swap
   String? giftFrom; // the giver's name, when they gave one
   bool provisionalEdited;
@@ -74,6 +77,9 @@ class Book {
     this.aiPickPending = false,
     this.aiLayoutPending = false,
     this.unlocked = false,
+    this.paid = false,
+    this.editOnce = false,
+    this.editLocked = false,
     this.gifted = false,
     this.giftFrom,
     this.provisionalEdited = false,
@@ -90,9 +96,9 @@ class Book {
 
   bool get written => stage == 'written';
 
-  /// 다듬기 runs in the limited mode (no photo swap/add/remove, no AI rewrite): gifted books today; a paid book can join
-  /// by adding its condition here, nothing else needs to change.
-  bool get editLimited => gifted;
+  /// 다듬기 runs in the limited mode (no photo swap/add/remove, no AI rewrite): gifted books, and a confirmed book after its
+  /// one full 다듬기 (operator 12-02). Books confirmed before this flow stay full.
+  bool get editLimited => gifted || editLocked;
 
   Map<String, dynamic> toJson() => {
         'v': 1, 'id': id, 'stage': stage, 'title': title, 'from': ymd(from), 'to': ymd(to), 'opts': opts.toJson(),
@@ -101,7 +107,7 @@ class Book {
         'texts': {for (final e in texts.entries) e.key: e.value.toJson()}, 'rewrites': rewrites, 'cover': cover,
           'coverColor': coverColor, 'pageColor': pageColor, 'font': font, 'size': textSize, 'pages': [for (final p in pages) p.toJson()],
         'original': [for (final p in original) p.toJson()], 'spare': spare, 'job': job, 'jobFix': jobFix, 'aiError': aiError,
-        'aiPickPending': aiPickPending, 'aiLayoutPending': aiLayoutPending, 'unlocked': unlocked, if (gifted) 'gifted': true, if (giftFrom != null) 'giftFrom': giftFrom,
+        'aiPickPending': aiPickPending, 'aiLayoutPending': aiLayoutPending, 'unlocked': unlocked, if (paid) 'paid': true, if (editOnce) 'editOnce': true, if (editLocked) 'editLocked': true, if (gifted) 'gifted': true, if (giftFrom != null) 'giftFrom': giftFrom,
         'provisionalEdited': provisionalEdited, 'pickJob': pickJob, 'pickSentIds': pickSentIds,
         if (aiPicksReady != null) 'aiPicksReady': [for (final p in aiPicksReady!) p.toJson()],
         if (aiPagesReady != null) 'aiPagesReady': [for (final p in aiPagesReady!) p.toJson()],
@@ -141,6 +147,9 @@ class Book {
         aiPickPending: j['aiPickPending'] as bool? ?? false,
         aiLayoutPending: j['aiLayoutPending'] as bool? ?? false,
         unlocked: j['unlocked'] as bool? ?? true,
+        paid: j['paid'] as bool? ?? false,
+        editOnce: j['editOnce'] as bool? ?? false,
+        editLocked: j['editLocked'] as bool? ?? false,
         gifted: j['gifted'] as bool? ?? false,
         giftFrom: j['giftFrom'] as String?,
         provisionalEdited: j['provisionalEdited'] as bool? ?? false,
