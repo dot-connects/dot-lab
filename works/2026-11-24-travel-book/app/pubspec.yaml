@@ -102,6 +102,11 @@ flutter:
     - {family: GowunDodum, fonts: [{asset: assets/fonts/preview/GowunDodum-Regular.ttf}]}
     - {family: Hahmlet, fonts: [{asset: assets/fonts/preview/Hahmlet.ttf}]}
     - {family: DoHyeon, fonts: [{asset: assets/fonts/preview/DoHyeon-Regular.ttf}]}
+    - {family: IBMPlexSansKR, fonts: [{asset: assets/fonts/preview/IBMPlexSansKR-Regular.ttf}]}
+    - {family: NanumMyeongjo, fonts: [{asset: assets/fonts/preview/NanumMyeongjo-Regular.ttf}]}
+    - {family: Jua, fonts: [{asset: assets/fonts/preview/Jua-Regular.ttf}]}
+    - {family: HiMelody, fonts: [{asset: assets/fonts/preview/HiMelody-Regular.ttf}]}
+    - {family: PoorStory, fonts: [{asset: assets/fonts/preview/PoorStory-Regular.ttf}]}
 
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in

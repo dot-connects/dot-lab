@@ -26,7 +26,7 @@ class App {
     if (book.unlocked) return true;
     final unlocked = await unlockBookInStore(book, store);
     if (unlocked) {
-      final local = (await store.all()).where((b) => b.written && b.unlocked && !b.aiLayoutPending).length;
+      final local = (await store.all()).where((b) => b.written && b.unlocked && !b.gifted && !b.aiLayoutPending).length;
       if (local > prefs.made) { prefs.made = local; prefs.save(); }
       shelfChanged.value++;
     }

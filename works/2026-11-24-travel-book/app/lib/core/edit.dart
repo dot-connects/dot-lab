@@ -15,7 +15,6 @@ class BookFont {
   const BookFont(this.label, this.css, this.preview);
 }
 
-const _pre = BookFont('프리텐다드', null, 'Pretendard');
 const _batang = BookFont('고운바탕', 'Gowun Batang', 'GowunBatang');
 const _gaegu = BookFont('개구', 'Gaegu', 'Gaegu');
 const _pen = BookFont('나눔펜', 'Nanum Pen Script', 'NanumPenScript');
@@ -23,19 +22,50 @@ const _dodum = BookFont('고운돋움', 'Gowun Dodum', 'GowunDodum');
 const _hahmlet = BookFont('함렛', 'Hahmlet', 'Hahmlet');
 const _dohyeon = BookFont('도현', 'Do Hyeon', 'DoHyeon');
 
-/// Three fonts per theme: its own + the two the operator picked from rendered pages (11-27).
-const themeFonts = <String, List<BookFont>>{
-  'a': [_pre, _batang, _gaegu],
-  'b': [_pre, _dodum, _gaegu],
-  'c': [_pre, _batang, _pen],
-  'diary': [BookFont('스포카 한 산스', null, 'Pretendard'), _pen, _gaegu],
-  'mag': [_pre, _dodum, _hahmlet],
-  'photo': [_pre, _dodum, _hahmlet],
-  'album': [BookFont('수트', null, 'SUIT'), _dohyeon, _dodum],
-};
-List<BookFont> fontsOf(String theme) => themeFonts[theme] ?? const [_pre];
+const _plex = BookFont('플렉스 산스', 'IBM Plex Sans KR', 'IBMPlexSansKR');
+const _myeongjo = BookFont('나눔명조', 'Nanum Myeongjo', 'NanumMyeongjo');
+const _jua = BookFont('주아', 'Jua', 'Jua');
+const _melody = BookFont('하이멜로디', 'Hi Melody', 'HiMelody');
+const _story = BookFont('푸어스토리', 'Poor Story', 'PoorStory');
 
-const textScale = {'s': 0.9, 'm': 1.0, 'l': 1.15};
+/// Every font a book can use (operator 12-02), clean to handwriting; one choice applies to all text. All are OFL, cut to
+/// KS X 1001 hangul + Latin. The first entry keeps each theme's own pairing; [fontsOf] keeps the old per-theme call.
+const bookFonts = <BookFont>[
+  BookFont('테마 기본', null, 'Pretendard'),
+  BookFont('프리텐다드', 'Pretendard', 'Pretendard'),
+  _plex,
+  _dodum,
+  _batang,
+  _myeongjo,
+  _hahmlet,
+  _jua,
+  _dohyeon,
+  _pen,
+  _gaegu,
+  _melody,
+  _story,
+];
+List<BookFont> fontsOf(String theme) => bookFonts;
+/// The font to show for [css] (a stored family): unknown ones (an older book, a gifted book from a newer app) fall back to
+/// the theme's own, so a missing face never breaks a page.
+String? knownFont(String? css) => bookFonts.any((f) => f.css == css) ? css : null;
+
+/// Global text size: every text role is multiplied by this (titles stay bigger than body: the factor is the same).
+const textScale = {'s': 0.88, 'm': 1.0, 'l': 1.14};
+
+/// Page background colours that suit print (null = the theme's own paper). Dark ones switch the ink automatically.
+const pageSwatches = <(String?, String)>[
+  (null, '테마 기본'),
+  ('#FFFFFF', '새하얀'),
+  ('#FBF8F1', '따뜻한 흰색'),
+  ('#F5EFDF', '아이보리'),
+  ('#F6EBD3', '크림'),
+  ('#E9E9E6', '연회색'),
+  ('#E3D5BB', '모래'),
+  ('#CFDCCB', '세이지'),
+  ('#C5D1DE', '더스티 블루'),
+  ('#2B2B2D', '차콜'),
+];
 const textSizeNames = {'s': '작게', 'm': '보통', 'l': '크게'};
 
 /// Cover colours: null = the theme's own paper.
@@ -142,8 +172,12 @@ class BookEdit {
     moved++;
   }
 
+  /// A gifted book keeps its photos: no swap, add or remove (its size, position and clips are still editable).
+  bool get gifted => b.gifted;
+
   /// The photo in [slot] becomes [newId] (the caller copies its file in).
   void swap(int page, int slot, String newId) {
+    if (gifted) return;
     final p = b.pages[page];
     if (slot >= p.ids.length) return;
     _remember();
@@ -154,6 +188,7 @@ class BookEdit {
   /// Take the photo in [slot] off the page: a design with the remaining slots closes the page up; else the next
   /// photo of the same day fills the slot ([alts], best first); else a one-photo page goes (never the cover).
   RemoveResult remove(int page, int slot, List<String> alts) {
+    if (gifted) return RemoveResult.kept;
     final p = b.pages[page];
     if (slot >= p.ids.length) return RemoveResult.kept;
     final d = _def[p.layout];
@@ -207,6 +242,7 @@ class BookEdit {
       case EditStep.type:
         b.font = start.font;
         b.textSize = start.textSize;
+        b.pageColor = start.pageColor;
       case EditStep.words:
         b.title = start.title;
         for (final (i, o) in origin.indexed) {
@@ -241,7 +277,7 @@ class BookEdit {
 
   bool changed(EditStep s) => switch (s) {
         EditStep.cover => b.coverColor != start.coverColor || b.pages.first.layout != start.pages.first.layout,
-        EditStep.type => b.font != start.font || b.textSize != start.textSize,
+        EditStep.type => b.font != start.font || b.textSize != start.textSize || b.pageColor != start.pageColor,
         EditStep.words => b.title != start.title || typedPages.isNotEmpty,
         EditStep.photos => moved + swapped + removed > 0 || trimmed.isNotEmpty,
         EditStep.check => false,
@@ -256,6 +292,7 @@ class BookEdit {
       ..coverColor = c.coverColor
       ..font = c.font
       ..textSize = c.textSize
+      ..pageColor = c.pageColor
       ..pages = c.pages
       ..picks = c.picks
       ..cover = c.cover
@@ -273,6 +310,7 @@ class BookEdit {
     for (final k in _slotKeys(p.text, slot, p.ids.length)) {
       p.text[k] = ''; // the old photo's caption / time would sit under the new one
     }
+    if (slot == 0) p.text.remove('where'); // the place line described the old photo
     p.ids[slot] = newId;
     p.crop[slot] = '50% 50%';
     b.picks = [for (final x in b.picks) x.id == old ? Pick(newId, '', x.score) : x];

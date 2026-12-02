@@ -34,6 +34,8 @@ class BookView extends StatelessWidget {
   final String? unlockLine;
   final String? unlockButton;
   final VoidCallback? onUnlock;
+  final VoidCallback? onGift; // 책 선물하기; null = not offered (a gifted book)
+  final bool giftLocked; // an unpaid preview cannot be gifted
   final bool spread; // two pages per screen
   final VoidCallback? onSpread; // toggles one page / two pages
   final bool chrome; // the bars are showing (a tap in the middle of the book toggles them)
@@ -62,6 +64,8 @@ class BookView extends StatelessWidget {
     this.unlockLine,
     this.unlockButton,
     this.onUnlock,
+    this.onGift,
+    this.giftLocked = false,
   });
 
   void _more(BuildContext context) => showModalBottomSheet<void>(
@@ -73,12 +77,13 @@ class BookView extends StatelessWidget {
             for (final (icon, t, sub, f) in [
               (Icons.ios_share, '내보내기', '사진첩·PDF·공유', onExport),
               (Icons.edit_outlined, '다듬기', '표지·글자·제목·사진 고치기', onEdit),
+              if (onGift != null) (Icons.card_giftcard, '책 선물하기', '파일 하나로 묶어 카카오톡 등으로 보내요', onGift!),
             ])
               ListTile(
                 leading: Icon(icon, color: C.ink),
                 title: Text(t, style: ui(15, w: FontWeight.w700)),
-                subtitle: Text(exportLocked && t == '내보내기' ? 'AI가 책을 마무리하면 사용할 수 있어요' : sub, style: ui(12.5, color: C.ink2)),
-                onTap: exportLocked && t == '내보내기' ? null : () {
+                subtitle: Text(exportLocked && t == '내보내기' ? 'AI가 책을 마무리하면 사용할 수 있어요' : giftLocked && t == '책 선물하기' ? '받기를 마친 책만 선물할 수 있어요' : sub, style: ui(12.5, color: C.ink2)),
+                onTap: exportLocked && t == '내보내기' || giftLocked && t == '책 선물하기' ? null : () {
                   Navigator.of(c).pop();
                   f();
                 },
@@ -284,7 +289,9 @@ class PageSheet extends StatelessWidget {
   final int samePlace; // photos to swap from
   final int rewrites; // used so far in this book
   final VoidCallback onSwapPhoto, onRewrite;
+  final bool gifted; // a gifted book keeps its photos and has no AI to rewrite with
   const PageSheet({
+    this.gifted = false,
     super.key,
     required this.heading,
     required this.when,
@@ -331,10 +338,10 @@ class PageSheet extends StatelessWidget {
           Text(when, style: nm(11, color: C.ink2)),
         ]),
       ),
-      opt(Icons.swap_horiz, '사진 바꾸기', '같은 곳·같은 날 사진 $samePlace장 중에서. 빼기·표지는 [다듬기]에서', onSwapPhoto),
+      opt(Icons.swap_horiz, '사진 바꾸기', gifted ? '선물받은 책은 사진을 바꿀 수 없어요. 크기·위치는 [다듬기]에서' : '같은 곳·같은 날 사진 $samePlace장 중에서. 빼기·표지는 [다듬기]에서', gifted ? null : onSwapPhoto),
       const SizedBox(height: 8),
-      opt(Icons.edit_outlined, '글 다시 쓰기', spent ? '이 책은 다시 쓰기를 다 썼어요' : '이 쪽 글만 새로 받아요. 5초쯤 · 직접 고치려면 [다듬기]',
-          spent ? null : onRewrite),
+      opt(Icons.edit_outlined, '글 다시 쓰기', gifted ? '선물받은 책은 글을 직접 고칠 수 있어요 · [다듬기]' : spent ? '이 책은 다시 쓰기를 다 썼어요' : '이 쪽 글만 새로 받아요. 5초쯤 · 직접 고치려면 [다듬기]',
+          gifted || spent ? null : onRewrite),
     ]);
   }
 }

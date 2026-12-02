@@ -19,10 +19,13 @@ import 'core/library.dart';
 import 'core/paginate.dart' show fixPeriods;
 import 'core/prefs.dart';
 import 'device/gallery.dart' as g;
+import 'device/gift_channel.dart';
 import 'device/making_channel.dart';
+import 'device/media_channel.dart' show fileTrimClip, fileVideoFrames;
 import 'flow/app.dart';
 import 'flow/book_screen.dart';
 import 'flow/export_flow.dart';
+import 'flow/gift_flow.dart';
 import 'flow/making_flow.dart';
 import 'flow/new_book_flow.dart';
 import 'pipeline.dart';
@@ -54,6 +57,8 @@ Future<void> main() async {
       ai: AiClient(),
       store: store,
       layoutsJson: (t) => rootBundle.loadString('assets/book/themes/$t/layouts.json'),
+      fileFrames: fileVideoFrames,
+      fileTrim: fileTrimClip,
     ),
   );
   runApp(TripbookApp(app: app));
@@ -104,8 +109,10 @@ class _RootState extends State<_Root> with WidgetsBindingObserver {
       _resumePicks();
       final id = await takeLaunchBook(); // opened from "책이 다 됐어요"
       if (id != null) _openId(id);
+      await _takeGift(); // opened with a .tbook
     });
     onOpenBook(_openId);
+    onIncomingGift(_takeGift);
     app.shelfChanged.addListener(_reload);
   }
 
@@ -120,6 +127,16 @@ class _RootState extends State<_Root> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     app.shelfChanged.removeListener(_reload);
     super.dispose();
+  }
+
+  /// A .tbook the person tapped (책 선물하기): imported as their own unlocked copy, then opened.
+  Future<void> _takeGift() async {
+    final path = await takeIncomingGift();
+    if (path == null || !mounted) return;
+    final b = await receiveGift(context, app, path);
+    if (b == null || !mounted) return;
+    await _reload();
+    _openId(b.id);
   }
 
   void _openId(String id) {
@@ -241,7 +258,7 @@ class _RootState extends State<_Root> with WidgetsBindingObserver {
 
   /// Free books are counted per phone on the server: send the written books, keep the larger count (never goes down).
   Future<void> _syncMade(List<Book> bs) async {
-    final written = [for (final b in bs) if (b.written && b.unlocked && !b.aiLayoutPending) b.id];
+    final written = [for (final b in bs) if (b.written && b.unlocked && !b.gifted && !b.aiLayoutPending) b.id];
     var n = written.length;
     final id = (await deviceId())?.toLowerCase();
     if (id != null) n = (await app.pipe.ai.made(id, written)) ?? n;

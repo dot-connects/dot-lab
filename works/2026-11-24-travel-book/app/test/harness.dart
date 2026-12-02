@@ -16,7 +16,7 @@ Future<void> loadFonts() async {
     fUi: ['assets/book/fonts/PretendardVariable.ttf'],
     fNum: ['assets/book/fonts/InterTightwght.ttf'],
     'SUIT': ['assets/fonts/preview/SUIT-Bold.ttf'],
-    for (final f in ['GowunBatang', 'Gaegu', 'NanumPenScript', 'GowunDodum', 'Hahmlet', 'DoHyeon'])
+    for (final f in ['GowunBatang', 'Gaegu', 'NanumPenScript', 'GowunDodum', 'Hahmlet', 'DoHyeon', 'IBMPlexSansKR', 'NanumMyeongjo', 'Jua', 'HiMelody', 'PoorStory'])
       f: ['assets/fonts/preview/${f == 'Hahmlet' ? f : '$f-Regular'}.ttf'],
     'MaterialIcons': ['${Platform.environment['FLUTTER_ROOT'] ?? 'C:/DC/tools/flutter'}/bin/cache/artifacts/material_fonts/materialicons-regular.otf'],
   };

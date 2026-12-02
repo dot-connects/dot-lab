@@ -192,10 +192,27 @@ void main() {
     expect(e.hasWords(2), isFalse);
   });
 
-  test('every theme offers three fonts, its own first', () {
-    for (final t in ['a', 'b', 'c', 'diary', 'mag', 'photo', 'album']) {
-      expect(fontsOf(t).length, 3, reason: t);
-      expect(fontsOf(t).first.css, isNull, reason: t);
+  test('the font list: theme default first, twelve faces, each declared for the book runtime, unknown ones fall back', () {
+    expect(bookFonts.first.css, isNull);
+    expect(bookFonts.length, 13);
+    final html = File('assets/book/index.html').readAsStringSync();
+    for (final f in bookFonts.skip(1)) {
+      expect(html.contains('font-family:"${f.css}"') || f.css == 'Pretendard', isTrue, reason: f.css);
+      expect(File('assets/fonts/preview/${f.preview}-Regular.ttf').existsSync() || f.preview == 'Pretendard' || f.preview == 'Hahmlet', isTrue, reason: f.preview);
     }
+    expect(knownFont('Jua'), 'Jua');
+    expect(knownFont('Some Future Font'), isNull); // a book from a newer app still renders in the theme's own font
+    expect(textScale['s']! < 1 && textScale['l']! > 1, isTrue);
+  });
+
+  test('the page colour is kept in the working copy, in the book JSON, and reaches the book on applyTo; 원본 puts it back', () {
+    final real = _book(), e = BookEdit(real, _defs);
+    e.b.pageColor = '#2B2B2D';
+    expect(e.changed(EditStep.type), isTrue);
+    expect(real.pageColor, isNull);
+    e.applyTo(real);
+    expect(Book.fromJson(jsonDecode(jsonEncode(real.toJson())) as Map<String, dynamic>).pageColor, '#2B2B2D');
+    e.reset(EditStep.type);
+    expect(e.b.pageColor, isNull);
   });
 }

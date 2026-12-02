@@ -79,11 +79,21 @@ void main() {
 
     await t.tap(find.text('다음'));
     await t.pumpAndSettle();
+    await t.ensureVisible(find.text('개구'));
+    await t.pumpAndSettle();
     await t.tap(find.text('개구'));
+    await t.ensureVisible(find.text('크게'));
+    await t.pumpAndSettle();
     await t.tap(find.text('크게'));
     await t.pump();
     expect(e.b.font, 'Gaegu');
     expect(e.b.textSize, 'l');
+    await t.ensureVisible(find.bySemanticsLabel('쪽 바탕색 차콜'));
+    await t.pumpAndSettle();
+    await t.tap(find.bySemanticsLabel('쪽 바탕색 차콜'));
+    await t.pump();
+    expect(e.b.pageColor, '#2B2B2D');
+    expect(find.text('글자는 흰색으로 맞췄어요.'), findsOneWidget); // dark page: the ink switches
 
     await t.tap(find.text('다음'));
     await t.pumpAndSettle();
@@ -122,6 +132,26 @@ void main() {
     await t.tap(find.text('되돌리기'));
     await t.pumpAndSettle();
     expect(e.b.pages[1].ids, ['p1']);
+  });
+
+  testWidgets('a gifted book: swap and remove are greyed out with a one-line reason, nothing changes when tapped', (t) async {
+    final b = _book()..gifted = true;
+    final e = BookEdit(b, _defs);
+    final seen = <EditPageArgs>[];
+    await pump(t, screen(e, seen: seen), 'edit-gifted', const Size(412, 915));
+    for (var i = 0; i < 3; i++) {
+      await t.tap(find.text('다음'));
+      await t.pumpAndSettle();
+    }
+    await t.tap(find.byIcon(Icons.chevron_right));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('gift-reason')), findsOneWidget);
+    await t.tap(find.text('다른 사진으로 바꾸기'));
+    await t.tap(find.text('이 사진 빼기'));
+    await t.pumpAndSettle();
+    expect(find.text('10:04'), findsNothing); // the swap list never opened
+    expect(e.b.pages[1].ids, ['p1']);
+    expect(e.removed + e.swapped, 0);
   });
 
   testWidgets('closing with changes asks first', (t) async {

@@ -44,4 +44,12 @@ Future<String?> trimClip(AssetEntity a, int startMs, int endMs, String out) asyn
   return _ch.invokeMethod<String>('trim', {'uri': uri, 'startMs': startMs, 'endMs': endMs, 'out': out});
 }
 
+/// The same four scenes of a video file of our own (a gifted book's clip), by path.
+Future<List<Uint8List>> fileVideoFrames(String path) async =>
+    await _ch.invokeListMethod<Uint8List>('videoFrames', {'uri': Uri.file(path).toString()}) ?? const [];
+
+/// A 720p copy of [startMs]..[endMs] of a video file of our own, by path.
+Future<String?> fileTrimClip(String path, int startMs, int endMs, String out) =>
+    _ch.invokeMethod<String>('trim', {'uri': Uri.file(path).toString(), 'startMs': startMs, 'endMs': endMs, 'out': out});
+
 Future<void> keepScreenOn(bool on) => _ch.invokeMethod('keepScreenOn', {'on': on});

@@ -323,6 +323,7 @@ class _ExtrasState extends State<_Extras> {
     nav.push(MaterialPageRoute<void>(
       builder: (_) => ChooseThemeScreen(
         render: themeRenderer(app.booksDir),
+        videos: widget.shots.length - photos.length,
         draft: d,
         recommended: rec,
         photos: [for (final s in sample) 'gallery:${s.id}'],

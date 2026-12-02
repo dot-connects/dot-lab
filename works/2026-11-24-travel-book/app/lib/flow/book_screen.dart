@@ -16,6 +16,7 @@ import '../ui/widgets.dart';
 import 'app.dart';
 import 'edit_flow.dart';
 import 'export_flow.dart';
+import 'gift_flow.dart';
 
 String whenOf(DateTime t) => '${t.month}.${t.day} ${weekdays[t.weekday - 1]} ${two(t.hour)}:${two(t.minute)}';
 
@@ -75,6 +76,7 @@ class _BookScreenState extends State<BookScreen> {
     showSheet<void>(
       context,
       (sc) => PageSheet(
+        gifted: b.gifted,
         heading: '${page + 1}쪽${c.place == null ? '' : ' · ${c.place}'}',
         when: whenOf(c.local),
         samePlace: alts.length,
@@ -168,7 +170,8 @@ class _BookScreenState extends State<BookScreen> {
       },
       onExport: () { if (!exportLocked) Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ExportFlow(app: app, book: b))); },
       exportLocked: exportLocked,
-      statusLine: b.aiLayoutPending ? 'AI가 책을 마무리하는 중이에요. 끝나면 알려 드릴게요.'
+      statusLine: b.gifted ? (b.giftFrom == null ? '선물받은 책' : '선물받은 책 · from ${b.giftFrom}')
+          : b.aiLayoutPending ? 'AI가 책을 마무리하는 중이에요. 끝나면 알려 드릴게요.'
           : b.aiPickPending ? 'AI가 사진을 계속 고르고 있어요. 끝나면 알려 드릴게요.'
           : b.aiPagesReady != null ? 'AI가 만든 책으로 바꿀까요?' : b.aiPicksReady != null ? 'AI가 다시 고른 사진을 적용할 수 있어요.' : null,
       statusAction: b.aiPagesReady != null ? 'AI가 만든 책으로 바꾸기' : b.aiPicksReady != null ? 'AI가 다시 고른 사진으로 바꾸기' : null,
@@ -211,6 +214,8 @@ class _BookScreenState extends State<BookScreen> {
         await run;
         if (mounted) setState(() => _version++);
       } : null,
+      onGift: b.gifted ? null : () => giftBook(context, app, b),
+      giftLocked: !b.unlocked || !b.written,
       unlockLine: canUnlock ? (free ? '무료 2권 중 ${app.prefs.made + 1}번째' : '마음에 들면 결제하고 책으로 받아요 · 1,500원') : null,
       unlockButton: canUnlock ? (free ? '책 받기' : '결제하고 책 받기') : null,
       onUnlock: canUnlock ? () async {

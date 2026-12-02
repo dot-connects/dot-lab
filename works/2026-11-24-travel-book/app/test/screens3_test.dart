@@ -87,6 +87,28 @@ void main() {
     }
   });
 
+  testWidgets('choose theme: the 영상 option shows only when the trip has videos, is on by default, and 사진만 takes videos out', (t) async {
+    final d = NewBookDraft();
+    await pump(t, ChooseThemeScreen(
+        draft: d, recommended: 'a', photos: _photos, title: '협재 해변', stats: (photos: 38, portrait: 6, days: 3, notes: false),
+        videos: 3, onBack: no, onMake: no));
+    await t.ensureVisible(find.text('영상 포함'));
+    await t.pumpAndSettle();
+    expect(find.text('영상 3개'), findsOneWidget);
+    expect(d.opts.extras.contains('video'), isTrue);
+    await t.tap(find.text('사진만').last); // the 글 row has one too; the 영상 row is the last
+    await t.pump();
+    expect(d.opts.extras.contains('video'), isFalse);
+    await t.tap(find.text('영상 포함'));
+    await t.pump();
+    expect(d.opts.extras.contains('video'), isTrue);
+  });
+
+  testWidgets('choose theme: no videos in the trip, no 영상 option', (t) async {
+    await pump(t, choose(NewBookDraft()));
+    expect(find.text('영상 포함'), findsNothing);
+  });
+
   testWidgets('choose theme: a swipe or a tap turns the page, a chip changes the theme back at the cover', (t) async {
     final d = NewBookDraft();
     await pump(t, choose(d));

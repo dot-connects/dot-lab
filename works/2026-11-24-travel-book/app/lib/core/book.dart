@@ -19,6 +19,7 @@ class Book {
   int rewrites;
   String? cover; // photo id on the cover
   String? coverColor; // 다듬기: "#rrggbb" behind the cover's words; null = the theme's own paper
+  String? pageColor; // 다듬기: "#rrggbb" behind every inner page (not the cover); null = the theme's own paper
   String? font; // 다듬기: a CSS family from themeFonts; null = the theme's own
   String textSize; // 다듬기: s|m|l for captions and body text
   List<PageSpec> pages;
@@ -30,6 +31,8 @@ class Book {
   bool aiPickPending;
   bool aiLayoutPending;
   bool unlocked; // missing in older books: they remain unlocked
+  bool gifted; // a book received as a gift (.tbook): unlocked, not counted, no theme change / photo swap
+  String? giftFrom; // the giver's name, when they gave one
   bool provisionalEdited;
   String? pickJob;
   List<String> pickSentIds;
@@ -59,6 +62,7 @@ class Book {
     this.rewrites = 0,
     this.cover,
     this.coverColor,
+    this.pageColor,
     this.font,
     this.textSize = 'm',
     this.pages = const [],
@@ -70,6 +74,8 @@ class Book {
     this.aiPickPending = false,
     this.aiLayoutPending = false,
     this.unlocked = false,
+    this.gifted = false,
+    this.giftFrom,
     this.provisionalEdited = false,
     this.pickJob,
     this.pickSentIds = const [],
@@ -89,9 +95,9 @@ class Book {
         'theme': theme, 'pool': [for (final c in pool) c.toJson()], 'picks': [for (final p in picks) p.toJson()],
         'clips': [for (final c in clips) c.toJson()], 'pickLines': pickLines, 'must': mustInclude.toList(),
         'texts': {for (final e in texts.entries) e.key: e.value.toJson()}, 'rewrites': rewrites, 'cover': cover,
-          'coverColor': coverColor, 'font': font, 'size': textSize, 'pages': [for (final p in pages) p.toJson()],
+          'coverColor': coverColor, 'pageColor': pageColor, 'font': font, 'size': textSize, 'pages': [for (final p in pages) p.toJson()],
         'original': [for (final p in original) p.toJson()], 'spare': spare, 'job': job, 'jobFix': jobFix, 'aiError': aiError,
-        'aiPickPending': aiPickPending, 'aiLayoutPending': aiLayoutPending, 'unlocked': unlocked,
+        'aiPickPending': aiPickPending, 'aiLayoutPending': aiLayoutPending, 'unlocked': unlocked, if (gifted) 'gifted': true, if (giftFrom != null) 'giftFrom': giftFrom,
         'provisionalEdited': provisionalEdited, 'pickJob': pickJob, 'pickSentIds': pickSentIds,
         if (aiPicksReady != null) 'aiPicksReady': [for (final p in aiPicksReady!) p.toJson()],
         if (aiPagesReady != null) 'aiPagesReady': [for (final p in aiPagesReady!) p.toJson()],
@@ -119,6 +125,7 @@ class Book {
         rewrites: j['rewrites'] as int,
         cover: j['cover'] as String?,
         coverColor: j['coverColor'] as String?,
+        pageColor: j['pageColor'] as String?,
         font: j['font'] as String?,
         textSize: j['size'] as String? ?? 'm',
         pages: [for (final p in j['pages'] as List) PageSpec.fromJson(p as Map<String, dynamic>)],
@@ -130,6 +137,8 @@ class Book {
         aiPickPending: j['aiPickPending'] as bool? ?? false,
         aiLayoutPending: j['aiLayoutPending'] as bool? ?? false,
         unlocked: j['unlocked'] as bool? ?? true,
+        gifted: j['gifted'] as bool? ?? false,
+        giftFrom: j['giftFrom'] as String?,
         provisionalEdited: j['provisionalEdited'] as bool? ?? false,
         pickJob: j['pickJob'] as String?,
         pickSentIds: (j['pickSentIds'] as List? ?? const []).cast<String>(),

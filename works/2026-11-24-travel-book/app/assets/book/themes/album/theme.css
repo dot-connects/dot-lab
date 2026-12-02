@@ -49,3 +49,6 @@
 .t-album .per{font:500 3.5cqw/1.2 var(--fn);letter-spacing:.08em;font-variant-numeric:tabular-nums}
 .t-album .stp{font-family:var(--fn);font-variant-numeric:tabular-nums}
 .t-album .col{font-size:2.8cqw;line-height:1.7;letter-spacing:.01em}
+
+/* r38: flush3 - the memo sits beside the stack, slightly off true like a pen note */
+.t-album .flush3 .memo{left:71cqw;top:56cqw;width:24cqw;transform:rotate(-3deg);transform-origin:0 0}

@@ -13,6 +13,8 @@ class ShelfBook {
   final String theme;
   final String stage; // picked|written
   final bool unlocked;
+  final bool gifted; // received as a gift: never counted toward the free books
+  final String? giftFrom;
   final bool pending;
   final bool coverIsPage; // [cover] is the rendered cover page (title on it), not a bare photo
   final String? busy; // still being made: "사진 고르는 중" / "만드는 중" on the cover; no long-press menu
@@ -29,6 +31,8 @@ class ShelfBook {
     this.theme = 'a',
     this.stage = 'written',
     this.unlocked = true,
+    this.gifted = false,
+    this.giftFrom,
     this.pending = false,
     this.coverIsPage = false,
     this.busy,
@@ -63,6 +67,6 @@ bool canStartPreview(List<ShelfBook> books) => books.where((b) => b.stage == 'wr
 
 /// Only unlocked, AI-complete books use a free slot. The server count survives deletion and reinstall.
 int freeLeft(List<ShelfBook> books, {int made = 0}) {
-  final w = books.where((b) => b.stage == 'written' && b.unlocked && !b.pending).length, used = w > made ? w : made;
+  final w = books.where((b) => b.stage == 'written' && b.unlocked && !b.gifted && !b.pending).length, used = w > made ? w : made;
   return used >= freeBooks ? 0 : freeBooks - used;
 }

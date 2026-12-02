@@ -140,9 +140,11 @@ class ChooseThemeScreen extends StatefulWidget {
   final String? lead, action; // before the picking: what the previews are made from, and what the button starts
   final VoidCallback onBack, onMake;
   final Future<void> Function()? onMore; // the other options (tone, format, …) on the old book-shape screen
+  final int videos; // videos in the trip (the 영상 option shows only when there are some)
   final ThemeRender? render; // real page images (theme_preview.dart); null = the stand-ins only (tests)
   const ChooseThemeScreen({
     this.render,
+    this.videos = 0,
     super.key,
     required this.draft,
     required this.recommended,
@@ -426,6 +428,11 @@ class _ChooseThemeScreenState extends State<ChooseThemeScreen> {
             ], o.textAmount, (v) => setState(() => o.textAmount = v)),
           ),
         ),
+        if (widget.videos > 0) ...[
+          OptLabel('영상', note: '영상 ${widget.videos}개', top: 10),
+          Sg([const SgItem('video', '영상 포함'), const SgItem('photos', '사진만')], o.extras.contains('video') ? 'video' : 'photos',
+              (v) => setState(() => v == 'video' ? o.extras.add('video') : o.extras.remove('video'))),
+        ],
         if (widget.onMore != null)
           Align(
             alignment: Alignment.centerRight,

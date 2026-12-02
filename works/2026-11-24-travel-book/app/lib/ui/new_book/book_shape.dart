@@ -227,6 +227,7 @@ class _BookShapeScreenState extends State<BookShapeScreen> {
         _toggleRow('동선 지도', '사진에 든 위치로 그려요. 타임라인을 넣으면 다닌 길까지', o.extras.contains('map'), (v) => _extra('map', v), first: true),
         _toggleRow('숫자 쪽', '며칠 · 몇 곳 · 몇 km', o.extras.contains('numbers'), (v) => _extra('numbers', v)),
         _toggleRow('영상 쪽', '영상 ${widget.videos}개 중 고른 것에서 3–5초씩', o.extras.contains('video'), (v) => _extra('video', v)),
+        _toggleRow('차례 쪽', '표지 다음에 날마다 들른 곳과 쪽수를 적어요 · 여백의 책·기록 카드·일기', o.extras.contains('toc'), (v) => _extra('toc', v)),
         const OptLabel('판형', note: 'PDF는 고른 판형으로 다시 짜요'),
         Sg(const [SgItem('phone', '폰 세로', sub: '화면으로 볼 때'), SgItem('a5', 'A5 세로', sub: '인쇄'), SgItem('square', '정사각', sub: '20cm · 인쇄')],
             o.format, (v) => _set(() {

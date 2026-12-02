@@ -53,8 +53,8 @@ class _EditFlowState extends State<EditFlow> {
       page: (args, events) => EditWebView(book: () => bookJs(e.b), booksDir: app.booksDir, args: args, events: events),
       alternatives: (id) => app.pipe.alternatives(e.b, id).where((c) => !e.b.pages.any((p) => p.ids.contains(c.id))).toList(),
       copyMedia: (ids) => app.pipe.copyMedia(e.b, ids),
-      scenes: app.pipe.frames,
-      videoFile: app.pipe.videoFile,
+      scenes: (id) => app.pipe.framesOf(e.b, id),
+      videoFile: (id) => app.pipe.videoFileOf(e.b, id),
       onSave: _save,
       onClose: () => Navigator.of(context).pop(false),
     );

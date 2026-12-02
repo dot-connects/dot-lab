@@ -425,6 +425,7 @@ class _MakingFlowState extends State<MakingFlow> {
     nav.push(MaterialPageRoute<void>(
       builder: (_) => ChooseThemeScreen(
         render: themeRenderer(app.booksDir),
+        videos: b.pool.where((c) => c.shot.isVideo).length,
         draft: d,
         recommended: b.theme,
         photos: [for (final c in cs) 'gallery:${c.id}'],

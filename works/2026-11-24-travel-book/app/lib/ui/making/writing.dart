@@ -46,7 +46,6 @@ class WritingScreen extends StatefulWidget {
 
 class _WritingScreenState extends State<WritingScreen> with SingleTickerProviderStateMixin {
   late final Timer _t;
-  final _clock = Stopwatch()..start();
   late final _breath = AnimationController(vsync: this, duration: const Duration(milliseconds: 2600));
 
   @override

@@ -26,6 +26,8 @@ ShelfBook shelfOf(Book b, String booksDir, {String? busy}) {
     theme: b.theme,
     stage: b.stage,
     unlocked: b.unlocked,
+    gifted: b.gifted,
+    giftFrom: b.giftFrom,
     pending: b.aiPickPending || b.aiLayoutPending || b.aiPicksReady != null || b.aiPagesReady != null,
     coverIsPage: shot != null,
     busy: busy,

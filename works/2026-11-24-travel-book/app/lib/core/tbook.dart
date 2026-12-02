@@ -1,0 +1,233 @@
+// 책 선물하기 (operator 12-02): a book travels as one file, `.tbook` = a zip of manifest.json, book.json and the book's own
+// media at the stored resolution (img/<id>.jpg, vid/<id>.mp4, the clips already cut). No server: the file goes through
+// the phone's share sheet and the receiver's app opens it. Everything coming in is checked before anything is written.
+import 'dart:convert';
+import 'dart:io';
+import 'dart:isolate';
+
+import 'package:archive/archive_io.dart';
+import 'package:image/image.dart' as img;
+
+import 'book.dart';
+
+const tbookVersion = 1;
+const tbookMime = 'application/x-tbook';
+
+/// Above this a gift is large for a chat app: the sender is offered a smaller version (photos at [smallLong] px).
+const tbookWarnBytes = 200 * 1024 * 1024;
+const smallLong = 1000;
+
+// what the importer accepts (a friendly error beyond these)
+const tbookMaxFile = 600 * 1024 * 1024, _maxEntries = 700, _maxEntry = 80 * 1024 * 1024, _maxTotal = 900 * 1024 * 1024, _maxPages = 300;
+
+/// A reason the person can read (Korean, one line).
+class TbookError implements Exception {
+  final String message;
+  const TbookError(this.message);
+  @override
+  String toString() => message;
+}
+
+final _mediaName = RegExp(r'^(img/[\w-]{1,80}\.jpg|vid/[\w-]{1,80}\.mp4)$');
+
+/// The media files of [dir] that travel, as (name in the zip, file).
+Future<List<(String, File)>> tbookMedia(Directory dir, {Set<String>? ids}) async {
+  final out = <(String, File)>[];
+  for (final sub in const ['img', 'vid']) {
+    final d = Directory('${dir.path}/$sub');
+    if (!await d.exists()) continue;
+    await for (final e in d.list()) {
+      if (e is! File) continue;
+      final name = e.uri.pathSegments.last;
+      if (name.endsWith('.orig.mp4') || name.endsWith('.part')) continue; // a gifted book's source clip stays home
+      out.add(('$sub/$name', e));
+    }
+  }
+  out.sort((a, b) => a.$1.compareTo(b.$1));
+  return out;
+}
+
+/// Bytes the gift would take as it is stored.
+Future<int> tbookSize(Directory dir) async {
+  var n = 0;
+  for (final (_, f) in await tbookMedia(dir)) {
+    n += await f.length();
+  }
+  return n;
+}
+
+/// The book as the receiver gets it: unlocked, gifted, nothing of the giver's AI jobs, and each video reduced to the clip
+/// that travels (the original video is not in the file: its range is 0..clip length).
+Map<String, dynamic> giftJson(Book b, {String? giver}) {
+  final j = jsonDecode(jsonEncode(b.toJson())) as Map<String, dynamic>;
+  final len = {for (final c in b.clips) c.id: c.endMs - c.startMs};
+  for (final p in j['pool'] as List) {
+    final shot = (p as Map<String, dynamic>)['shot'] as Map<String, dynamic>;
+    final l = len[shot['id']];
+    if (l != null) shot['dur'] = l;
+  }
+  j['clips'] = [for (final e in len.entries) {'id': e.key, 'startMs': 0, 'endMs': e.value, 'file': null}];
+  for (final k in ['job', 'pickJob', 'aiError', 'aiPicksReady', 'aiPagesReady', 'nextPendingAt']) {
+    j.remove(k);
+  }
+  j
+    ..['stage'] = 'written'
+    ..['unlocked'] = true
+    ..['aiPickPending'] = false
+    ..['aiLayoutPending'] = false
+    ..['jobFix'] = false
+    ..['provisionalEdited'] = false
+    ..['pickSentIds'] = const <String>[]
+    ..['pendingAttempts'] = 0
+    ..['gifted'] = true
+    ..['giftFrom'] = (giver ?? '').trim().isEmpty ? null : giver!.trim();
+  return j;
+}
+
+/// Writes the gift to [out]. [shrink] re-encodes photos to [smallLong] px (a smaller file for a chat app).
+Future<File> packTbook({required Book book, required Directory bookDir, required File out, String? giver, bool shrink = false}) async {
+  if (!book.unlocked || !book.written) throw const TbookError('받은 책만 선물할 수 있어요');
+  if (book.gifted) throw const TbookError('선물 받은 책은 다시 선물할 수 없어요');
+  final media = await tbookMedia(bookDir);
+  final tmp = shrink ? await Directory.systemTemp.createTemp('tbook') : null;
+  final enc = ZipFileEncoder();
+  try {
+    await out.parent.create(recursive: true);
+    enc.create(out.path);
+    final manifest = {'format': 'tbook', 'version': tbookVersion, 'app': '여행 한 권', 'title': book.title, 'bookId': book.id, 'shrunk': shrink};
+    enc.addArchiveFile(ArchiveFile.bytes('manifest.json', utf8.encode(jsonEncode(manifest))));
+    enc.addArchiveFile(ArchiveFile.bytes('book.json', utf8.encode(jsonEncode(giftJson(book, giver: giver)))));
+    for (final (name, f) in media) {
+      var file = f;
+      if (shrink && name.startsWith('img/')) file = await _smaller(f, File('${tmp!.path}/${name.substring(4)}'));
+      await enc.addFile(file, name, 0); // jpg and mp4 are compressed already: stored
+    }
+    await enc.close();
+  } catch (_) {
+    try {
+      await enc.close();
+    } catch (_) {}
+    if (await out.exists()) await out.delete();
+    rethrow;
+  } finally {
+    if (tmp != null && await tmp.exists()) await tmp.delete(recursive: true);
+  }
+  return out;
+}
+
+Future<File> _smaller(File src, File dst) => Isolate.run(() {
+      final im = img.decodeJpg(src.readAsBytesSync());
+      if (im == null) return src;
+      final long = im.width > im.height ? im.width : im.height;
+      if (long <= smallLong) return src;
+      final r = img.copyResize(im, width: im.width >= im.height ? smallLong : null, height: im.height > im.width ? smallLong : null);
+      dst.writeAsBytesSync(img.encodeJpg(r, quality: 80));
+      return dst;
+    });
+
+/// Opens [file] and checks it without writing anything: the manifest, the book JSON and every entry name and size.
+/// Returns the parsed book, the media entries to copy and [close] (the file stays open until the entries are read).
+/// Throws [TbookError] (with the file already closed).
+({Book book, List<ArchiveFile> media, Future<void> Function() close}) readTbook(File file) {
+  if (!file.existsSync()) throw const TbookError('파일을 열 수 없어요');
+  final size = file.lengthSync();
+  if (size > tbookMaxFile) throw const TbookError('책 파일이 너무 커요 (600MB까지)');
+  if (size < 64) throw const TbookError('여행 한 권 책 파일이 아니에요');
+  final input = InputFileStream(file.path);
+  try {
+    return _check(input);
+  } catch (_) {
+    input.closeSync();
+    rethrow;
+  }
+}
+
+({Book book, List<ArchiveFile> media, Future<void> Function() close}) _check(InputFileStream input) {
+  final Archive zip;
+  try {
+    zip = ZipDecoder().decodeStream(input);
+  } catch (_) {
+    throw const TbookError('여행 한 권 책 파일이 아니에요');
+  }
+  final files = zip.files.where((f) => f.isFile).toList();
+  if (files.length > _maxEntries) throw const TbookError('파일이 이상해요 (쪽수가 너무 많아요)');
+  var total = 0;
+  ArchiveFile? manifest, bookFile;
+  final media = <ArchiveFile>[];
+  for (final f in files) {
+    final name = f.name;
+    if (f.size > _maxEntry) throw const TbookError('파일 안에 너무 큰 항목이 있어요');
+    total += f.size;
+    if (total > _maxTotal) throw const TbookError('책 파일이 너무 커요');
+    if (name == 'manifest.json') {
+      manifest = f;
+    } else if (name == 'book.json') {
+      bookFile = f;
+    } else if (_mediaName.hasMatch(name)) {
+      media.add(f);
+    } else {
+      // an unexpected name (a path out of the folder, a hidden file, anything else) is refused, never written
+      throw const TbookError('파일이 이상해요 (모르는 항목이 있어요)');
+    }
+  }
+  if (manifest == null || bookFile == null) throw const TbookError('여행 한 권 책 파일이 아니에요');
+  final Map<String, dynamic> m;
+  try {
+    m = jsonDecode(utf8.decode(manifest.content)) as Map<String, dynamic>;
+  } catch (_) {
+    throw const TbookError('여행 한 권 책 파일이 아니에요');
+  }
+  if (m['format'] != 'tbook') throw const TbookError('여행 한 권 책 파일이 아니에요');
+  final v = m['version'];
+  if (v is! int || v < 1) throw const TbookError('여행 한 권 책 파일이 아니에요');
+  if (v > tbookVersion) throw const TbookError('더 새로운 앱으로 만든 책이에요. 앱을 업데이트한 뒤 다시 열어 주세요');
+  final Book book;
+  try {
+    final j = jsonDecode(utf8.decode(bookFile.content)) as Map<String, dynamic>;
+    book = Book.fromJson(j);
+  } catch (_) {
+    throw const TbookError('책 내용을 읽을 수 없어요');
+  }
+  if (book.pages.isEmpty || book.pages.length > _maxPages || book.title.length > 200) throw const TbookError('책 내용이 이상해요');
+  if (!book.gifted) throw const TbookError('선물용으로 만든 책 파일이 아니에요');
+  // every photo a page uses must be in the file: a book with holes is not opened
+  final have = {for (final f in media) f.name};
+  for (final p in book.pages) {
+    for (final id in p.ids) {
+      if (!have.contains('img/${fileIdOf(id)}.jpg')) throw const TbookError('책 파일에 사진이 빠져 있어요');
+    }
+  }
+  return (book: book, media: media, close: () async => input.close());
+}
+
+/// Same rule as pipeline.dart fileId (the pure core cannot import the pipeline).
+String fileIdOf(String id) => id.replaceAll(RegExp(r'[^\w-]'), '_');
+
+/// Imports [file] as a new book with id [newId] under [booksRoot]: validated first, copied into a temp folder, moved
+/// into place only when complete. The receiver's copy is unlocked, gifted, and keeps the giver's name.
+Future<Book> importTbook({required File file, required Directory booksRoot, required String newId}) async {
+  final r = readTbook(file);
+  final book = r.book;
+  final dest = Directory('${booksRoot.path}/$newId'), tmp = Directory('${booksRoot.path}/$newId.incoming');
+  try {
+    if (await tmp.exists()) await tmp.delete(recursive: true);
+    for (final f in r.media) {
+      final target = File('${tmp.path}/${f.name}'); // the name matched _mediaName: img/ or vid/ plus a plain file name
+      await target.parent.create(recursive: true);
+      final bytes = f.content as List<int>;
+      if (bytes.length > _maxEntry) throw const TbookError('파일 안에 너무 큰 항목이 있어요'); // the header may lie about its size
+      await target.writeAsBytes(bytes, flush: true);
+      if (f.name.startsWith('vid/')) await target.copy('${tmp.path}/${f.name.replaceFirst('.mp4', '.orig.mp4')}'); // the source of later trims
+    }
+    final b = Book.fromJson({...book.toJson(), 'id': newId});
+    await File('${tmp.path}/book.json').writeAsString(jsonEncode(b.toJson()), flush: true);
+    await tmp.rename(dest.path);
+    return b;
+  } catch (e) {
+    if (await tmp.exists()) await tmp.delete(recursive: true);
+    if (e is TbookError) rethrow;
+    throw const TbookError('책을 저장하지 못했어요. 저장 공간을 확인해 주세요');
+  } finally {
+    await r.close();
+  }
+}

@@ -201,3 +201,17 @@
 .t-b .e-quote .qt .q{font-size:4.3cqw;line-height:1.6}
 .t-b .index .ix{font-family:var(--fn)}
 .t-b .sn{font-family:var(--fn)}
+
+/* ---------- r38: trio + contents ---------- */
+.t-b .trio .pill{left:var(--M);top:14cqw;font:600 2.9cqw/1 var(--f);padding:1.3cqw 3cqw;border:.2cqw solid var(--ink);border-radius:99cqw;white-space:nowrap}
+.t-b .trio .ph{top:46cqw;width:24cqw;height:36cqw;outline:.18cqw solid var(--ink);outline-offset:.9cqw}
+.t-b .trio .p0{left:9cqw}.t-b .trio .p1{left:38cqw}.t-b .trio .p2{left:67cqw}
+.t-b .trio .tn{position:absolute;top:39cqw;font:400 2.6cqw/1 var(--fn);color:var(--acc);letter-spacing:.06em}
+.t-b .trio .n0{left:9cqw}.t-b .trio .n1{left:38cqw}.t-b .trio .n2{left:67cqw}
+.t-b .trio .sl{left:var(--M);right:var(--M);top:91cqw;font:300 3.6cqw/1.5 "Hahmlet","Instrument Serif",serif;letter-spacing:-.01em;text-align:right}
+.t-b .toc .nm{left:var(--M);top:12cqw}
+.t-b .toc .tc{position:absolute;left:var(--M);right:var(--M);top:26cqw;bottom:10cqw;overflow:hidden}
+.t-b .tc .tr{display:grid;grid-template-columns:20cqw 1fr;column-gap:4cqw;padding:1.7cqw 0;border-top:.15cqw solid var(--ink)}
+.t-b .tc .tr b{font:700 3cqw/1.5 var(--fn);color:var(--acc);letter-spacing:.04em}
+.t-b .tc .tr span{font:700 3.9cqw/1.35 var(--f);letter-spacing:-.03em}
+.t-b .tc .tr i{display:block;font:400 2.7cqw/1.5 var(--f);font-style:normal;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

@@ -36,7 +36,7 @@ bool isSeriesLayout(LayoutDef d) => d.id.contains('/seq-');
 /// What the model chooses from (index pages are appended by code, never chosen).
 List<Map<String, Object>> layoutCatalog(List<LayoutDef> defs) => [
       for (final d in defs)
-        if (!isIndexLayout(d)) {'id': d.id, 'kind': d.kind, 'slots': d.slots, 'texts': d.limits, 'when': d.when},
+        if (!isIndexLayout(d) && d.kind != 'toc') {'id': d.id, 'kind': d.kind, 'slots': d.slots, 'texts': d.limits, 'when': d.when},
     ];
 
 String orientOf(Shot s) {

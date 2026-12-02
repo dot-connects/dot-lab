@@ -15,7 +15,9 @@ import 'book/store.dart';
 import 'core/book.dart';
 import 'core/book_layout.dart';
 import 'core/chapters.dart';
-import 'core/edit.dart' show textScale;
+import 'core/place_caption.dart';
+import 'core/toc.dart';
+import 'core/edit.dart' show knownFont, textScale;
 import 'core/models.dart';
 import 'core/paginate.dart';
 import 'core/plan_check.dart';
@@ -169,6 +171,9 @@ class Pipeline {
   final String Function() newId;
   final Duration poll; // how often a running pick or layout job is asked for its result
   final Duration waitWindow;
+  /// A gifted book's clips are cut from the clip file it came with (no original video on this phone): by path.
+  final Future<List<Uint8List>> Function(String path)? fileFrames;
+  final Future<String?> Function(String path, int startMs, int endMs, String out)? fileTrim;
   final _places = <String, String?>{};
 
   Pipeline(
@@ -178,6 +183,8 @@ class Pipeline {
       required this.layoutsJson,
       String Function()? newId,
       this.poll = const Duration(seconds: 5),
+      this.fileFrames,
+      this.fileTrim,
       this.waitWindow = _pollWindow})
       : newId = newId ?? (() => DateTime.now().millisecondsSinceEpoch.toString());
 
@@ -767,9 +774,43 @@ class Pipeline {
     final dir = store.dir(b.id);
     for (final id in ids) {
       final v = File('${dir.path}/vid/${fileId(id)}.mp4');
+      if (b.gifted) {
+        // cut from the clip the gift came with; a failed cut keeps the old file
+        final orig = File('${dir.path}/vid/${fileId(id)}.orig.mp4'), clip = b.clips.where((c) => c.id == id).firstOrNull;
+        if (clip == null || !await orig.exists() || fileTrim == null) continue;
+        final tmp = '${v.path}.part';
+        try {
+          if (await fileTrim!(orig.path, clip.startMs, clip.endMs, tmp) != null && await File(tmp).exists()) {
+            if (await v.exists()) await v.delete();
+            await File(tmp).rename(v.path);
+          }
+        } catch (_) {
+          if (await File(tmp).exists()) await File(tmp).delete();
+        }
+        continue;
+      }
       if (await v.exists()) await v.delete();
     }
-    await _copyMedia(b, ids);
+    if (!b.gifted) await _copyMedia(b, ids);
+  }
+
+  /// Scene frames of video [id] of [b]: a gifted book's come from its own clip file.
+  Future<List<Uint8List>> framesOf(Book b, String id) async {
+    if (!b.gifted) return _frames(id);
+    final orig = File('${store.dir(b.id).path}/vid/${fileId(id)}.orig.mp4');
+    if (!await orig.exists() || fileFrames == null) return const [];
+    try {
+      return await fileFrames!(orig.path);
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// The file to preview video [id] of [b] from.
+  Future<String?> videoFileOf(Book b, String id) async {
+    if (!b.gifted) return videoFile(id);
+    final orig = File('${store.dir(b.id).path}/vid/${fileId(id)}.orig.mp4');
+    return await orig.exists() ? orig.path : null;
   }
 
   Future<String?> videoFile(String id) async {
@@ -937,6 +978,8 @@ class Pipeline {
     final used = {for (final p in pages) ...p.ids};
     if (b.title.isEmpty) b.title = out.title;
     fixPeriods(pages, b.from, b.to);
+    addPlaceCaptions(pages, _pool(b), b.picks);
+    insertToc(pages, _pool(b), defs, wanted: b.opts.extras.contains('toc'));
     await _syncEdits(b);
     b
       ..pages = b.provisionalEdited ? b.pages : pages
@@ -1083,6 +1126,8 @@ class Pipeline {
     );
     final defs = await _layouts(b.theme);
     final out = paginate(plan, chapters, b.opts, defs, cover: '', title: b.title);
+    addPlaceCaptions(out.pages, pool, b.picks);
+    insertToc(out.pages, pool, defs, wanted: b.opts.extras.contains('toc'));
     b
       ..pages = out.pages
       ..original = out.pages
@@ -1373,7 +1418,7 @@ Map<String, Object?> bookJs(Book b, {String base = '/books'}) {
     'toneMatch': b.opts.toneMatch,
     'pages': [for (final (i, p) in b.pages.indexed) i < 4 || !locked ? p.toJson() : PageSpec(p.layout, const []).toJson()],
     if (locked) 'lockedFrom': 4,
-    'style': {'font': b.font, 'size': textScale[b.textSize] ?? 1.0, 'cover': b.coverColor},
+    'style': {'font': knownFont(b.font), 'size': textScale[b.textSize] ?? 1.0, 'cover': b.coverColor, 'page': b.pageColor},
     if (b.map?['base'] != null && b.pages.any((p) => p.layout.contains('/route'))) 'route': {...b.map!, 'pins': _pins(b, pool, ids)},
     'media': {
       for (final id in ids)

@@ -175,3 +175,10 @@
 .t-diary .sl{font:450 3.5cqw/1.86 var(--f);letter-spacing:-.035em}
 .t-diary .colt{font:700 2.8cqw/1.4 var(--f2);letter-spacing:.06em}
 .t-diary .sn{font-family:var(--f2)}
+
+/* ---------- r38: contents page ---------- */
+.t-diary .toc .tc{position:absolute;left:var(--M);right:var(--M);top:26cqw;bottom:12cqw;overflow:hidden}
+.t-diary .tc .tr{display:grid;grid-template-columns:20cqw 1fr;column-gap:4cqw;padding:1.8cqw 0;border-top:.15cqw solid var(--rule)}
+.t-diary .tc .tr b{font:400 3cqw/1.5 var(--f2);color:var(--soft);font-variant-numeric:tabular-nums}
+.t-diary .tc .tr span{font:500 3.9cqw/1.4 var(--f);letter-spacing:-.03em}
+.t-diary .tc .tr i{display:block;font:400 2.7cqw/1.5 var(--f2);font-style:normal;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

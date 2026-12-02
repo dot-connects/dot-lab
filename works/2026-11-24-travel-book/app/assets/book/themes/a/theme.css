@@ -172,3 +172,24 @@
 .t-a :is(.end,.end-photo) .last{font-size:4.1cqw;line-height:1.65}
 .t-a :is(.end,.end-photo) .col{font:400 2.7cqw/1.7 var(--f);letter-spacing:.01em}
 .t-a .sn{font-family:var(--fn)}
+
+/* ---------- r38: book-like cover, strips, pair, contents ---------- */
+.t-a .c-band .ph{left:0;right:0;top:0;height:92cqw}
+.t-a .c-band .ttl{left:var(--M);top:99cqw;font:500 6.6cqw/1.3 var(--f2);letter-spacing:-.02em;white-space:nowrap}
+.t-a .c-band .ttl span{display:block}
+.t-a .c-band .ttl span+span{margin-left:7cqw}
+.t-a .c-band .per{left:52cqw;top:100.4cqw;font:italic 400 2.6cqw/1 "Instrument Serif",var(--f2);color:var(--soft);white-space:nowrap;letter-spacing:.02em}
+.t-a .c-band .rl{position:absolute;left:52cqw;right:31cqw;top:108.4cqw;height:.2cqw;background:var(--ink)}
+.t-a .c-band .vol{right:7cqw;top:97cqw;font:400 17cqw/1 "Instrument Serif",var(--fn);letter-spacing:-.02em}
+.t-a .strips .cp{left:var(--M);top:var(--T);width:60cqw}
+.t-a .strips .ph{width:27.6cqw;height:66cqw}
+.t-a .strips .p0{left:8cqw;top:54cqw}.t-a .strips .p1{left:36.2cqw;top:50cqw}.t-a .strips .p2{left:64.4cqw;top:46cqw}
+.t-a .pair .ph{top:34cqw;width:34cqw;height:52cqw}
+.t-a .pair .p0{left:14cqw}.t-a .pair .p1{left:52cqw}
+.t-a .pair .cp{left:14cqw;top:92cqw;width:72cqw}
+.t-a .toc .hd{left:var(--M);top:var(--T);font:500 3cqw/1 var(--f2);letter-spacing:.2em;color:var(--soft)}
+.t-a .toc .tc{position:absolute;left:var(--M);right:var(--M);top:24cqw;bottom:10cqw;overflow:hidden}
+.t-a .tc .tr{display:grid;grid-template-columns:22cqw 1fr;column-gap:4cqw;padding:1.7cqw 0;border-top:.15cqw solid var(--soft)}
+.t-a .tc .tr b{font:400 3cqw/1.5 var(--fn);color:var(--soft);font-variant-numeric:tabular-nums}
+.t-a .tc .tr span{font:500 3.9cqw/1.35 var(--f2);letter-spacing:-.02em}
+.t-a .tc .tr i{display:block;font:400 2.7cqw/1.5 var(--f);font-style:normal;color:var(--soft);letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

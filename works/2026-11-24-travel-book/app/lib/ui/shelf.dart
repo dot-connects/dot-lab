@@ -354,7 +354,7 @@ class _ShelfState extends State<Shelf> {
               w,
               [for (var j = i; j < i + 2; j++) j < b.length ? _book(b[j], w: w, h: h) : null],
               // date · pages only: the title is on the cover, the rendered first page (operator 11-29)
-              [for (var j = i; j < i + 2 && j < b.length; j++) b[j].busy ?? '${_short(b[j].start)} · ${b[j].pages}쪽'],
+              [for (var j = i; j < i + 2 && j < b.length; j++) b[j].busy ?? '${_short(b[j].start)} · ${b[j].pages}쪽${b[j].gifted ? ' · 선물' : ''}'],
             ),
         ]);
       });
@@ -505,6 +505,7 @@ class _ShelfState extends State<Shelf> {
                     padding: const EdgeInsets.symmetric(vertical: 2),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(_dates(b), style: nm(12.5, color: C.ink2)),
+                      if (b.gifted) Text(b.giftFrom == null ? '선물받은 책' : '선물받은 책 · from ${b.giftFrom}', style: ui(11.5, w: FontWeight.w600, color: C.oak2)),
                       const SizedBox(height: 4),
                       Text(b.title,
                           style: ui(17, w: FontWeight.w800, h: 1.3).copyWith(letterSpacing: -.4), maxLines: 2, overflow: TextOverflow.ellipsis),

@@ -310,8 +310,61 @@
       }
     }
     for (const el of pg.querySelectorAll("[data-text]")) el.textContent = spec.text[el.dataset.text] || "";
+    // a place + time line on a scenic photo (text key "where"): small, over the photo's lower left, typed like the theme's captions
+    if (spec.text.where) {
+      const host = pg.querySelector('[data-slot="0"]');
+      if (host) {
+        let frame = host.parentElement && host.parentElement !== pg ? host.parentElement : pg;
+        if (getComputedStyle(frame).position === "static") frame.style.position = "relative";
+        const w = document.createElement("div");
+        w.className = "where";
+        w.dataset.text = "where";
+        w.textContent = spec.text.where;
+        frame.append(w);
+      }
+    }
     const ix = pg.querySelector("[data-index]");
     if (ix && spec.text.index) renderIndex(ix, JSON.parse(spec.text.index));
+    // contents page: rows built by the app (core/toc.dart): [{r: "03–08", t: "협재", s: ["협재해변", ...]}]
+    const tc = pg.querySelector("[data-toc]");
+    if (tc && spec.text.toc) renderToc(tc, spec.text.toc);
+    // a cover with a staggered title (c-band): two lines at the space nearest the middle, the second pushed in; the year defaults to the period's
+    for (const el of pg.querySelectorAll("[data-stagger]")) stagger(el);
+    if (pg.classList.contains("c-band")) {
+      const no = pg.querySelector('[data-text="no"]'), y = /(20\d\d)/.exec(spec.text.period || "");
+      if (no && !spec.text.no && y) no.textContent = y[1].slice(2);
+    }
+  }
+
+  function renderToc(el, json) {
+    let rows = [];
+    try { rows = JSON.parse(json); } catch (e) { return; }
+    for (const r of rows) {
+      const row = document.createElement("div"), pg = document.createElement("b"), t = document.createElement("span"), sub = document.createElement("i");
+      row.className = "tr";
+      pg.textContent = r.r || "";
+      t.textContent = r.t || "";
+      sub.textContent = (r.s || []).join(" · ");
+      t.append(sub);
+      row.append(pg, t);
+      el.append(row);
+    }
+  }
+
+  /** "Banff Jasper" -> two block lines, the second indented; one word stays one line. The text content keeps its space (editing). */
+  function stagger(el) {
+    const t = (el.textContent || "").trim(), words = t.split(/\s+/);
+    if (words.length < 2) return;
+    let at = 1, best = 1e9;
+    for (let i = 1; i < words.length; i++) {
+      const d = Math.abs(words.slice(0, i).join(" ").length - words.slice(i).join(" ").length);
+      if (d < best) { best = d; at = i; }
+    }
+    const a = document.createElement("span"), b = document.createElement("span");
+    a.textContent = words.slice(0, at).join(" ") + " ";
+    b.textContent = words.slice(at).join(" ");
+    el.textContent = "";
+    el.append(a, b);
   }
 
   const NAMES = ["첫째", "둘째", "셋째", "넷째", "다섯째", "여섯째", "일곱째", "여덟째", "아홉째", "열째"];
@@ -372,17 +425,31 @@
   // ----- 다듬기 style: font for the whole book, size of the small text, the cover's colour -----
   function applyFont(book) {
     const f = book.style && book.style.font, b = document.body.style;
-    if (f) { b.setProperty("--f", `"${f}","Pretendard",sans-serif`); b.fontSynthesis = "none"; }
-    else { b.removeProperty("--f"); b.fontSynthesis = ""; }
+    // one font for every text role (operator 12-02): the theme's second face (--f2: body serif, pen) and its figures (--fn)
+    // follow the choice too; "테마 기본" gives each theme its own pairing back
+    if (f) { for (const v of ["--f", "--f2", "--fn"]) b.setProperty(v, `"${f}","Pretendard",sans-serif`); b.fontSynthesis = "none"; }
+    else { for (const v of ["--f", "--f2", "--fn"]) b.removeProperty(v); b.fontSynthesis = ""; }
   }
 
-  /** Captions and body text (not headings) times k, kept in cqw so a resize keeps the ratio. */
+  /** Every text on the page (titles, body, captions, place captions) times k, kept in cqw so a resize keeps the ratio.
+   *  Each role keeps its own size, so titles stay bigger than body. */
   function sizeText(pg, k) {
     const w = pg.clientWidth;
     if (!k || k === 1 || !w) return;
     for (const el of pg.querySelectorAll("[data-text]")) {
       const fs = parseFloat(getComputedStyle(el).fontSize);
-      if (fs < w * 0.06) el.style.fontSize = (fs * k / w * 100).toFixed(3) + "cqw";
+      if (fs) { el.dataset.sk = String(fs); el.style.fontSize = (fs * k / w * 100).toFixed(3) + "cqw"; }
+    }
+  }
+
+  /** After a larger size: a text that now sticks out of its page shrinks step by step (never under 80% of its own size). */
+  function fitOverflow(pg) {
+    const w = pg.clientWidth, pr = pg.getBoundingClientRect();
+    for (const el of pg.querySelectorAll("[data-text][data-sk]")) {
+      let fs = parseFloat(getComputedStyle(el).fontSize);
+      const floor = parseFloat(el.dataset.sk) * 0.8;
+      const out = () => { const r = el.getBoundingClientRect(); return r.bottom > pr.bottom - 1 || r.right > pr.right + 1 || el.scrollHeight > el.clientHeight + 1 && getComputedStyle(el).overflow === "hidden"; };
+      while (out() && fs > floor) { fs *= 0.94; el.style.fontSize = (fs / w * 100).toFixed(3) + "cqw"; }
     }
   }
 
@@ -501,8 +568,10 @@
     const st = book.style || {};
     const pgs = [...root.querySelectorAll(".pg[data-page]")];
     if (pgs[0]) coverColor(pgs[0], st.cover);
-    pgs.slice(1).forEach(pg => sizeText(pg, st.size)); // before the fit: a larger size must still fit
+    if (st.page) pgs.slice(1).forEach(pg => { if (!pg.classList.contains("route")) coverColor(pg, st.page); }); // every inner page, ink follows
+    pgs.forEach(pg => sizeText(pg, st.size)); // before the fit: a larger size must still fit
     pgs.forEach(fitBig);
+    if (st.size && st.size !== 1) pgs.forEach(fitOverflow);
     // land on the same page as before; its photos decode before the swap
     const target = pgs.find(p => +p.dataset.page === keep) || pgs[0];
     const sh = target ? target.closest(".sheet") : null;

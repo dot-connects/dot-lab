@@ -421,15 +421,18 @@ class _EditScreenState extends State<EditScreen> {
     ];
   }
 
-  Widget _swatch(String? hex, String name, {required bool on}) => Semantics(
-        label: '표지 색 $name',
+  Widget _swatch(String? hex, String name, {required bool on}) => _dot(hex, name, on: on, label: '표지 색 $name', onTap: () => _redraw(() {
+        _custom = false;
+        e.b.coverColor = hex;
+      }));
+
+  Widget _dot(String? hex, String name, {required bool on, required String label, required VoidCallback onTap}) => Semantics(
+        label: label,
         selected: on,
         button: true,
         child: GestureDetector(
-          onTap: () => _redraw(() {
-            _custom = false;
-            e.b.coverColor = hex;
-          }),
+          key: ValueKey('dot-$label'),
+          onTap: onTap,
           child: Container(
             width: 40,
             height: 40,
@@ -484,40 +487,48 @@ class _EditScreenState extends State<EditScreen> {
   }
 
   List<Widget> _typeCard() {
-    final fonts = fontsOf(e.b.theme);
-    return [
-      _h('글자', '이 테마에 어울리는 글꼴 3개예요. 쪽 배치는 그대로예요.'),
-      Row(children: [
-        for (final (i, f) in fonts.indexed) ...[
-          if (i > 0) const SizedBox(width: 8),
-          Expanded(
-            child: Semantics(
-              button: true,
-              selected: e.b.font == f.css,
-              child: GestureDetector(
-                onTap: () => _redraw(() => e.b.font = f.css),
-                child: Container(
-                  height: 88,
-                  padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
-                  decoration: BoxDecoration(
-                    color: e.b.font == f.css ? C.cardOn : C.card,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: e.b.font == f.css ? C.ink : Colors.transparent, width: 2),
-                  ),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('가나다', style: TextStyle(fontFamily: f.preview, fontSize: 24, color: C.ink, height: 1.1)),
-                    Text('여행의 기록', style: TextStyle(fontFamily: f.preview, fontSize: 13, color: C.ink, height: 1.3)),
-                    const Spacer(),
-                    Text(f.label, style: ui(11.5, color: C.ink2)),
-                  ]),
-                ),
+    final fonts = fontsOf(e.b.theme), cur = knownFont(e.b.font), page = e.b.pageColor;
+    Widget fontCard(BookFont f) => Semantics(
+          button: true,
+          selected: cur == f.css,
+          label: '글꼴 ${f.label}',
+          child: GestureDetector(
+            key: ValueKey('font-${f.css ?? 'theme'}'),
+            onTap: () => _redraw(() => e.b.font = f.css),
+            child: Container(
+              height: 76,
+              padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
+              decoration: BoxDecoration(
+                color: cur == f.css ? C.cardOn : C.card,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: cur == f.css ? C.ink : Colors.transparent, width: 2),
               ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('여행의 기록 Aa', maxLines: 1, overflow: TextOverflow.clip, style: TextStyle(fontFamily: f.preview, fontSize: 17, color: C.ink, height: 1.25)),
+                const Spacer(),
+                Text(f.label, style: ui(11.5, color: C.ink2)),
+              ]),
             ),
           ),
-        ],
-      ]),
-      const OptLabel('글자 크기', note: '사진 설명·본문 글자만 바뀌어요'),
+        );
+    return [
+      _h('글자', '글꼴과 크기는 책 전체의 글자에 한꺼번에 적용돼요. 쪽 배치는 그대로예요.'),
+      const OptLabel('글꼴', top: 0),
+      LayoutBuilder(builder: (_, box) {
+        final w = (box.maxWidth - 8) / 2;
+        return Wrap(spacing: 8, runSpacing: 8, children: [for (final f in fonts) SizedBox(width: w, child: fontCard(f))]);
+      }),
+      const OptLabel('글자 크기', note: '제목·본문·사진 설명 모두 같은 비율로 바뀌어요'),
       Sg([for (final k in textSizeNames.keys) SgItem(k, textSizeNames[k]!)], e.b.textSize, (k) => _redraw(() => e.b.textSize = k)),
+      const OptLabel('쪽 바탕색', note: '표지는 빼고 안쪽 쪽 전체에'),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final (hex, name) in pageSwatches)
+          _dot(hex, name, on: page == hex, label: '쪽 바탕색 $name', onTap: () => _redraw(() => e.b.pageColor = hex)),
+      ]),
+      Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Text(page == null ? '테마의 종이 색 그대로예요.' : '글자는 ${whiteOn(page) ? '흰색' : '먹색'}으로 맞췄어요.', style: ui(12.5, color: C.ink2, h: 1.4)),
+      ),
     ];
   }
 
@@ -550,13 +561,15 @@ class _EditScreenState extends State<EditScreen> {
   List<Widget> _photoCard() {
     final p = e.b.pages[_page], id = _slot < p.ids.length ? p.ids[_slot] : null;
     final alts = id == null || !_swapMode ? const <Candidate>[] : widget.alternatives(id).take(8).toList();
+    final gifted = e.gifted;
     Widget act(IconData i, String label, VoidCallback? onTap, {bool on = false, Color color = C.ink}) => Expanded(
           child: Semantics(
             button: true,
             selected: on,
+            enabled: onTap != null,
             child: GestureDetector(
               onTap: onTap,
-              child: Container(
+              child: Opacity(opacity: onTap == null ? .4 : 1, child: Container(
                 height: 58,
                 decoration: cardDeco(color: on ? C.cardOn : C.card, r: 14),
                 child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -564,7 +577,7 @@ class _EditScreenState extends State<EditScreen> {
                   const SizedBox(height: 3),
                   Text(label, style: ui(12.5, w: FontWeight.w600, color: color)),
                 ]),
-              ),
+              )),
             ),
           ),
         );
@@ -572,10 +585,15 @@ class _EditScreenState extends State<EditScreen> {
     return [
       _h('쪽마다 사진', p.ids.length > 1 ? '사진을 눌러 고르고, 끌어서 옮기거나 두 손가락으로 키워요.' : '끌어서 옮기고, 두 손가락으로 키우거나 줄여요.'),
       Row(children: [
-        act(Icons.swap_horiz, _swapMode ? '바꿀 사진 고르는 중' : '다른 사진으로 바꾸기', () => setState(() => _swapMode = !_swapMode), on: _swapMode),
+        act(Icons.swap_horiz, _swapMode ? '바꿀 사진 고르는 중' : '다른 사진으로 바꾸기', gifted ? null : () => setState(() => _swapMode = !_swapMode), on: _swapMode),
         const SizedBox(width: 8),
-        act(Icons.delete_outline, '이 사진 빼기', _remove, color: const Color(0xFFA3261B)),
+        act(Icons.delete_outline, '이 사진 빼기', gifted ? null : _remove, color: const Color(0xFFA3261B)),
       ]),
+      if (gifted)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text('선물받은 책은 사진을 바꾸거나 뺄 수 없어요. 크기·위치와 영상 구간은 고칠 수 있어요.', key: const ValueKey('gift-reason'), style: ui(12, color: C.ink2, h: 1.4)),
+        ),
       if (id != null && widget.scenes != null && (e.b.pool.where((x) => x.id == id).firstOrNull?.shot.isVideo ?? false) && e.clipOf(id) != null)
         VideoTrimCard(
           key: ValueKey('trim-$id'),
