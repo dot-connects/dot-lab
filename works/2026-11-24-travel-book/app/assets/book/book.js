@@ -676,7 +676,8 @@
   window.currentBook = () => current;
 
   // ----- 다듬기 editing on the shown page (Flutter: showPage(n) then editMode) -----
-  // "text": the page's words are typed in place -> bridge("text", {page, key, value})
+  // "text": tap a word -> bridge("edit", {page, key, value, keys}); Flutter types it in a field above the keyboard and calls
+  //         liveText / focusText / blurText here; bridge("fields", {page, keys}) lists the editable words of the shown page
   // "photo": tap a photo to select it -> bridge("slot", {page, slot}); drag the selected one to move what shows
   //          -> bridge("crop", {page, slot, pos})
   let edit = null;
@@ -693,15 +694,33 @@
       transform: `translate(${(vw / 2 - pr.left - cx * k).toFixed(1)}px,${(vh / 2 - pr.top - cy * k).toFixed(1)}px) scale(${k.toFixed(3)})` });
   }
   function unzoom(pg) { if (pg) pg.style.transform = ""; }
-  // the keyboard opening (or closing) resizes the view: keep the typed words in the middle
-  addEventListener("resize", () => {
-    const a = document.activeElement;
-    if (edit && edit.mode === "text" && a && a.classList && a.classList.contains("editing")) zoomTo(edit.pg, a);
-  });
+  // the keyboard opening (or closing) resizes the view: keep the words being typed in the middle
+  let curEl = null;
+  addEventListener("resize", () => { if (edit && edit.mode === "text" && curEl) zoomTo(edit.pg, curEl); });
+  const textEls = pg => [...pg.querySelectorAll("[data-text]")].filter(el => el.classList.contains("editing"));
+  function pick(el) {
+    if (curEl) curEl.classList.remove("cur");
+    curEl = el;
+    if (!el) return unzoom(edit && edit.pg);
+    el.classList.add("cur");
+    zoomTo(edit.pg, el);
+    bridge("edit", { page: edit.n, key: el.dataset.text, value: el.textContent.replace(/\s+/g, " ").trim(), keys: textEls(edit.pg).map(x => x.dataset.text) });
+  }
+  const byKey = (n, key) => { const pg = document.querySelector(`.pg[data-page="${n}"]`); return pg && textEls(pg).find(x => x.dataset.text === key); };
+  window.focusText = (n, key) => { const el = byKey(n, key); if (el && edit) pick(el); };
+  window.blurText = () => { if (edit) pick(null); };
+  window.liveText = (n, key, value) => {
+    const el = byKey(n, key);
+    if (!el) return;
+    el.textContent = value;
+    if (key === "title") fitBig(edit.pg);
+    if (curEl === el) zoomTo(edit.pg, el);
+  };
 
   window.editMode = function (mode, n, slot) {
     const pg = n == null ? null : document.querySelector(`.pg[data-page="${n}"]`);
-    for (const el of document.querySelectorAll("[contenteditable]")) { el.removeAttribute("contenteditable"); el.classList.remove("editing"); }
+    for (const el of document.querySelectorAll(".editing")) { el.onclick = null; el.classList.remove("editing", "cur"); }
+    curEl = null;
     for (const el of document.querySelectorAll(".selslot")) el.classList.remove("selslot");
     if (edit) unzoom(edit.pg);
     edit = mode && pg ? { mode, n, slot: slot || 0, pg } : null;
@@ -710,16 +729,10 @@
     if (mode === "text") {
       for (const el of pg.querySelectorAll("[data-text]")) {
         if (!el.textContent.trim() || el.closest("[data-index]")) continue;
-        el.contentEditable = "plaintext-only";
-        el.spellcheck = false;
         el.classList.add("editing");
-        el.onfocus = () => zoomTo(pg, el);
-        el.onblur = () => unzoom(pg);
-        el.oninput = () => {
-          if (el.dataset.text === "title") fitBig(pg);
-          bridge("text", { page: n, key: el.dataset.text, value: el.textContent.replace(/\s+/g, " ").trim() });
-        };
+        el.onclick = ev => { ev.preventDefault(); pick(el); };
       }
+      bridge("fields", { page: n, keys: textEls(pg).map(x => x.dataset.text) });
     } else if (mode === "photo") {
       // the photo's frame carries the mark (a ring drawn on the <img> itself sits under the picture)
       const sel = pg.querySelector(`[data-slot="${edit.slot}"]`);

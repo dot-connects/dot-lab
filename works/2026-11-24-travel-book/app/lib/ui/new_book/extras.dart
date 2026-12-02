@@ -6,6 +6,7 @@ import '../tokens.dart';
 import '../widgets.dart';
 import '../../core/models.dart' show BookOptions;
 import 'draft.dart';
+import '../../pipeline.dart' show kDevFree;
 
 class ExtrasScreen extends StatelessWidget {
   final NewBookDraft draft;
@@ -79,7 +80,7 @@ class ExtrasScreen extends StatelessWidget {
       foot: [
         if (blockReason != null)
           Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(blockReason!, key: const ValueKey('extras-block'), textAlign: TextAlign.center, style: ui(12.5, w: FontWeight.w600, color: const Color(0xFFA3261B)))),
-        Btn(price == null ? '무료로 사진 고르기 시작' : '$price 결제하고 사진 고르기 시작', onTap: blockReason == null ? onMake : null),
+        Btn(kDevFree ? '개발판 · 무료로 사진 고르기 시작' : price == null ? '무료로 사진 고르기 시작' : '$price 결제하고 사진 고르기 시작', onTap: blockReason == null ? onMake : null),
       ],
     );
   }

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/book.dart';
 import '../device/making_channel.dart' show deviceId;
+import '../pipeline.dart' show kDevFree;
 import '../ui/price_sheet.dart' show bookPrice;
 import '../ui/tokens.dart';
 import '../ui/widgets.dart';
@@ -38,7 +39,7 @@ Future<void> refundBook(BuildContext context, App app, Book b) async {
   final fb = await showDialog<({List<String> chips, String text})>(context: context, builder: (c) => _FeedbackDialog(word: word));
   if (fb == null || !context.mounted) return;
   // the feedback and the refund count go to the Worker (a failure never blocks the refund: the payment is the person's)
-  final id = (await deviceId())?.toLowerCase();
+  final id = kDevFree ? null : (await deviceId())?.toLowerCase();
   if (id != null) {
     try {
       await app.pipe.ai.refund(id, b.id, fb.chips, fb.text);

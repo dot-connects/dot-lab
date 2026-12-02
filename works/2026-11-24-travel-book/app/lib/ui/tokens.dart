@@ -10,7 +10,7 @@ import 'package:material_ui/material_ui.dart';
 class C {
   static const paper = Color(0xFFF4EFE7);
   static const ink = Color(0xFF2B2621);
-  static const ink2 = Color(0xFF7D7366);
+  static const ink2 = Color(0xFF655C51); // r38 v3: 5:1 on the cream (was 7D7366)
   static const oak1 = Color(0xFFC69C6D);
   static const oak2 = Color(0xFF9A6F45);
   static const tint = Color(0xFFE7DCCB);

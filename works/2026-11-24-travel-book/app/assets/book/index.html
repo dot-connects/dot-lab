@@ -41,13 +41,14 @@ body.spread .sheet.two .pg{width:min((100vw - 32px) / 2,(100vh - 80px) / var(--r
 body.spread .pg.left{box-shadow:inset -14px 0 18px -14px rgba(0,0,0,.28)}
 body.spread .pg.right{box-shadow:inset 14px 0 18px -14px rgba(0,0,0,.22)}
 body.spread .pg.blank{background:#ece6dc}
-/* 다듬기: words typed in place, the selected photo outlined (drag moves what shows) */
-.pg .editing{outline:1.5px dashed currentColor;outline-offset:3px;caret-color:currentColor;-webkit-user-select:text;user-select:text}
-.pg .editing:focus{outline-style:solid}
+/* 다듬기 (v3): the words are tapped (a soft tint inside a dashed edge) and typed in a field above the keyboard; the selected photo gets an ink frame */
+.pg .editing{outline:1.5px dashed currentColor;outline-offset:3px;border-radius:.25em;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+@supports (background:color-mix(in srgb,red 50%,transparent)){.pg .editing{outline-color:color-mix(in srgb,currentColor 60%,transparent);background:color-mix(in srgb,currentColor 8%,transparent)}.pg .editing.cur{background:color-mix(in srgb,currentColor 14%,transparent)}}
+.pg .editing.cur{outline-style:solid;outline-color:currentColor}
 .pg .selslot{touch-action:none;cursor:grab}
 body.photoedit .pg [data-slot]{touch-action:none}
-.pg .selslot::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 0 3px #fff,inset 0 0 0 6px #2f5bff;pointer-events:none;z-index:2}
-.pg img.selslot{outline:4px solid #2f5bff;outline-offset:-4px}
+.pg .selslot::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 0 3px #fff,inset 0 0 0 6px #2B2621;pointer-events:none;z-index:2}
+.pg img.selslot{outline:4px solid #2B2621;outline-offset:-4px}
 /* 다닌 길 (every theme): a map drawn from OpenStreetMap by book.js (a / b fill the page, c = overview + close-ups) */
 .pg.route{position:relative;overflow:hidden;background:var(--map-land,#fbfaf6);color:var(--map-ink,#1d2326)}
 .pg.route svg{position:absolute;inset:0;width:100%;height:100%;display:block;font-family:var(--f,"Pretendard",sans-serif)}

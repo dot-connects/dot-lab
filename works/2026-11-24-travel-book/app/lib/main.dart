@@ -90,7 +90,7 @@ class _RootState extends State<_Root> with WidgetsBindingObserver {
   App get app => widget.app;
   // 'timeline' = the year view's name before 11-28
   ShelfView get _view => app.prefs.shelfView == 'timeline' ? ShelfView.year : ShelfView.values.asNameMap()[app.prefs.shelfView] ?? ShelfView.display;
-  int get _free => freeLeft([for (final b in _books) shelfOf(b, app.booksDir)], made: app.prefs.made);
+  int get _free => kDevFree ? freeBooks : freeLeft([for (final b in _books) shelfOf(b, app.booksDir)], made: app.prefs.made);
 
   @override
   void didChangeDependencies() {
@@ -271,7 +271,7 @@ class _RootState extends State<_Root> with WidgetsBindingObserver {
   Future<void> _syncMade(List<Book> bs) async {
     final written = [for (final b in bs) if (b.written && b.unlocked && !b.gifted && !b.aiLayoutPending) b.id];
     var n = written.length;
-    final id = (await deviceId())?.toLowerCase();
+    final id = kDevFree ? null : (await deviceId())?.toLowerCase(); // the developer build is never counted on the server
     if (id != null) n = (await app.pipe.ai.made(id, written)) ?? n;
     if (n <= app.prefs.made) return;
     app.prefs

@@ -26,6 +26,10 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // the developer build (TRIPBOOK_DEV=1, with --dart-define=DEV_FREE=true) installs next to the store app
+        val dev = System.getenv("TRIPBOOK_DEV") == "1"
+        if (dev) applicationIdSuffix = ".dev"
+        manifestPlaceholders["appLabel"] = if (dev) "여행 한 권 개발" else "여행 한 권"
     }
 
     packaging {

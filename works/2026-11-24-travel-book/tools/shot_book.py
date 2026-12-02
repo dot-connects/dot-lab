@@ -77,7 +77,7 @@ def main(out, specs):
                     time.sleep(0.4)
                 if r.get("result", {}).get("value") != "ok": print("render:", json.dumps(r)[:300])
                 if spec.get("probe"):
-                    pr = cmd("Runtime.evaluate", expression=spec["probe"], returnByValue=True, awaitPromise=True)
+                    pr = cmd("Runtime.evaluate", expression=spec["probe"].replace("{t}", str(t)), returnByValue=True, awaitPromise=True)
                     print("probe:", json.dumps(pr.get("result", {}).get("value"), ensure_ascii=False))
                 d = cmd("Page.captureScreenshot", format="png")
                 name = f"{spec['name']}-{'spread' if spread else t}.png"

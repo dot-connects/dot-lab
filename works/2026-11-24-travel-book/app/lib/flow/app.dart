@@ -59,7 +59,7 @@ class App {
 
   /// Refunded books of this phone this month, null when unknown (no device id, no Worker).
   Future<({int refunds, int limit})?> refundsUsed() async {
-    final id = (await deviceId())?.toLowerCase();
+    final id = kDevFree ? null : (await deviceId())?.toLowerCase();
     return id == null ? null : pipe.ai.refunds(id);
   }
 

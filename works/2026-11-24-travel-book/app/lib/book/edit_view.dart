@@ -76,6 +76,15 @@ class _EditWebViewState extends State<EditWebView> with WidgetsBindingObserver, 
     super.didUpdateWidget(old);
     final a = widget.args, o = old.args;
     if (a.version != o.version || a.page != o.page || a.mode != o.mode || a.slot != o.slot) _sync();
+    final cmd = a.cmd;
+    if (cmd != null && cmd.seq != o.cmd?.seq) _queue = _queue.then((_) => _text(a.page, cmd)).catchError((Object _) {});
+  }
+
+  /// A word being typed: focus it, show what is typed so far, or let go (the page's words are tapped, typed in Flutter's field).
+  Future<void> _text(int page, TextCmd c) async {
+    final k = jsonEncode(c.key), v = jsonEncode(c.value);
+    final js = c.key == null ? 'window.blurText();' : c.value == null ? 'window.focusText($page, $k);' : 'window.liveText($page, $k, $v);';
+    await _c?.evaluateJavascript(source: js);
   }
 
   Map<String, Object?> _arg(List<dynamic> args) => args.isNotEmpty && args.first is Map ? (args.first as Map).cast<String, Object?>() : const {};
@@ -89,6 +98,14 @@ class _EditWebViewState extends State<EditWebView> with WidgetsBindingObserver, 
           c.addJavaScriptHandler(handlerName: 'text', callback: (a) {
             final m = _arg(a);
             widget.events.onText(m['page'] as int, m['key'] as String, m['value'] as String);
+          });
+          c.addJavaScriptHandler(handlerName: 'edit', callback: (a) {
+            final m = _arg(a);
+            widget.events.onEdit(m['page'] as int, m['key'] as String, m['value'] as String, [for (final k in m['keys'] as List) k as String]);
+          });
+          c.addJavaScriptHandler(handlerName: 'fields', callback: (a) {
+            final m = _arg(a);
+            widget.events.onFields(m['page'] as int, [for (final k in m['keys'] as List) k as String]);
           });
           c.addJavaScriptHandler(handlerName: 'slot', callback: (a) {
             final m = _arg(a);

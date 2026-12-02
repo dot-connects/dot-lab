@@ -19,7 +19,16 @@ enum EditMode { none, text, photo }
 class EditPageArgs {
   final int page, slot, version;
   final EditMode mode;
-  const EditPageArgs(this.page, this.mode, this.slot, this.version);
+  final TextCmd? cmd; // the word being typed: focus it, show what is typed so far, or let go
+  const EditPageArgs(this.page, this.mode, this.slot, this.version, {this.cmd});
+}
+
+/// A command for the page's words (v3: typing happens in a field above the keyboard, the page shows it live).
+/// [key] null = let go; [key] with [value] null = focus that word; [key] with [value] = it now reads [value].
+class TextCmd {
+  final int seq;
+  final String? key, value;
+  const TextCmd(this.seq, this.key, [this.value]);
 }
 
 /// What the page view reports back.
@@ -28,7 +37,9 @@ class EditEvents {
   final void Function(int page, int slot) onSlot;
   final void Function(int page, int slot, String pos) onCrop;
   final ValueChanged<bool> onCoverPaper; // false = the cover is all photo: its colour can't show
-  const EditEvents(this.onText, this.onSlot, this.onCrop, this.onCoverPaper);
+  final void Function(int page, String key, String value, List<String> keys) onEdit; // a word was tapped
+  final void Function(int page, List<String> keys) onFields; // the words the shown page lets you edit
+  const EditEvents(this.onText, this.onSlot, this.onCrop, this.onCoverPaper, this.onEdit, this.onFields);
 }
 
 /// Same rule as the runtime's whiteOn: white words when they read better on [hex] than near-black ones.
@@ -81,6 +92,15 @@ class _EditScreenState extends State<EditScreen> {
   String? _snack;
   bool _undoable = false; // the snack's change is the one undo() takes back
   Timer? _snackOff;
+  // typing (문구): the word being edited, the words of the shown page, and what to pick when the page it turned to reports its words
+  ({int page, String key, List<String> keys})? _edit;
+  int _pending = 0, _cmdSeq = 0; // _pending: 1 = first word of the page turned to, -1 = last
+  TextCmd? _cmd;
+  final _tf = TextEditingController();
+  final _tfFocus = FocusNode();
+  PageController? _fontPc;
+
+  void _send(String? key, [String? value]) => _cmd = TextCmd(++_cmdSeq, key, value);
 
   /// A short note over the bottom of the page (never pushing the page smaller); it goes by itself.
   void _note(String text, {bool undoable = false}) {
@@ -95,6 +115,9 @@ class _EditScreenState extends State<EditScreen> {
   @override
   void dispose() {
     _snackOff?.cancel();
+    _tf.dispose();
+    _tfFocus.dispose();
+    _fontPc?.dispose();
     super.dispose();
   }
 
@@ -130,9 +153,13 @@ class _EditScreenState extends State<EditScreen> {
         _slot = 0;
         _swapMode = false;
         _snack = null;
+        _edit = null;
+        _pending = 0;
+        _fontPc?.dispose();
+        _fontPc = null;
       });
 
-  void _turn(int d) {
+  void _turn(int d, {int pending = 0}) {
     final ps = _pages, k = ps.indexOf(_page) + d;
     if (k < 0 || k >= ps.length) return;
     setState(() {
@@ -140,6 +167,45 @@ class _EditScreenState extends State<EditScreen> {
       _slot = 0;
       _swapMode = false;
       _snack = null;
+      _edit = null;
+      _pending = pending;
+    });
+  }
+
+  void _openEdit(int page, String key, String value, List<String> keys) {
+    _pending = 0;
+    _tf.value = TextEditingValue(text: value, selection: TextSelection.collapsed(offset: value.length));
+    setState(() => _edit = (page: page, key: key, keys: keys));
+    _tfFocus.requestFocus();
+  }
+
+  void _typed(String raw) {
+    final ed = _edit;
+    if (ed == null) return;
+    final v = raw.replaceAll(RegExp(r'\s+'), ' ');
+    setState(() {
+      e.setText(ed.page, ed.key, v.trim());
+      _send(ed.key, v);
+    });
+  }
+
+  /// 이전 글 / 다음 글: the next word of this page, else the first (last) word of the next (previous) page with words.
+  void _hop(int d) {
+    final ed = _edit;
+    if (ed == null) return;
+    final i = ed.keys.indexOf(ed.key) + d;
+    if (i >= 0 && i < ed.keys.length) {
+      setState(() => _send(ed.keys[i]));
+    } else {
+      _turn(d, pending: d);
+    }
+  }
+
+  void _done() {
+    _tfFocus.unfocus();
+    setState(() {
+      _edit = null;
+      _send(null);
     });
   }
 
@@ -218,10 +284,12 @@ class _EditScreenState extends State<EditScreen> {
   }
 
   // ----- build -----
+  static const _fieldNames = {'title': '제목', 'cap': '한 줄', 'body': '본문', 'where': '장소 · 시각', 'period': '기간', 'memo': '한마디', 'day': '날짜', 'dayline': '날', 'place': '장소', 'line': '한 줄', 'count': '쪽수'};
+
   @override
   Widget build(BuildContext context) {
-    final s = _step.index, last = _step == EditStep.check, ps = _pages, k = ps.indexOf(_page);
-    // typing: the page takes the whole screen above the keyboard (the runtime zooms to the words)
+    final last = _step == EditStep.check, ps = _pages, k = ps.indexOf(_page);
+    // typing: the page takes the room above the keyboard (the runtime zooms to the words)
     final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
     final avail = MediaQuery.sizeOf(context).height - MediaQuery.paddingOf(context).vertical;
     final events = EditEvents(
@@ -230,10 +298,21 @@ class _EditScreenState extends State<EditScreen> {
         _slot = slot;
         _swapMode = false;
       }),
-      // no note for a move or zoom (operator 11-27: it shrank the page); 원본으로 by the title takes it back
+      // no note for a move or zoom (operator 11-27: it shrank the page); 원본으로 takes it back
       (page, slot, pos) => setState(() => e.setCrop(page, slot, pos)),
       (paper) {
         if (paper != _coverPaper && mounted) setState(() => _coverPaper = paper);
+      },
+      (page, key, value, keys) {
+        if (page == _page && mounted) _openEdit(page, key, value, keys);
+      },
+      (page, keys) {
+        if (page != _page || !mounted) return;
+        if (_pending != 0 && keys.isNotEmpty) {
+          final key = _pending > 0 ? keys.first : keys.last;
+          _pending = 0;
+          setState(() => _send(key));
+        }
       },
     );
     return PopScope(
@@ -245,68 +324,59 @@ class _EditScreenState extends State<EditScreen> {
         backgroundColor: C.paper,
         body: SafeArea(
           child: Column(children: [
-            if (!typing) ...[
-            SizedBox(
-              height: 48,
-              child: Row(children: [
-                IconButton(onPressed: _close, tooltip: '닫기', icon: const Icon(Icons.close_rounded, size: 22, color: C.ink)),
-                Expanded(child: Text(stepNames[s], style: ui(17, w: FontWeight.w700))),
-                Text('${s + 1} / ${stepNames.length}', style: nm(13, color: C.ink2)),
-                if (!last)
-                  TextButton(onPressed: _saving ? null : _save, child: Text('바로 저장', style: ui(14, w: FontWeight.w700, color: C.oak2)))
-                else
-                  const SizedBox(width: 16),
-              ]),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
-              child: Row(children: [
-                for (var i = 0; i < stepNames.length; i++) ...[
-                  if (i > 0) const SizedBox(width: 4),
-                  Expanded(child: Container(height: 3, decoration: BoxDecoration(color: i <= s ? C.ink : C.line, borderRadius: BorderRadius.circular(2)))),
-                ],
-              ]),
-            ),
-            ],
+            if (!typing) ...[_topBar(last), _tabs()],
             // keyed: the keyboard drops the bars around it, and an unkeyed Expanded would be rebuilt (WebView reload, focus lost)
             Expanded(
               key: const ValueKey('page'),
               child: Container(
                 color: C.gridBg,
-                child: Column(children: [
-                  Expanded(
-                    child: Stack(children: [
-                      Positioned.fill(child: widget.page(EditPageArgs(_page, _mode, _slot, _version), events)),
-                      if (_snack != null) Positioned(left: 0, right: 0, bottom: 0, child: _snackBar()),
-                    ]),
-                  ),
-                  if (ps.length > 1 && !typing)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        _round(Icons.chevron_left, k > 0 ? () => _turn(-1) : null, '이전 쪽'),
-                        Container(
-                          margin: const EdgeInsets.symmetric(horizontal: 8),
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                          decoration: BoxDecoration(color: C.paper, borderRadius: BorderRadius.circular(16)),
-                          child: Text(_page == 0 ? '표지' : '$_page쪽 / ${e.b.pages.length - 1}', style: nm(13)),
+                child: Stack(children: [
+                  Positioned.fill(child: widget.page(EditPageArgs(_page, _mode, _slot, _version, cmd: _cmd), events)),
+                  if (ps.length > 1 && !typing) ...[
+                    Positioned(left: 6, top: 0, bottom: 0, child: Center(child: _round(Icons.chevron_left, k > 0 ? () => _turn(-1) : null, '이전 쪽'))),
+                    Positioned(right: 6, top: 0, bottom: 0, child: Center(child: _round(Icons.chevron_right, k < ps.length - 1 ? () => _turn(1) : null, '다음 쪽'))),
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 8,
+                      child: Center(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(color: C.ink.withValues(alpha: .72), borderRadius: BorderRadius.circular(12)),
+                          child: Text(_page == 0 ? '표지' : '$_page쪽 / ${e.b.pages.length - 1}', style: nm(12, color: C.paper)),
                         ),
-                        _round(Icons.chevron_right, k < ps.length - 1 ? () => _turn(1) : null, '다음 쪽'),
-                      ]),
+                      ),
                     ),
+                  ],
+                  if (_step == EditStep.photos && !typing)
+                    Positioned(
+                      top: 8,
+                      left: 0,
+                      right: 0,
+                      child: Center(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                          decoration: BoxDecoration(color: C.ink.withValues(alpha: .72), borderRadius: BorderRadius.circular(12)),
+                          child: Text('끌어서 옮기고 · 두 손가락으로 키워요', style: ui(11.5, color: C.paper)),
+                        ),
+                      ),
+                    ),
+                  if (_snack != null) Positioned(left: 0, right: 0, bottom: 34, child: _snackBar()),
                 ]),
               ),
             ),
-            if (!typing) ...[
-            ConstrainedBox(
-              // half the screen at most, and the page above keeps about 260 dp (445 = bars, page turner, buttons + 260)
-              constraints: BoxConstraints(maxHeight: math.max(120, math.min(avail * .5, avail - 445))),
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _card()),
+            if (_edit != null)
+              _fieldPanel()
+            else if (!typing) ...[
+              ConstrainedBox(
+                // the controls dock at the bottom; the page above gets the rest of the height
+                constraints: BoxConstraints(maxHeight: math.max(120, math.min(avail * .46, avail - 330))),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _card()),
+                ),
               ),
-            ),
-            Padding(padding: const EdgeInsets.fromLTRB(20, 12, 20, 14), child: _buttons(last)),
+              Padding(padding: const EdgeInsets.fromLTRB(20, 10, 20, 14), child: _buttons(last)),
             ],
           ]),
         ),
@@ -314,15 +384,63 @@ class _EditScreenState extends State<EditScreen> {
     );
   }
 
+  Widget _topBar(bool last) => SizedBox(
+        height: 48,
+        child: Row(children: [
+          IconButton(onPressed: _close, tooltip: '닫기', icon: const Icon(Icons.close_rounded, size: 22, color: C.ink)),
+          Expanded(child: Text('다듬기', style: ui(17, w: FontWeight.w700))),
+          if (!last)
+            Padding(
+              padding: const EdgeInsets.only(right: 14),
+              child: GestureDetector(
+                onTap: _saving ? null : _save,
+                child: Container(
+                  height: 34,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(border: Border.all(color: C.ink2, width: 1.2), borderRadius: BorderRadius.circular(17)),
+                  child: Text('바로 저장', style: ui(13, w: FontWeight.w600)),
+                ),
+              ),
+            ),
+        ]),
+      );
+
+  /// The six step names are the progress bar: the current one is ink with an underline, any of them can be tapped.
+  Widget _tabs() => Container(
+        height: 40,
+        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: C.line, width: .8))),
+        child: Row(children: [
+          for (final (i, n) in stepNames.indexed)
+            Expanded(
+              child: Semantics(
+                button: true,
+                selected: i == _step.index,
+                label: '$n 단계',
+                child: GestureDetector(
+                  key: ValueKey('tab-$i'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => _go(EditStep.values[i]),
+                  child: Container(
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(border: Border(bottom: BorderSide(color: i == _step.index ? C.ink : Colors.transparent, width: 2.5))),
+                    child: Text(n, style: ui(14, w: i == _step.index ? FontWeight.w800 : FontWeight.w500, color: i == _step.index ? C.ink : C.ink2)),
+                  ),
+                ),
+              ),
+            ),
+        ]),
+      );
+
   Widget _round(IconData i, VoidCallback? onTap, String label) => Semantics(
         label: label,
         button: true,
         child: GestureDetector(
           onTap: onTap,
           child: Opacity(
-            opacity: onTap == null ? .35 : 1,
+            opacity: onTap == null ? .3 : 1,
             child: Container(
-                width: 40, height: 40, decoration: const BoxDecoration(color: C.paper, shape: BoxShape.circle), child: Icon(i, color: C.ink)),
+                width: 36, height: 36, decoration: BoxDecoration(color: C.paper.withValues(alpha: .92), shape: BoxShape.circle), child: Icon(i, size: 22, color: C.ink)),
           ),
         ),
       );
@@ -349,62 +467,61 @@ class _EditScreenState extends State<EditScreen> {
       );
 
   Widget _buttons(bool last) {
-    Widget out(String label, VoidCallback? onTap) => SizedBox(
+    Widget light(String label, VoidCallback onTap) => SizedBox(
         width: 84,
-        child: Opacity(
-          opacity: onTap == null ? .35 : 1,
-          child: GestureDetector(
-            onTap: onTap,
-            child: Container(
-              height: 50,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(border: Border.all(color: C.ink, width: 1.5), borderRadius: BorderRadius.circular(25)),
-              child: Text(label, style: ui(15, w: FontWeight.w600)),
-            ),
+        child: GestureDetector(
+          onTap: onTap,
+          child: Container(
+            height: 50,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: C.tint, borderRadius: BorderRadius.circular(25)),
+            child: Text(label, style: ui(15, w: FontWeight.w600)),
           ),
         ));
-    // one main button (다음 / 저장하기); 이전 only where there is a step before, 원본 is a small link by the step title
-    final prev = [if (_step.index > 0) ...[out('이전', () => _go(EditStep.values[_step.index - 1])), const SizedBox(width: 8)]];
+    // one ink button (다음 · <next step> / 저장하기); 이전 only where there is a step before
+    final prev = [if (_step.index > 0) ...[light('이전', () => _go(EditStep.values[_step.index - 1])), const SizedBox(width: 8)]];
     if (last) return Row(children: [...prev, Expanded(child: Btn(_saving ? '저장하는 중…' : '저장하기', onTap: _saving ? null : _save))]);
-    final next = Btn('다음', onTap: () => _go(EditStep.values[_step.index + 1]));
+    final next = Btn('다음 · ${stepNames[_step.index + 1]}', onTap: () => _go(EditStep.values[_step.index + 1]));
     return Row(children: [...prev, Expanded(child: next)]);
   }
 
-  Widget _h(String title, String q) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Expanded(child: Text(title, style: ui(19, w: FontWeight.w800))),
-          if (_step != EditStep.check && e.changed(_step))
-            GestureDetector(
-              onTap: () {
-                e.reset(_step);
-                _withMedia(e.b.pages.first.ids.toSet(), () => _snack = null);
-              },
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 6, 0, 6),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  const Icon(Icons.undo_rounded, size: 15, color: C.ink2),
-                  const SizedBox(width: 3),
-                  Text('원본으로', style: ui(12.5, w: FontWeight.w600, color: C.ink2)),
-                ]),
-              ),
+  /// 원본으로 (only when this step changed something), right-aligned above the controls.
+  Widget _reset() => _step != EditStep.check && e.changed(_step)
+      ? Align(
+          alignment: Alignment.centerRight,
+          child: GestureDetector(
+            onTap: () {
+              e.reset(_step);
+              _withMedia(e.b.pages.first.ids.toSet(), () => _snack = null);
+            },
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.undo_rounded, size: 15, color: C.ink2),
+                const SizedBox(width: 3),
+                Text('원본으로', style: ui(12.5, w: FontWeight.w600, color: C.ink2)),
+              ]),
             ),
-        ]),
-        Padding(padding: const EdgeInsets.only(top: 3, bottom: 12), child: Text(q, style: ui(13, color: C.body, h: 1.45))),
-      ]);
+          ),
+        )
+      : const SizedBox.shrink();
 
-  List<Widget> _card() => switch (_step) {
-        EditStep.cover => _coverCard(),
-        EditStep.color => _colorCard(),
-        EditStep.type => _typeCard(),
-        EditStep.words => _wordsCard(),
-        EditStep.photos => _photoCard(),
-        EditStep.check => _checkCard(),
-      };
+  List<Widget> _card() => [
+        _reset(),
+        ...switch (_step) {
+          EditStep.cover => _coverCard(),
+          EditStep.color => _colorCard(),
+          EditStep.type => _typeCard(),
+          EditStep.words => _wordsCard(),
+          EditStep.photos => _photoCard(),
+          EditStep.check => _checkCard(),
+        },
+      ];
 
   List<Widget> _coverCard() {
     final covers = e.coverLayouts, now = e.b.pages.first.layout;
     return [
-      _h('표지', '표지 모양을 골라요. 색은 다음 단계에서 골라요.'),
+      const OptLabel('표지 모양', top: 0),
       Sg([for (final (i, d) in covers.indexed) SgItem(d.id, '표지 ${i + 1}')], now, (id) {
         e.setCoverLayout(id);
         _withMedia(e.b.pages.first.ids.toSet(), () {});
@@ -412,16 +529,21 @@ class _EditScreenState extends State<EditScreen> {
     ];
   }
 
-  /// 색: the cover's colour and every inner page's colour (operator 12-03). Touching a cover swatch shows the cover, touching a
-  /// page swatch shows an inner page; the ink follows the colour on both.
+  String _swatchName(String? hex, List<(String?, String)> list) => [for (final (h, n) in list) if (h == hex) n].firstOrNull ?? '직접 고른 색';
+
+  /// 색: the cover's colour and every inner page's colour. Touching a cover swatch shows the cover, touching a page swatch
+  /// shows an inner page; the ink follows the colour on both. 44 px swatches in seven columns.
   List<Widget> _colorCard() {
     final c = e.b.coverColor, page = e.b.pageColor;
+    Widget grid(List<Widget Function(double)> kids) => LayoutBuilder(builder: (_, box) {
+          final d = math.min(44.0, (box.maxWidth - 6 * 4) / 7), gap = (box.maxWidth - 7 * d) / 6;
+          return Wrap(spacing: gap, runSpacing: 8, children: [for (final k in kids) k(d)]);
+        });
     return [
-      _h('색', '표지 색을 누르면 표지를, 페이지 색을 누르면 안쪽 쪽을 보여 줘요.'),
-      const OptLabel('표지 색', top: 0),
-      Wrap(spacing: 8, runSpacing: 8, children: [
-        for (final (hex, name) in coverSwatches) _swatch(hex, name, on: !_custom && c == hex),
-        _rainbow(),
+      OptLabel('표지 색', top: 0, note: c == null ? '테마 기본' : _swatchName(c, coverSwatches)),
+      grid([
+        for (final (hex, name) in coverSwatches) (d) => _swatch(hex, name, on: !_custom && c == hex, d: d),
+        (d) => _rainbow(d),
       ]),
       if (_custom) _hueSlider(),
       Padding(
@@ -435,10 +557,10 @@ class _EditScreenState extends State<EditScreen> {
           style: ui(12, color: C.ink2, h: 1.4),
         ),
       ),
-      const OptLabel('페이지 색', note: '표지는 빼고 안쪽 쪽 전체에'),
-      Wrap(spacing: 8, runSpacing: 8, children: [
+      OptLabel('속지 색', note: page == null ? '표지는 빼고 안쪽 쪽 전체에' : _swatchName(page, pageSwatches)),
+      grid([
         for (final (hex, name) in pageSwatches)
-          _dot(hex, name, on: page == hex, label: '쪽 바탕색 $name', onTap: () => _redraw(() {
+          (d) => _dot(hex, name, on: page == hex, d: d, label: '쪽 바탕색 $name', onTap: () => _redraw(() {
                 _colorOnPage = true;
                 e.b.pageColor = hex;
               })),
@@ -450,14 +572,14 @@ class _EditScreenState extends State<EditScreen> {
     ];
   }
 
-  Widget _swatch(String? hex, String name, {required bool on}) => _dot(hex, name, on: on, label: '표지 색 $name', onTap: () => _redraw(() {
+  Widget _swatch(String? hex, String name, {required bool on, double d = 44}) => _dot(hex, name, on: on, d: d, label: '표지 색 $name', onTap: () => _redraw(() {
         _custom = false;
         _colorOnPage = false;
         _at.remove(EditStep.color);
         e.b.coverColor = hex;
       }));
 
-  Widget _dot(String? hex, String name, {required bool on, required String label, required VoidCallback onTap}) => Semantics(
+  Widget _dot(String? hex, String name, {required bool on, required String label, required VoidCallback onTap, double d = 44}) => Semantics(
         label: label,
         selected: on,
         button: true,
@@ -465,31 +587,31 @@ class _EditScreenState extends State<EditScreen> {
           key: ValueKey('dot-$label'),
           onTap: onTap,
           child: Container(
-            width: 40,
-            height: 40,
+            width: d,
+            height: d,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: hex == null ? C.paper : _color(hex),
               border: Border.all(color: on ? C.ink : C.line, width: on ? 2.5 : 1),
             ),
             child: hex == null
-                ? Center(child: Text('기본', style: ui(10, w: FontWeight.w600, color: C.ink2)))
+                ? Center(child: Text('기본', style: ui(10.5, w: FontWeight.w600, color: C.ink2)))
                 : on
-                    ? Icon(Icons.check, size: 18, color: whiteOn(hex) ? Colors.white : C.ink)
+                    ? Icon(Icons.check, size: 20, color: whiteOn(hex) ? Colors.white : C.ink)
                     : null,
           ),
         ),
       );
 
-  Widget _rainbow() => Semantics(
+  Widget _rainbow(double d) => Semantics(
         label: '표지 색 직접 고르기',
         button: true,
         selected: _custom,
         child: GestureDetector(
           onTap: () => setState(() => _custom = !_custom),
           child: Container(
-            width: 40,
-            height: 40,
+            width: d,
+            height: d,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               border: _custom ? Border.all(color: C.ink, width: 2.5) : null,
@@ -517,98 +639,198 @@ class _EditScreenState extends State<EditScreen> {
     ]);
   }
 
-  /// 글자: the size (three "가" tiles) and the font (tiles with "가나다" in each face and its small name, 테마 기본 first).
-  /// A font whose file is not stored yet still applies at once as the theme's own and swaps when it arrives (font_store.dart).
+  /// 글자 (v3 B): the page stays big; the fonts are one strip whose centred font applies at once; the size is a 3-stop slider.
+  /// A font whose file is not stored yet still applies as the theme's own and swaps when it arrives (font_store.dart).
   List<Widget> _typeCard() {
-    final fonts = fontsOf(e.b.theme), cur = knownFont(e.b.font);
-    Widget tile(Widget top, String name, bool on, VoidCallback onTap, {Key? key, double h = 74}) => Semantics(
-          button: true,
-          selected: on,
-          label: name,
-          child: GestureDetector(
-            key: key,
-            onTap: onTap,
-            child: Container(
-              height: h,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: on ? C.ink : C.card,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: on ? C.ink : Colors.transparent, width: 2),
-              ),
-              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                top,
-                const SizedBox(height: 3),
-                Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: ui(10.5, color: on ? C.paper.withValues(alpha: .8) : C.ink2)),
-              ]),
-            ),
-          ),
-        );
-    Widget grid(List<Widget> kids) => LayoutBuilder(builder: (_, box) {
-          final w = (box.maxWidth - 16) / 3;
-          return Wrap(spacing: 8, runSpacing: 8, children: [for (final k in kids) SizedBox(width: w, child: k)]);
-        });
+    final fonts = fontsOf(e.b.theme), cur = knownFont(e.b.font), at = math.max(0, fonts.indexWhere((f) => f.css == cur));
+    final pc = _fontPc ??= PageController(initialPage: at, viewportFraction: .36);
+    // 원본으로 (or anything else) moved the font under the strip: follow it
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (pc.hasClients && !pc.position.isScrollingNotifier.value && (pc.page ?? at).round() != at) pc.jumpToPage(at);
+    });
     final missing = cur != null && fontStore != null && !fontStore!.has(cur);
+    final sizeAt = const ['s', 'm', 'l'].indexOf(e.b.textSize);
     return [
-      _h('글자', '글자 크기와 글꼴은 책 전체에 한꺼번에 적용돼요.'),
-      grid([
-        for (final (k, size) in const [('s', 17.0), ('m', 21.0), ('l', 26.0)])
-          tile(Text('가', style: ui(size, w: FontWeight.w700, color: e.b.textSize == k ? C.paper : C.ink, h: 1.1)), textSizeNames[k]!, e.b.textSize == k,
-              () => _redraw(() => e.b.textSize = k), key: ValueKey('size-$k'), h: 66),
-      ]),
-      const SizedBox(height: 10),
-      grid([
-        for (final f in fonts)
-          tile(
-            Text('가나다', maxLines: 1, style: TextStyle(fontFamily: f.preview, fontSize: 20, color: cur == f.css ? C.paper : C.ink, height: 1.15)),
-            f.css == null ? '테마 기본' : f.label,
-            cur == f.css,
-            () {
-              _redraw(() => e.b.font = f.css);
-              if (f.css != null) fontStore?.ensure(f.css!); // quiet: the page keeps the theme's font until the file is stored
-            },
-            key: ValueKey('font-${f.css ?? 'theme'}'),
-          ),
-      ]),
+      OptLabel('글꼴', top: 0, note: '${at + 1} / ${fonts.length}'),
+      SizedBox(
+        height: 48,
+        child: PageView.builder(
+          key: const ValueKey('font-strip'),
+          controller: pc,
+          itemCount: fonts.length,
+          onPageChanged: (i) {
+            final f = fonts[i];
+            if (f.css == knownFont(e.b.font)) return;
+            _redraw(() => e.b.font = f.css);
+            if (f.css != null) fontStore?.ensure(f.css!); // quiet: the page keeps the theme's font until the file is stored
+          },
+          itemBuilder: (_, i) {
+            final f = fonts[i], on = i == at;
+            return Semantics(
+              button: true,
+              selected: on,
+              label: f.css == null ? '테마 기본' : f.label,
+              child: GestureDetector(
+                key: ValueKey('font-${f.css ?? 'theme'}'),
+                onTap: () => pc.animateToPage(i, duration: const Duration(milliseconds: 220), curve: Curves.easeOut),
+                child: Container(
+                  margin: const EdgeInsets.symmetric(horizontal: 4),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: on ? C.ink : C.card, borderRadius: BorderRadius.circular(24)),
+                  child: Text(f.css == null ? '테마 기본' : f.label,
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: f.css == null ? null : f.preview, fontSize: 16, color: on ? C.paper : C.ink)),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
       if (missing)
         Padding(
-          padding: const EdgeInsets.only(top: 8),
+          padding: const EdgeInsets.only(top: 6),
           child: Text(fontStore!.failed(cur) ? '인터넷 연결 후 받을 수 있어요' : '이 글꼴을 받는 중이에요 · 받으면 바로 바뀌어요', key: const ValueKey('font-wait'), style: ui(12, color: C.ink2)),
         ),
+      OptLabel('글자 크기', note: textSizeNames[e.b.textSize]),
+      Row(children: [
+        Text('가', style: ui(13, w: FontWeight.w700)),
+        Expanded(
+          child: Slider(
+            key: const ValueKey('size-slider'),
+            value: math.max(0, sizeAt).toDouble(),
+            max: 2,
+            divisions: 2,
+            activeColor: C.ink,
+            inactiveColor: C.line,
+            onChanged: (v) {
+              final k = const ['s', 'm', 'l'][v.round()];
+              if (k != e.b.textSize) _redraw(() => e.b.textSize = k);
+            },
+          ),
+        ),
+        Text('가', style: ui(24, w: FontWeight.w700)),
+      ]),
     ];
   }
 
+  /// 문구 (v3 A): the words are tapped on the page itself (a field opens above the keyboard); AI title ideas only on the cover;
+  /// a strip of page thumbnails moves between the pages that have words.
   List<Widget> _wordsCard() {
-    if (_page == 0) {
-      final ideas = e.titleIdeas;
-      return [
-        _h('제목', '표지의 제목을 눌러 바로 고쳐요. 길면 표지에 맞게 줄여 줘요.'),
-        if (ideas.isNotEmpty) ...[
-          const OptLabel('AI가 지어 둔 후보', top: 0),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final t in ideas)
-              ChoiceChip(
-                label: Text(t, style: ui(13.5, w: FontWeight.w600, color: e.b.title == t ? C.paper : C.ink)),
-                selected: e.b.title == t,
-                selectedColor: C.ink,
-                backgroundColor: C.card,
-                showCheckmark: false,
-                side: BorderSide.none,
-                onSelected: (_) => _redraw(() => e.setText(0, 'title', t)),
+    final ideas = e.titleIdeas, ps = _pages;
+    return [
+      if (_page == 0 && ideas.isNotEmpty) ...[
+        const OptLabel('제목 후보', top: 0),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final t in ideas)
+            ChoiceChip(
+              label: Text(t, style: ui(13.5, w: FontWeight.w600, color: e.b.title == t ? C.paper : C.ink)),
+              selected: e.b.title == t,
+              selectedColor: C.ink,
+              backgroundColor: C.card,
+              showCheckmark: false,
+              side: BorderSide.none,
+              onSelected: (_) => _redraw(() => e.setText(0, 'title', t)),
+            ),
+        ]),
+      ],
+      Padding(padding: EdgeInsets.only(top: _page == 0 && ideas.isNotEmpty ? 10 : 0, bottom: 8), child: Text('점선 글을 눌러 그 자리에서 고쳐요.', style: ui(12.5, color: C.ink2))),
+      SizedBox(
+        height: 78,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          itemCount: ps.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 8),
+          itemBuilder: (_, i) {
+            final n = ps[i], on = n == _page, ids = e.b.pages[n].ids;
+            return GestureDetector(
+              key: ValueKey('thumb-$n'),
+              onTap: () => setState(() {
+                _at[_step] = n;
+                _edit = null;
+              }),
+              child: Column(children: [
+                Container(
+                  width: 46,
+                  height: 58,
+                  decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(8), border: Border.all(color: on ? C.ink : C.line, width: on ? 2.5 : 1)),
+                  child: ids.isEmpty ? null : Photo('gallery:${ids.first}', w: 46, h: 58, r: 6),
+                ),
+                const SizedBox(height: 3),
+                Text(n == 0 ? '표지' : '$n', style: ui(11, w: on ? FontWeight.w800 : FontWeight.w500, color: on ? C.ink : C.ink2)),
+              ]),
+            );
+          },
+        ),
+      ),
+    ];
+  }
+
+  /// The field above the keyboard: what is typed shows on the page at once.
+  Widget _fieldPanel() {
+    final ed = _edit!, limit = math.max(40, _tf.text.length);
+    Widget hop(String label, IconData icon, bool left, VoidCallback onTap) => GestureDetector(
+          onTap: onTap,
+          child: Container(
+            height: 34,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            decoration: BoxDecoration(color: C.tint, borderRadius: BorderRadius.circular(17)),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              if (left) Icon(icon, size: 16, color: C.ink),
+              Text(label, style: ui(13, w: FontWeight.w600)),
+              if (!left) Icon(icon, size: 16, color: C.ink),
+            ]),
+          ),
+        );
+    return Container(
+      color: C.paper,
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Text('${_page == 0 ? '표지' : '$_page쪽'} · ${_fieldNames[ed.key] ?? '글'}', style: ui(13.5, w: FontWeight.w700)),
+          const SizedBox(width: 8),
+          Text('${_tf.text.length} / $limit', key: const ValueKey('field-count'), style: nm(12.5, color: C.ink2)),
+          const Spacer(),
+          hop('이전 글', Icons.chevron_left, true, () => _hop(-1)),
+          const SizedBox(width: 6),
+          hop('다음 글', Icons.chevron_right, false, () => _hop(1)),
+        ]),
+        const SizedBox(height: 8),
+        Row(children: [
+          Expanded(
+            child: TextField(
+              key: const ValueKey('field'),
+              controller: _tf,
+              focusNode: _tfFocus,
+              maxLength: limit,
+              maxLines: ed.key == 'body' ? 3 : 1,
+              minLines: 1,
+              textInputAction: TextInputAction.done,
+              onChanged: _typed,
+              onSubmitted: (_) => _done(),
+              style: ui(16),
+              buildCounter: (_, {required currentLength, required isFocused, maxLength}) => null,
+              decoration: InputDecoration(
+                filled: true,
+                fillColor: C.card,
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: C.ink, width: 1.8)),
+                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: C.ink, width: 1.8)),
               ),
-          ]),
-        ],
-        Padding(padding: const EdgeInsets.only(top: 10), child: Text('다음 쪽으로 넘기면 쪽마다 한 줄도 고칠 수 있어요.', style: ui(12.5, color: C.ink2))),
-      ];
-    }
-    return [_h('쪽마다 한 줄', '쪽 위의 글자를 눌러 바로 고쳐요. 넘기면서 한 줄씩 봐요.')];
+            ),
+          ),
+          const SizedBox(width: 8),
+          SizedBox(width: 72, child: Btn('완료', onTap: _done)),
+        ]),
+      ]),
+    );
   }
 
   List<Widget> _photoCard() {
     final p = e.b.pages[_page], id = _slot < p.ids.length ? p.ids[_slot] : null;
     final alts = id == null || !_swapMode ? const <Candidate>[] : widget.alternatives(id).take(8).toList();
     final gifted = e.gifted;
-    Widget act(IconData i, String label, VoidCallback? onTap, {bool on = false, Color color = C.ink}) => Expanded(
+    Widget act(IconData i, String label, VoidCallback? onTap, {bool on = false, Color color = C.ink, int flex = 1}) => Expanded(
+          flex: flex,
           child: Semantics(
             button: true,
             selected: on,
@@ -616,12 +838,12 @@ class _EditScreenState extends State<EditScreen> {
             child: GestureDetector(
               onTap: onTap,
               child: Opacity(opacity: onTap == null ? .4 : 1, child: Container(
-                height: 58,
+                height: 46,
                 decoration: cardDeco(color: on ? C.cardOn : C.card, r: 14),
-                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Icon(i, size: 20, color: color),
-                  const SizedBox(height: 3),
-                  Text(label, style: ui(12.5, w: FontWeight.w600, color: color)),
+                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Icon(i, size: 19, color: color),
+                  const SizedBox(width: 6),
+                  Text(label, style: ui(13, w: FontWeight.w600, color: color)),
                 ]),
               )),
             ),
@@ -629,11 +851,10 @@ class _EditScreenState extends State<EditScreen> {
         );
     // operator 11-27: moving is what a finger on the photo always does (one finger moves, two zoom), so no 옮기기 button
     return [
-      _h('쪽마다 사진', p.ids.length > 1 ? '사진을 눌러 고르고, 끌어서 옮기거나 두 손가락으로 키워요.' : '끌어서 옮기고, 두 손가락으로 키우거나 줄여요.'),
       Row(children: [
-        act(Icons.swap_horiz, _swapMode ? '바꿀 사진 고르는 중' : '다른 사진으로 바꾸기', gifted ? null : () => setState(() => _swapMode = !_swapMode), on: _swapMode),
+        act(Icons.swap_horiz, _swapMode ? '바꿀 사진 고르는 중' : '다른 사진으로 바꾸기', gifted ? null : () => setState(() => _swapMode = !_swapMode), on: _swapMode, flex: 3),
         const SizedBox(width: 8),
-        act(Icons.delete_outline, '이 사진 빼기', gifted ? null : _remove, color: const Color(0xFFA3261B)),
+        act(Icons.delete_outline, '이 사진 빼기', gifted ? null : _remove, color: const Color(0xFFA3261B), flex: 2),
       ]),
       if (gifted)
         Padding(
@@ -641,16 +862,19 @@ class _EditScreenState extends State<EditScreen> {
           child: Text('${e.b.gifted ? '선물받은' : '확정한'} 책은 사진을 바꾸거나 뺄 수 없어요. 크기·위치와 영상 구간은 고칠 수 있어요.', key: const ValueKey('gift-reason'), style: ui(12, color: C.ink2, h: 1.4)),
         ),
       if (id != null && widget.scenes != null && (e.b.pool.where((x) => x.id == id).firstOrNull?.shot.isVideo ?? false) && e.clipOf(id) != null)
-        VideoTrimCard(
-          key: ValueKey('trim-$id'),
-          id: id,
-          durationMs: e.b.pool.firstWhere((x) => x.id == id).shot.durationMs,
-          startMs: e.clipOf(id)!.startMs,
-          endMs: e.clipOf(id)!.endMs,
-          scenes: () => widget.scenes!(id),
-          file: () => widget.videoFile?.call(id) ?? Future.value(null),
-          onChanged: (s, x, movedStart) => setState(() => e.setTrim(id, s, x, movedStart: movedStart)),
-          onPreview: widget.onVideoPreview,
+        Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: VideoTrimCard(
+            key: ValueKey('trim-$id'),
+            id: id,
+            durationMs: e.b.pool.firstWhere((x) => x.id == id).shot.durationMs,
+            startMs: e.clipOf(id)!.startMs,
+            endMs: e.clipOf(id)!.endMs,
+            scenes: () => widget.scenes!(id),
+            file: () => widget.videoFile?.call(id) ?? Future.value(null),
+            onChanged: (s, x, movedStart) => setState(() => e.setTrim(id, s, x, movedStart: movedStart)),
+            onPreview: widget.onVideoPreview,
+          ),
         ),
       if (_swapMode)
         alts.isEmpty
@@ -682,7 +906,38 @@ class _EditScreenState extends State<EditScreen> {
     ];
   }
 
-  // operator 11-27: no summary of the choices here, only the question and the buttons
-  List<Widget> _checkCard() => [_h('이렇게 저장할까요?', '저장하면 책장의 책이 이대로 바뀌어요.')];
-
+  /// 확인: what was changed, as chips; a chip jumps to its step.
+  List<Widget> _checkCard() {
+    final b = e.b, s0 = e.start;
+    final chips = <(EditStep, String, Color?)>[
+      if (e.changed(EditStep.cover)) (EditStep.cover, '표지 모양', null),
+      if (b.coverColor != null && b.coverColor != s0.coverColor) (EditStep.color, '표지 ${_swatchName(b.coverColor, coverSwatches)}', _color(b.coverColor!)),
+      if (b.pageColor != null && b.pageColor != s0.pageColor) (EditStep.color, '속지 ${_swatchName(b.pageColor, pageSwatches)}', _color(b.pageColor!)),
+      if (b.font != s0.font) (EditStep.type, '글꼴 ${b.font ?? '테마 기본'}', null),
+      if (b.textSize != s0.textSize) (EditStep.type, '글자 ${textSizeNames[b.textSize] ?? ''}', null),
+      if (e.changed(EditStep.words)) (EditStep.words, '문구 ${e.typedPages.isEmpty ? '제목' : '${e.typedPages.length}곳'}', null),
+      if (e.changed(EditStep.photos)) (EditStep.photos, '사진 ${e.moved + e.swapped + e.removed + e.trimmed.length}곳', null),
+    ];
+    return [
+      Text('이렇게 저장할까요?', style: ui(17, w: FontWeight.w800)),
+      OptLabel('바꾼 것', note: chips.isEmpty ? null : '누르면 그 단계로'),
+      if (chips.isEmpty)
+        Text('바꾼 게 없어요. 책이 그대로 저장돼요.', style: ui(13, color: C.ink2))
+      else
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final (step, label, dot) in chips)
+            GestureDetector(
+              onTap: () => _go(step),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                decoration: cardDeco(color: C.card, r: 18),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  if (dot != null) ...[Container(width: 12, height: 12, decoration: BoxDecoration(color: dot, shape: BoxShape.circle, border: Border.all(color: C.line))), const SizedBox(width: 6)],
+                  Text(label, style: ui(13, w: FontWeight.w600)),
+                ]),
+              ),
+            ),
+        ]),
+    ];
+  }
 }

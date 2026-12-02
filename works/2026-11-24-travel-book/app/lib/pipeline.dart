@@ -51,6 +51,10 @@ abstract class Source {
 /// `<cache>/lab`, and 설정 offers them as one zip. Off in store builds.
 const kLab = bool.fromEnvironment('LAB');
 
+/// The developer build (--dart-define=DEV_FREE=true, installs as 여행 한 권 개발 next to the store app): books are always free,
+/// and nothing about this phone (free-book count, refunds) is sent to or counted by the Worker. Off in store builds.
+const kDevFree = bool.fromEnvironment('DEV_FREE');
+
 /// Where a LAB build keeps the last pick's previews and numbers (emptied when a new trip is scanned).
 Future<Directory> labDir(Directory cache) async => Directory('${cache.path}/lab');
 

@@ -35,10 +35,17 @@ Book _book() {
 
 void main() {
   setUpAll(loadFonts);
+  setUp(() {
+    final jpg = File('assets/sample/d1.jpg').readAsBytesSync();
+    galleryThumbs = (_, _) async => jpg;
+  });
+  tearDown(() => galleryThumbs = null);
 
+  EditEvents? ev;
   Widget screen(BookEdit e, {List<EditPageArgs>? seen, VoidCallback? onClose, Future<void> Function()? onSave}) => EditScreen(
         edit: e,
-        page: (a, _) {
+        page: (a, events) {
+          ev = events;
           seen?.add(a);
           return Center(child: Container(width: 180, height: 240, color: C.paper, child: Center(child: Text('${a.page}쪽 ${a.mode.name}'))));
         },
@@ -53,12 +60,12 @@ void main() {
       final e = BookEdit(_book(), _defs);
       await pump(t, screen(e), 'edit-cover-$tag', size);
       expect(find.text('표지'), findsWidgets);
-      expect(find.text('1 / 6'), findsOneWidget);
+      expect(find.byKey(const ValueKey('tab-0')), findsOneWidget);
       for (final (i, name) in ['color', 'type', 'words', 'photos', 'check'].indexed) {
-        await t.tap(find.text('다음'));
+        await t.tap(find.textContaining('다음 · '));
         await t.pumpAndSettle();
         await shot(t, 'edit-$name-$tag');
-        expect(find.text('${i + 2} / 6'), findsOneWidget);
+        expect(find.descendant(of: find.byKey(ValueKey('tab-${i + 1}')), matching: find.text(stepNames[i + 1])), findsOneWidget);
       }
       expect(find.text('저장하기'), findsOneWidget);
       expect(t.takeException(), isNull);
@@ -71,7 +78,7 @@ void main() {
     await pump(t, screen(e, seen: seen));
     // 1/6 표지: the shape only (no colours here)
     expect(find.bySemanticsLabel('표지 색 남색'), findsNothing);
-    await t.tap(find.text('다음'));
+    await t.tap(find.textContaining('다음 · '));
     await t.pumpAndSettle();
     // 2/6 색: the cover colour shows the cover, the page colour shows an inner page
     await t.tap(find.bySemanticsLabel('표지 색 남색'));
@@ -91,29 +98,27 @@ void main() {
     expect(seen.last.page, greaterThan(0)); // an inner page is on show
     expect(find.text('글자는 흰색으로 맞췄어요.'), findsOneWidget); // dark page: the ink switches
 
-    await t.tap(find.text('다음'));
+    await t.tap(find.textContaining('다음 · '));
     await t.pumpAndSettle();
-    // 3/6 글자: three size tiles and the font tiles, 테마 기본 first
-    await t.ensureVisible(find.byKey(const ValueKey('font-Gaegu')));
+    // 3/6 글자: the font strip (the centred font applies at once) and the 3-stop size slider
+    await t.drag(find.byKey(const ValueKey('font-strip')), const Offset(-120, 0));
     await t.pumpAndSettle();
-    await t.tap(find.byKey(const ValueKey('font-Gaegu')));
-    await t.ensureVisible(find.byKey(const ValueKey('size-l')));
-    await t.pumpAndSettle();
-    await t.tap(find.byKey(const ValueKey('size-l')));
+    expect(e.b.font, isNotNull);
+    expect(e.b.font, bookFonts[1].css);
+    t.widget<Slider>(find.byKey(const ValueKey('size-slider'))).onChanged!(2);
     await t.pump();
-    expect(e.b.font, 'Gaegu');
     expect(e.b.textSize, 'l');
 
-    await t.tap(find.text('다음'));
+    await t.tap(find.textContaining('다음 · '));
     await t.pumpAndSettle();
     await t.tap(find.text('바람의 섬'));
     await t.pump();
     expect(e.b.title, '바람의 섬');
     expect(e.b.pages[0].text['title'], '바람의 섬');
 
-    await t.tap(find.text('다음'));
+    await t.tap(find.textContaining('다음 · '));
     await t.pumpAndSettle();
-    await t.tap(find.text('다음'));
+    await t.tap(find.textContaining('다음 · '));
     await t.pumpAndSettle();
     expect(find.text('이렇게 저장할까요?'), findsOneWidget);
     expect(find.text('저장하기'), findsOneWidget);
@@ -124,7 +129,7 @@ void main() {
     final seen = <EditPageArgs>[];
     await pump(t, screen(e, seen: seen), null, const Size(412, 915));
     for (var i = 0; i < 4; i++) {
-      await t.tap(find.text('다음'));
+      await t.tap(find.textContaining('다음 · '));
       await t.pumpAndSettle();
     }
     expect(seen.last.mode, EditMode.photo);
@@ -149,7 +154,7 @@ void main() {
     final seen = <EditPageArgs>[];
     await pump(t, screen(e, seen: seen), 'edit-gifted', const Size(412, 915));
     for (var i = 0; i < 4; i++) {
-      await t.tap(find.text('다음'));
+      await t.tap(find.textContaining('다음 · '));
       await t.pumpAndSettle();
     }
     await t.tap(find.byIcon(Icons.chevron_right));
@@ -163,6 +168,50 @@ void main() {
     expect(e.removed + e.swapped, 0);
   });
 
+  testWidgets('tabs jump to a step; 확인 lists what changed and a chip goes back to its step', (t) async {
+    final e = BookEdit(_book(), _defs);
+    await pump(t, screen(e));
+    await t.tap(find.byKey(const ValueKey('tab-1')));
+    await t.pumpAndSettle();
+    await t.tap(find.bySemanticsLabel('표지 색 남색'));
+    await t.pump();
+    await t.tap(find.byKey(const ValueKey('tab-5')));
+    await t.pumpAndSettle();
+    expect(find.text('이렇게 저장할까요?'), findsOneWidget);
+    expect(find.text('바로 저장'), findsNothing); // the last step has the save button instead
+    await t.tap(find.text('표지 남색'));
+    await t.pumpAndSettle();
+    expect(find.bySemanticsLabel('표지 색 남색'), findsOneWidget); // back on 색
+  });
+
+  testWidgets('words are typed in a field above the keyboard and show on the page at once; 이전 글 / 다음 글 move on; 완료 lets go', (t) async {
+    final e = BookEdit(_book(), _defs);
+    final seen = <EditPageArgs>[];
+    await pump(t, screen(e, seen: seen), null, const Size(412, 915));
+    for (var i = 0; i < 3; i++) {
+      await t.tap(find.textContaining('다음 · '));
+      await t.pumpAndSettle();
+    }
+    expect(find.byKey(const ValueKey('field')), findsNothing);
+    ev!.onEdit(0, 'title', '제주', ['title', 'period']); // the page reports a tapped word
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('field')), findsOneWidget);
+    expect(find.text('2 / 40'), findsOneWidget);
+    await shot(t, 'edit-words-field');
+    await t.enterText(find.byKey(const ValueKey('field')), '바람의 섬');
+    await t.pump();
+    expect(e.b.title, '바람의 섬');
+    expect((seen.last.cmd!.key, seen.last.cmd!.value), ('title', '바람의 섬')); // the page shows it live
+    await t.tap(find.text('다음 글'));
+    await t.pump();
+    expect((seen.last.cmd!.key, seen.last.cmd!.value), ('period', null)); // the page is told to focus the next word
+    await shot(t, 'edit-words-typed');
+    await t.tap(find.text('완료'));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('field')), findsNothing);
+    expect(seen.last.cmd!.key, isNull);
+  });
+
   testWidgets('closing with changes asks first', (t) async {
     final e = BookEdit(_book(), _defs);
     var closed = 0;
@@ -170,7 +219,7 @@ void main() {
     await t.tap(find.byIcon(Icons.close_rounded));
     await t.pumpAndSettle();
     expect(closed, 1); // nothing changed: just closes
-    await t.tap(find.text('다음'));
+    await t.tap(find.textContaining('다음 · '));
     await t.pumpAndSettle();
     await t.tap(find.bySemanticsLabel('표지 색 먹'));
     await t.pump();
