@@ -48,42 +48,40 @@ await ev(`document.querySelector("#sheet .btn.wide")?.click()`);
 await send("Emulation.setVirtualTimePolicy", { policy: "pause" });
 await tap(...await center("#snd")); await skip(0.3);   // sound on, as a visitor would
 
+// a clean picture (operator 12-02 + research: no game UI in the reel): only the 3D view and the countdown number
+await ev(`document.head.append(Object.assign(document.createElement("style"),{textContent:"body *{visibility:hidden!important} canvas,#bignum,#bignum *{visibility:visible!important}"}))`);
+const zoomTo = (from, to, secs) => rec(secs, async i => { const u = i / Math.max(1, secs * 30 - 1), e = u * u * (3 - 2 * u); await ev(`__dbg.setZoom(${(from + (to - from) * e).toFixed(4)})`); });
+const click = sel => ev(`(()=>{const b=document.querySelector(${JSON.stringify(sel)});b&&b.click();return !!b})()`);
+
 if (SCENE === "count") {
-  // sit facing the tree a few metres out; record from the "10" until the number goes, before the star lights
-  await ev(`__dbg.me.root.position.set(0,0,9); __dbg.me.target=null; __dbg.setZoom(0.9)`);
+  // wide on the tree from the "10" until the 7 has shown; the lighting and the fireworks are never recorded
+  await ev(`__dbg.me.root.position.set(0,0,9.5); __dbg.me.target=null; __dbg.setZoom(1.7)`);
   await until(`document.getElementById("bignum").textContent === "10" && document.getElementById("bignum").classList.contains("on")`, 60);
   mark("count");
   for (let i = 0; i < 400 && await ev(`document.getElementById("bignum").classList.contains("on")`); i++) await frame();
 } else {
-  // 1. sit by the fire facing the tree: mung, lights flying to the tree, +1분, the crackle
-  await ev(`__dbg.me.root.position.set(2.6,0,7.4); __dbg.me.target=null; __dbg.setZoom(0.85)`); await skip(2);
-  // two fluffs already in the village (they roam; seen later)
-  await ev(`__dbg.arriveReal(${JSON.stringify(DOG)}, 31)`); await skip(0.5); await ev(`__dbg.arriveReal(${JSON.stringify(CAT)}, 32)`); await skip(3);
-  // walk the last steps to the fire and sit; slow push-in while the minute flies to the tree
-  await ev(`__dbg.me.root.position.set(2.6,0,10.2); __dbg.me.target=null; __dbg.setZoom(0.95)`); await skip(1);
-  await ev(`__dbg.me.goTo(new ${V}(2.6,0,7.4))`); await until(`__dbg.me.root.position.z < 8.3`, 10);
-  mark("sit"); await rec(10, async i => { await ev(`__dbg.setZoom(${(0.95 - 0.25 * i / 300).toFixed(4)})`); });
-  // 2. Santa (walk phase only): walk over off-record, then the gift
+  // off record: sit by the fire, two fluffs already roaming
+  await ev(`__dbg.me.root.position.set(2.6,0,7.4); __dbg.me.target=null; __dbg.setZoom(1.55)`);   // further back the camera ends up inside a house
+  await ev(`__dbg.arriveReal(${JSON.stringify(DOG)}, 31)`); await skip(0.5); await ev(`__dbg.arriveReal(${JSON.stringify(CAT)}, 32)`); await skip(6);
+  // 1. the whole village, me small by the fire  2. slow push in while my minute flies to the tree  3. back out: one tree for everyone
+  mark("wide"); await rec(3);
+  mark("push"); await zoomTo(1.55, 0.9, 4.5);
+  mark("crowd"); await zoomTo(0.9, 1.55, 3.5);
+  // 4. Santa: walk over off record, the gift (its sheet is hidden; Santa hops and the jingle plays)
   await until(`__dbg.santa.st.phase === "walk"`, 240);
-  await ev(`__dbg.approach("santa", __dbg.santa)`); await until(`__dbg.talk.open`, 40);
-  mark("santa"); await rec(1.5);
-  await tap(...await center("#talkBtns button.main")); await rec(2.2);
-  await ev(`__dbg.talk.close()`); await skip(0.3);
-  // 3. the bag -> the ornament as it comes -> hang it on the tree
-  await tap(...await center("#bagBtn")); await skip(0.5);
-  mark("bag"); await rec(0.7);
-  await tap(...await center("#sheet .grid .it")); await rec(1.0);
-  await tap(...await ev(`(()=>{const b=[...document.querySelectorAll("#sheet .btn")].find(x=>!x.classList.contains("ghost"));b.scrollIntoView({block:"center"});const r=b.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()`));
-  await until(`!__dbg.me.target`, 20); await skip(0.3);
+  await ev(`__dbg.approach("santa", __dbg.santa)`); await until(`__dbg.talk.open`, 40); await ev(`__dbg.setZoom(0.9)`); await skip(0.3);
+  mark("santa"); await rec(1.2);
+  await click("#talkBtns button.main"); await rec(2.0);
+  await ev(`__dbg.talk.close()`);
+  // 5. hang it: bag -> the ornament -> hang (all off screen), walk to the tree, tap
+  await click("#bagBtn"); await skip(0.4); await click("#sheet .grid .it"); await skip(0.4);
+  await ev(`[...document.querySelectorAll("#sheet .btn")].find(x=>!x.classList.contains("ghost")).click()`);
+  await until(`!__dbg.me.target`, 20); await ev(`__dbg.setZoom(1.0)`); await skip(0.5);
   mark("hang"); const c = await scr(`new ${V}(0,3.2,0)`);
-  await rec(0.5);
-  await tap(c[0], c[1] + 20); await rec(2.0); await ev(`__dbg.setZoom(0.8)`); await rec(1.2);
-  // 4. fluffs: walk out among them, then a new one pops out of a snow puff
-  // 4. one pet photo (the booth's real before/after), then a fluff pops out of a snow puff and roams
-  await ev(`__dbg.openBooth()`); await skip(0.4);
-  mark("booth"); await rec(1.4);
-  await ev(`[...document.querySelectorAll("#sheet .btn")].at(-1).click(); __dbg.setZoom(0.75)`); await skip(0.8);
-  await ev(`__dbg.arriveReal(${JSON.stringify(CAT)}, 38)`); mark("arrive"); await rec(6);
+  await rec(0.6); await tap(c[0], c[1] + 20); await zoomTo(1.0, 1.25, 2.6);
+  // 6. a new fluff pops out of a snow puff right in front, then the camera eases out as it roams
+  await ev(`__dbg.setZoom(1.0)`); await skip(0.3);
+  await ev(`__dbg.arriveReal(${JSON.stringify(CAT)}, 38)`); mark("pet"); await rec(2.5); await zoomTo(1.0, 1.5, 3);
 }
 fs.writeFileSync(`${OUT}/marks.json`, JSON.stringify(marks)); fs.writeFileSync(`${OUT}/times.json`, JSON.stringify(times));
 // the sound: the same sound.js in an OfflineAudioContext, fed the recorded calls; WAV time 0 = the sound-on tap
