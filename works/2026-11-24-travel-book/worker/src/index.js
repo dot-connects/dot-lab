@@ -13,6 +13,9 @@ import { SYSTEM_PICK, SYSTEM_SCOUT, SCOUT_SCHEMA, systemWrite, systemRewrite, PI
 export { MemoryCounts, D1Counts };
 
 // per route: image cap, output budget (reasoning included), day counter key + var + default
+// log only a prefix: the full job id reads the result back from /result
+const logId = (job) => (typeof job === "string" ? job.slice(0, 8) : job);
+
 const ROUTES = {
   // 11-28: a long book's pick (44 + reasons) ran out at 16000 -> {error: model}, shown as "offline"; low effort + more room
   "/pick": { images: 130, tokens: () => 32000, day: ["dp", "DAY_BOOKS", 20] },
@@ -176,7 +179,7 @@ export async function runJob(env, counts, job) {
   const row = await getJob(env.DB, job);
   const payload = await env.LAYOUT_IN.get(job, "json");
   if (!payload) {
-    console.log(JSON.stringify({ route: "unknown", job, imageCount: 0, requestBytes: 0, httpStatus: null,
+    console.log(JSON.stringify({ route: "unknown", job: logId(job), imageCount: 0, requestBytes: 0, httpStatus: null,
       responseStatus: null, incompleteDetails: null, usage: null, elapsedMs: 0, attempt: 0, reason: "missing_request" }));
     return finishJob(env, counts, row, { error: "none", reason: "missing_request" }, false);
   }
@@ -223,7 +226,7 @@ export async function runJob(env, counts, job) {
       knownBilling = false;
     }
     if (out.error || expanded) {
-      console.log(JSON.stringify({ route: `/${route}`, job, imageCount, requestBytes: new TextEncoder().encode(request).length,
+      console.log(JSON.stringify({ route: `/${route}`, job: logId(job), imageCount, requestBytes: new TextEncoder().encode(request).length,
         httpStatus, responseStatus, incompleteDetails, usage, elapsedMs: Date.now() - started, attempt, reason: out.reason }));
     }
     if (!out.error) break;
@@ -258,7 +261,7 @@ export async function cron(env, counts, now = Date.now()) {
   for (const row of expired.results) {
     const payload = await env.LAYOUT_IN.get(row.job, "json");
     const content = payload?.input?.[1]?.content || [];
-    console.log(JSON.stringify({ route: payload ? `/${payload.text.format.name}` : "unknown", job: row.job,
+    console.log(JSON.stringify({ route: payload ? `/${payload.text.format.name}` : "unknown", job: logId(row.job),
       imageCount: content.filter(c => c.type === "input_image").length,
       requestBytes: payload ? new TextEncoder().encode(JSON.stringify(payload)).length : 0,
       httpStatus: null, responseStatus: null, incompleteDetails: null, usage: null,
