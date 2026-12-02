@@ -102,25 +102,25 @@ import kr.dot.sb.ui.theme.Fonts
 
 /** Settings palette (design-system §6). Settings is its own dark UI, not a StandBy surface. */
 object SK {
-    // 12-01: light "아이콘 그대로" (mockups/settings-light.html): cream, navy, coral. The clock previews stay black.
-    val bg = Color(0xFFF4EEE3)
-    val surface = Color(0xFFFBF7EF)
-    val surface2 = Color(0xFFEAE2D3)
-    val line = Color(0xFFDED4C2)
+    // 12-02 r5 "받침대 위의 물건" (mockups/redesign-r5/obj.html): a warm light grey desk, white cards, navy, one coral.
+    val bg = Color(0xFFE9E6E0)
+    val surface = Color(0xFFFBFAF7)
+    val surface2 = Color(0xFFE2DED6)
+    val line = Color(0xFFE3DFD7)
     val text = Color(0xFF1B2238)
-    val muted = Color(0xFF5B6176)
-    val danger = Color(0xFFC8322A)
+    val muted = Color(0xFF545A6D)
+    val danger = Color(0xFFB02B24)
     val ok = Color(0xFF2E8B57)
     val scrim = Color(0xB3000000)
     /** Text and glyphs on [scrim] (a badge over a preview). */
     val onScrim = Color.White
     /** Reason a row is disabled (mockup .why). */
-    val why = Color(0xFF8A5A12)
+    val why = Color(0xFF7A4F0E)
     /** The one accent: fills, switches, primary buttons. */
     val accent = Color(0xFFFF6F59)
     /** Accent as text on cream (4.5:1) and the soft tint of a selected tile; ink on an accent fill. */
     val accentText = Color(0xFF1B2238)
-    val accentSoft = Color(0xFFEAE2D3)
+    val accentSoft = Color(0xFFE2DED6)
     val onAccent = Color(0xFF1B2238)
     /** Selected segment / chip: navy with cream text. */
     val sel = Color(0xFF1B2238)
@@ -132,6 +132,18 @@ object SK {
 
 /** True inside a black hero (first run): the preview draws without its cream edge. */
 val LocalOnStage = compositionLocalOf { false }
+
+/**
+ * r5: the one expressive face, for page titles only. The mockup's Bagel Fat One is bundled as a Latin-only clock
+ * subset, so titles use the round heavy Jua (card_round, full Hangul, already bundled for the cards).
+ */
+val TitleFamily = androidx.compose.ui.text.font.FontFamily(androidx.compose.ui.text.font.Font(kr.dot.sb.R.font.card_round))
+
+/** A page or step title in [TitleFamily]. */
+@Composable
+fun TitleText(text: String, size: TextUnit, modifier: Modifier = Modifier, color: Color = SK.text, maxLines: Int = Int.MAX_VALUE) {
+    Text(text, modifier, color = color, fontSize = size, fontFamily = TitleFamily, lineHeight = size * 1.2f, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+}
 
 /** Monospace for numbers, counters and values (variant C 계기판: "01", "3 / 4", "7개"). */
 val MonoFamily = androidx.compose.ui.text.font.FontFamily.Monospace
@@ -276,6 +288,8 @@ fun Page(
     miniActions: (@Composable () -> Unit)? = null,
     sticky: (@Composable () -> Unit)? = null,
     after: (@Composable ColumnScope.() -> Unit)? = null,
+    /** r5: a control at the right end of the title bar (Home's 지금 보기). */
+    action: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     // plan-r15 F2: the preview follows this window (cover / inner, rotation)
@@ -297,9 +311,11 @@ fun Page(
             val twoPane = maxWidth >= 600.dp && preview != null && land
             val short = maxHeight < 420.dp
             Column(Modifier.widthIn(max = if (twoPane) 1200.dp else 720.dp).fillMaxSize()) {
-                Row(Modifier.fillMaxWidth().height(64.dp).drawBehind { drawLine(SK.sel, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) }.padding(start = if (onBack != null) 4.dp else 20.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (onBack != null) { IconBtn(Ic.BACK, onBack, SK.text); Spacer(Modifier.width(4.dp)) }
-                    T(title, if (onBack != null) 18.sp else 30.sp, 700, maxLines = 1)
+                // r5: no rule under the bar; the title is the page's one expressive line
+                Row(Modifier.fillMaxWidth().height(64.dp).padding(start = if (onBack != null) 4.dp else 20.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (onBack != null) { IconBtn(Ic.BACK, onBack, SK.text); Spacer(Modifier.width(2.dp)) }
+                    TitleText(title, if (onBack != null) 22.sp else 29.sp, Modifier.weight(1f), maxLines = 1)
+                    action?.invoke()
                 }
                 if (twoPane) {
                     Row(Modifier.weight(1f).fillMaxWidth()) {
@@ -365,19 +381,14 @@ private fun StickyScroll(
 
 class GroupScope { internal val items = mutableListOf<@Composable () -> Unit>(); fun item(c: @Composable () -> Unit) { items += c } }
 
-/** Flat rows on the page (variant C): no card, a 1 dp line under every row. */
+/** r5: rows grouped on one white card (24 dp corners), a hairline between rows that starts at the text. */
 @Composable
 fun Group(modifier: Modifier = Modifier, content: GroupScope.() -> Unit) {
     val scope = GroupScope().apply(content)
-    Column(modifier.fillMaxWidth()) {
-        scope.items.forEach { c ->
-            // rows were drawn inside a card with 16 dp insets; on the flat page they widen by 14 dp a side so text lines up with the headings
-            Box(Modifier.layout { m, cs ->
-                val extra = 14.dp.roundToPx()
-                val p = m.measure(cs.copy(minWidth = cs.maxWidth + 2 * extra, maxWidth = cs.maxWidth + 2 * extra))
-                layout(cs.maxWidth, p.height) { p.place(-extra, 0) }
-            }) { c() }
-            Box(Modifier.fillMaxWidth().height(1.dp).background(SK.line))
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(SK.surface).padding(vertical = 4.dp)) {
+        scope.items.forEachIndexed { i, c ->
+            if (i > 0) Box(Modifier.fillMaxWidth().padding(start = 16.dp).height(1.dp).background(SK.line))
+            c()
         }
     }
 }
@@ -385,14 +396,10 @@ fun Group(modifier: Modifier = Modifier, content: GroupScope.() -> Unit) {
 /** Section header (label 13 sp, muted) + a group of rows + optional footnote. */
 @Composable
 fun Section(title: String?, footer: String? = null, content: GroupScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(top = 24.dp)) {
-        if (title != null) {
-            T(title, 12.5.sp, 700, SK.text, Modifier.padding(start = 2.dp, bottom = 6.dp))
-            Box(Modifier.fillMaxWidth().height(1.dp).background(SK.sel))
-            Spacer(Modifier.height(8.dp))
-        }
+    Column(Modifier.fillMaxWidth().padding(top = if (title != null) 28.dp else 16.dp)) {
+        if (title != null) T(title, 18.sp, 800, SK.text, Modifier.padding(start = 6.dp, bottom = 10.dp))
         Group(content = content)
-        if (footer != null) T(footer, 13.sp, 400, SK.muted, Modifier.padding(horizontal = 2.dp, vertical = 8.dp), lineHeight = 18.sp)
+        if (footer != null) T(footer, 13.sp, 400, SK.muted, Modifier.padding(horizontal = 8.dp, vertical = 8.dp), lineHeight = 18.sp)
     }
 }
 
@@ -596,13 +603,12 @@ private fun T(text: String, size: TextUnit, weight: Int, modifier: Modifier) = T
 
 @Composable
 fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
-    val shape = RoundedCornerShape(6.dp)
-    Row(modifier.fillMaxWidth().clip(shape).border(1.dp, SK.sel, shape)) {
+    // r5: a sunk pill track, the pick a navy pill inside it
+    Row(modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(SK.surface2).padding(4.dp)) {
         options.forEachIndexed { i, o ->
             val on = i == selected
             Box(
-                Modifier.weight(1f).heightIn(min = 48.dp).background(if (on) SK.sel else Color.Transparent)
-                    .drawBehind { if (i > 0) drawLine(SK.sel, Offset(0f, 0f), Offset(0f, size.height), 1.dp.toPx()) }
+                Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(50)).background(if (on) SK.sel else Color.Transparent)
                     .clickable(enabled = enabled) { onSelect(i) }.padding(horizontal = 4.dp),
                 Alignment.Center,
             ) { T(o, 14.sp, if (on) 700 else 500, if (on) SK.onSel else SK.text, align = TextAlign.Center, maxLines = 1) }
@@ -663,7 +669,7 @@ fun ActionButton(
     text: String, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = true, danger: Boolean = false, enabled: Boolean = true,
     padH: Dp = 18.dp, plain: Boolean = false,
 ) {
-    val shape = RoundedCornerShape(8.dp)
+    val shape = RoundedCornerShape(50)
     val bg = when { !enabled -> SK.surface2; danger -> SK.danger.copy(alpha = 0.16f); plain -> Color.Transparent; primary -> SK.sel; else -> Color.Transparent }
     val fg = when { !enabled -> SK.muted; danger -> SK.danger; primary -> SK.onSel; else -> SK.text }
     val edge = if (enabled && !primary && !plain && !danger) Modifier.border(1.dp, SK.sel, shape) else Modifier
@@ -678,10 +684,10 @@ fun ActionButton(
  */
 @Composable
 fun SelectCell(on: Boolean, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, label: String? = null, content: @Composable ColumnScope.() -> Unit) {
-    val shape = RoundedCornerShape(6.dp)
+    val shape = RoundedCornerShape(16.dp)
     Box(modifier) {
         Column(
-            Modifier.fillMaxWidth().clip(shape).background(SK.surface).border(if (on) 1.5.dp else 1.dp, if (on) SK.sel else SK.line, shape)
+            Modifier.fillMaxWidth().clip(shape).background(SK.surface).then(if (on) Modifier.border(2.dp, SK.sel, shape) else Modifier)
                 .then(if (onClick != null) Modifier.clickable(onClickLabel = label, onClick = onClick) else Modifier).padding(5.dp),
             content = content,
         )
