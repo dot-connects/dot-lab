@@ -27,7 +27,42 @@ Book _book() {
 
 LayoutDef _d(String id) => _defs.firstWhere((d) => d.id == id);
 
+Book _bookWithVideo() {
+  final b = _book();
+  b.pool.add(Candidate(Shot(id: 'v1', utc: DateTime.utc(2026, 6, 12, 2), isVideo: true, durationMs: 20000, w: 4, h: 3),
+      sharp: 500, luma: 120, dhash: 99, local: DateTime(2026, 6, 12, 11)));
+  b.clips = [const Clip('v1', 4000, 8000)];
+  return b;
+}
+
 void main() {
+  test('clampTrim: 1-6 s inside the video, the handle the person moves wins', () {
+    expect(clampTrim(4000, 8000, 20000, movedStart: true), (4000, 8000));
+    expect(clampTrim(7500, 8000, 20000, movedStart: true), (7500, 8500)); // start pushed past end-1s: the end gives way
+    expect(clampTrim(-500, 8000, 20000, movedStart: true), (0, 6000)); // the start is limited by the 6 s max: the end follows
+    expect(clampTrim(1000, 12000, 20000, movedStart: false), (6000, 12000)); // end moved far: the start gives way
+    expect(clampTrim(4000, 4200, 20000, movedStart: false), (3200, 4200)); // at least 1 s: the start gives way
+    expect(clampTrim(15000, 30000, 20000, movedStart: true), (15000, 20000)); // never past the video
+    expect(clampTrim(0, 0, 20000, movedStart: false), (0, 1000));
+    expect(clampTrim(0, 800, 800, movedStart: true), (0, 800)); // a video shorter than 1 s plays whole
+    expect(clampTrim(2000, 6000, 0, movedStart: true), (2000, 6000)); // unknown length: the clip's own end is the limit
+  });
+
+  test('a trim is kept in the working copy, survives the book JSON, and reaches the book only on applyTo', () {
+    final real = _bookWithVideo(), e = BookEdit(real, _defs);
+    final kept = e.setTrim('v1', 2000, 3300, movedStart: true);
+    expect((kept!.startMs, kept.endMs), (2000, 3300));
+    expect(e.trimmed, {'v1'});
+    expect(e.changed(EditStep.photos), isTrue);
+    expect(real.clips.single.startMs, 4000); // the opened book is untouched
+    e.applyTo(real);
+    final back = Book.fromJson(jsonDecode(jsonEncode(real.toJson())) as Map<String, dynamic>);
+    expect((back.clips.single.startMs, back.clips.single.endMs), (2000, 3300));
+    expect(e.setTrim('p1', 0, 2000, movedStart: true), isNull); // a photo has no clip
+    e.reset(EditStep.photos);
+    expect((e.b.clips.single.startMs, e.trimmed.isEmpty), (4000, true));
+  });
+
   test('the opened book is untouched until applyTo', () {
     final real = _book(), e = BookEdit(real, _defs);
     e.setText(0, 'title', '바람의 섬');

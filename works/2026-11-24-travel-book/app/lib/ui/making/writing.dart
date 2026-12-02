@@ -47,7 +47,6 @@ class WritingScreen extends StatefulWidget {
 class _WritingScreenState extends State<WritingScreen> with SingleTickerProviderStateMixin {
   late final Timer _t;
   final _clock = Stopwatch()..start();
-  int _shown = 0; // day lines typed so far
   late final _breath = AnimationController(vsync: this, duration: const Duration(milliseconds: 2600));
 
   @override
@@ -55,9 +54,7 @@ class _WritingScreenState extends State<WritingScreen> with SingleTickerProvider
     super.initState();
     _t = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
-      setState(() {
-        if (_clock.elapsed.inSeconds % 2 == 0 && _shown < widget.lines.length) _shown++;
-      });
+      setState(() {});   // the elapsed time in the status line
     });
   }
 
@@ -66,7 +63,6 @@ class _WritingScreenState extends State<WritingScreen> with SingleTickerProvider
     super.didChangeDependencies();
     if (MediaQuery.disableAnimationsOf(context)) {
       _breath.stop();
-      _shown = widget.lines.length;
     } else if (!_breath.isAnimating) {
       _breath.repeat(reverse: true);
     }
@@ -110,21 +106,7 @@ class _WritingScreenState extends State<WritingScreen> with SingleTickerProvider
         const SizedBox(height: 22),
         if (w.lines.isNotEmpty) ...[
           const OptLabel('날마다 한 줄', top: 0),
-          // the last 5 typed lines only (operator 11-29): a long trip's list slides up instead of pushing the page down
-          for (final (i, (day, text)) in w.lines.indexed)
-            if (i >= math.max(0, math.min(_shown, w.lines.length) - 5) && i < math.max(5, _shown))
-            AnimatedOpacity(
-              key: ValueKey(i),
-              opacity: i < _shown ? 1 : 0,
-              duration: still ? Duration.zero : const Duration(milliseconds: 500),
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 7),
-                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  SizedBox(width: 62, child: Text('${day.month}월 ${day.day}일', style: nm(12.5, color: C.ink2))),
-                  Expanded(child: _Typed(text, on: i < _shown, still: still)),
-                ]),
-              ),
-            ),
+          _DayLines(w.lines, still: still),
           const SizedBox(height: 14),
         ],
         ValueListenableBuilder<(WriteStage, int, int)?>(
@@ -206,16 +188,121 @@ class _WritingScreenState extends State<WritingScreen> with SingleTickerProvider
   }
 }
 
-/// A day line typing itself out once it is shown.
+/// How long a typed line is given before the next one starts: the typing itself (60 ms a character) and a breath,
+/// never under 2 s. Lines that arrive faster than they type wait in the queue (the lines list) for their turn.
+Duration revealGap(int typedChars) => Duration(milliseconds: math.max(2000, 60 * typedChars + 500));
+
+/// Rows of the day-line list that stay in view; further lines scroll the list up one row at a time.
+const dayLineRows = 5;
+const _rowH = 40.0; // two lines of 13 pt text + the gap: every row the same, so one row is exactly one scroll step
+
+/// The day lines: each is typed in one character at a time when its turn comes, the list shows [dayLineRows] rows and
+/// slides up by one row (ease-out) when a new line arrives after that, the oldest fading out at the top.
+class _DayLines extends StatefulWidget {
+  final List<(DateTime, String)> lines;
+  final bool still;
+  const _DayLines(this.lines, {required this.still});
+  @override
+  State<_DayLines> createState() => _DayLinesState();
+}
+
+class _DayLinesState extends State<_DayLines> {
+  final _scroll = ScrollController();
+  Timer? _timer;
+  int _shown = 0; // lines whose turn has come (the rest wait in widget.lines)
+  Duration _idle = Duration.zero; // time since the last line started typing (counted in ticks, so it follows the clock the app runs on)
+  static const _tick = Duration(milliseconds: 250);
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.still) {
+      _shown = widget.lines.length;
+    } else {
+      _shown = widget.lines.isEmpty ? 0 : 1;
+      _timer = Timer.periodic(_tick, (_) => _next());
+    }
+  }
+
+  void _next() {
+    if (!mounted || _shown >= widget.lines.length) return;
+    _idle += _tick;
+    final gap = _shown == 0 ? Duration.zero : revealGap(widget.lines[_shown - 1].$2.length);
+    if (_idle < gap) return;
+    _idle = Duration.zero;
+    setState(() => _shown++);
+    if (_shown > dayLineRows) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _scroll.hasClients) {
+          _scroll.animateTo(_scroll.position.maxScrollExtent, duration: const Duration(milliseconds: 400), curve: Curves.easeOut);
+        }
+      });
+    }
+  }
+
+  @override
+  void didUpdateWidget(_DayLines old) {
+    super.didUpdateWidget(old);
+    if (widget.still && _shown != widget.lines.length) _shown = widget.lines.length;
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = math.min(widget.lines.length, dayLineRows); // the room is kept from the start: nothing below jumps
+    if (widget.still && _scroll.hasClients) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _scroll.hasClients) _scroll.jumpTo(_scroll.position.maxScrollExtent);
+      });
+    }
+    Widget list = SizedBox(
+      height: rows * _rowH,
+      child: SingleChildScrollView(
+        key: const ValueKey('day-lines'),
+        controller: _scroll,
+        physics: const NeverScrollableScrollPhysics(),
+        child: Column(children: [
+          for (var i = 0; i < _shown; i++)
+            SizedBox(
+              key: ValueKey(i),
+              height: _rowH,
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                SizedBox(width: 62, child: Text('${widget.lines[i].$1.month}월 ${widget.lines[i].$1.day}일', style: nm(12.5, color: C.ink2))),
+                Expanded(child: _Typed(widget.lines[i].$2, still: widget.still)),
+              ]),
+            ),
+        ]),
+      ),
+    );
+    if (_shown > dayLineRows) {
+      // the row leaving at the top fades out
+      list = ShaderMask(
+        shaderCallback: (r) => const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [0, .22], colors: [Color(0x00FFFFFF), Color(0xFFFFFFFF)])
+            .createShader(r),
+        blendMode: BlendMode.dstIn,
+        child: list,
+      );
+    }
+    return list;
+  }
+}
+
+/// A day line typing itself out, once, when it first appears (a character at a time, 60 ms each).
 class _Typed extends StatelessWidget {
   final String text;
-  final bool on, still;
-  const _Typed(this.text, {required this.on, required this.still});
+  final bool still;
+  const _Typed(this.text, {required this.still});
   @override
   Widget build(BuildContext context) => TweenAnimationBuilder<double>(
-        tween: Tween(end: on ? 1 : 0),
+        tween: Tween(begin: still ? 1 : 0, end: 1),
         duration: still ? Duration.zero : Duration(milliseconds: 60 * text.length),
-        builder: (_, v, _) => Text(text.substring(0, (text.length * v).round()), style: ui(13, color: C.ink, h: 1.4)),
+        builder: (_, v, _) => Text(text.substring(0, (text.length * v).round()), maxLines: 2, style: ui(13, color: C.ink, h: 1.4)),
       );
 }
 

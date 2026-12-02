@@ -2,12 +2,14 @@
 // itself. The page is the book runtime ([page] builder) so every change shows exactly as the book will look.
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
 import '../core/edit.dart';
 import '../core/models.dart';
 import 'tokens.dart';
+import 'video_trim.dart';
 import 'widgets.dart';
 
 enum EditMode { none, text, photo }
@@ -50,8 +52,12 @@ class EditScreen extends StatefulWidget {
   final Future<void> Function(Set<String> ids) copyMedia;
   final Future<void> Function() onSave;
   final VoidCallback onClose;
+  final Future<List<Uint8List>> Function(String id)? scenes; // a video's scene frames (the trim strip)
+  final Future<String?> Function(String id)? videoFile; // a video's own file (the trim preview)
   const EditScreen(
       {super.key,
+      this.scenes,
+      this.videoFile,
       required this.edit,
       required this.page,
       required this.alternatives,
@@ -570,6 +576,17 @@ class _EditScreenState extends State<EditScreen> {
         const SizedBox(width: 8),
         act(Icons.delete_outline, '이 사진 빼기', _remove, color: const Color(0xFFA3261B)),
       ]),
+      if (id != null && widget.scenes != null && (e.b.pool.where((x) => x.id == id).firstOrNull?.shot.isVideo ?? false) && e.clipOf(id) != null)
+        VideoTrimCard(
+          key: ValueKey('trim-$id'),
+          id: id,
+          durationMs: e.b.pool.firstWhere((x) => x.id == id).shot.durationMs,
+          startMs: e.clipOf(id)!.startMs,
+          endMs: e.clipOf(id)!.endMs,
+          scenes: () => widget.scenes!(id),
+          file: () => widget.videoFile?.call(id) ?? Future.value(null),
+          onChanged: (s, x, movedStart) => setState(() => e.setTrim(id, s, x, movedStart: movedStart)),
+        ),
       if (_swapMode)
         alts.isEmpty
             ? Padding(padding: const EdgeInsets.only(top: 10), child: Text('같은 날 다른 사진이 없어요.', style: ui(12.5, color: C.ink2)))

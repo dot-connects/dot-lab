@@ -762,6 +762,16 @@ class Pipeline {
     await store.save(b);
   }
 
+  /// 다듬기 changed the range of these videos: the old cut files go and [_copyMedia] cuts them again.
+  Future<void> recutClips(Book b, Set<String> ids) async {
+    final dir = store.dir(b.id);
+    for (final id in ids) {
+      final v = File('${dir.path}/vid/${fileId(id)}.mp4');
+      if (await v.exists()) await v.delete();
+    }
+    await _copyMedia(b, ids);
+  }
+
   Future<String?> videoFile(String id) async {
     try {
       return await src.videoFile(id);

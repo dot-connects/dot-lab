@@ -1,6 +1,7 @@
 // 다듬기 (spec 79-92, mockup edit-ui): five steps that change a working copy of the book. [원본] puts one step back to
 // how the book was when 다듬기 opened; the photo step keeps one undo for its last change.
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'book.dart';
 import 'book_layout.dart';
@@ -50,6 +51,23 @@ const coverSwatches = <(String?, String)>[
 
 enum EditStep { cover, type, words, photos, check }
 
+/// A clip in the book plays at least [minClipMs] and at most [maxClipMs] (the longest /pick may ask for).
+const minClipMs = 1000, maxClipMs = 6000;
+
+/// The trim the handles ask for, forced into the rules: inside the video, [minClipMs]..[maxClipMs] long. The handle the
+/// person is moving ([movedStart]) wins; the other one gives way only as far as it must. [durMs] <= 0 = length unknown
+/// (the clip's own end is then the limit).
+(int, int) clampTrim(int start, int end, int durMs, {required bool movedStart}) {
+  final dur = durMs > 0 ? durMs : math.max(end, minClipMs);
+  if (dur <= minClipMs) return (0, dur);
+  if (movedStart) {
+    final s = start.clamp(0, dur - minClipMs);
+    return (s, end.clamp(s + minClipMs, math.min(dur, s + maxClipMs)));
+  }
+  final e = end.clamp(minClipMs, dur);
+  return (start.clamp(math.max(0, e - maxClipMs), e - minClipMs), e);
+}
+
 const stepNames = ['표지', '글자', '제목·한 줄', '사진', '확인'];
 
 /// What [BookEdit.remove] did to the page.
@@ -62,6 +80,7 @@ class BookEdit {
   late final Map<String, LayoutDef> _def = {for (final d in defs) d.id: d};
   late List<int> origin = [for (var i = 0; i < b.pages.length; i++) i]; // current page -> start page
   int moved = 0, swapped = 0, removed = 0;
+  final Set<String> trimmed = {}; // videos whose clip the person changed (their cut file is made again on save)
   final Set<int> typedPages = {};
   _Snap? _undo;
 
@@ -101,6 +120,19 @@ class BookEdit {
   List<String> get titleIdeas => {for (final t in b.texts.values) ...t.titles}.toList();
 
   // ----- 사진 -----
+  /// Video [id] plays from [startMs] to [endMs] (forced into [clampTrim]'s rules); returns the clip as kept.
+  Clip? setTrim(String id, int startMs, int endMs, {required bool movedStart}) {
+    final v = b.pool.where((c) => c.id == id).firstOrNull;
+    if (v == null || !v.shot.isVideo) return null;
+    final (s, e) = clampTrim(startMs, endMs, v.shot.durationMs, movedStart: movedStart);
+    final clip = Clip(id, s, e);
+    b.clips = [for (final c in b.clips) if (c.id != id) c, clip];
+    trimmed.add(id);
+    return clip;
+  }
+
+  Clip? clipOf(String id) => b.clips.where((c) => c.id == id).firstOrNull;
+
   void setCrop(int page, int slot, String pos) {
     if (page >= b.pages.length) return;
     final p = b.pages[page];
@@ -200,6 +232,8 @@ class BookEdit {
         b.spare = [...start.spare];
         setCoverLayout(cover.layout); // the cover's slots follow its design, not the start cover's
         moved = swapped = removed = 0;
+        b.clips = [...start.clips];
+        trimmed.clear();
         _undo = null;
       case EditStep.check:
     }
@@ -209,7 +243,7 @@ class BookEdit {
         EditStep.cover => b.coverColor != start.coverColor || b.pages.first.layout != start.pages.first.layout,
         EditStep.type => b.font != start.font || b.textSize != start.textSize,
         EditStep.words => b.title != start.title || typedPages.isNotEmpty,
-        EditStep.photos => moved + swapped + removed > 0,
+        EditStep.photos => moved + swapped + removed > 0 || trimmed.isNotEmpty,
         EditStep.check => false,
       };
   bool get anyChange => EditStep.values.any(changed);
@@ -226,6 +260,7 @@ class BookEdit {
       ..picks = c.picks
       ..cover = c.cover
       ..spare = c.spare
+      ..clips = c.clips
       ..texts = c.texts;
   }
 

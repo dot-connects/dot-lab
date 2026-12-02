@@ -9,7 +9,7 @@ import 'package:tripbook/pipeline.dart' show WriteStage;
 import 'package:tripbook/ui/making/writing.dart';
 import 'package:tripbook/ui/new_book/draft.dart';
 import 'package:tripbook/ui/sample.dart';
-import 'package:tripbook/ui/tokens.dart' show kw;
+import 'package:tripbook/ui/tokens.dart' show appTheme, kw;
 
 import 'harness.dart';
 
@@ -207,6 +207,36 @@ void main() {
     expect(find.text('사진 31장을 책에 붙이는 중'), findsOneWidget);
     await t.tap(find.text('나가 있기 · 다 되면 알려 드릴게요'));
     expect(left, 1);
+  });
+
+  test('writing: a line gets its typing time plus a breath, never under 2 s (later lines queue behind it)', () {
+    expect(revealGap(5), const Duration(seconds: 2));
+    expect(revealGap(40), const Duration(milliseconds: 2900));
+  });
+
+  testWidgets('writing: more than 5 day lines scroll up one row each, every line types once, nothing is lost', (t) async {
+    stage.value = null;
+    final lines = [for (var d = 1; d <= 8; d++) (DateTime(2026, 6, d), '줄 번호 $d 여행 이야기')];
+    t.view.physicalSize = const Size(360, 740) * 2;
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
+    // not the harness pump: the screen's breathing animation never settles
+    await t.pumpWidget(MaterialApp(
+        theme: appTheme(),
+        home: WritingScreen(photos: _photos, cover: _photos.first, period: '', lines: lines, stage: stage, theme: 'a', title: '협재 해변',
+            line: '', picked: 8, words: true, onLeave: no)));
+    await t.pump(const Duration(milliseconds: 600));
+    expect(find.text('줄 번호 8 여행 이야기'), findsNothing); // typed one at a time: not all there at once
+    for (var k = 0; k < 40; k++) {
+      await t.pump(const Duration(milliseconds: 500));
+    }
+    expect(find.textContaining('줄 번호'), findsNWidgets(8)); // every line is kept and typed in full; the list scrolls
+    expect(find.text('줄 번호 8 여행 이야기'), findsOneWidget);
+    final scroll = t.state<ScrollableState>(find.descendant(of: find.byKey(const ValueKey('day-lines')), matching: find.byType(Scrollable)));
+    expect(scroll.position.maxScrollExtent, 3 * 40.0);
+    expect(scroll.position.pixels, scroll.position.maxScrollExtent);
+    await t.pumpWidget(const SizedBox()); // leaving: timers and the controller are gone, nothing keeps running
+    await t.pump(const Duration(seconds: 5));
   });
 
   testWidgets('writing: 사진만 says it only lays out pages', (t) async {

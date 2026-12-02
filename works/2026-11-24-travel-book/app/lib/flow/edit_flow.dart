@@ -33,6 +33,8 @@ class _EditFlowState extends State<EditFlow> {
       // saved first as a copy: the book the app holds changes only once the file is written
       final out = BookEdit.copyBook(widget.book);
       e.applyTo(out);
+      // a video whose range changed is cut again (before the book is saved: a failed cut keeps the still frame)
+      if (e.trimmed.isNotEmpty) await widget.app.pipe.recutClips(out, e.trimmed);
       await widget.app.store.save(out);
       e.applyTo(widget.book);
       if (mounted) Navigator.of(context).pop(true);
@@ -51,6 +53,8 @@ class _EditFlowState extends State<EditFlow> {
       page: (args, events) => EditWebView(book: () => bookJs(e.b), booksDir: app.booksDir, args: args, events: events),
       alternatives: (id) => app.pipe.alternatives(e.b, id).where((c) => !e.b.pages.any((p) => p.ids.contains(c.id))).toList(),
       copyMedia: (ids) => app.pipe.copyMedia(e.b, ids),
+      scenes: app.pipe.frames,
+      videoFile: app.pipe.videoFile,
       onSave: _save,
       onClose: () => Navigator.of(context).pop(false),
     );
