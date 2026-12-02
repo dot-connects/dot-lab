@@ -52,6 +52,7 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.setValue
@@ -119,7 +120,8 @@ fun PreviewFrame(
         val cap = LocalPreviewPane.current ?: maxHeight
         val scale = min(maxWidth.value / w, cap.value / h)
         val shape = RoundedCornerShape(radius)
-        Box(Modifier.size((w * scale).dp, (h * scale).dp).clip(shape).border(1.dp, SK.line, shape)) {
+        val edge = if (LocalOnStage.current) Modifier else Modifier.border(1.dp, SK.line, shape)
+        Box(Modifier.size((w * scale).dp, (h * scale).dp).clip(shape).then(edge)) {
             val (bg, custom) = kr.dot.sb.ui.theme.LocalBoardBg.current
             kr.dot.sb.ui.theme.ThemeBackground(kr.dot.sb.ui.theme.LocalTheme.current, night, bg = bg, custom = custom)
             Box(
@@ -326,8 +328,9 @@ private fun SlideFrame(
 @Composable
 internal fun PageDots(count: Int, current: Int, modifier: Modifier = Modifier) {
     val acc = LocalAccent.current
+    val off = if (LocalOnStage.current) SK.onStage.copy(alpha = 0.4f) else SK.line
     Row(modifier.fillMaxWidth().height(20.dp), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
-        repeat(count) { i -> Box(Modifier.size(if (i == current) 8.dp else 6.dp).clip(RoundedCornerShape(50)).background(if (i == current) acc else SK.line)) }
+        repeat(count) { i -> Box(Modifier.size(if (i == current) 8.dp else 6.dp).clip(RoundedCornerShape(50)).background(if (i == current) acc else off)) }
     }
 }
 
@@ -335,20 +338,21 @@ internal fun PageDots(count: Int, current: Int, modifier: Modifier = Modifier) {
 @Composable
 internal fun FullPreview(p: Preview, st: PreviewState, pager: PagerState, phone: Phone, onFull: (Int) -> Unit) {
     val look = rememberLook(p, st, phone)
+    val stage = LocalOnStage.current
     Column(Modifier.fillMaxWidth()) {
-        if (p.fixed == null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+        if (p.fixed == null) Row(Modifier.fillMaxWidth().padding(horizontal = if (stage) 16.dp else 0.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
             Pick("가로", "세로", st.portrait) { st.portrait = it }
             if (p.dayNight) DayNight(st)
         } else Gap(8.dp)
         HorizontalPager(pager, Modifier.fillMaxWidth(), pageSpacing = 10.dp, verticalAlignment = Alignment.Top) { i ->
             Box(Modifier.fillMaxWidth()) {
-                SlideFrame(p.slides[i], look, Modifier.fillMaxWidth())
+                SlideFrame(p.slides[i], look, Modifier.fillMaxWidth(), radius = if (stage) 0.dp else 18.dp)
                 if (p.full) Box(Modifier.matchParentSize().clickable(onClickLabel = "전체 화면으로 보기") { onFull(i) })
             }
         }
         if (p.slides.size > 1) PageDots(p.slides.size, pager.currentPage, Modifier.padding(top = 6.dp))
         if (p.caption != null) T(
-            p.caption, 12.sp, 400, SK.muted,
+            p.caption, 12.sp, 400, if (stage) SK.onStage else SK.muted,
             Modifier.fillMaxWidth().padding(top = 6.dp, start = 4.dp, end = 4.dp), align = TextAlign.Center, lineHeight = 16.sp,
         )
     }
@@ -446,3 +450,14 @@ internal fun pagePreview(config: AppConfig, index: Int, own: Slide, nav: Nav, ca
     val slides = all.mapIndexed { i, s -> if (i == at) Slide(own.name, s.start, s.route, own.draw) else s }
     return Preview(config, slides, caption = caption, full = full, initial = at, onSettle = { i -> slides[i].route?.let(nav::replace) })
 }
+
+/** One slide edge to edge on the black stage (first run): [slide] at the window's device, the day look. */
+@Composable
+internal fun StageFrame(config: AppConfig, slide: Slide, modifier: Modifier = Modifier) {
+    val look = rememberStageLook(config)
+    CompositionLocalProvider(LocalOnStage provides true) { SlideFrame(slide, look, modifier, radius = 0.dp) }
+}
+
+/** The day look of [config]'s preview on this window's device (first run draws its stage with it). */
+@Composable
+internal fun rememberStageLook(config: AppConfig): PreviewLook = rememberLook(Preview(config, emptyList()), remember { PreviewState() }, LocalSettingsEnv.current.phone)

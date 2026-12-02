@@ -46,6 +46,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.rememberUpdatedState
@@ -102,12 +103,12 @@ import kr.dot.sb.ui.theme.Fonts
 object SK {
     // 12-01: light "아이콘 그대로" (mockups/settings-light.html): cream, navy, coral. The clock previews stay black.
     val bg = Color(0xFFF4EEE3)
-    val surface = Color(0xFFFFFCF6)
+    val surface = Color(0xFFFBF7EF)
     val surface2 = Color(0xFFEAE2D3)
-    val line = Color(0xFFE4DBCB)
+    val line = Color(0xFFDED4C2)
     val text = Color(0xFF1B2238)
     val muted = Color(0xFF5B6176)
-    val danger = Color(0xFFD0382D)
+    val danger = Color(0xFFC8322A)
     val ok = Color(0xFF2E8B57)
     val scrim = Color(0xB3000000)
     /** Text and glyphs on [scrim] (a badge over a preview). */
@@ -123,7 +124,16 @@ object SK {
     /** Selected segment / chip: navy with cream text. */
     val sel = Color(0xFF1B2238)
     val onSel = Color(0xFFF4EEE3)
+    /** The black stage (live preview) a page opens with, and the muted text on it. */
+    val stage = Color(0xFF000000)
+    val onStage = Color(0xFFB8B8BE)
 }
+
+/** True inside the black stage of a page: previews draw edge to edge, without their cream border. */
+val LocalOnStage = compositionLocalOf { false }
+
+/** Set by a [Page] with a black stage: the host paints the status bar band black and flips its icons light. */
+val LocalStageTop = compositionLocalOf<androidx.compose.runtime.MutableState<Boolean>?> { null }
 
 val LocalAccent = compositionLocalOf { Color(0xFF76A6F3) }
 
@@ -138,7 +148,7 @@ fun SettingsTheme(accent: Color, content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = lightColorScheme(primary = accent, onPrimary = SK.onAccent, background = SK.bg, surface = SK.surface, onSurface = SK.text),
     ) {
-        CompositionLocalProvider(LocalAccent provides accent) { content() }
+        CompositionLocalProvider(LocalAccent provides accent, LocalStageTop provides remember { mutableStateOf(false) }) { content() }
     }
 }
 
@@ -285,9 +295,14 @@ fun Page(
             val twoPane = maxWidth >= 600.dp && preview != null && land
             val short = maxHeight < 420.dp
             Column(Modifier.widthIn(max = if (twoPane) 1200.dp else 720.dp).fillMaxSize()) {
-                Row(Modifier.fillMaxWidth().height(64.dp).padding(start = if (onBack != null) 4.dp else 20.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (onBack != null) { IconBtn(Ic.BACK, onBack, SK.text); Spacer(Modifier.width(4.dp)) }
-                    T(title, if (onBack != null) 22.sp else 30.sp, 700, maxLines = 1)
+                // a phone page with a preview opens on the black stage (the live screen), the rows come on a cream sheet over it
+                val stage = preview != null && !twoPane
+                val stageTop = LocalStageTop.current
+                if (stageTop != null) DisposableEffect(stage) { stageTop.value = stage; onDispose { stageTop.value = false } }
+                val barInk = if (stage) Color.White else SK.text // literal-ok: ink on the black stage
+                Row(Modifier.fillMaxWidth().background(if (stage) SK.stage else Color.Transparent).height(64.dp).padding(start = if (onBack != null) 4.dp else 20.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (onBack != null) { IconBtn(Ic.BACK, onBack, barInk); Spacer(Modifier.width(4.dp)) }
+                    T(title, if (onBack != null) 22.sp else 30.sp, 700, barInk, maxLines = 1)
                 }
                 if (twoPane) {
                     Row(Modifier.weight(1f).fillMaxWidth()) {
@@ -300,7 +315,7 @@ fun Page(
                             }
                         }
                         CompositionLocalProvider(LocalTwoPane provides true) {
-                            StickyScroll(rememberScrollState(), Modifier.weight(0.45f).fillMaxHeight(), 0, sticky, after, content)
+                            StickyScroll(rememberScrollState(), Modifier.weight(0.45f).fillMaxHeight(), 0, sticky, after, null, 0, content)
                         }
                     }
                 } else {
@@ -310,9 +325,13 @@ fun Page(
                     val gap = with(LocalDensity.current) { 64.dp.roundToPx() }
                     val past by remember { derivedStateOf { pvH > 0 && scroll.value > pvH - gap } }
                     val mini = preview != null && past
+                    val stageHead: (@Composable () -> Unit)? = if (preview == null) null else ({
+                        Box(Modifier.fillMaxWidth().background(SK.stage).padding(bottom = SHEET_LIFT + 12.dp).onSizeChanged { pvH = it.height }) {
+                            CompositionLocalProvider(LocalOnStage provides true) { fullPreview() }
+                        }
+                    })
                     Box(Modifier.weight(1f).fillMaxWidth()) {
-                        StickyScroll(scroll, Modifier.fillMaxSize(), if (mini) miniH else 0, sticky, after) {
-                            if (preview != null) Box(Modifier.fillMaxWidth().onSizeChanged { pvH = it.height }) { fullPreview() }
+                        StickyScroll(scroll, Modifier.fillMaxSize(), if (mini) miniH else 0, sticky, after, stageHead, pvH) {
                             content()
                         }
                         if (mini && preview != null) {
@@ -336,27 +355,39 @@ fun Page(
 @Composable
 private fun StickyScroll(
     scroll: androidx.compose.foundation.ScrollState, modifier: Modifier, pinTop: Int,
-    sticky: (@Composable () -> Unit)?, after: (@Composable ColumnScope.() -> Unit)?, content: @Composable ColumnScope.() -> Unit,
+    sticky: (@Composable () -> Unit)?, after: (@Composable ColumnScope.() -> Unit)?,
+    /** The black stage above the rows ([headH] px tall); the rows then ride on a cream sheet that overlaps it. */
+    head: (@Composable () -> Unit)?, headH: Int, content: @Composable ColumnScope.() -> Unit,
 ) {
     var stickyY by remember { mutableIntStateOf(-1) }
+    val lift = with(LocalDensity.current) { SHEET_LIFT.roundToPx() }
+    // the sticky row's y inside the scrolled content: its place in the sheet + where the sheet starts
+    val sheetTop = if (head != null) headH - lift else 0
     Box(modifier.imePadding()) {
-        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 16.dp).padding(bottom = 40.dp)) {
-            content()
-            if (sticky != null) Box(Modifier.fillMaxWidth().onGloballyPositioned { stickyY = it.positionInParent().y.toInt() }.padding(vertical = 8.dp)) { sticky() }
-            after?.invoke(this)
+        Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+            head?.invoke()
+            val sheet = if (head != null) Modifier.offset(y = -SHEET_LIFT).clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(SK.bg).padding(top = 22.dp) else Modifier
+            Column(Modifier.fillMaxWidth().then(sheet).padding(horizontal = 16.dp).padding(bottom = 40.dp)) {
+                content()
+                if (sticky != null) Box(Modifier.fillMaxWidth().onGloballyPositioned { stickyY = it.positionInParent().y.toInt() }.padding(vertical = 8.dp)) { sticky() }
+                after?.invoke(this)
+            }
         }
-        if (sticky != null && stickyY >= 0 && stickyY - scroll.value < pinTop) {
+        if (sticky != null && stickyY >= 0 && sheetTop + stickyY - scroll.value < pinTop) {
             Box(Modifier.offset { IntOffset(0, pinTop) }.fillMaxWidth().background(SK.bg).padding(horizontal = 16.dp, vertical = 8.dp)) { sticky() }
         }
     }
 }
+
+/** How far the cream sheet rides up over the black stage. */
+val SHEET_LIFT = 28.dp
 
 class GroupScope { internal val items = mutableListOf<@Composable () -> Unit>(); fun item(c: @Composable () -> Unit) { items += c } }
 
 @Composable
 fun Group(modifier: Modifier = Modifier, content: GroupScope.() -> Unit) {
     val scope = GroupScope().apply(content)
-    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(SK.surface)) {
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(SK.surface)) {
         scope.items.forEachIndexed { i, c ->
             if (i > 0) Box(Modifier.padding(start = 16.dp).fillMaxWidth().height(1.dp).background(SK.line))
             c()
@@ -527,7 +558,7 @@ fun PresetSwatches(sets: List<List<Long>>, selected: Int, onSelect: (Int) -> Uni
     FlowRow(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         sets.forEachIndexed { i, set ->
             Box(Modifier.size(48.dp).clip(CircleShape).clickable(onClickLabel = "색 조합 ${i + 1} 고르기") { onSelect(i) }, Alignment.Center) {
-                if (i == selected) Box(Modifier.size(46.dp).border(2.dp, SK.text, CircleShape))
+                if (i == selected) Box(Modifier.size(46.dp).border(2.dp, SK.accent, CircleShape))
                 Canvas(Modifier.size(36.dp).clip(CircleShape)) {
                     if (blend) drawRect(Brush.linearGradient(set.map { it.c() }))
                     else set.forEachIndexed { j, c ->
@@ -558,7 +589,7 @@ fun NamedSwatches(names: List<Pair<String, Long>>, color: Long, onChangeFinished
 private fun NamedDot(name: String, color: Color?, on: Boolean, showName: Boolean = true, onClick: () -> Unit) {
     Column(Modifier.width(64.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).then(if (showName) Modifier else Modifier.semantics { contentDescription = name }).padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(44.dp), Alignment.Center) {
-            if (on) Box(Modifier.size(42.dp).border(2.dp, SK.text, CircleShape))
+            if (on) Box(Modifier.size(42.dp).border(2.dp, SK.accent, CircleShape))
             if (color != null) Box(Modifier.size(30.dp).clip(CircleShape).background(color))
             else Canvas(Modifier.size(30.dp).clip(CircleShape)) {
                 drawCircle(Brush.sweepGradient(listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)))
@@ -575,11 +606,11 @@ private fun T(text: String, size: TextUnit, weight: Int, modifier: Modifier) = T
 @Composable
 fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val acc = LocalAccent.current
-    Row(modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(SK.surface2).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+    Row(modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(SK.surface2).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         options.forEachIndexed { i, o ->
             val on = i == selected
             Box(
-                Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(10.dp)).background(if (on) SK.sel else Color.Transparent)
+                Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(50)).background(if (on) SK.sel else Color.Transparent)
                     .clickable(enabled = enabled) { onSelect(i) }.padding(horizontal = 4.dp),
                 Alignment.Center,
             ) { T(o, 14.sp, if (on) 700 else 500, if (on) SK.onSel else SK.muted, align = TextAlign.Center, maxLines = 1) }
@@ -631,13 +662,19 @@ fun SliderRow(
     }
 }
 
+/**
+ * The one button: [primary] = navy pill with cream text; otherwise a sunk pill, or with [plain] just navy text (the
+ * "나중에" under a primary). [danger] = red tint.
+ */
 @Composable
-fun ActionButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = true, danger: Boolean = false, enabled: Boolean = true, padH: Dp = 18.dp) {
-    val acc = LocalAccent.current
-    val bg = when { !enabled -> SK.surface2; danger -> SK.danger.copy(alpha = 0.16f); primary -> acc; else -> SK.surface2 }
-    val fg = when { !enabled -> SK.muted; danger -> SK.danger; primary -> SK.onAccent; else -> SK.text }
-    Box(modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp)).background(bg).clickable(enabled = enabled, onClick = onClick).padding(horizontal = padH), Alignment.Center) {
-        T(text, 15.sp, 700, fg, maxLines = 1, align = TextAlign.Center)
+fun ActionButton(
+    text: String, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = true, danger: Boolean = false, enabled: Boolean = true,
+    padH: Dp = 18.dp, plain: Boolean = false,
+) {
+    val bg = when { !enabled -> SK.surface2; danger -> SK.danger.copy(alpha = 0.16f); plain -> Color.Transparent; primary -> SK.sel; else -> SK.surface2 }
+    val fg = when { !enabled -> SK.muted; danger -> SK.danger; primary -> SK.onSel; else -> SK.text }
+    Box(modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(50)).background(bg).clickable(enabled = enabled, onClick = onClick).padding(horizontal = padH), Alignment.Center) {
+        T(text, 15.sp, if (plain) 600 else 700, fg, maxLines = 1, align = TextAlign.Center)
     }
 }
 
@@ -659,7 +696,7 @@ fun Field(value: String, onChange: (String) -> Unit, hint: String, modifier: Mod
 @Composable
 private fun Dot(color: Color, selected: Boolean, onClick: () -> Unit, content: (@Composable () -> Unit)? = null) {
     Box(Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onClick), Alignment.Center) {
-        if (selected) Box(Modifier.size(40.dp).border(2.dp, SK.text, CircleShape))
+        if (selected) Box(Modifier.size(40.dp).border(2.dp, SK.accent, CircleShape))
         Box(Modifier.size(30.dp).clip(CircleShape).background(color).border(1.dp, SK.text.copy(alpha = 0.14f), CircleShape), Alignment.Center) { content?.invoke() }
     }
 }
@@ -679,7 +716,7 @@ fun ColorPalette(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(0.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
             swatches.forEach { Dot(it.c(), it == color, { onChange(it); onChangeFinished?.invoke() }) }
             Box(Modifier.size(48.dp).clip(CircleShape).clickable { open = !open }, Alignment.Center) {
-                if (custom || open) Box(Modifier.size(40.dp).border(2.dp, SK.text, CircleShape))
+                if (custom || open) Box(Modifier.size(40.dp).border(2.dp, SK.accent, CircleShape))
                 Canvas(Modifier.size(30.dp).clip(CircleShape)) {
                     drawCircle(Brush.sweepGradient(listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)))
                     drawCircle(Color.White, radius = size.minDimension * 0.18f)
