@@ -1118,6 +1118,18 @@ class Pipeline {
     await _deferPending(b);
   }
 
+  /// The month AI cap is reached (operator 12-02): the phone-made book is a finished book like any other preview, so it
+  /// is locked until [책 받기] and counts toward the 2-preview limit. A later [다시 시도] may still bring the AI text.
+  Future<void> keepPhoneBook(Book b) async {
+    if (b.pages.isEmpty) return;
+    b
+      ..aiLayoutPending = false
+      ..job = null
+      ..jobFix = false
+      ..stage = 'written';
+    await _save(b);
+  }
+
   /// A failed retry must not re-paginate a provisional book the person already edited.
   Future<void> finishProvisional(Book b) async {
     final stored = await store.load(b.id);

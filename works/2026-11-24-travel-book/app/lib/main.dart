@@ -148,7 +148,7 @@ class _RootState extends State<_Root> with WidgetsBindingObserver {
           if (r != AiState.ok) {
             try {
               await app.pipe.finishProvisional(b); // pages without text and [다시 시도]; never wipes edits on a provisional book
-              if (r != AiState.off) await app.pipe.deferLayout(b);
+              if (r != AiState.off) { await app.pipe.deferLayout(b); } else { await app.pipe.keepPhoneBook(b); }
             } catch (e) {
               debugPrint('finish failed: $e');
             }

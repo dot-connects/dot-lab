@@ -24,6 +24,7 @@ export class D1Counts {
     const r = await this.db.prepare("INSERT INTO counts (k, n) VALUES (?1, ?2) ON CONFLICT(k) DO UPDATE SET n = n + ?2 WHERE n + ?2 <= ?3 RETURNING n").bind(k, n, limit).first();
     return r ? r.n : 0;
   }
+  async get(k) { const r = await this.db.prepare("SELECT n FROM counts WHERE k = ?1").bind(k).first(); return r ? r.n : 0; }
   async settle(k, n) {
     await this.db.prepare("INSERT INTO counts (k, n) VALUES (?1, ?2) ON CONFLICT(k) DO UPDATE SET n = n + ?2").bind(k, n).run();
   }

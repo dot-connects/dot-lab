@@ -308,8 +308,21 @@ export function outline(days, shots) {
 const chars = body => JSON.stringify({ s: body.shots, n: body.notes, o: body.opts, p: body.page, m: body.mustInclude,
   c: body.catalog, f: body.fix, v: body.prev, sc: body.scenes }).length;
 
+/** A request refused for the month money ceiling: counted for /usage (month flag, today's number). */
+async function capRefused(counts) {
+  const now = kst();
+  await counts.settle(`mo|${now.slice(0, 7)}`, 1);
+  await counts.settle(`of|${now.slice(0, 10)}`, 1);
+}
+
 export async function handle(req, env, ctx, counts) {
   const url = new URL(req.url);
+  if (req.method === "GET" && url.pathname === "/usage") {   // aggregates only, for the operator's cap alert
+    const now = kst(), month = now.slice(0, 7), mills = await counts.get(`m|${month}`);
+    const capCents = num(env.MONTH_CENTS, 1000), offMonth = await counts.get(`mo|${month}`);
+    return json({ month, spentCents: Math.round(mills / 10), capCents, capHit: mills >= capCents * 10 || offMonth > 0,
+      offToday: await counts.get(`of|${now.slice(0, 10)}`) });
+  }
   const route = ROUTES[url.pathname], result = url.pathname === "/result", made = url.pathname === "/made", map = url.pathname === "/map", names = url.pathname === "/names";
   if (req.method !== "POST" || !(route || result || made || map || names)) return json({ error: "not found" }, 404);
   if (!env.APP_TOKEN || req.headers.get("x-app-token") !== env.APP_TOKEN) return json({ error: "token" }, 401);
@@ -329,7 +342,7 @@ export async function handle(req, env, ctx, counts) {
     if (!env.OPENAI_KEY) return json({ error: "off" }, 503);
     const cap = num(env.MONTH_CENTS, 1000) * 10;
     if (!(await counts.take(`dn|${kst().slice(0, 10)}`, NAMES_DAY))) return json({ error: "off" }, 503);
-    if (cap <= 0 || !(await counts.add(`m|${kst().slice(0, 7)}`, NAMES_MILLS, cap))) return json({ error: "off" }, 503);
+    if (cap <= 0 || !(await counts.add(`m|${kst().slice(0, 7)}`, NAMES_MILLS, cap))) { await capRefused(counts); return json({ error: "off" }, 503); }
     try {
       const r = await (env.fetchModel || fetch)(OPENAI_URL, {
         method: "POST",
@@ -392,6 +405,7 @@ export async function handle(req, env, ctx, counts) {
     : reserveMills(images.length, chars(body) + (kind === "layout" ? system.length : 0), maxTokens);
   if (cap <= 0 || !(await counts.add(kMonth, reserved, cap))) {
     await counts.give(kDay);
+    await capRefused(counts);
     return json({ error: "off" }, 503);
   }
 

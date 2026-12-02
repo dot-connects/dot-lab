@@ -204,7 +204,7 @@ class _BookScreenState extends State<BookScreen> {
           await app.pipe.acceptAiPicks(b);
           if (mounted) setState(() => _version++);
           final r = await app.pipe.write(b);
-          if (r != AiState.ok) { await app.pipe.finishProvisional(b); await app.pipe.deferLayout(b); }
+          if (r != AiState.ok) { await app.pipe.finishProvisional(b); if (r == AiState.off) { await app.pipe.keepPhoneBook(b); } else { await app.pipe.deferLayout(b); } }
           else await makingDone('write:${b.id}', b.title, b.id);
           return r;
         })().whenComplete(() => app.writes.remove(b.id));

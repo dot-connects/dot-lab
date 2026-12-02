@@ -235,7 +235,7 @@ class _MakingFlowState extends State<MakingFlow> {
       if (r != AiState.ok) {
         try {
           await app.pipe.finishProvisional(b); // pages without text; [다시 시도] on the book
-          if (r != AiState.off) await app.pipe.deferLayout(b);
+          if (r != AiState.off) { await app.pipe.deferLayout(b); } else { await app.pipe.keepPhoneBook(b); }
         } catch (e) {
           debugPrint('finish failed: $e'); // still open the book screen below instead of hanging on the writing screen
         }

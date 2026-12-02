@@ -69,6 +69,20 @@ test("month ceiling reached: 503 off and the model is never called", async () =>
   assert.equal(month(), 0);
 });
 
+test("/usage: aggregates only, capHit once a request was refused for the month ceiling", async () => {
+  const usage = async () => { const r = await handle(new Request("https://w/usage"), env, {}, counts); return { status: r.status, body: await r.json() }; };
+  const before = await usage();
+  assert.equal(before.status, 200);
+  assert.deepEqual(Object.keys(before.body).sort(), ["capCents", "capHit", "month", "offToday", "spentCents"]);
+  assert.equal(before.body.capHit, false);
+  env.MONTH_CENTS = "1";
+  await call({ images: imgs(5) });
+  const after = await usage();
+  assert.equal(after.body.capHit, true);
+  assert.equal(after.body.offToday, 1);
+  assert.equal(after.body.capCents, 1);
+});
+
 test("day books cap refuses the 21st book", async () => {
   env.DAY_BOOKS = "1";
   assert.equal((await call({ images: imgs(2) })).status, 200);
