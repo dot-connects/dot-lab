@@ -33,8 +33,9 @@ function wav(buf) {
 
 window.render = async (events, secs) => {
   LEN = Math.ceil(SR * secs);
-  const t0 = events.find(e => e[1] === "toggle")[0];
-  const q = events.filter(e => e[0] >= t0).map(e => ({ t: e[0] - t0, e }));
+  // from the sound-on tap on (by position: paused virtual time gives many calls the same timestamp)
+  const k0 = events.findIndex(e => e[1] === "toggle"), t0 = events[k0][0];
+  const q = events.slice(k0).map(e => ({ t: e[0] - t0, e }));
   const apply = ([, name, a, b]) => { if (name === "toggle") sound.toggle(); else if (name === "fire") sound.setFire(a); else if (name === "sfx") sound.sfx(a, b); else if (name === "jingle") sound.jingle(a); };
   apply(q.shift().e);   // boots the context at 0
   let i = 0;

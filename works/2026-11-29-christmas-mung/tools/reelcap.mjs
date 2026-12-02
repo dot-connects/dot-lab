@@ -46,7 +46,6 @@ await ev(`localStorage.setItem("mung.id", crypto.randomUUID().replace(/-/g,""));
 await send("Page.reload"); await sleep(10000);
 await ev(`document.querySelector("#sheet .btn.wide")?.click()`);
 await send("Emulation.setVirtualTimePolicy", { policy: "pause" });
-await ev(`__dbg.S.sitters = ["JP","US","BR","DE","MX","FR","KR"]`);   // staged: other countries sitting (local Worker has only us)
 await tap(...await center("#snd")); await skip(0.3);   // sound on, as a visitor would
 
 if (SCENE === "count") {
@@ -60,8 +59,10 @@ if (SCENE === "count") {
   await ev(`__dbg.me.root.position.set(2.6,0,7.4); __dbg.me.target=null; __dbg.setZoom(0.85)`); await skip(2);
   // two fluffs already in the village (they roam; seen later)
   await ev(`__dbg.arriveReal(${JSON.stringify(DOG)}, 31)`); await skip(0.5); await ev(`__dbg.arriveReal(${JSON.stringify(CAT)}, 32)`); await skip(3);
-  await ev(`__dbg.me.root.position.set(2.6,0,7.4); __dbg.me.target=null`); await skip(4);
-  mark("sit"); await rec(9);
+  // walk the last steps to the fire and sit; slow push-in while the minute flies to the tree
+  await ev(`__dbg.me.root.position.set(2.6,0,10.2); __dbg.me.target=null; __dbg.setZoom(0.95)`); await skip(1);
+  await ev(`__dbg.me.goTo(new ${V}(2.6,0,7.4))`); await until(`__dbg.me.root.position.z < 8.3`, 10);
+  mark("sit"); await rec(10, async i => { await ev(`__dbg.setZoom(${(0.95 - 0.25 * i / 300).toFixed(4)})`); });
   // 2. Santa (walk phase only): walk over off-record, then the gift
   await until(`__dbg.santa.st.phase === "walk"`, 240);
   await ev(`__dbg.approach("santa", __dbg.santa)`); await until(`__dbg.talk.open`, 40);
@@ -78,8 +79,11 @@ if (SCENE === "count") {
   await rec(0.5);
   await tap(c[0], c[1] + 20); await rec(2.0); await ev(`__dbg.setZoom(0.8)`); await rec(1.2);
   // 4. fluffs: walk out among them, then a new one pops out of a snow puff
-  await ev(`__dbg.me.goTo(new ${V}(-3.5,0,8.5))`); mark("walk"); await rec(3.5);
-  await ev(`__dbg.setZoom(0.75); __dbg.arriveReal(${JSON.stringify(CAT)}, 38)`); mark("arrive"); await rec(5);
+  // 4. one pet photo (the booth's real before/after), then a fluff pops out of a snow puff and roams
+  await ev(`__dbg.openBooth()`); await skip(0.4);
+  mark("booth"); await rec(1.4);
+  await ev(`[...document.querySelectorAll("#sheet .btn")].at(-1).click(); __dbg.setZoom(0.75)`); await skip(0.8);
+  await ev(`__dbg.arriveReal(${JSON.stringify(CAT)}, 38)`); mark("arrive"); await rec(6);
 }
 fs.writeFileSync(`${OUT}/marks.json`, JSON.stringify(marks)); fs.writeFileSync(`${OUT}/times.json`, JSON.stringify(times));
 // the sound: the same sound.js in an OfflineAudioContext, fed the recorded calls; WAV time 0 = the sound-on tap
