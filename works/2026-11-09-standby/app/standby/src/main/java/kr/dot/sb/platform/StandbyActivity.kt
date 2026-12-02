@@ -90,7 +90,7 @@ class StandbyActivity : ComponentActivity(), HostCallbacks {
         }
         setContent { HostContent(holder, actions) }
         // plan-r15 C9: no POST request here any more (it popped over the lock screen); first run and 권한 ask for it
-        PostureProbe.attach(this, "스탠바이")
+        PostureProbe.attach(this, "스탠드 스크린")
     }
 
     override fun onStart() {

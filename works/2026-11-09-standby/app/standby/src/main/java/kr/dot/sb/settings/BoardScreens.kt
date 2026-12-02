@@ -269,7 +269,7 @@ private fun StartPageSheet(config: AppConfig, update: Update, onDismiss: () -> U
                 }
             }
         }
-        T("Stand Screen이 켜질 때 처음 보이는 페이지예요. 끈 페이지는 여기에 없어요.", 13.sp, 400, SK.muted, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), lineHeight = 18.sp)
+        T("스탠드 스크린이 켜질 때 처음 보이는 페이지예요. 끈 페이지는 여기에 없어요.", 13.sp, 400, SK.muted, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), lineHeight = 18.sp)
     }
 }
 
@@ -660,7 +660,7 @@ private fun AppsLook(opts: SlotOptions, config: AppConfig, edit: ((SlotOptions) 
             val counts = listOf(4, 6, 8)
             T("앱 개수", 16.sp, 500, SK.text, Modifier.padding(start = 4.dp, bottom = 8.dp))
             Segmented(listOf("4개", "6개", "8개"), counts.indexOf(opts.appCount), { i -> edit { it.copy(appCount = counts[i]) } })
-            val note = if (opts.appSource == AppSource.RECENT) "마지막으로 쓴 순서대로 보여줘요. Stand Screen을 다시 켤 때마다 바뀌어요."
+            val note = if (opts.appSource == AppSource.RECENT) "마지막으로 쓴 순서대로 보여줘요. 스탠드 스크린을 다시 켤 때마다 바뀌어요."
                 else "최근 일주일 동안 오래 쓴 순서대로 보여줘요."
             T(note, 13.sp, 400, SK.muted, Modifier.padding(top = 8.dp, start = 4.dp), lineHeight = 18.sp)
             PermLine(Perm.USAGE)

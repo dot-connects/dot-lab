@@ -67,7 +67,7 @@ internal const val PRIVACY_URL = "https://dot-connects.github.io/dot-lab/works/2
 fun HomeScreen(config: AppConfig, nav: Nav, env: SettingsEnv) {
     val missing = env.missing
     val need = "설정 필요"
-    Page("Stand Screen", null, preview = Preview(config, pageSlides(config), initial = Pages.start(config))) {
+    Page("스탠드 스크린", null, preview = Preview(config, pageSlides(config), initial = Pages.start(config))) {
         ActionButton("지금 보기", env.onShowNow, Modifier.fillMaxWidth().padding(top = 12.dp))
         if (Perm.SCREEN_SAVER in missing) PermBanner { env.onPerm(Perm.SCREEN_SAVER) }
         Section(null) {

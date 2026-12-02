@@ -39,7 +39,7 @@ import kr.dot.sb.model.CardType
 /** Static pictograms shared by the tips list and the one-time pill. */
 enum class Gesture { PULL_DOWN, UP_DOWN, HOLD, LEFT, UP, PRESS_KEY, TENT }
 
-enum class TipGroup(val ko: String) { SCREEN("Stand Screen 화면"), CARD("카드"), FOLD("폴드") }
+enum class TipGroup(val ko: String) { SCREEN("스탠드 스크린 화면"), CARD("카드"), FOLD("폴드") }
 
 /**
  * plan-r15 F10 (mockup tips-mock): the hidden gestures. [title] + [sub] in 설정 › 팁; [pill] = the one-time line on the
@@ -54,7 +54,7 @@ enum class Tip(val group: TipGroup, val title: String, val sub: String, val gest
     BOARD_HOLD(TipGroup.SCREEN, "페이지를 길게 누르기", "그 페이지 설정이 열려요.", Gesture.HOLD, "길게 누르면 이 페이지 설정", "페이지를 **길게 누르면** 이 화면이 바로 열려요."),
     BANNER_UP(TipGroup.SCREEN, "알림을 위로 밀기", "새 알림이 바로 사라져요.", Gesture.UP, null, "새 알림을 **위로 밀면** 바로 사라져요."),
     SIDE_KEY(TipGroup.SCREEN, "옆 버튼 누르기", "화면이 꺼지고, 다음에 켜면 잠금 화면이 나와요.", Gesture.PRESS_KEY, null, "**옆 버튼**을 누르면 꺼지고, 다음에 켜면 잠금 화면이 나와요."),
-    TIMER_HOLD(TipGroup.CARD, "타이머 가운데 길게 누르기", "집중과 휴식이 바뀌어요.", Gesture.HOLD, "길게 누르면 집중 ↔ 휴식", "Stand Screen에서 타이머 카드를 **길게 누르면** 집중과 휴식이 바뀌어요."),
+    TIMER_HOLD(TipGroup.CARD, "타이머 가운데 길게 누르기", "집중과 휴식이 바뀌어요.", Gesture.HOLD, "길게 누르면 집중 ↔ 휴식", "스탠드 스크린에서 타이머 카드를 **길게 누르면** 집중과 휴식이 바뀌어요."),
     NOTIF_SWIPE(TipGroup.CARD, "알림 밀어서 지우기", "'밀어서 지우기'를 누른 뒤 왼쪽으로 밀면 폰에서도 지워져요.", Gesture.LEFT, "← 밀면 폰에서도 지워져요", "알림 카드의 알림을 **왼쪽으로 밀면** 폰에서도 지워져요."),
     STACK_SWIPE(TipGroup.CARD, "겹친 카드 넘기기", "한 칸에 여러 카드를 쌓아 둘 수 있어요.", Gesture.UP_DOWN, "↕ 위아래로 넘기면 다음 카드", "카드가 여러 장인 칸은 **위아래로 넘겨** 봐요."),
     CLOCK_CARD(TipGroup.CARD, "시계 카드 넘기기", "누르면 나오는 양옆 화살표로 다른 시계로 바꿔요.", Gesture.LEFT, "누르고 ‹ › 로 다른 시계", "시계 카드를 **누르면 양옆 화살표**가 나와요. 화살표로 쓰는 시계 중 다른 시계로 바꿔요."),

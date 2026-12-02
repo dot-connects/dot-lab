@@ -109,7 +109,7 @@ object Perms {
     /** The system page for [p]; false (after a toast) when none opens. */
     fun open(activity: Activity, p: Perm): Boolean {
         for (i in intents(activity, p)) if (runCatching { activity.startActivity(i) }.isSuccess) return true
-        Toast.makeText(activity, "설정 화면이 안 열려요. 폰 설정에서 Stand Screen을 찾아 주세요.", Toast.LENGTH_LONG).show()
+        Toast.makeText(activity, "설정 화면이 안 열려요. 폰 설정에서 스탠드 스크린을 찾아 주세요.", Toast.LENGTH_LONG).show()
         return false
     }
 

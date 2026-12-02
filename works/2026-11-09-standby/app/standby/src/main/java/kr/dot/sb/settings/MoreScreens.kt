@@ -106,7 +106,7 @@ fun AlertsScreen(config: AppConfig, update: Update, env: SettingsEnv, back: () -
         if (alarm) Section(null, footer = "알람 시간과 소리는 시계 앱에서 정해요.") {
             item {
                 Column {
-                    ControlRow("알람이 울릴 때", note = if (config.alarmScreen) "Stand Screen이 켜져 있으면 큰 시계와 끄기·다시 알림 버튼을 보여줘요." else "시계 앱의 원래 알람 화면이 나와요.") {
+                    ControlRow("알람이 울릴 때", note = if (config.alarmScreen) "스탠드 스크린이 켜져 있으면 큰 시계와 끄기·다시 알림 버튼을 보여줘요." else "시계 앱의 원래 알람 화면이 나와요.") {
                         Segmented(listOf("큰 알람 화면", "원래 알람 화면"), if (config.alarmScreen) 0 else 1, { i -> update { it.copy(alarmScreen = i == 0) } })
                     }
                     // plan-r15 F3: the alarm is seen through the listener (once, when 알림 보기 does not already show it)
@@ -242,7 +242,7 @@ fun OnOffScreen(config: AppConfig, update: Update, nav: Nav, env: SettingsEnv, b
         Section(null) {
             item {
                 Column {
-                    SwitchRow("충전하면 자동으로 켜기", config.startOnCharge, { v -> update { it.copy(startOnCharge = v) } }, subtitle = "화면이 꺼져 있어도 충전을 시작하면 Stand Screen이 켜져요.")
+                    SwitchRow("충전하면 자동으로 켜기", config.startOnCharge, { v -> update { it.copy(startOnCharge = v) } }, subtitle = "화면이 꺼져 있어도 충전을 시작하면 스탠드 스크린이 켜져요.")
                     // plan-r15 B4/F3: the four grants charge-start needs, asked in turn from one line
                     if (config.startOnCharge) PermLine(Perm.CHARGE_START)
                 }
@@ -303,7 +303,7 @@ private fun UnfoldSection(config: AppConfig, update: Update, env: SettingsEnv) {
     Section(null) {
         item {
             Column {
-                ControlRow("펼치면", note = if (moodOn) "90° 넘게 펼치면 안쪽 화면이 무드등으로 켜져요. 켜진 뒤에는 다시 좁혀서 텐트처럼 세워도 계속 켜져 있어요." else "Stand Screen이 켜져 있을 때 펼치면 \"펼친 화면\" 페이지를 보여줘요.") {
+                ControlRow("펼치면", note = if (moodOn) "90° 넘게 펼치면 안쪽 화면이 무드등으로 켜져요. 켜진 뒤에는 다시 좁혀서 텐트처럼 세워도 계속 켜져 있어요." else "스탠드 스크린이 켜져 있을 때 펼치면 \"펼친 화면\" 페이지를 보여줘요.") {
                     Segmented(listOf("펼친 화면", "무드등"), config.onUnfold.ordinal, { i -> update { it.copy(onUnfold = UnfoldAction.entries[i]) } })
                 }
                 PermLine(Perm.FULL_SCREEN)
@@ -704,7 +704,7 @@ fun AboutScreen(config: AppConfig, nav: Nav, env: SettingsEnv, back: () -> Unit)
                 }
             }
         }
-        Section("글꼴 라이선스", footer = "Stand Screen은 아래 공개 글꼴을 써요. 누르면 라이선스 전문이 열려요.") {
+        Section("글꼴 라이선스", footer = "스탠드 스크린은 아래 공개 글꼴을 써요. 누르면 라이선스 전문이 열려요.") {
             env.licenseNames.forEach { file ->
                 item {
                     var open by remember { mutableStateOf(false) }
