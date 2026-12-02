@@ -114,14 +114,41 @@ fun PagesScreen(config: AppConfig, update: Update, nav: Nav, back: () -> Unit) {
     Box(Modifier.fillMaxSize()) {
         Page("페이지", back) {
             Section(null) { item { NavRow("처음 보이는 페이지", { starting = true }, value = start?.let(::pageName)) } }
-            Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                T("페이지", 13.sp, 600, SK.muted, Modifier.weight(1f).padding(start = 16.dp))
+            Row(Modifier.fillMaxWidth().padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                T("페이지", 18.sp, 800, SK.text, Modifier.weight(1f).padding(start = 6.dp))
                 Box(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable { editing = !editing }.padding(horizontal = 14.dp), Alignment.Center) {
                     T(if (editing) "완료" else "편집", 15.sp, 700, SK.accentText)
                 }
             }
             val rowPx = with(androidx.compose.ui.platform.LocalDensity.current) { 88.dp.toPx() }
-            Group {
+            val thumbOf: @Composable (PageRef) -> Unit = { p ->
+                when (p.index) {
+                    0 -> BoardView(widgetsBoard(config), state, config, StandbyActions.NONE, Modifier.fillMaxSize())
+                    1 -> Box(Modifier.fillMaxSize().background(SK.surface2), Alignment.Center) { T("사진", 40.sp, 700, SK.muted) }
+                    Pages.CLOCK -> kr.dot.sb.ui.clock.ClockFace(face, config.clockStyle(face), state, Modifier.fillMaxSize(), analog = config.analogStyle)
+                    else -> BoardView(p.board!!, state, config, StandbyActions.NONE, Modifier.fillMaxSize())
+                }
+            }
+            val subOf: (PageRef) -> String = { p ->
+                when (p.index) {
+                    0 -> "카드 ${config.widgetLeft.size + config.widgetRight.size}장"
+                    1 -> if (config.photoFolders.isEmpty()) "폴더를 골라 주세요" else "폴더 ${config.photoFolders.size}개"
+                    Pages.CLOCK -> "쓰는 시계 ${config.myClocks.size}개"
+                    else -> "카드 ${p.board!!.slots.sumOf { it.size }}장"
+                }
+            }
+            // r5: at rest every page is a big tile (two to a row); 편집 turns them into the reorderable rows
+            if (!editing) {
+                val (long, short) = screenDp()
+                Pages.all(config).chunked(2).forEachIndexed { r, row ->
+                    Row(Modifier.fillMaxWidth().padding(top = if (r == 0) 0.dp else 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        row.forEach { p ->
+                            PageTile(long, short, { thumbOf(p) }, pageName(p), subOf(p), p == start, Pages.isOn(config, p), Modifier.weight(1f)) { nav.push(pageRoute(p)) }
+                        }
+                        if (row.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+            } else Group {
                 Pages.all(config).forEach { p ->
                     item {
                         val b = p.board
@@ -154,7 +181,7 @@ fun PagesScreen(config: AppConfig, update: Update, nav: Nav, back: () -> Unit) {
                     }
                 }
             }
-            T("끈 페이지는 보이지 않아요.", 13.sp, 400, SK.muted, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), lineHeight = 18.sp)
+            T("끈 페이지는 보이지 않아요.", 13.sp, 400, SK.muted, Modifier.padding(horizontal = 8.dp, vertical = 10.dp), lineHeight = 18.sp)
             TipLine(Tip.BOARD_HOLD.line)
             Gap(8.dp)
             ActionButton("페이지 추가", { adding = true }, Modifier.fillMaxWidth())
@@ -175,6 +202,21 @@ fun PagesScreen(config: AppConfig, update: Update, nav: Nav, back: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+/** r5: one page at rest: its picture at this phone's proportions, name (+ 처음), what it holds; off = faded, "끔". */
+@Composable
+private fun PageTile(long: Int, short: Int, thumb: @Composable () -> Unit, title: String, subtitle: String, start: Boolean, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    Column(modifier.clip(RoundedCornerShape(16.dp)).clickable(onClickLabel = "$title 열기", onClick = onClick)) {
+        Box {
+            Box(Modifier.alpha(if (on) 1f else 0.4f)) { PreviewFrame(long, short, Modifier.fillMaxWidth(), radius = 12.dp) { thumb() } }
+            if (start && on) Box(Modifier.padding(8.dp).clip(RoundedCornerShape(50)).background(SK.accent).padding(horizontal = 9.dp, vertical = 3.dp)) {
+                T("처음", 11.5.sp, 800, SK.onAccent, maxLines = 1)
+            }
+        }
+        T(title, 14.5.sp, 700, if (on) SK.text else SK.muted, Modifier.padding(start = 4.dp, top = 8.dp), maxLines = 1)
+        T(if (on) subtitle else "끔", 12.5.sp, 500, SK.muted, Modifier.padding(start = 4.dp, top = 1.dp), maxLines = 1)
     }
 }
 
@@ -406,8 +448,8 @@ fun BoardEditorScreen(id: String, config: AppConfig, update: Update, nav: Nav, e
     }
     val first = Slide(board.name) { l ->
         BoardView(board, l.state, config, StandbyActions.NONE, Modifier.fillMaxSize())
-        val w = l.device.width(l.portrait).toFloat()
-        val h = l.device.height(l.portrait).toFloat()
+        val w = l.width().toFloat()
+        val h = l.height().toFloat()
         LayoutGeo.slots(board.layout, w, h, l.device.cover && l.portrait).forEachIndexed { i, r ->
             val on = i == selected
             Box(

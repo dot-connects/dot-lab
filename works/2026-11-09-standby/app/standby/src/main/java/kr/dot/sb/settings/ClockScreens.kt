@@ -92,11 +92,11 @@ fun ClockScreen(config: AppConfig, update: Update, nav: Nav, back: () -> Unit) {
         miniActions = { ClockActions(compact = true) },
     ) {
         ClockActions(compact = false)
-        Row(Modifier.fillMaxWidth().padding(top = 16.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(TILE_GAP)) {
-            config.myClocks.chunked(2).forEach { pair ->
-                Column(Modifier.width(TILE_W), verticalArrangement = Arrangement.spacedBy(TILE_GAP)) {
-                    pair.forEach { f -> GalleryCard(f, f == sel, config, state, Modifier.fillMaxWidth()) { sel = f } }
-                }
+        // r5: my clocks as big tiles, two to a row, in the order the clock screen swipes through them
+        config.myClocks.chunked(2).forEachIndexed { r, pair ->
+            Row(Modifier.fillMaxWidth().padding(top = if (r == 0) 6.dp else TILE_GAP), horizontalArrangement = Arrangement.spacedBy(TILE_GAP)) {
+                pair.forEach { f -> GalleryCard(f, f == sel, config, state, Modifier.weight(1f)) { sel = f } }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
         }
         Section(null) {
@@ -169,7 +169,7 @@ fun RotateClocksScreen(config: AppConfig, update: Update, back: () -> Unit) {
 @Composable
 private fun ClockActions(compact: Boolean) {
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(top = if (compact) 0.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        T("내 시계", 15.sp, 700, maxLines = 1)
+        T("내 시계", 18.sp, 800, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
     }
 }
 
