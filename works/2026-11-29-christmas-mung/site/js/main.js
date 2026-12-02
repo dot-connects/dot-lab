@@ -256,7 +256,7 @@ window.__onGrant = g => { toast(t("got", { name: t("orn." + g[0].shape) })); $("
 
 // ---------- input ----------
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
-let hanging = null;   // a finished draft waiting for a tap on the tree
+let hanging = null, hangAng = 0;   // a finished draft waiting for a tap on the tree; hangAng = how far I have turned the tree (operator 12-02: hang it anywhere)
 // gestures: a tap acts on release (so a pinch never walks); two fingers pinch-zoom, a mouse wheel zooms
 const pts = new Map(), ZOOM = [0.7, 2.0];   // closer loses me, further costs draw calls (review 3 #3)
 let zoom = 1.4, pinch = null, press = null;   // start zoomed out: the whole plaza in view (operator 2026-11-30)
@@ -266,13 +266,14 @@ const cv = renderer.domElement;
 cv.addEventListener("pointerdown", e => {
   if (window.__uiOpen) return;
   pts.set(e.pointerId, [e.clientX, e.clientY]);
-  if (pts.size === 1) press = { x: e.clientX, y: e.clientY, t: e.timeStamp };   // event time, so a long frame can't drop a tap (review 5 A9)
+  if (pts.size === 1) press = { x: e.clientX, y: e.clientY, lx: e.clientX, t: e.timeStamp };   // event time, so a long frame can't drop a tap (review 5 A9)
   else { press = null; if (pts.size === 2) pinch = { d: spread(), z: zoom }; }
 });
 cv.addEventListener("pointermove", e => {
   if (!pts.has(e.pointerId)) return;
   pts.set(e.pointerId, [e.clientX, e.clientY]);
   if (pinch && pts.size >= 2) setZoom(pinch.z * pinch.d / spread());
+  else if (hanging && press && pts.size === 1) { hangAng -= (e.clientX - press.lx) * 0.009; press.lx = e.clientX; }   // hang mode: a sideways drag turns the tree
 });
 const lift_ = e => {
   pts.delete(e.pointerId); if (pts.size < 2) pinch = null;
@@ -434,7 +435,7 @@ function addDay(key) { const d = new Set(JSON.parse(net.store.get(key) || "[]"))
 addDay("mung.days");
 const chat = makeChat({ talk, me, strangers, toast, now: () => T });
 $("hangT").textContent = t("hangPill"); $("hangX").textContent = t("cancel");
-const setHanging = d => { hanging = d; if (d && snowMode) setSnow(false); $("hangT").textContent = t("hangPill"); $("hang").classList.toggle("on", !!d); if (d) me.wake(); };
+const setHanging = d => { hanging = d; hangAng = 0; if (d && snowMode) setSnow(false); $("hangT").textContent = t("hangPill"); $("hang").classList.toggle("on", !!d); if (d) me.wake(); };
 $("hangX").onclick = () => { if (snowMode) setSnow(false); else setHanging(null); };
 $("snowBtn").onclick = () => setSnow(!snowMode);
 $("photoBtn").onclick = takePhoto;
@@ -596,15 +597,15 @@ function festival() {
   burst(4, () => pair("cross", 0.6, "mid", 3)); burst(5, () => pair("cross", 0.3, "mid", 3)); burst(6, () => shot("psyche", 0, "high"));
   // 2 (bars 3-4) jingle all the way: a chain, a mirrored crown pair, towers either side of the tree
   [-0.75, -0.25, 0.25, 0.75].forEach((lat, i) => burst([8, 9, 10, 11.5][i], () => shot("chrys", lat, "mid")));
-  burst(12, () => pair("crown", 0.55, "mid", 2)); now(12, () => { towers(3.5); mines(5); });
+  burst(12, () => pair("saturn", 0.55, "mid", 2)); now(12, () => { towers(3.5); mines(5); });
   burst(14, () => row("glitter", 3, "high"));
   // 3 (bars 5-8) oh what fun it is to ride: rainbow, psyche, the chain back, MERRY XMAS on "hey!"
   burst(16, () => shot("rainbow", 0, "mid", 0, 2.2)); burst(17, () => shot("psyche", -0.6, "high")); burst(18, () => shot("psyche", 0.6, "high")); burst(19.5, () => row("strobe", 3, "mid"));
   [20, 21, 22, 23, 23.5].forEach((b, i) => burst(b, () => shot("change", 0.8 - i * 0.4, "mid")));
-  burst(24, () => pair("square", 0.55)); now(25, () => mines(3, "#4fc3ff")); burst(26, () => pair("heart", 0.5)); now(27, () => mines(3, "#ff5fc8"));
+  burst(24, () => pair("star", 0.55)); now(25, () => mines(3, "#4fc3ff")); burst(26, () => pair("heart", 0.5)); now(27, () => mines(3, "#ff5fc8"));
   burst(28, () => pair("ring", 0.5, "high", 3)); let tx; c.push([bt(30) - FL, () => { tx = picture(TEXT_PTS, "#fff2c0", 3.2, 0, 32); }]); now(30, () => tx?.());
   // 4 (bars 9-11) mirrored shapes on every note
-  [["heart", 32], ["smiley", 33], ["star", 34], ["square", 36], ["snowflake", 37], ["crown", 38]].forEach(([ty, b]) => burst(b, () => pair(ty, 0.55)));
+  [["heart", 32], ["star", 33], ["snowflake", 34], ["tree", 36], ["heart", 37], ["snowflake", 38]].forEach(([ty, b]) => burst(b, () => pair(ty, 0.55)));
   [-0.75, -0.25, 0.25, 0.75].forEach((lat, i) => burst([40, 41, 42, 43.5][i], () => shot(i % 2 ? "glitter" : "kamuro", lat, "high")));
   // 5 (bars 12-14) my ornament in the sky, then the tree pours Niagara and a silver one crosses the sky
   let mo; c.push([bt(44) - FL, () => { mo = picture(ornPts(), "#ff9ad8", 2.6, 0, 29); }]); now(44, () => { mo?.(); show.SHELL.glitterCore(wpt(0, 29, -DEPTH - 2)); });
@@ -762,8 +763,8 @@ function frame(now) {
   // lower and further back than before: the horizon and sky show, the village reads as a place (review 3 #3)
   if (focus && T > focus.until) focus = null;
   if (hanging && !focus) {   // hang mode: the whole tree fills most of the screen (review 5 B3)
-    const th = W.tree.scale.y * 9.3, back = th * 1.25 + 4;
-    camPos.lerp(tmp.set(out.x * back, th * 0.55, out.z * back), dt * 2); camLook.lerp(tmp.set(0, th * 0.48, 0), dt * 2.5);
+    const th = W.tree.scale.y * 9.3, back = th * 1.25 + 4, c = Math.cos(hangAng), sn = Math.sin(hangAng), ox = out.x * c - out.z * sn, oz = out.x * sn + out.z * c;
+    camPos.lerp(tmp.set(ox * back, th * 0.55, oz * back), dt * 4); camLook.lerp(tmp.set(0, th * 0.48, 0), dt * 2.5);
   } else if (focus?.far) {   // the lighting, from my seat: low behind me, the gaze climbs with the wave
     const th = W.tree.scale.y * 9.3, w = Math.min(1, focus.wave), back = 6.5, sd = tmp2.set(-out.z, 0, out.x).multiplyScalar(1.4);   // a little to my side: I don't hide the tree
     camPos.lerp(tmp.set(p.x + out.x * back + sd.x, p.y + 2.3, p.z + out.z * back + sd.z), dt * 1.2);
@@ -809,6 +810,6 @@ net.start();
 requestAnimationFrame(frame);
 document.documentElement.classList.add("ready");
 const toScreen = v => { v.project(camera); return [Math.round((v.x + 1) / 2 * innerWidth), Math.round((1 - v.y) / 2 * innerHeight)]; };
-window.__dbg = { me, scene, talk, openRecap: () => openRecap(), light: () => ({ lightT, showT, waveDone, cue, live: show.live(), focus: !!focus, far: !!focus?.far }), approach, meet: () => meet, chat: () => chat, setSnow, takePhoto, strangers, cam: camera, zoom: () => zoom, S, T: () => T, santa, quality, orn, openBooth: () => openBooth(), roamSpecs: () => roam.map(r => r.spec?.id + ":" + r.spec?.color), calls: () => renderer.info.render.calls, tris: () => renderer.info.render.triangles,
+window.__dbg = { hang: d => setHanging(d), hangAng: () => hangAng, me, scene, talk, openRecap: () => openRecap(), light: () => ({ lightT, showT, waveDone, cue, live: show.live(), focus: !!focus, far: !!focus?.far }), approach, meet: () => meet, chat: () => chat, setSnow, takePhoto, strangers, cam: camera, zoom: () => zoom, S, T: () => T, santa, quality, orn, openBooth: () => openBooth(), roamSpecs: () => roam.map(r => r.spec?.id + ":" + r.spec?.color), calls: () => renderer.info.render.calls, tris: () => renderer.info.render.triangles,
   treePoint: () => { const [sx, sy] = orn.scale(), u = ((Math.atan2(camera.position.x, camera.position.z) / 6.283) + 1) % 1; return toScreen(surface(u, 0.35, sx, sy).p); },
   ornPoint: () => { if (!orn.mesh.count) return null; const m = new THREE.Matrix4(); orn.mesh.getMatrixAt(0, m); return toScreen(new THREE.Vector3().setFromMatrixPosition(m)); } };

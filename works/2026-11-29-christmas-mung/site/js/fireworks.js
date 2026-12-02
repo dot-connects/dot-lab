@@ -12,33 +12,42 @@ const C = new THREE.Color();
 
 export function makeShow(scene, tex, sfx) {
   const geo = new THREE.BufferGeometry();
-  const pos = new Float32Array(N * 3).fill(-999), col = new Float32Array(N * 3), size = new Float32Array(N), alpha = new Float32Array(N);
-  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3)); geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  const pos = new Float32Array(N * 3).fill(-999), col = new Float32Array(N * 3), dcol = new Float32Array(N * 3), size = new Float32Array(N), alpha = new Float32Array(N);
+  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3)); geo.setAttribute("color", new THREE.BufferAttribute(dcol, 3));
   geo.setAttribute("aSize", new THREE.BufferAttribute(size, 1)); geo.setAttribute("aAlpha", new THREE.BufferAttribute(alpha, 1));
   const mat = new THREE.ShaderMaterial({
-    uniforms: { map: { value: tex } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexColors: true,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexColors: true,
+    // a star is a small white-hot core with a thin coloured fringe, not a soft blob (operator 12-02: "눈 나쁜 사람이 불빛 보는 것처럼 퍼져")
     vertexShader: `attribute float aSize; attribute float aAlpha; varying vec3 vC; varying float vA;
-      void main(){ vC = color; vA = aAlpha; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = aSize * 420.0 / max(1.0, -mv.z); gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `uniform sampler2D map; varying vec3 vC; varying float vA;
-      void main(){ vec4 t = texture2D(map, gl_PointCoord); gl_FragColor = vec4(vC * t.rgb * vA, t.a * vA); }`,
+      void main(){ vC = color; vA = aAlpha; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = max(1.5, aSize * 420.0 / max(1.0, -mv.z)); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `varying vec3 vC; varying float vA;
+      void main(){ vec2 q = gl_PointCoord * 2.0 - 1.0; float d = dot(q, q); if (d > 1.0) discard; float core = exp(-d * 9.0), halo = exp(-d * 2.6) * 0.3, a = (core + halo) * vA;
+        gl_FragColor = vec4(mix(vC, vec3(1.0), core * 0.55) * a, a); }`,
   });
   const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; pts.renderOrder = 5; scene.add(pts);
+  // motion streaks: each moving star also draws a short line back along its path, bright at the head, dark at the tail
+  const sgeo = new THREE.BufferGeometry(), spos = new Float32Array(N * 6).fill(-999), scol = new Float32Array(N * 6);
+  sgeo.setAttribute("position", new THREE.BufferAttribute(spos, 3)); sgeo.setAttribute("color", new THREE.BufferAttribute(scol, 3));
+  const streaks = new THREE.LineSegments(sgeo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  streaks.frustumCulled = false; streaks.renderOrder = 5; scene.add(streaks);
   // per particle: velocity, life, max life, drag, gravity, base size, scale, second colour,
   // flags (1 trail, 2 twinkle, 4 crossette split, 8 rocket, 16 strobe, 32 colour change, 64 small break, 128 fountain)
-  const vel = new Float32Array(N * 3), col2 = new Float32Array(N * 3), life = new Float32Array(N), max = new Float32Array(N), drag = new Float32Array(N), grav = new Float32Array(N), base = new Float32Array(N), scl = new Float32Array(N).fill(1), flag = new Uint8Array(N), fdir = new Int8Array(N), emit = new Float32Array(N), shell = [];
+  const vel = new Float32Array(N * 3), col2 = new Float32Array(N * 3), life = new Float32Array(N), max = new Float32Array(N), drag = new Float32Array(N), grav = new Float32Array(N), base = new Float32Array(N), scl = new Float32Array(N).fill(1), flag = new Uint16Array(N), fdir = new Int8Array(N), emit = new Float32Array(N), shell = [];
   let slot = 0, live = 0, K = 1, clock = 0;   // K = scale of the burst being spawned
   const spawn = (x, y, z, vx, vy, vz, c, lifeS, sz, dr = 0.97, g = 3, f = 0, c2) => {
     const i = slot; slot = (slot + 1) % N;
     pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z; vel[i * 3] = vx * K; vel[i * 3 + 1] = vy * K; vel[i * 3 + 2] = vz * K;
     C.set(c); col[i * 3] = C.r; col[i * 3 + 1] = C.g; col[i * 3 + 2] = C.b;
     if (c2) { C.set(c2); col2[i * 3] = C.r; col2[i * 3 + 1] = C.g; col2[i * 3 + 2] = C.b; }
-    life[i] = max[i] = lifeS; base[i] = sz * Math.pow(K, 0.6); scl[i] = K; drag[i] = dr; grav[i] = g * K; flag[i] = f; emit[i] = 0; alpha[i] = 1; size[i] = base[i];
+    life[i] = max[i] = lifeS; base[i] = sz * 1.5 * Math.pow(K, 0.3); scl[i] = K; drag[i] = dr; grav[i] = g * K; flag[i] = f; emit[i] = 0; alpha[i] = 1; size[i] = base[i];
     return i;
   };
   const dir = () => { const u = Math.random() * 2 - 1, a = Math.random() * 6.283, r = Math.sqrt(1 - u * u); return [r * Math.cos(a), u, r * Math.sin(a)]; };
   const pick = () => PAL[Math.floor(Math.random() * PAL.length)];
   // a flat picture (heart, star, snowflake, tree) drawn facing me: x across the screen, y up
-  const flat = (p, face, pts2, v, c, lifeS, sz, g = 1.2, f = 0) => pts2.forEach(([x, y, cc]) => spawn(p.x, p.y, p.z, face.x * x * v, y * v, face.z * x * v, cc || c, lifeS, sz, 0.95, g, f));
+  // pictures are drawn by stars flying out along the outline (a streak each), hold the shape, then melt into falling gold glitter
+  const flat = (p, face, pts2, v, c, lifeS, sz, g = 1.2, f = 0) => pts2.forEach(([x, y, cc]) => { const j = 1 + (Math.random() - 0.5) * 0.04;
+    spawn(p.x, p.y, p.z, face.x * x * v * j, y * v * j, face.z * x * v * j, cc || c, lifeS + Math.random() * 0.6, sz * 0.85, 0.95, g * 0.6, f | 32 | 256, "#ffe3a0"); });
   // ---------- shells ----------
   const SHELL = {
     peony(p, [a, b]) { for (let k = 0; k < 160; k++) { const d = dir(), v = 13 + Math.random() * 2; spawn(p.x, p.y, p.z, d[0] * v, d[1] * v, d[2] * v, k % 4 ? a : b, 1.9 + Math.random() * 0.5, 1.1, 0.955, 3); } },
@@ -101,10 +110,17 @@ export function makeShow(scene, tex, sfx) {
       const k = Math.pow(drag[i], dt * 60);
       vel[i * 3] *= k; vel[i * 3 + 1] = vel[i * 3 + 1] * k - grav[i] * dt; vel[i * 3 + 2] *= k;
       pos[i * 3] += vel[i * 3] * dt; pos[i * 3 + 1] += vel[i * 3 + 1] * dt; pos[i * 3 + 2] += vel[i * 3 + 2] * dt;
-      const f = Math.max(0, life[i] / max[i]);
+      const f = Math.max(0, life[i] / max[i]), age = 1 - f;
       alpha[i] = (flag[i] & 2) ? (Math.random() < 0.5 ? 1 : 0.12) * Math.min(1, f * 2) : (flag[i] & 16) ? blink * Math.min(1, f * 3) : Math.min(1, f * 1.6);
       size[i] = base[i] * (0.6 + 0.4 * f);
-      if (flag[i] & 32 && f < 0.55) { col[i * 3] = col2[i * 3]; col[i * 3 + 1] = col2[i * 3 + 1]; col[i * 3 + 2] = col2[i * 3 + 2]; flag[i] &= ~32; }
+      if (flag[i] & 32 && f < 0.55) { col[i * 3] = col2[i * 3]; col[i * 3 + 1] = col2[i * 3 + 1]; col[i * 3 + 2] = col2[i * 3 + 2]; flag[i] &= ~32; if (flag[i] & 256) { flag[i] |= 2; grav[i] *= 2.2; } }   // 256: a picture melts into falling glitter
+      { // colour over life: white-hot at the break, the star's colour, then a warm ember as it dies
+        const hot = Math.max(0, 1 - age * 6), emb = Math.max(0, (age - 0.7) / 0.3), r = col[i * 3], g = col[i * 3 + 1], b = col[i * 3 + 2];
+        dcol[i * 3] = r + (1 - r) * hot; dcol[i * 3 + 1] = (g + (1 - g) * hot) * (1 - emb * 0.45); dcol[i * 3 + 2] = (b + (1 - b) * hot) * (1 - emb * 0.75); }
+      { const vx = vel[i * 3], vy = vel[i * 3 + 1], vz = vel[i * 3 + 2], sp = vx * vx + vy * vy + vz * vz, j = i * 6;
+        if (sp > 4 && !(flag[i] & 128)) { const L = 0.07; spos[j] = pos[i * 3]; spos[j + 1] = pos[i * 3 + 1]; spos[j + 2] = pos[i * 3 + 2]; spos[j + 3] = pos[i * 3] - vx * L; spos[j + 4] = pos[i * 3 + 1] - vy * L; spos[j + 5] = pos[i * 3 + 2] - vz * L;
+          const a = alpha[i] * Math.min(1, sp / 60); scol[j] = dcol[i * 3] * a; scol[j + 1] = dcol[i * 3 + 1] * a; scol[j + 2] = dcol[i * 3 + 2] * a; scol[j + 3] = scol[j + 4] = scol[j + 5] = 0; }
+        else spos[j + 1] = spos[j + 4] = -999; }
       if (flag[i] & 128) {   // a fountain: a few sparks up every frame
         alpha[i] = 0; K = scl[i]; C.setRGB(col[i * 3], col[i * 3 + 1], col[i * 3 + 2]); const hex = "#" + C.getHexString(), x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2];
         if (fdir[i] < 0) { const w = Math.random() < 0.35; spawn(x + (Math.random() - 0.5) * 0.8, y, z, (Math.random() - 0.5) * 0.5, -Math.random() * 1.2, (Math.random() - 0.5) * 0.5, w ? "#ffffff" : hex, 3 + Math.random() * 0.6, 1.0, 0.992, 5, w ? 2 : 0); }
@@ -117,7 +133,7 @@ export function makeShow(scene, tex, sfx) {
         spawn(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2], vel[i * 3] * 0.05, vel[i * 3 + 1] * 0.05, vel[i * 3 + 2] * 0.05, rocket ? "#ffcf8a" : "#" + C.getHexString(), rocket ? 0.45 : (flag[i] & 2 ? 1.4 : 0.8), base[i] * 0.5, 0.9, 1.5 * scl[i], flag[i] & 2);
       }
       if (life[i] > 0) continue;
-      at.set(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]); pos[i * 3 + 1] = -999; alpha[i] = 0;
+      at.set(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]); pos[i * 3 + 1] = -999; alpha[i] = 0; spos[i * 6 + 1] = spos[i * 6 + 4] = -999;
       C.setRGB(col[i * 3], col[i * 3 + 1], col[i * 3 + 2]); const hex = "#" + C.getHexString();
       if (flag[i] & 8) {   // a rocket at the top: its shell breaks
         const s = shell.findIndex(r => r.i === i); if (s < 0) continue;
@@ -131,6 +147,7 @@ export function makeShow(scene, tex, sfx) {
       }
     }
     geo.attributes.position.needsUpdate = geo.attributes.color.needsUpdate = geo.attributes.aSize.needsUpdate = geo.attributes.aAlpha.needsUpdate = true;
+    sgeo.attributes.position.needsUpdate = sgeo.attributes.color.needsUpdate = true;
   }
   return { launch, shape, fountain, niagara, comet, mine, update, SHELL, TYPES, live: () => live, points: pts, spark: (x, y, z, c, s = 0.9) => { K = 1; return spawn(x, y, z, (Math.random() - 0.5) * 2, 1 + Math.random() * 2, (Math.random() - 0.5) * 2, c, 0.9 + Math.random() * 0.6, s, 0.95, 1.5, 2); } };
 }

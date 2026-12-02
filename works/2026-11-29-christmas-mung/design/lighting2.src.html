@@ -43,6 +43,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 <main>
   <div>
     <h1>12-25 00:00 점등, 여의도 불꽃축제처럼</h1>
+    <p><b>v4 (12-02):</b> 불꽃이 퍼져 보이던 것 → 별마다 작고 하얗게 타는 심 + 날아가는 꼬리 선, 하얗게 터져 제 색 → 붉은 불씨로 꺼짐. 왕관·사각형·스마일은 빼고 하트·별·눈송이·트리·토성으로, 그림 불꽃은 그려진 뒤 금빛 가루로 녹아내림.</p>
     <p>카운트다운 → 빛 물결 → 별 → ‘징글벨’ 후렴 30초에 맞춘 불꽃 6막. 불꽃이 음표에 맞춰 터집니다(소리 켜기를 누르면 음악과 함께). 막 이름을 누르면 거기서부터 봅니다. 트리는 A 반짝반짝.</p>
   </div>
   <div class="phone" id="phone">
@@ -208,9 +209,9 @@ const myOrn = (() => { const p = [], seg = (a, b, n) => { for (let j = 0; j < n;
 const picture = (pts, c, k, lat = 0, h = 22) => { const p = new THREE.Vector3(lat * FRONT, h, -DEPTH - 2); show.comet(new THREE.Vector3(p.x, 0, p.z), new THREE.Vector3(0, 1, 0), "#fff2c0", 1, h / FL * 0.95); return () => show.shape(p, pts, SIDE, c, k, 3.2); };
 const ACTS = [
   { b: 0, name: "1막 징글벨 일제 발사", d: "‘징글벨’ 음표마다 앞줄 전체가 한꺼번에: 흰 점멸 → 금빛 모란 → 높은 금관, 파랑·은빛 교차" },
-  { b: 8, name: "2막 연쇄 + 왕관", d: "왼→오 연쇄, 왕관 데칼코마니, 트리 양옆 타워불꽃, 바닥 불꽃" },
+  { b: 8, name: "2막 연쇄 + 토성", d: "왼→오 연쇄, 토성 데칼코마니, 트리 양옆 타워불꽃, 바닥 불꽃" },
   { b: 16, name: "3막 무지개 · 싸이키 · 글자", d: "무지개 반원, 반짝이는 싸이키, 오→왼 연쇄, ‘hey!’에 MERRY XMAS 글자" },
-  { b: 32, name: "4막 데칼코마니", d: "좌우 대칭: 하트·스마일·별 → 사각형·눈송이·왕관" },
+  { b: 32, name: "4막 데칼코마니", d: "좌우 대칭: 하트·별·눈송이 → 트리·하트·눈송이, 그려진 뒤 금빛 가루로 녹아내림" },
   { b: 44, name: "5막 내 장식 + 트리 나이아가라", d: "내가 그린 장식(예: 고양이)이 불꽃으로 → 트리 층마다 금빛 폭포 + 하늘 은빛 폭포" },
   { b: 56, name: "6막 피날레", d: "박자마다 전체 발사, 마지막 ‘도’에 모두 + 하늘을 덮는 황금 커튼" },
 ];
@@ -221,15 +222,15 @@ function script() {
   burst(4, () => pair("cross", 0.6, "mid", 3)); burst(5, () => pair("cross", 0.3, "mid", 3)); burst(6, () => shot("psyche", 0, "high"));
   // 2 (bars 3-4) jingle all the way: chain, crowns, towers
   [-0.75, -0.25, 0.25, 0.75].forEach((lat, i) => burst([8, 9, 10, 11.5][i], () => shot("chrys", lat, "mid")));
-  burst(12, () => pair("crown", 0.55, "mid", 2)); now(12, () => { towers(3.5); mines(5); });
+  burst(12, () => pair("saturn", 0.55, "mid", 2)); now(12, () => { towers(3.5); mines(5); });
   burst(14, () => row("glitter", 3, "high"));
   // 3 (bars 5-8) oh what fun it is to ride: rainbow, psyche, chain back, text on "hey!"
   burst(16, () => shot("rainbow", 0, "mid", 0, 2.2)); burst(17, () => shot("psyche", -0.6, "high")); burst(18, () => shot("psyche", 0.6, "high")); burst(19.5, () => row("strobe", 3, "mid"));
   [20, 21, 22, 23, 23.5].forEach((b, i) => burst(b, () => shot("change", 0.8 - i * 0.4, "mid")));
-  burst(24, () => pair("square", 0.55)); now(25, () => mines(3, "#4fc3ff")); burst(26, () => pair("heart", 0.5)); now(27, () => mines(3, "#ff5fc8"));
+  burst(24, () => pair("star", 0.55)); now(25, () => mines(3, "#4fc3ff")); burst(26, () => pair("heart", 0.5)); now(27, () => mines(3, "#ff5fc8"));
   burst(28, () => pair("ring", 0.5, "high", 3)); let tx; c.push([bt(30) - FL, () => { tx = picture(textPts, "#fff2c0", 3.2, 0, 32); }]); now(30, () => tx?.());
   // 4 (bars 9-11) mirrored shapes on every note
-  [["heart", 32], ["smiley", 33], ["star", 34], ["square", 36], ["snowflake", 37], ["crown", 38]].forEach(([ty, b]) => burst(b, () => pair(ty, 0.55)));
+  [["heart", 32], ["star", 33], ["snowflake", 34], ["tree", 36], ["heart", 37], ["snowflake", 38]].forEach(([ty, b]) => burst(b, () => pair(ty, 0.55)));
   [-0.75, -0.25, 0.25, 0.75].forEach((lat, i) => burst([40, 41, 42, 43.5][i], () => shot(i % 2 ? "glitter" : "kamuro", lat, "high")));
   // 5 (bars 12-14) my ornament, then the tree pours Niagara
   let mo; c.push([bt(44) - FL, () => { mo = picture(myOrn, "#ff9ad8", 2.6, 0, 29); }]); now(44, () => { mo?.(); show.SHELL.glitterCore(new THREE.Vector3(0, 29, -DEPTH - 2)); });

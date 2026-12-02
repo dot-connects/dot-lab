@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>눈마을 시안 3</title>
+<style>
+/* VOICE  quiet winter night, warm light
+   IDEA   the real village screen on a phone, with the new bits laid over it
+   PICTURE two rows of phones: how the tree visibly grows, and the ... menu with feedback + maker card
+   COLOUR night navy ground, warm cream UI (the village's own), gold accent
+   TYPE   system Korean sans like the work; LAYOUT one column of variants, A/B/C each with its own state buttons */
+:root{color-scheme:dark;--bg:#0f1631;--card:#1a2350;--ink:#f4efe6;--mute:#b8c0dc;--gold:#f3c95a;--cream:#fffaf0;--ui:#3b3331}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;overflow-x:clip}
+main{max-width:1180px;margin:0 auto;padding:20px max(16px,4vw) 60px}
+h1{font-size:24px;line-height:1.25;margin:0 0 6px}
+h2{font-size:19px;margin:34px 0 4px}
+p{margin:0 0 6px;color:var(--mute)}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:22px;margin-top:14px}
+.v h3{font-size:16px;margin:0 0 2px;color:var(--gold)}
+.v .d{font-size:13.5px;min-height:3.2em}
+.ph{position:relative;aspect-ratio:390/844;width:100%;max-width:340px;border-radius:26px;overflow:hidden;background:#1b2440 center/cover;box-shadow:0 10px 30px #0008;margin:8px 0;font-size:12.5px;color:var(--ui)}
+.ph.n{background-image:url(night.jpg)}.ph.dy{background-image:url(day.jpg)}
+.ctl{display:flex;flex-wrap:wrap;gap:6px;max-width:340px}
+.ctl button{border:0;border-radius:999px;background:var(--card);color:var(--ink);font:inherit;font-size:13px;padding:9px 13px;min-height:40px;cursor:pointer}
+.ctl button[aria-pressed=true]{background:var(--gold);color:#2a2210;font-weight:700}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+/* village UI, same look as the work */
+.pill{position:absolute;background:#fffaf0eb;border:1px solid #3b33311a;border-radius:999px;padding:6px 12px;font-weight:600;box-shadow:0 3px 10px #2b3a5e26;white-space:nowrap}
+.top{left:8px;right:84px;top:10px;display:flex;gap:6px;align-items:baseline;justify-content:center;overflow:hidden}
+.top b{font-size:16px}.top span{font-size:10.5px;opacity:.62;overflow:hidden;text-overflow:ellipsis}
+.dots{right:8px;top:10px;padding:6px 10px;letter-spacing:1px}.snd{right:46px;top:10px;padding:6px 9px}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fffaf2;border-radius:18px 18px 0 0;box-shadow:0 -4px 20px #0005;padding:14px 16px 18px;display:none}
+.sheet.on{display:block}.sheet::before{content:"";display:block;width:36px;height:4px;border-radius:2px;background:#3b333126;margin:-4px auto 10px}
+.sheet h4{margin:0 0 8px;font-size:16px}
+.li{display:flex;gap:10px;align-items:center;padding:12px 4px;border-bottom:1px solid #3b333114;font-size:14px;font-weight:600}
+.li small{display:block;font-weight:400;opacity:.65;font-size:12px}
+.li i{font-style:normal;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:#efe8dc;flex:none}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 8px}.chips span{border:1px solid #3b333126;border-radius:999px;padding:5px 10px;font-size:12px}.chips span.on{background:#3d7656;color:#fff;border-color:#3d7656}
+.ta{border:1px solid #3b333126;border-radius:12px;padding:10px;min-height:84px;font-size:13.5px;line-height:1.5;color:#3b3331b0;background:#fff}
+.btn{display:block;text-align:center;border-radius:999px;padding:11px;font-weight:700;font-size:14px;background:#3d7656;color:#fff;margin-top:10px}
+.btn.g{background:#efe8dc;color:#3b3331}
+.lk{display:grid;grid-template-columns:30px 1fr auto;gap:10px;align-items:center;padding:10px 12px;border-radius:12px;background:#f3ede2;margin-top:7px;font-weight:600;font-size:13.5px}
+.lk i{font-style:normal;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;color:#fff;font-size:11px;font-weight:800}
+.lk small{display:block;font-weight:400;opacity:.65;font-size:11.5px}
+.maker{display:flex;gap:12px;align-items:center;margin-bottom:6px}
+.maker .lg{width:46px;height:46px;border-radius:14px;background:#17202a;color:#fff;display:grid;place-items:center;font-weight:800;font-size:14px}
+.note{font-size:12px;opacity:.7;margin-top:8px;line-height:1.45}
+/* growth A: light motes from me and the fires into the tree */
+.mote{position:absolute;width:7px;height:7px;border-radius:50%;background:radial-gradient(#fff,#ffd76a 45%,#ffd76a00 70%);offset-rotate:0deg;animation:fly 2.6s ease-in infinite;opacity:0}
+@keyframes fly{0%{offset-distance:0%;opacity:0}12%{opacity:1}90%{opacity:1}100%{offset-distance:100%;opacity:0}}
+.ring{position:absolute;left:50%;top:39%;width:120px;height:120px;margin:-60px;border-radius:50%;border:2px solid #ffe39a;opacity:0;animation:ring 2.6s ease-out infinite 2.3s}
+@keyframes ring{0%{transform:scale(.3);opacity:.9}100%{transform:scale(1.6);opacity:0}}
+.plusm{position:absolute;left:50%;top:27%;transform:translateX(-50%);animation:up 2.6s ease-out infinite 2.3s;opacity:0}
+@keyframes up{0%{opacity:0;transform:translate(-50%,10px)}20%{opacity:1}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-10px)}}
+.mung{left:50%;transform:translateX(-50%);top:52px}
+/* growth B: the big number card */
+.card{position:absolute;left:8px;right:84px;top:10px;background:#fffaf0f2;border-radius:18px;padding:8px 12px 10px;box-shadow:0 3px 12px #2b3a5e30}
+.card .h{display:flex;align-items:baseline;gap:6px}.card b{font-size:22px;font-variant-numeric:tabular-nums;letter-spacing:-.4px}
+.card .live{font-size:11.5px;opacity:.7}
+.bar{height:6px;border-radius:3px;background:#3b33311f;margin:6px 0 3px;overflow:hidden}.bar i{display:block;height:100%;width:58%;background:linear-gradient(90deg,#3d7656,#7ccf8e);border-radius:3px}
+.card small{font-size:11px;opacity:.7}
+.flag{position:absolute;font-size:11.5px;font-weight:700;background:#fffaf0e0;border-radius:999px;padding:3px 8px;animation:flag 3.2s ease-in infinite;opacity:0;white-space:nowrap}
+@keyframes flag{0%{opacity:0;transform:translate(0,0)}15%{opacity:1}75%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.6)}}
+/* growth C: first-visit card + growth record */
+.intro{position:absolute;left:14px;right:14px;top:22%;background:#fffaf2;border-radius:20px;padding:16px;box-shadow:0 10px 30px #0007}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;text-align:center;margin:8px 0}
+.steps div{background:#f3ede2;border-radius:12px;padding:10px 4px;font-size:11.5px;line-height:1.35}.steps b{display:block;font-size:20px;margin-bottom:2px}
+.spark{width:100%;height:70px;display:block}
+.mute2{font-size:11.5px;opacity:.65}
+@media (prefers-reduced-motion:reduce){.mote,.ring,.plusm,.flag{animation:none;opacity:1}}
+</style></head><body><main>
+<h1>눈마을 시안 3 · 트리가 자라는 게 보이게, ⋯ 메뉴</h1>
+<p>배경은 지금 마을을 폰에서 찍은 실제 화면입니다. 숫자는 실제 성장 공식 <b>4 + 3.2·log10(1+총 멍 시간)</b>에 예시 총합 12시간을 넣은 값입니다(지금 라이브 값과 다름).</p>
+
+<h2>1. 같이 멍때리면 트리가 커진다</h2>
+<p>지금은 맨 위 알약에 숫자만 있고, 내가 앉아 있어도 트리와 연결되는 게 안 보입니다. 셋 중 고르거나 섞어 주세요. 추천은 A+B입니다.</p>
+<div class="row">
+  <div class="v" data-v="ga"><h3>A. 내 멍이 빛이 되어 트리로</h3><p class="d">앉아 있으면 나와 모닥불에서 빛 알갱이가 트리로 날아갑니다. 1분이 차면 트리에 빛 고리가 퍼지고, 내 1분만큼 자란 길이가 떠오릅니다.</p>
+    <div class="ph n" id="ga"><div class="pill top"><b>🎄 7.56m</b><span>다 같이 멍 12시간 · 37명</span></div><div class="pill snd">🔈</div><div class="pill dots">⋯</div>
+      <div class="pill mung">🔥 모닥불 멍 2:14</div><div class="ring"></div><div class="pill plusm">내 1분 → 트리 +1.8mm</div></div>
+    <div class="ctl"><button aria-pressed="true" data-s="">앉아서 멍</button></div></div>
+  <div class="v" data-v="gb"><h3>B. 온 세계가 키우는 숫자</h3><p class="d">맨 위가 큰 숫자 카드가 됩니다. 소수점 넷째 자리까지 실시간으로 올라가고, 다음 목표까지 막대가 차오릅니다. 다른 나라 사람의 1분이 국기와 함께 트리로 들어갑니다.</p>
+    <div class="ph n" id="gb"><div class="card"><div class="h"><b id="num">7.5600</b><span>m</span><span class="live">· 지금 37명이 같이 멍</span></div><div class="bar"><i></i></div><small>8m까지 4.8시간 · 오늘 다 같이 +0.9m</small></div><div class="pill snd" style="top:16px">🔈</div><div class="pill dots" style="top:16px">⋯</div></div>
+    <div class="ctl"><button aria-pressed="true">마을 첫 화면</button></div></div>
+  <div class="v" data-v="gc"><h3>C. 처음 온 사람에게 한 번 + 자란 기록</h3><p class="d">처음 들어오면 세 칸짜리 안내가 한 번 뜹니다. 트리 알약을 누르면 12-05부터 트리가 자란 그래프가 열립니다.</p>
+    <div class="ph n" id="gc"><div class="pill top"><b>🎄 7.56m</b><span>다 같이 멍 12시간 · 37명</span></div><div class="pill snd">🔈</div><div class="pill dots">⋯</div>
+      <div class="intro" data-st="i"><b style="font-size:17px">이 트리는 다 같이 키워요</b><div class="steps"><div><b>🪑</b>가만히 있으면 앉아서 멍</div><div><b>✨</b>세계 모든 사람의 멍 시간이 모여</div><div><b>🎄</b>트리가 자라요. 25일 0시엔 다 같이 점등</div></div><div class="btn">멍때리러 가기</div></div>
+      <div class="sheet" data-st="g"><h4>🎄 트리가 자란 기록</h4><svg class="spark" viewBox="0 0 300 70" preserveAspectRatio="none"><path d="M0 66 C40 60 70 48 110 40 S190 24 230 18 S280 12 300 10" fill="none" stroke="#3d7656" stroke-width="3"/><path d="M0 66 C40 60 70 48 110 40 S190 24 230 18 S280 12 300 10 L300 70 L0 70Z" fill="#3d765622"/></svg><div style="display:flex;justify-content:space-between" class="mute2"><span>12-05 · 4.00m</span><span>오늘 · 7.56m</span></div><div class="li"><i>🌍</i><div>멍을 보탠 나라 23곳<small>한국 · 일본 · 브라질 · 미국 · …</small></div></div><div class="li" style="border:0"><i>🪑</i><div>내가 보탠 멍 48분<small>트리의 0.07% · 약 +9mm</small></div></div></div></div>
+    <div class="ctl"><button aria-pressed="true" data-s="i">처음 들어올 때</button><button aria-pressed="false" data-s="g">트리 알약 누르면</button></div></div>
+</div>
+
+<h2>2. 우상단 ⋯ 메뉴: 피드백 보내기 + 만든 사람 정보</h2>
+<p>보낸 의견은 우리 서버(이 마을의 D1 저장소)에 모입니다. 읽는 방법은 아래 질문에서 골라 주세요. 연락처는 받지 않아서 답장은 못 하고, 그래서 "꼭 읽을게요"로만 답합니다.</p>
+<div class="row">
+  <div class="v" data-v="ma"><h3>A. 목록 시트</h3><p class="d">⋯ 를 누르면 줄 세 개: 의견 보내기, 만든 사람, 다른 작품. 의견은 종류 칩 하나와 300자.</p>
+    <div class="ph dy" id="ma"><div class="pill top"><b>🎄 7.56m</b><span>크리스마스까지 22일</span></div><div class="pill snd">🔈</div><div class="pill dots">⋯</div>
+      <div class="sheet on" data-st="m"><h4>눈마을</h4><div class="li"><i>💌</i><div>만든 사람에게 의견 보내기<small>버그, 좋았던 것, 이런 게 있으면</small></div></div><div class="li"><i>🙋</i><div>만든 사람<small>D:OT · 블로그 · 인스타 · 다른 작품</small></div></div><div class="li" style="border:0"><i>🎮</i><div>그냥 시켜봄 게임 모음<small>이 마을을 만든 곳의 다른 것들</small></div></div></div>
+      <div class="sheet" data-st="f"><h4>💌 만든 사람에게</h4><div class="chips"><span class="on">좋았어요</span><span>이상해요</span><span>이런 게 있으면</span></div><div class="ta">트리 점등 같이 보려고 친구랑 25일 밤에 들어올게요! 눈싸움 판정이 조금 …</div><div class="mute2" style="text-align:right">58 / 300</div><div class="btn">보내기</div></div>
+      <div class="sheet" data-st="s"><h4 style="text-align:center;font-size:18px">고마워요 🎄</h4><p style="color:#3b3331;text-align:center;margin:6px 0 2px">보내 준 말은 꼭 읽을게요.</p><p style="color:#3b3331aa;text-align:center;font-size:12.5px">다음에 들렀을 때 바뀌어 있을지도 몰라요.</p><div class="btn g">마을로 돌아가기</div></div>
+      <div class="sheet" data-st="d"><div class="maker"><div class="lg">D:OT</div><div><b style="font-size:15px">D:OT</b><div class="mute2">궁금한 게 생기면 그냥 시켜 봐요</div></div></div><a class="lk"><i style="background:#2f6fe4">B</i><div>블로그<small>만든 이야기 · dotconnects.kr</small></div>›</a><a class="lk"><i style="background:#d6336c">IG</i><div>인스타그램<small>@nerdai.lab</small></div>›</a><a class="lk"><i style="background:#17202a">@</i><div>스레드<small>@nerdai.lab</small></div>›</a><a class="lk"><i style="background:#c2410c">▶</i><div>그냥 시켜봄 게임 모음<small>달고나 · 네컷 · 김치볶음밥 · …</small></div>›</a></div></div>
+    <div class="ctl"><button aria-pressed="true" data-s="m">⋯ 누름</button><button aria-pressed="false" data-s="f">의견 쓰기</button><button aria-pressed="false" data-s="s">보낸 뒤</button><button aria-pressed="false" data-s="d">만든 사람</button></div></div>
+  <div class="v" data-v="mb"><h3>B. 마을 우체통</h3><p class="d">마을 입구에 빨간 우체통이 생깁니다(⋯ 메뉴에도 같은 줄). 의견은 편지지에 쓰고, 보내면 편지가 우체통으로 날아갑니다. 만든 사람은 나무 안내판으로.</p>
+    <div class="ph dy" id="mb"><div class="pill top"><b>🎄 7.56m</b><span>크리스마스까지 22일</span></div><div class="pill snd">🔈</div><div class="pill dots">⋯</div>
+      <div class="sheet on" data-st="f" style="background:#fbf4e4"><h4>✉️ 마을 우체통</h4><div class="ta" style="background:repeating-linear-gradient(#fffdf6 0 27px,#e8dcc4 27px 28px);min-height:118px;border-color:#e2d3b5;font-family:serif">만든 사람에게,<br>트리 점등 같이 보려고 친구랑 25일 밤에 들어올게요!</div><div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px"><span class="mute2">우표 고르기 🎄 ⛄ 🦌</span><span class="btn" style="margin:0;padding:9px 18px">우체통에 넣기</span></div></div>
+      <div class="sheet" data-st="d" style="background:#6b4a33;color:#fff6e6"><h4 style="color:#fff6e6">🪧 눈마을을 만든 곳</h4><p style="color:#fff6e6cc;font-size:13px">D:OT · 궁금한 게 생기면 그냥 시켜 봐요</p><a class="lk" style="background:#8a6446;color:#fff6e6"><i style="background:#2f6fe4">B</i><div>블로그<small style="opacity:.8">dotconnects.kr</small></div>›</a><a class="lk" style="background:#8a6446;color:#fff6e6"><i style="background:#d6336c">IG</i><div>인스타 · 스레드<small style="opacity:.8">@nerdai.lab</small></div>›</a><a class="lk" style="background:#8a6446;color:#fff6e6"><i style="background:#c2410c">▶</i><div>그냥 시켜봄 게임 모음</div>›</a></div></div>
+    <div class="ctl"><button aria-pressed="true" data-s="f">편지 쓰기</button><button aria-pressed="false" data-s="d">안내판</button></div></div>
+  <div class="v" data-v="mc"><h3>C. 한 장에 둘 다</h3><p class="d">⋯ 를 누르면 한 장만 뜹니다. 위는 만든 사람과 링크 줄, 아래는 바로 쓰는 한 줄 의견 칸. 누르는 횟수가 가장 적습니다.</p>
+    <div class="ph dy" id="mc"><div class="pill top"><b>🎄 7.56m</b><span>크리스마스까지 22일</span></div><div class="pill snd">🔈</div><div class="pill dots">⋯</div>
+      <div class="sheet on"><div class="maker"><div class="lg">D:OT</div><div><b style="font-size:15px">이 마을을 만든 D:OT</b><div class="mute2">궁금한 게 생기면 그냥 시켜 봐요</div></div></div>
+        <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;text-align:center;font-size:11px;font-weight:600;margin:10px 0 12px"><div><i class="lg" style="display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:#2f6fe4;color:#fff;margin:0 auto 4px;font-style:normal">B</i>블로그</div><div><i style="display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:#d6336c;color:#fff;margin:0 auto 4px;font-style:normal">IG</i>인스타</div><div><i style="display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:#17202a;color:#fff;margin:0 auto 4px;font-style:normal">@</i>스레드</div><div><i style="display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:#c2410c;color:#fff;margin:0 auto 4px;font-style:normal">▶</i>게임 모음</div></div>
+        <b style="font-size:13.5px">💌 만든 사람에게 한마디</b><div style="display:flex;gap:6px;margin-top:6px"><div class="ta" style="min-height:0;flex:1;padding:10px 12px">눈싸움 너무 재밌어요</div><span class="btn" style="margin:0;padding:10px 16px">보내기</span></div><div class="note">연락처는 받지 않아요. 보낸 말은 만든 사람만 읽어요.</div></div></div>
+    <div class="ctl"><button aria-pressed="true">⋯ 누름</button></div></div>
+</div>
+<p style="margin-top:28px">링크 라벨에 'AI'라는 말은 넣지 않았습니다(10-30 결정). 계정 이름 @nerdai.lab 만 그대로 보입니다.</p>
+</main>
+<script>
+{
+// state buttons: show one overlay per variant
+for (const v of document.querySelectorAll(".v")) {
+  const bs = v.querySelectorAll(".ctl button[data-s]");
+  bs.forEach(b => b.addEventListener("click", () => {
+    bs.forEach(x => x.setAttribute("aria-pressed", x === b));
+    v.querySelectorAll("[data-st]").forEach(el => el.classList.toggle("on", el.dataset.st === b.dataset.s));
+    v.querySelectorAll(".intro[data-st]").forEach(el => el.style.display = el.dataset.st === b.dataset.s ? "" : "none");
+  }));
+}
+// A: motes along curved paths from me (50%,64%) and the fires into the tree (50%,40%)
+const ga = document.getElementById("ga");
+const fly = (x0, y0, delay) => { const m = document.createElement("i"); m.className = "mote"; const W = ga.clientWidth, H = ga.clientHeight, x1 = W * 0.5, y1 = H * 0.4;
+  m.style.offsetPath = `path("M ${x0 * W} ${y0 * H} Q ${(x0 * W + x1) / 2 + (Math.random() - 0.5) * 60} ${Math.min(y0 * H, y1) - 60} ${x1} ${y1}")`; m.style.left = m.style.top = "0"; m.style.animationDelay = delay + "s"; ga.append(m); };
+const seed = () => { ga.querySelectorAll(".mote").forEach(m => m.remove()); for (let k = 0; k < 7; k++) fly(0.5, 0.64, k * 0.37); for (let k = 0; k < 4; k++) fly(0.56, 0.54, 0.2 + k * 0.6); for (let k = 0; k < 3; k++) fly(0.06, 0.42, 0.5 + k * 0.8); for (let k = 0; k < 3; k++) fly(0.88, 0.42, 0.9 + k * 0.8); };
+seed(); new ResizeObserver(seed).observe(ga);
+// B: the number ticks up, other countries' minutes fly in
+const num = document.getElementById("num"), gb = document.getElementById("gb"); let h = 12;
+setInterval(() => { h += 37 / 3600 / 2; num.textContent = (4 + 3.2 * Math.log10(1 + h)).toFixed(4); }, 500);
+[["🇯🇵 +1분", 0.08, 0.62, 0], ["🇧🇷 +1분", 0.66, 0.7, 1.1], ["🇰🇷 +1분", 0.2, 0.8, 2.0], ["🇺🇸 +1분", 0.6, 0.5, 2.6]].forEach(([t, x, y, d]) => { const f = document.createElement("span"); f.className = "flag"; f.textContent = t; f.style.left = x * 100 + "%"; f.style.top = y * 100 + "%"; f.style.animationDelay = d + "s"; f.style.setProperty("--dx", (0.45 - x) * 300 + "px"); f.style.setProperty("--dy", (0.38 - y) * 640 + "px"); gb.append(f); });
+}
+</script>
+</body></html>

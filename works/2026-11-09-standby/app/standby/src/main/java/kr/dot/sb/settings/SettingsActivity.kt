@@ -22,9 +22,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsTopHeight
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.runtime.SideEffect
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.DisposableEffect
@@ -135,15 +132,8 @@ class SettingsActivity : ComponentActivity() {
             )
             SettingsTheme(SK.accent) { // 12-01: the light settings theme has one coral accent (was: the theme accent, operator 2026-11-18)
                 // plan-r13 C1: bars and cutouts padded once here; the keyboard only by the page scroll and the sheets
-                val onStage = LocalStageTop.current?.value == true
-                val view = androidx.compose.ui.platform.LocalView.current
-                // a page on the black stage: light status bar icons, and the band under the status bar turns black
-                SideEffect { androidx.core.view.WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !onStage }
-                Box(Modifier.fillMaxSize().background(SK.bg)) {
-                    Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.safeDrawing).background(if (onStage) SK.stage else SK.bg))
-                    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.exclude(WindowInsets.ime))) {
-                        RouteHost(route, config, ::update, nav, env)
-                    }
+                Box(Modifier.fillMaxSize().background(SK.bg).windowInsetsPadding(WindowInsets.safeDrawing.exclude(WindowInsets.ime))) {
+                    RouteHost(route, config, ::update, nav, env)
                 }
             }
         }
