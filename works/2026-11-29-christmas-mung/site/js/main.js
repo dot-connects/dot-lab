@@ -560,7 +560,10 @@ function openBooth() {
       if (c) { addCreature(creatureSpec(c)); net.releaseCreature(c).catch(() => {}); toast(t("released")); } else randomOne();
     } catch { randomOne(); } finally { paused = false; last = performance.now(); }
   };
-  openSheet([el("h3", { textContent: "🧸 " + t("booth") }), el("p", { className: "muted", textContent: t("boothNote") }), input,
+  // operator 12-02 picked mockup 4 B: one real before/after pair first (the booth's own result for a Pexels tabby)
+  const fig = (src, cap) => el("figure", {}, [el("img", { src: new URL("./" + src, import.meta.url).href, alt: cap }), el("figcaption", { textContent: cap })]);
+  openSheet([el("h3", { textContent: "🧸 " + t("boothB") }), el("div", { className: "ba" }, [fig("ex-photo.jpg", t("capPhoto")), el("span", { textContent: "→" }), fig("ex-fluff.jpg", t("capFluff"))]),
+    el("p", { className: "muted", textContent: t("boothNote") }), input,
     el("div", { className: "row" }, [
       el("button", { className: "btn", textContent: "📷 " + t("boothGo"), onclick: () => input.click() }),
       el("button", { className: "btn ghost", textContent: t("boothRandom"), onclick: () => { closeSheet(); randomOne(); } }),

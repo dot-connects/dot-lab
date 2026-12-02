@@ -31,13 +31,13 @@ export function clusters(px, w, h, { k = 3, y0 = 0, y1 = h, iters = 8 } = {}) {
   return cs.map((c, j) => ({ c, share: n[j] / pts.length })).filter(x => x.share > 0).sort((a, b) => b.share - a.share);
 }
 
-/** Pale it down to the game's look but keep the hue: lightness lifted into 0.66..0.9, saturation capped, so a navy shirt
- *  becomes powder blue (not grey) and dot eyes always read. lo/hi move the lightness band. */
-export function soften(c, lo = 0.66, hi = 0.9) {
+/** Soften to the game's look but keep the animal: lightness squeezed into lo..hi (was 0.66..0.9, which turned a black cat
+ *  and a calico both light grey, booth check 12-02), saturation capped. lo/hi move the lightness band. */
+export function soften(c, lo = 0.28, hi = 0.95) {
   const [r, g, b] = c.map(v => v / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
   let h = 0, s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
   if (d) h = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
-  const L = lo + (hi - lo) * l, S = Math.min(0.42, s * 0.8) * Math.min(1, d * 3);   // near-black/near-white hues are noise: keep them grey
+  const L = lo + (hi - lo) * l, S = Math.min(0.58, s * 0.95) * Math.min(1, d * 4);   // near-black/near-white hues are noise: keep them grey
   const C = (1 - Math.abs(2 * L - 1)) * S, X = C * (1 - Math.abs((h % 2) - 1)), m = L - C / 2;
   const [r1, g1, b1] = h < 1 ? [C, X, 0] : h < 2 ? [X, C, 0] : h < 3 ? [0, C, X] : h < 4 ? [0, X, C] : h < 5 ? [X, 0, C] : [C, 0, X];
   return [r1 + m, g1 + m, b1 + m].map(v => v * 255);
@@ -51,14 +51,29 @@ function rows(px, w, h) {
   return a <= b ? [a, b + 1] : [0, h];
 }
 
+/** Phone photos are dim indoors: a white cat reads grey and orange reads brown. Stretch the subject's own 3rd..97th
+ *  luminance percentile to 12..245 (one gain for all channels, so hues stay), booth check 12-02. */
+function levels(px) {
+  const L = [];
+  for (let i = 0; i < px.length; i += 16) if (px[i + 3] > 200) L.push(lum([px[i], px[i + 1], px[i + 2]]));
+  if (L.length < 20) return px;
+  L.sort((a, b) => a - b);
+  const lo = L[Math.floor(L.length * 0.03)], hi = L[Math.floor(L.length * 0.97)], k = (245 - 12) / Math.max(40, hi - lo), out = new Uint8ClampedArray(px);
+  for (let i = 0; i < px.length; i += 4) for (let j = 0; j < 3; j++) out[i + j] = 12 + (px[i + j] - lo) * k;
+  return out;
+}
+
 /** {main, second, top, bottom, bald} colours (hex, already softened) from a cut-out. */
 export function palette(px, w, h) {
+  px = levels(px);
   const [y0, y1] = rows(px, w, h), cut = y0 + Math.round((y1 - y0) * 0.38);
-  const all = clusters(px, w, h, { y0, y1 }), top = clusters(px, w, h, { y0, y1: cut }), bot = clusters(px, w, h, { y0: cut, y1 });
+  const all = clusters(px, w, h, { y0, y1, k: 4 }), top = clusters(px, w, h, { y0, y1: cut }), bot = clusters(px, w, h, { y0: cut, y1 });
   const pick = (l, i = 0) => (l[i] || l[0] || { c: CREAM }).c;
-  // a second colour only counts when it is a real marking (>= 12 % and clearly different), else it repeats the main one
-  const m = pick(all), s2 = all[1] && all[1].share >= 0.12 && Math.abs(lum(all[1].c) - lum(m)) > 40 ? all[1].c : m;
-  return { main: hex(soften(m)), second: hex(soften(s2, 0.74, 0.95)), top: hex(soften(pick(top), 0.45, 0.8)), bottom: hex(soften(pick(bot))),
+  // the marking: a clearly coloured patch first (a calico's orange, not its black), else the colour furthest from the main one (booth check 12-02)
+  const dist = c => Math.hypot(c[0] - m[0], c[1] - m[1], c[2] - m[2]);
+  const m = pick(all), chroma = c => Math.max(...c) - Math.min(...c), cand = all.slice(1).filter(x => x.share >= 0.08 && dist(x.c) > 60);
+  const far = cand.find(x => chroma(x.c) > 40 && chroma(x.c) > chroma(m) + 20) || cand.sort((a, b) => dist(b.c) - dist(a.c))[0], s2 = far ? far.c : m;
+  return { main: hex(soften(m)), second: hex(soften(s2, 0.5, 0.95)), top: hex(soften(pick(top), 0.45, 0.8)), bottom: hex(soften(pick(bot))),
     bald: isSkin(pick(top)) };
 }
 
