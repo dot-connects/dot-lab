@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LongState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -251,10 +252,13 @@ private fun rememberSweep(): LongState {
     fixedSecond?.let { s -> return remember { mutableLongStateOf(s * 1000L) } }
     val ms = remember { mutableLongStateOf(System.currentTimeMillis() % 60_000) }
     val active = LocalClockActive.current
-    LaunchedEffect(active) {
+    val life = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(active, life) {
         // a plain delay loop (requesting every vsync for hours would keep the display at 60-120 Hz); paused while the
-        // clock is covered or its page is off screen
-        while (active) { ms.longValue = System.currentTimeMillis() % 60_000; delay(33) }
+        // clock is covered, its page is off screen, or the activity is stopped
+        if (active) life.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            while (true) { ms.longValue = System.currentTimeMillis() % 60_000; delay(33) }
+        }
     }
     return ms
 }

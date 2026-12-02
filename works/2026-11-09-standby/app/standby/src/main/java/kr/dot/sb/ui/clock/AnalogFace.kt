@@ -3,6 +3,7 @@ package kr.dot.sb.ui.clock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.IntState
@@ -252,12 +253,16 @@ internal fun rememberSecond(): IntState {
     val second = remember { mutableIntStateOf(((System.currentTimeMillis() / 1000) % 60).toInt()) }
     // paused while covered or off screen (no wake-ups); resumes at the right second
     val active = kr.dot.sb.ui.theme.LocalClockActive.current
-    LaunchedEffect(active) {
-        while (active) {
-            val ms = System.currentTimeMillis()
-            second.intValue = ((ms / 1000) % 60).toInt()
-            // Wait off the frame clock so idle tests and the UI thread never spin on this ticker.
-            withContext(Dispatchers.Default) { delay(1000 - ms % 1000) }
+    val life = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    // stopped with the activity too (settings preview left open behind home, StandBy under the mood light)
+    LaunchedEffect(active, life) {
+        if (active) life.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            while (true) {
+                val ms = System.currentTimeMillis()
+                second.intValue = ((ms / 1000) % 60).toInt()
+                // Wait off the frame clock so idle tests and the UI thread never spin on this ticker.
+                withContext(Dispatchers.Default) { delay(1000 - ms % 1000) }
+            }
         }
     }
     return second

@@ -400,6 +400,7 @@ class GlowActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         GlowPresence.covering = true
+        if (isMood) restartFx()   // the effect loop stops in onStop (hidden behind home it ran at 20 Hz)
     }
 
     /** Shown on a lit screen at least once: a stop with the screen off after that is the side key, not the wake-up. */
@@ -423,6 +424,7 @@ class GlowActivity : ComponentActivity() {
             if (!isFinishing) finish()
         }
         GlowPresence.covering = false
+        handler.removeCallbacks(fxTick)
         super.onStop()
     }
 

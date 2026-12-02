@@ -129,6 +129,8 @@ class Listener : NotificationListenerService() {
     private val unlockPoll = object : Runnable {
         override fun run() {
             val km = getSystemService(KeyguardManager::class.java)
+            // no lock at all on this phone and not locked at wake: nothing will ever unlock, so no polling
+            if (!lockedAtWake && !km.isKeyguardSecure) return
             if (!km.isKeyguardLocked && (lockedAtWake || km.isKeyguardSecure)) {
                 Measure.log(this@Listener, "잠금 풀림 확인 · USER_PRESENT 없이")
                 ChargeStart.onEvent(this@Listener, StartEvent.USER_PRESENT)
