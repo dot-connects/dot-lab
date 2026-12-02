@@ -173,7 +173,7 @@ class BookEdit {
   }
 
   /// A gifted book keeps its photos: no swap, add or remove (its size, position and clips are still editable).
-  bool get gifted => b.gifted;
+  bool get gifted => b.editLimited;
 
   /// The photo in [slot] becomes [newId] (the caller copies its file in).
   void swap(int page, int slot, String newId) {

@@ -76,7 +76,7 @@ class _BookScreenState extends State<BookScreen> {
     showSheet<void>(
       context,
       (sc) => PageSheet(
-        gifted: b.gifted,
+        gifted: b.editLimited,
         heading: '${page + 1}쪽${c.place == null ? '' : ' · ${c.place}'}',
         when: whenOf(c.local),
         samePlace: alts.length,

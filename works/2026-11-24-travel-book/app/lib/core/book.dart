@@ -90,6 +90,10 @@ class Book {
 
   bool get written => stage == 'written';
 
+  /// 다듬기 runs in the limited mode (no photo swap/add/remove, no AI rewrite): gifted books today; a paid book can join
+  /// by adding its condition here, nothing else needs to change.
+  bool get editLimited => gifted;
+
   Map<String, dynamic> toJson() => {
         'v': 1, 'id': id, 'stage': stage, 'title': title, 'from': ymd(from), 'to': ymd(to), 'opts': opts.toJson(),
         'theme': theme, 'pool': [for (final c in pool) c.toJson()], 'picks': [for (final p in picks) p.toJson()],
