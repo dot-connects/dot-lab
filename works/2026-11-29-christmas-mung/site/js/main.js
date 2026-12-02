@@ -17,6 +17,7 @@ import { makeChat } from "./chat.js";
 import { makeSnow } from "./snow.js";
 import { shoot, share } from "./photo.js";
 import { makeShow } from "./fireworks.js";
+import { fromStr, startFor, sample, PALETTE } from "./ornstyle.js";
 import { LINES, villager, fill, santaChat, santaHit, hitBack } from "./lines.js";
 
 const Q = new URLSearchParams(location.search);
@@ -295,7 +296,6 @@ function tapAt(x, y) {
     net.placeOrnament(body).then(o => {
       net.store.del("mung.draft." + d.item); toast("🎄 " + phrase(d.phrase)); sound.sfx("jingle");
       const at = o && orn.popIn(o.id); if (at) { focus = { at, until: T + 2.6 }; burstAt(at, 26, 2.2); }   // the payoff: fly to it (review 4 win 3)
-      if (!net.store.get("mung.moreShown")) { net.store.set("mung.moreShown", "1"); setTimeout(showMore, 4500); }   // once, after the first ornament
     })
       .catch(err => { toast(err.message === "busy" ? "⏳" : "⚠ " + err.message); });
     return;
@@ -462,7 +462,7 @@ setTimeout(() => $("hint").style.opacity = 0, 9000);
 $("scrim").onclick = closeSheet;
 const SND = on => `<svg class="ico" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/>${on ? '<path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>' : '<path d="m16 9.5 5 5M21 9.5l-5 5"/>'}</svg>`;
 $("snd").innerHTML = SND(false);
-$("snd").onclick = () => { $("snd").classList.remove("nudge"); $("snd").innerHTML = SND(sound.toggle()); };
+$("snd").onclick = () => { $("snd").classList.remove("nudge"); $("snd").innerHTML = SND(sound.toggle()); if (showT > 0 && showT < 30) sound.jingle(showT); };
 // ---------- the fluff booth ----------
 let paused = false;
 const FLUFF = SPECS.filter(sp => sp.group === "fluff" || sp.group === "fluff2");
@@ -512,7 +512,7 @@ function lighting(dt) {
   lightT += dt;
   const WAVE_S = 4, wave = waveDone ? 2 : lightT / WAVE_S, night = clock().night, th = W.tree.scale.y * 9.3;
   if (!waveDone) { me.faceTree = true;
-    focus = { until: T + 0.5, far: true, wave, sky: lightT > WAVE_S + 1 };   // from my seat; the gaze climbs, then lifts to the sky
+    focus = { until: T + 0.5, far: true, wave, sky: showT >= 0 ? Math.min(1, showT / 2.5) : -1 };   // from my seat; the gaze climbs, then opens to the show
     // a golden spiral climbs the tree with the wave; ornaments pop as it passes
     if (wave < 1) for (let k = 0; k < 5; k++) { const y = 1.3 * W.tree.scale.y + wave * (th - 1.3 * W.tree.scale.y), a = wave * 6.283 * 3 + k * 1.2566, r = treeRadius(y / W.tree.scale.y) * W.tree.scale.x + 0.25; show.spark(Math.sin(a) * r, y, Math.cos(a) * r, k % 2 ? "#ffd66b" : "#fff3c4", 1.1); }
     const [, sy] = orn.scale();
@@ -521,23 +521,30 @@ function lighting(dt) {
     if (lightT >= WAVE_S && showT < 0) {   // the star: flash, rays, a ring of light along the snow
       starMat.color.copy(STAR_ON); W.halo.visible = true; treePulse = T; const sp = W.star.getWorldPosition(new THREE.Vector3());
       show.SHELL.peony(sp, ["#ffd66b", "#fff6d0"]); show.SHELL.glitter(sp); sound.sfx("boom"); sound.sfx("jingle");
+      frameFest(); SCRIPT = festival(); cue = 0; sound.jingle(0);
       $("flash").classList.add("on"); setTimeout(() => $("flash").classList.remove("on"), 120);
       lightRing.visible = true; ringT = 0; showT = 0;
     }
     if (lightT >= WAVE_S + 1.4 && !banner.dataset.done) { banner.dataset.done = 1; banner.textContent = t("litBanner", { n: S.live }); banner.classList.add("on", "big"); setTimeout(() => banner.classList.remove("on", "big"), 7000); }
-    if (lightT >= WAVE_S + 31) { waveDone = true; me.faceTree = false; }
+    if (lightT >= WAVE_S + 34) { waveDone = true; me.faceTree = false; }
   } else { starMat.color.copy(STAR_ON); W.halo.visible = true; W.treeMats.forEach(m => m.emissive?.set(night ? "#1c4a2c" : "#000000")); }
-  orn.glow(wave, waveDone ? (night ? 0.6 : 0.2) : 1.1);
+  orn.glow(wave, waveDone ? (night ? 0.6 : 0.2) : 1.1, W.halo.visible ? 1 : 0, T);
+  sparkleA(dt, W.halo.visible && (night || !waveDone));
   rays.visible = W.halo.visible; if (rays.visible) { rays.position.copy(W.star.getWorldPosition(tmp2)); rays.material.rotation = T * 0.15; rays.material.opacity = (night ? 0.7 : 0.35) + 0.15 * Math.sin(T * 2); rays.scale.setScalar(W.tree.scale.y * 5.5); }
   if (ringT >= 0) { ringT += dt; const k = ringT / 2.2; lightRing.scale.setScalar(1 + k * 14); lightRing.material.opacity = Math.max(0, 0.9 * (1 - k)); if (k >= 1) { ringT = -1; lightRing.visible = false; } }
   // the show: 30 s like a fireworks festival, then a firework every couple of seconds for the rest of the 25th
   if (showT >= 0 && showT < 40) { showT += dt; runShow(showT, dt); }
   else if (waveDone && clock().xmas && T > fwNext) { fireAt(TYPES_DAY[Math.floor(Math.random() * TYPES_DAY.length)]); fwNext = T + 1.6 + Math.random() * 1.6; }
-  show.update(dt);
+  show.update(dt); flashL.intensity *= Math.pow(0.02, dt);
 }
-const show = makeShow(scene, flake, k => sound.sfx(k)), TYPES_DAY = ["peony", "chrys", "willow", "ring", "palm", "crossette", "glitter", "double"];
+// fireworks: a flash lights the snow for each burst; its boom arrives later by distance (D46)
+const flashL = new THREE.PointLight("#ffffff", 0, 160, 0.6); scene.add(flashL);
+const show = makeShow(scene, flake, (kind, at, color, k = 1) => {
+  if (kind === "boom" && at) { flashL.color.set(color || "#ffffff"); flashL.position.copy(at); flashL.intensity = Math.max(flashL.intensity, 8 * k); }
+  sound.sfx(kind, at ? camera.position.distanceTo(at) / 340 : 0);
+}), TYPES_DAY = ["peony", "chrys", "willow", "ring", "palm", "crossette", "glitter", "double"];
 const GLOW_PEAK = new THREE.Color("#3f8a56"), tmpC = new THREE.Color();
-let showT = -1, ringT = -1, cue = 0;
+let showT = -1, ringT = -1, cue = 0, SCRIPT = [];
 const rays = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex((g, n) => { g.translate(n / 2, n / 2); for (let k = 0; k < 16; k++) { g.rotate(Math.PI / 8); const gr = g.createLinearGradient(0, 0, 0, -n / 2); gr.addColorStop(0, "rgba(255,230,160,.9)"); gr.addColorStop(1, "rgba(255,230,160,0)"); g.fillStyle = gr; g.beginPath(); g.moveTo(-n * (k % 2 ? 0.012 : 0.025), 0); g.lineTo(0, -n / 2); g.lineTo(n * (k % 2 ? 0.012 : 0.025), 0); g.fill(); } }, 256), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
 rays.visible = false; scene.add(rays);
 const lightRing = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.25, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#ffd98a", transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
@@ -548,19 +555,87 @@ function fireAt(type, lateral = (Math.random() - 0.5) * 36, depth = 30 + Math.ra
   const side = new THREE.Vector3(-back.z, 0, back.x), at = back.clone().multiplyScalar(depth).addScaledVector(side, lateral).setY(h);
   show.launch(at, type, side);
 }
-// the festival: a script of cues (seconds after the star) - singles, pairs, a gold willow curtain, hearts and palms, a finale barrage
-const SCRIPT = (() => {
-  const c = [], R = (a, b) => a + Math.random() * (b - a), any = () => TYPES_DAY[Math.floor(Math.random() * TYPES_DAY.length)];
-  for (let t = 0.6; t < 8; t += 0.8) c.push([t, any(), R(-16, 16)]);
-  for (let t = 8; t < 17; t += 0.9) { c.push([t, any(), R(-20, -4)]); c.push([t + 0.15, any(), R(4, 20)]); }
-  for (let k = 0; k < 7; k++) c.push([17 + k * 0.35, "willow", -21 + k * 7, 34, 30]);
-  c.push([18.5, "ring", -12], [19, "ring", 12], [19.5, "double", 0]);
-  for (let k = 0; k < 3; k++) c.push([21 + k * 0.6, "heart", -14 + k * 14, 32, 26]);
-  for (let k = 0; k < 4; k++) c.push([23 + k * 0.4, "palm", -18 + k * 12]);
-  for (let t = 25.5; t < 30; t += 0.22) c.push([t, ["peony", "glitter", "chrys", "crossette", "double"][Math.floor(Math.random() * 5)], R(-22, 22), R(28, 45), R(18, 38)]);
+// ---------- the 30 s show: the Seoul fireworks festival on a Jingle Bells chorus (D46, design/lighting2.html) ----------
+// Laid out in the mockup's world (tree at 0, me 36 m in front, metres), turned along my line of sight and scaled by my
+// distance, so from any seat the screen looks like the approved mockup. The tree stands where Wonhyo bridge would.
+const FX = { side: new THREE.Vector3(1, 0, 0), back: new THREE.Vector3(0, 0, -1), f: 1 };
+function frameFest() {
+  const p = me.root.position; FX.back.set(-p.x, 0, -p.z); if (FX.back.lengthSq() < 1e-4) FX.back.set(0, 0, -1); FX.back.normalize();
+  FX.side.set(-FX.back.z, 0, FX.back.x); FX.f = (Math.hypot(p.x, p.z) + 6.5) / 36;
+}
+const wpt = (x, y, z) => new THREE.Vector3().addScaledVector(FX.side, x * FX.f).addScaledVector(FX.back, -z * FX.f).setY(y * FX.f);
+const FRONT = 15, DEPTH = 12, FL = 1.0, LAYER = { low: [9, 2.4], mid: [19, 3.3], high: [30, 4.0] }, bt = sound.bt;   // FL = rocket flight: bursts land on the beat
+const fpos = (lat, layer, jit = 1) => wpt(lat * FRONT + (Math.random() - 0.5) * 2 * jit, LAYER[layer][0] + (Math.random() - 0.5) * 3 * jit, -DEPTH - Math.random() * 8 * jit);
+const shot = (type, lat, layer = "mid", jit = 0.3, k = LAYER[layer][1]) => show.launch(fpos(lat, layer, jit), type, FX.side, k * FX.f, FL);
+const pair = (type, lat, layer = "mid", k = 1.9) => { shot(type, -lat, layer, 0.1, k); shot(type, lat, layer, 0.1, k); };
+const row = (types, n, layer, k) => { for (let i = 0; i < n; i++) shot(typeof types === "string" ? types : types[i % types.length], n === 1 ? 0 : -0.9 + 1.8 * i / (n - 1), layer, 0.3, k); };
+const towers = dur => { for (const x of [-10, 10]) for (const y of [1, 4, 7, 10, 13]) show.fountain(wpt(x, y, -3), y % 2 ? "#ffd98a" : "#fff4dc", dur, 1.3 * FX.f); };
+const mines = (n, c = "#ffcf4a") => { for (let i = 0; i < n; i++) show.mine(fpos(-0.9 + 1.8 * i / Math.max(1, n - 1), "low", 0.2).setY(0), c, 1.6 * FX.f); };
+const treeFalls = dur => {   // Niagara poured from the real tree's tiers, on the side facing me
+  const sx = W.tree.scale.x, sy = W.tree.scale.y, th = sy * 9.3, k = Math.max(0.5, th / 18.6);
+  for (let i = 0; i < 6; i++) { const y = th * (0.14 + i * 0.13), r = treeRadius(y / sy) * sx + 0.2;
+    for (let j = 0; j < 8; j++) { const a = -1.25 + j / 7 * 2.5; show.fountain(FX.side.clone().multiplyScalar(Math.sin(a) * r).addScaledVector(FX.back, -Math.cos(a) * r).setY(y), j % 2 ? "#ffd98a" : "#fff4dc", dur, k, true); } }
+};
+const TEXT_PTS = (() => { const c = document.createElement("canvas"); c.width = 200; c.height = 92; const g = c.getContext("2d"); g.fillStyle = "#fff"; g.font = "900 40px Arial Black, Arial, sans-serif"; g.textAlign = "center"; g.fillText("MERRY", 100, 40); g.fillText("XMAS", 100, 86); const d = g.getImageData(0, 0, 200, 92).data, p = []; for (let y = 0; y < 92; y += 3) for (let x = 0; x < 200; x += 3) if (d[(y * 200 + x) * 4 + 3] > 128) p.push([(x - 100) * 0.16, (46 - y) * 0.16]); return p; })();
+/** My first ornament's own strokes (any hung one if I have none) as firework points, in their own colours. */
+function ornPts() {
+  const o = S.mine?.at(-1) || S.ornaments?.[0];
+  let p = o?.pattern && /[1-9]/.test(o.pattern) ? fromStr(o.pattern) : null; if (!p) { const [key, c] = startFor(o?.shape); p = sample(key, c); }
+  let n = 0; for (let i = 0; i < 4096; i++) if (p[i]) n++;
+  const step = Math.max(1, Math.ceil(Math.sqrt(n / 260))), out = [], col = new THREE.Color(), white = new THREE.Color("#ffffff");
+  for (let y = 0; y < 64; y += step) for (let x = 0; x < 64; x += step) { const c = p[y * 64 + x]; if (c) out.push([(x - 32) * 0.42, (32 - y) * 0.42, "#" + col.set(PALETTE[c]).lerp(white, 0.3).getHexString()]); }
+  return out;
+}
+const picture = (pts, c, k, lat = 0, h = 22) => { const p = wpt(lat * FRONT, h, -DEPTH - 2); show.comet(p.clone().setY(0), new THREE.Vector3(0, 1, 0), "#fff2c0", FX.f, h * FX.f / FL * 0.95); return () => show.shape(p, pts, FX.side, c, k * FX.f, 3.2); };
+/** Cues [seconds after the star, fn]; a shell is launched FL before its beat so it bursts on the note. */
+function festival() {
+  const c = [], burst = (b, f) => c.push([bt(b) - FL, f]), now = (b, f) => c.push([bt(b), f]);
+  // 1 (bars 1-2) jingle bells, jingle bells: the whole front row on each note
+  burst(0, () => row("strobe", 5, "mid")); burst(1, () => row("peony", 5, "mid")); burst(2, () => row("kamuro", 3, "high"));
+  burst(4, () => pair("cross", 0.6, "mid", 3)); burst(5, () => pair("cross", 0.3, "mid", 3)); burst(6, () => shot("psyche", 0, "high"));
+  // 2 (bars 3-4) jingle all the way: a chain, a mirrored crown pair, towers either side of the tree
+  [-0.75, -0.25, 0.25, 0.75].forEach((lat, i) => burst([8, 9, 10, 11.5][i], () => shot("chrys", lat, "mid")));
+  burst(12, () => pair("crown", 0.55, "mid", 2)); now(12, () => { towers(3.5); mines(5); });
+  burst(14, () => row("glitter", 3, "high"));
+  // 3 (bars 5-8) oh what fun it is to ride: rainbow, psyche, the chain back, MERRY XMAS on "hey!"
+  burst(16, () => shot("rainbow", 0, "mid", 0, 2.2)); burst(17, () => shot("psyche", -0.6, "high")); burst(18, () => shot("psyche", 0.6, "high")); burst(19.5, () => row("strobe", 3, "mid"));
+  [20, 21, 22, 23, 23.5].forEach((b, i) => burst(b, () => shot("change", 0.8 - i * 0.4, "mid")));
+  burst(24, () => pair("square", 0.55)); now(25, () => mines(3, "#4fc3ff")); burst(26, () => pair("heart", 0.5)); now(27, () => mines(3, "#ff5fc8"));
+  burst(28, () => pair("ring", 0.5, "high", 3)); let tx; c.push([bt(30) - FL, () => { tx = picture(TEXT_PTS, "#fff2c0", 3.2, 0, 32); }]); now(30, () => tx?.());
+  // 4 (bars 9-11) mirrored shapes on every note
+  [["heart", 32], ["smiley", 33], ["star", 34], ["square", 36], ["snowflake", 37], ["crown", 38]].forEach(([ty, b]) => burst(b, () => pair(ty, 0.55)));
+  [-0.75, -0.25, 0.25, 0.75].forEach((lat, i) => burst([40, 41, 42, 43.5][i], () => shot(i % 2 ? "glitter" : "kamuro", lat, "high")));
+  // 5 (bars 12-14) my ornament in the sky, then the tree pours Niagara and a silver one crosses the sky
+  let mo; c.push([bt(44) - FL, () => { mo = picture(ornPts(), "#ff9ad8", 2.6, 0, 29); }]); now(44, () => { mo?.(); show.SHELL.glitterCore(wpt(0, 29, -DEPTH - 2)); });
+  now(48, () => { treeFalls(6); show.niagara(wpt(-22, 31, -DEPTH), wpt(22, 31, -DEPTH), 44, "#f4f6ff", 6, 1.5 * FX.f); });
+  [48, 50, 52, 54].forEach((b, i) => burst(b, () => pair(i % 2 ? "palm" : "willow", 0.7, "high", 3)));
+  // 6 (bars 15-16) finale: everything on every beat, all on the last note, a gold curtain over the sky
+  [56, 57, 58, 59].forEach(b => burst(b, () => { row(["peony", "change", "double", "crossette", "glitter"], 5, "mid"); row(["strobe", "chrys", "psyche"], 3, "high"); }));
+  [56, 57, 58, 59].forEach(b => now(b, () => mines(4)));
+  burst(60, () => { row("strobe", 7, "mid"); row(["kamuro", "willow"], 7, "high"); }); now(60, () => { towers(4); mines(7); });
+  burst(62, () => row("kamuro", 7, "high", 4.4));
   return c.sort((a, b) => a[0] - b[0]);
-})();
-function runShow(t) { while (cue < SCRIPT.length && SCRIPT[cue][0] <= t) { const [, type, lat, d, h] = SCRIPT[cue++]; fireAt(type, lat, d, h); } }
+}
+function runShow(t) { while (cue < SCRIPT.length && SCRIPT[cue][0] <= t) SCRIPT[cue++][1](); }
+// tree sparkle A (D46): four-point glints flare on the ornaments while the tree is lit at night, one draw call
+const NG = 160, gPos = new Float32Array(NG * 3).fill(-99), gSize = new Float32Array(NG), gA = new Float32Array(NG), gLife = new Float32Array(NG), gGeo = new THREE.BufferGeometry();
+gGeo.setAttribute("position", new THREE.BufferAttribute(gPos, 3)); gGeo.setAttribute("aSize", new THREE.BufferAttribute(gSize, 1)); gGeo.setAttribute("aAlpha", new THREE.BufferAttribute(gA, 1));
+const glints = new THREE.Points(gGeo, new THREE.ShaderMaterial({ uniforms: { map: { value: canvasTex((g, n) => { g.translate(n / 2, n / 2); const r = g.createRadialGradient(0, 0, 0, 0, 0, n / 2); r.addColorStop(0, "#fff"); r.addColorStop(0.15, "rgba(255,255,255,.7)"); r.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = r; for (let k = 0; k < 4; k++) { g.rotate(Math.PI / 2); g.beginPath(); g.moveTo(-n * 0.035, 0); g.lineTo(0, -n / 2); g.lineTo(n * 0.035, 0); g.fill(); } g.beginPath(); g.arc(0, 0, n * 0.12, 0, 6.283); g.fill(); }, 64) } },
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  vertexShader: "attribute float aSize; attribute float aAlpha; varying float vA; void main(){ vA = aAlpha; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = aSize * 420.0 / max(1.0, -mv.z); gl_Position = projectionMatrix * mv; }",
+  fragmentShader: "uniform sampler2D map; varying float vA; void main(){ vec4 t = texture2D(map, gl_PointCoord); gl_FragColor = vec4(t.rgb * vA, t.a * vA); }" }));
+glints.frustumCulled = false; glints.renderOrder = 6; scene.add(glints);
+let gSlot = 0, gPts = null, gAt = -9, gLive = 0;
+function sparkleA(dt, on) {
+  if (on) {
+    if (T - gAt > 5) { gPts = orn.points(); gAt = T; }   // the tree grows and new ornaments arrive: refresh now and then
+    const n = gPts.length, [sx] = orn.scale();
+    if (n) for (let k = 0; k < 55 * dt + Math.random(); k++) { const q = gPts[Math.floor(Math.random() * n)], i = gSlot = (gSlot + 1) % NG; gPos[i * 3] = q.x; gPos[i * 3 + 1] = q.y + 0.1 * sx; gPos[i * 3 + 2] = q.z; gLife[i] = 1; gSize[i] = (0.6 + Math.random() * 0.6) * sx; gLive = 1; }
+  }
+  if (!gLive) return;
+  let any = 0; for (let i = 0; i < NG; i++) { gLife[i] = Math.max(0, gLife[i] - dt * 2.6); gA[i] = Math.sin(gLife[i] * Math.PI); any ||= gLife[i] > 0; }
+  gLive = any || on; for (const k of ["position", "aSize", "aAlpha"]) gGeo.attributes[k].needsUpdate = true;
+}
 
 // ---------- 12-25..31: my gift under the tree opens into "my year in the snow village" (D45) ----------
 const giftBox = new THREE.Group(); giftBox.visible = false; scene.add(giftBox);
@@ -656,7 +731,7 @@ function frame(now) {
   W.flames.forEach((f, i) => { const s = 1 + 0.12 * Math.sin(T * (9 + i % 3 * 3) + i); f.scale.set(1 / Math.sqrt(s), s, 1 / Math.sqrt(s)); f.rotation.set(Math.sin(T * 5 + i) * 0.08, 0, Math.cos(T * 4.3 + i) * 0.08); });
   crackle(dt);
   W.fireLights.forEach((l, i) => { const f = 1 + 0.15 * Math.sin(T * 11 + i); if (l.isLight) l.intensity = (c.night ? 5 : 2.5) * f; else { l.material.opacity = (c.night ? 0.85 : 0.3) * f; } });
-  if (lightT >= 0 && starMat.color.equals(STAR_ON)) { const on = Math.floor(T * 3) % 3; W.twinkles.forEach((g, i) => g.visible = on !== 2 || i % 2 === 0); }   // lit: almost all on, a quick sparkle
+  if (lightT >= 0 && starMat.color.equals(STAR_ON)) { const on = Math.floor(T * 8) % 4; W.twinkles.forEach((g, i) => g.visible = i % 4 !== on); }   // lit: sparkle A, bulbs flash in quick turns
   else if (c.night || c.xmas) { const on = Math.floor(T * 1.3) % 2; W.twinkles.forEach((g, i) => g.visible = (i % 2) === on); }
   fireworks.visible = T < FW_LIVE.until;
   if (fireworks.visible) {
@@ -691,7 +766,7 @@ function frame(now) {
   } else if (focus?.far) {   // the lighting, from my seat: low behind me, the gaze climbs with the wave
     const th = W.tree.scale.y * 9.3, w = Math.min(1, focus.wave), back = 6.5, sd = tmp2.set(-out.z, 0, out.x).multiplyScalar(1.4);   // a little to my side: I don't hide the tree
     camPos.lerp(tmp.set(p.x + out.x * back + sd.x, p.y + 2.3, p.z + out.z * back + sd.z), dt * 1.2);
-    camLook.lerp(focus.sky ? tmp.set(-out.x * 30, th * 0.8 + 12, -out.z * 30) : tmp.set(0, th * (0.3 + 0.45 * w), 0), dt * (focus.sky ? 0.8 : 1.6));
+    camLook.lerp(focus.sky >= 0 ? tmp.copy(wpt(0, 18.6 * (0.66 + 0.2 * focus.sky), -8 * focus.sky)) : tmp.set(0, th * (0.3 + 0.45 * w), 0), dt * 1.6);   // the mockup's gaze
   } else if (focus) {   // visit the ornament I just hung, then come back
     const fo = tmp.set(focus.at.x, 0, focus.at.z).normalize();
     camPos.lerp(new THREE.Vector3(focus.at.x + fo.x * 4.5, focus.at.y + 1.2, focus.at.z + fo.z * 4.5), dt * 2.5); camLook.lerp(focus.at, dt * 3);

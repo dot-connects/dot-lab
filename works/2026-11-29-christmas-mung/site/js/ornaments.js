@@ -29,13 +29,13 @@ export function makeOrnaments(scene) {
   const tile = document.createElement("canvas"); tile.width = tile.height = TS; const tg = tile.getContext("2d");
   const mat = new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.5, side: THREE.DoubleSide });
   // the 12-25 lighting (D44): a wave climbs the tree (uWave 0..1 over the tree's height) and each ornament lights as it passes
-  const glowU = { uWave: { value: 0 }, uGlow: { value: 0 }, uY0: { value: TREE_Y[0] }, uY1: { value: TREE_Y[1] } };
+  const glowU = { uWave: { value: 0 }, uGlow: { value: 0 }, uY0: { value: TREE_Y[0] }, uY1: { value: TREE_Y[1] }, uTime: { value: 0 }, uTw: { value: 0 } };   // uTw: tree sparkle A, each ornament flares on its own beat (D46)
   mat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, glowU);
-    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 aTile;\nuniform float uWave, uY0, uY1;\nvarying float vLit;")
-      .replace("#include <uv_vertex>", `#include <uv_vertex>\nvMapUv = vMapUv * ${(1 / PER).toFixed(6)} + aTile;\nvLit = clamp((uWave - ((instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).y - uY0) / (uY1 - uY0)) * 8.0, 0.0, 1.0);`);
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uGlow;\nvarying float vLit;")
-      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vLit * uGlow;");
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 aTile;\nuniform float uWave, uY0, uY1;\nvarying float vLit, vPh;")
+      .replace("#include <uv_vertex>", `#include <uv_vertex>\nvMapUv = vMapUv * ${(1 / PER).toFixed(6)} + aTile;\nvec3 o0 = (instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz; vLit = clamp((uWave - (o0.y - uY0) / (uY1 - uY0)) * 8.0, 0.0, 1.0); vPh = fract(sin(dot(o0, vec3(12.9898, 78.233, 37.719))) * 43758.5453);`);
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uGlow, uTime, uTw;\nvarying float vLit, vPh;")
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vLit * uGlow * mix(1.0, 0.35 + 1.6 * pow(abs(sin(uTime * (1.2 + vPh * 2.5) + vPh * 40.0)), 10.0), uTw);");
   };
   const geo = new THREE.PlaneGeometry(0.36, 0.36).translate(0, -0.12, 0);
   const tiles = new THREE.InstancedBufferAttribute(new Float32Array((MAX + 1) * 2), 2); geo.setAttribute("aTile", tiles);
@@ -89,7 +89,7 @@ export function makeOrnaments(scene) {
     pick(ray) { const h = ray.intersectObject(mesh)[0]; return h ? list[h.instanceId] : null; },
     scale: () => [sx, sy],
     /** wave: 0..1 up the tree (above 1 = all lit); glow: how bright a lit ornament is. Heights follow the tree's scale. */
-    glow(wave, glow) { glowU.uWave.value = wave; glowU.uGlow.value = glow; glowU.uY0.value = TREE_Y[0] * sy; glowU.uY1.value = TREE_Y[1] * sy; },
+    glow(wave, glow, tw = 0, time = 0) { glowU.uWave.value = wave; glowU.uGlow.value = glow; glowU.uTw.value = tw; glowU.uTime.value = time; glowU.uY0.value = TREE_Y[0] * sy; glowU.uY1.value = TREE_Y[1] * sy; },
     /** World positions of the ornaments (sparkles as the wave passes). */
     points() { return list.map((o, i) => { mesh.getMatrixAt(i, m4); return new THREE.Vector3().setFromMatrixPosition(m4); }); },
     /** Turn every ornament to face the camera around the vertical (felt badges read best face-on). */

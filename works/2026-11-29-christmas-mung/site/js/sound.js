@@ -1,6 +1,6 @@
 // Sound off until the 🔈 tap (D14): a fire crackle that swells near a campfire + a music-box "Silent Night"
 // (Franz Gruber, 1818, public domain) synthesised on the spot. No audio files.
-let ctx = null, master = null, crackleGain = null, on = false, timer = 0;
+let ctx = null, master = null, tuneOut = null, crackleGain = null, on = false, timer = 0;
 const SILENT_NIGHT = [["G4", 1.5], ["A4", .5], ["G4", 1], ["E4", 3], ["G4", 1.5], ["A4", .5], ["G4", 1], ["E4", 3], ["D5", 2], ["D5", 1], ["B4", 3],
   ["C5", 2], ["C5", 1], ["G4", 3], ["A4", 2], ["A4", 1], ["C5", 1.5], ["B4", .5], ["A4", 1], ["G4", 1.5], ["A4", .5], ["G4", 1], ["E4", 3],
   ["A4", 2], ["A4", 1], ["C5", 1.5], ["B4", .5], ["A4", 1], ["G4", 1.5], ["A4", .5], ["G4", 1], ["E4", 3], ["D5", 2], ["D5", 1], ["F5", 1.5], ["D5", .5], ["B4", 1],
@@ -10,6 +10,7 @@ function boot() {
   try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch {}   // iOS: play past the silent switch
   ctx = new (window.AudioContext || window.webkitAudioContext)();
   master = ctx.createGain(); master.gain.value = 0.55; master.connect(ctx.destination);
+  tuneOut = ctx.createGain(); tuneOut.connect(master);   // the carol, ducked under the 12-25 show
   // crackle: sparse random pops in a looped noise buffer through a low-pass
   const len = ctx.sampleRate * 4, buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
   for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * 0.02;
@@ -29,7 +30,7 @@ function playTune() {
     for (const [mul, vol] of [[1, 0.16], [2, 0.05], [3.01, 0.02]]) {   // a music-box comb tine: bright attack, long ring
       const o = ctx.createOscillator(), g = ctx.createGain(); o.type = "sine"; o.frequency.value = f * mul;
       g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.6);
-      o.connect(g).connect(master); o.start(t); o.stop(t + 1.7);
+      o.connect(g).connect(tuneOut); o.start(t); o.stop(t + 1.7);
     }
     t += b * beat;
   }
@@ -47,9 +48,9 @@ export function setFire(k) { if (crackleGain) crackleGain.gain.setTargetAtTime(0
 
 /** Small synthesised effects, only while sound is on: a snow crunch per step, a chime when a minute reaches the tree,
  *  a bell jingle when an ornament is hung (review 4 win 5). */
-export function sfx(kind) {
+export function sfx(kind, delay = 0) {
   if (!ctx || !on) return;
-  const t = ctx.currentTime;
+  const t = ctx.currentTime + (kind === "boom" || kind === "crackle" ? delay : 0);   // light first, sound later: a boom 60 m away lands ~0.18 s after its flash
   if (kind === "step") {   // at most 4 a second, from two prebuilt buffers (review 5 A10)
     if (t - lastStep < 0.25) return; lastStep = t;
     bufs();
@@ -89,3 +90,24 @@ let lastStep = 0, stepBufs = null, stepI = 0, lastBoom = 0, lastWhistle = 0;
 const bufs = () => stepBufs ||= [0, 1].map(() => { const n = Math.floor(ctx.sampleRate * 0.09), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (n * 0.25)); return b; });
 // iOS suspends a context it did not start inside a gesture: resume on the next touch
 addEventListener("pointerdown", () => { if (ctx && on && ctx.state === "suspended" && !document.hidden) ctx.resume(); }, { passive: true });
+
+// ---------- 12-25 show music: the Jingle Bells chorus (James Lord Pierpont, 1857, public domain), 16 bars at 128 bpm ----------
+// on a music box with bass and sleigh bells; the firework script lands its bursts on these beats (D46, design/lighting2.html)
+export const BEAT = 60 / 128, MUS0 = 0.4, bt = b => MUS0 + b * BEAT;
+const NOTE = { C: 523.25, D: 587.33, E: 659.25, F: 698.46, G: 783.99 };
+const A1 = [["E", 1], ["E", 1], ["E", 2], ["E", 1], ["E", 1], ["E", 2], ["E", 1], ["G", 1], ["C", 1.5], ["D", 0.5], ["E", 4]];
+const MEL = [...A1, ["F", 1], ["F", 1], ["F", 1.5], ["F", 0.5], ["F", 1], ["E", 1], ["E", 1], ["E", 0.5], ["E", 0.5], ["E", 1], ["D", 1], ["D", 1], ["E", 1], ["D", 2], ["G", 2],
+  ...A1, ["F", 1], ["F", 1], ["F", 1.5], ["F", 0.5], ["F", 1], ["E", 1], ["E", 1], ["E", 0.5], ["E", 0.5], ["G", 1], ["G", 1], ["F", 1], ["D", 1], ["C", 4]];
+const ROOT = [130.8, 130.8, 130.8, 130.8, 174.6, 130.8, 146.8, 98, 130.8, 130.8, 130.8, 130.8, 174.6, 130.8, 98, 130.8];
+/** Play the chorus from `from` seconds after the star; the carol goes quiet meanwhile. */
+export function jingle(from = 0) {
+  if (!ctx || !on) return;
+  const now = ctx.currentTime, T0 = now - from, end = T0 + bt(64) + 1.5;
+  tuneOut.gain.cancelScheduledValues(now); tuneOut.gain.setTargetAtTime(0, now, 0.2); tuneOut.gain.setTargetAtTime(1, end, 1.5);
+  const out = ctx.createGain(); out.gain.value = 0.9; out.connect(master);
+  const note = (st, f, dur, gain, type = "sine") => { if (st < from) return; const o = ctx.createOscillator(), g = ctx.createGain(), t = T0 + st; o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + 0.006); g.gain.exponentialRampToValueAtTime(0.001, t + dur); o.connect(g).connect(out); o.start(t); o.stop(t + dur + 0.05); };
+  let b = 0; for (const [n, d] of MEL) { note(bt(b), NOTE[n], 0.9 + d * 0.2, 0.22); note(bt(b), NOTE[n] * 2, 0.4, 0.06); b += d; }
+  ROOT.forEach((f, bar) => { note(bt(bar * 4), f, 0.8, 0.18, "triangle"); note(bt(bar * 4 + 2), f * 1.5, 0.6, 0.12, "triangle"); });
+  const bell = bufs()[1];
+  for (let k = 1; k < 64; k += 2) { const st = bt(k); if (st < from) continue; const n = ctx.createBufferSource(), hp = ctx.createBiquadFilter(), g = ctx.createGain(), t = T0 + st; n.buffer = bell; hp.type = "highpass"; hp.frequency.value = 7000; g.gain.setValueAtTime(0.08, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.12); n.connect(hp).connect(g).connect(out); n.start(t); }
+}

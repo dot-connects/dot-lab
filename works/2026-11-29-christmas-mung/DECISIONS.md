@@ -52,3 +52,4 @@
 Open: village look x 썰떡 material (operator leans C in the mockups), district layout (mockup r3-big-village.html).
 
 Open questions live in the grilling rounds; answers are added here.
+| D47 | D46 shipped to the live village as is ("일단 올리고 더 개선"); the lab popup after the first ornament is gone, the village shows only itself (the ... menu still lists the lab on tap) | operator 2026-12-02 ("그냥 마을만 보여주고 싶긴 해") | 2026-12-02 |
