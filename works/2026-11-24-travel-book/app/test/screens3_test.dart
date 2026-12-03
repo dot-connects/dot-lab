@@ -249,13 +249,22 @@ void main() {
             line: '', picked: 8, words: true, onLeave: no)));
     await t.pump(const Duration(milliseconds: 600));
     expect(find.text('줄 번호 8 여행 이야기'), findsNothing); // typed one at a time: not all there at once
+    // the sixth line arrives (5 gaps of 2 s): the five above stay typed in full, only the new one types (operator 12-03)
+    for (var k = 0; k < 20; k++) {
+      await t.pump(const Duration(milliseconds: 500));
+    }
+    await t.pump(const Duration(milliseconds: 100));
+    expect(find.text('줄 번호 6 여행 이야기'), findsNothing);
+    for (var d = 1; d <= 5; d++) {
+      expect(find.text('줄 번호 $d 여행 이야기'), findsOneWidget);
+    }
     for (var k = 0; k < 40; k++) {
       await t.pump(const Duration(milliseconds: 500));
     }
     expect(find.textContaining('줄 번호'), findsNWidgets(8)); // every line is kept and typed in full; the list scrolls
     expect(find.text('줄 번호 8 여행 이야기'), findsOneWidget);
     final scroll = t.state<ScrollableState>(find.descendant(of: find.byKey(const ValueKey('day-lines')), matching: find.byType(Scrollable)));
-    expect(scroll.position.maxScrollExtent, 3 * 40.0);
+    expect(scroll.position.maxScrollExtent, greaterThan(0));
     expect(scroll.position.pixels, scroll.position.maxScrollExtent);
     await t.pumpWidget(const SizedBox()); // leaving: timers and the controller are gone, nothing keeps running
     await t.pump(const Duration(seconds: 5));

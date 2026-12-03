@@ -1,0 +1,62 @@
+<title>여행 한 권 r39 시안</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* VOICE everyday  IDEA review sheet of app screens  PICTURE the phone screens themselves
+   COLOUR app paper #f3efe8, ink #2a2420, brown #9a6b45  TYPE system sans  LAYOUT one column, sideways strips of phones */
+:root{color-scheme:light dark;--bg:light-dark(#f3efe8,#1c1916);--ink:light-dark(#2a2420,#eee8e0);--sub:light-dark(#6b625a,#b3aa9f);--acc:#9a6b45}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:28px;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));max-width:1240px;margin:0 auto}
+h1{font-size:32px;line-height:1.1;margin:0 0 8px}
+h2{font-size:22px;margin:0 0 6px}
+h2 b{color:var(--acc);margin-right:8px}
+.rec{color:var(--sub);margin:0 0 14px;max-width:70ch}
+.strip{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:10px}
+figure{margin:0;flex:0 0 min(78vw,300px);scroll-snap-align:start}
+figure img{width:100%;display:block;border-radius:22px;box-shadow:0 2px 10px rgba(0,0,0,.12)}
+figcaption{font-size:14px;margin-top:8px;color:var(--ink)}
+.q{border-top:1px solid color-mix(in srgb,var(--ink) 15%,transparent)}
+.q li{margin-bottom:6px}
+</style>
+<div class="band"><h1>여행 한 권 r39 시안</h1><p class="rec">Fable 설계. 화면 묶음은 옆으로 넘겨 보세요. 각 묶음 첫 장이 지금 모습이에요(C·E 제외).</p></div>
+<section class="band"><h2><b>A</b>확정 전 미리보기</h2><p class="rec">시트를 낮게(설명 한 줄 + 버튼 두 개 한 줄) 만들고, 쪽은 시트 위 공간에 맞춰 줄여요. 가로 두 쪽 보기에서는 시트를 오른쪽 기둥으로.</p><div class="strip">
+<figure><img src="a0.png" alt="지금: 시트가 책을 덮어요" loading="lazy"><figcaption>지금: 시트가 책을 덮어요</figcaption></figure>
+<figure><img src="a1.png" alt="쪽 전체가 시트 위에" loading="lazy"><figcaption>쪽 전체가 시트 위에</figcaption></figure>
+<figure><img src="a2.png" alt="가장 긴 문구로 확인" loading="lazy"><figcaption>가장 긴 문구로 확인</figcaption></figure>
+<figure><img src="a3.png" alt="가로에서는 시트를 오른쪽으로" loading="lazy"><figcaption>가로에서는 시트를 오른쪽으로</figcaption></figure>
+</div></section>
+<section class="band"><h2><b>B</b>다듬기 「되돌리기」</h2><p class="rec">미리보기 칸 오른쪽 아래에 띄워서 쪽 크기가 안 바뀌어요. 알림 속 「되돌리기」는 「취소」로 바꿔 이름이 겹치지 않게. 되돌린 것도 취소할 수 있어요.</p><div class="strip">
+<figure><img src="b0.png" alt="지금: 카드 위에 「원본으로」 줄" loading="lazy"><figcaption>지금: 카드 위에 「원본으로」 줄</figcaption></figure>
+<figure><img src="b1.png" alt="오른쪽 아래 「되돌리기」" loading="lazy"><figcaption>오른쪽 아래 「되돌리기」</figcaption></figure>
+<figure><img src="b2.png" alt="이 단계에서 바꾼 것만 처음대로" loading="lazy"><figcaption>이 단계에서 바꾼 것만 처음대로</figcaption></figure>
+<figure><img src="b3.png" alt="화살표가 아래 줄에 있는 단계" loading="lazy"><figcaption>화살표가 아래 줄에 있는 단계</figcaption></figure>
+</div></section>
+<section class="band"><h2><b>C</b>문구 고칠 때 확대·축소</h2><p class="rec">들어갈 때 0.32초 한 번에 확대, 치는 동안은 배율 고정(지금은 글자 칠 때마다 다시 계산돼서 툭툭 끊겨요). 나올 때 0.26초. 위 막대·카드도 같은 시간에 서서히.</p><div class="strip">
+<figure><img src="c1.png" alt="한 번에 들어가고, 치는 동안 가만히" loading="lazy"><figcaption>한 번에 들어가고, 치는 동안 가만히</figcaption></figure>
+<figure><img src="c0.png" alt="툭툭 끊기는 이유 셋" loading="lazy"><figcaption>툭툭 끊기는 이유 셋</figcaption></figure>
+</div></section>
+<section class="band"><h2><b>D</b>어떤 책으로 만들까요?</h2><p class="rec">추천안: 옵션을 「이름 왼쪽, 선택 오른쪽」 한 줄씩 카드 하나에(길이·글·사람 사진·영상·화질). 추천값이 미리 골라져 있고(갈색 점) 안 먹는 줄은 숨겨요. 높이는 지금과 거의 같아요. 더 고르기에는 말투·장 나누기·넣을 쪽·판형만.</p><div class="strip">
+<figure><img src="d0.png" alt="지금 모양 그대로 둘을 더하면 (길어짐)" loading="lazy"><figcaption>지금 모양 그대로 둘을 더하면 (길어짐)</figcaption></figure>
+<figure><img src="d1.png" alt="추천: 이름 왼쪽, 선택 오른쪽" loading="lazy"><figcaption>추천: 이름 왼쪽, 선택 오른쪽</figcaption></figure>
+<figure><img src="d2.png" alt="대안: 값만 보여 주고 누르면 펼침" loading="lazy"><figcaption>대안: 값만 보여 주고 누르면 펼침</figcaption></figure>
+<figure><img src="d3.png" alt="더 고르기: 넣을 쪽에 들어가는 테마 표시" loading="lazy"><figcaption>더 고르기: 넣을 쪽에 들어가는 테마 표시</figcaption></figure>
+</div></section>
+<section class="band"><h2><b>E</b>선물받은 책 등록</h2><p class="rec">카톡 등에서 파일을 누르면 앱이 열리고 「책이 도착했어요」 → 묻지 않고 책장에 꽂은 뒤 알려요. 앱 안 입구도 추가(빈 책장 버튼, 책이 있으면 설정 맨 위). 같은 책을 또 받으면 있는 책을 열게 해요.</p><div class="strip">
+<figure><img src="e1.png" alt="파일을 누르면 여행 한 권이 열려요" loading="lazy"><figcaption>파일을 누르면 여행 한 권이 열려요</figcaption></figure>
+<figure><img src="e2.png" alt="누가 보냈는지 먼저" loading="lazy"><figcaption>누가 보냈는지 먼저</figcaption></figure>
+<figure><img src="e3.png" alt="확인을 묻지 않고 꽂은 뒤 알려요" loading="lazy"><figcaption>확인을 묻지 않고 꽂은 뒤 알려요</figcaption></figure>
+<figure><img src="e4.png" alt="표지에 「선물」 띠 + 보낸 사람" loading="lazy"><figcaption>표지에 「선물」 띠 + 보낸 사람</figcaption></figure>
+<figure><img src="e5.png" alt="빈 책장: 「선물 받은 책 넣기」" loading="lazy"><figcaption>빈 책장: 「선물 받은 책 넣기」</figcaption></figure>
+<figure><img src="e6.png" alt="책이 있으면 설정 맨 위" loading="lazy"><figcaption>책이 있으면 설정 맨 위</figcaption></figure>
+<figure><img src="e7.png" alt="다듬기: 사진 바꾸기·빼기 자리에 이유 한 줄" loading="lazy"><figcaption>다듬기: 사진 바꾸기·빼기 자리에 이유 한 줄</figcaption></figure>
+<figure><img src="e8.png" alt="같은 책이 이미 있으면" loading="lazy"><figcaption>같은 책이 이미 있으면</figcaption></figure>
+<figure><img src="e9.png" alt="실패: 이유 + 다음에 할 일" loading="lazy"><figcaption>실패: 이유 + 다음에 할 일</figcaption></figure>
+<figure><img src="e10.png" alt="받는 사람이 앱이 없으면 (보내는 쪽 안내)" loading="lazy"><figcaption>받는 사람이 앱이 없으면 (보내는 쪽 안내)</figcaption></figure>
+</div></section>
+<section class="band q"><h2>정해 주실 것</h2><ol>
+<li>D: 추천안(한 줄씩 카드) / 대안(요약 줄 눌러 펼침) 중 어느 쪽?</li>
+<li>D: 「숫자 쪽」은 어느 테마에도 없어 실제로 아무 일도 안 해요. 빼도 될까요?</li>
+<li>E: 「OO 님이 보낸 책」에 쓸 보낸 사람 이름 — 보낼 때 이름을 한 번 적게 할까요, 이름 없이 「선물받은 책」으로 갈까요?</li>
+<li>A: 시트 문구는 결제판 기준(「결제 확정하고 다듬기 / 취소하고 환불받기」)으로 그렸어요. 개발판은 지금처럼 「확정하고 다듬기 / 취소하고 지우기」.</li>
+</ol></section>

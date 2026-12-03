@@ -194,7 +194,8 @@ Duration revealGap(int typedChars) => Duration(milliseconds: math.max(2000, 60 *
 
 /// Rows of the day-line list that stay in view; further lines scroll the list up one row at a time.
 const dayLineRows = 5;
-const _rowH = 40.0; // two lines of 13 pt text + the gap: every row the same, so one row is exactly one scroll step
+const _rowH = 25.0; // one line of 13 pt text + the gap (operator 12-03: 40 was too loose); a two-line row is taller
+const _rowGap = 7.0;
 
 /// The day lines: each is typed in one character at a time when its turn comes, the list shows [dayLineRows] rows and
 /// slides up by one row (ease-out) when a new line arrives after that, the oldest fading out at the top.
@@ -231,13 +232,12 @@ class _DayLinesState extends State<_DayLines> {
     if (_idle < gap) return;
     _idle = Duration.zero;
     setState(() => _shown++);
-    if (_shown > dayLineRows) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _scroll.hasClients) {
-          _scroll.animateTo(_scroll.position.maxScrollExtent, duration: const Duration(milliseconds: 400), curve: Curves.easeOut);
-        }
-      });
-    }
+    // rows differ in height (one or two lines): the list follows the newest line whenever it no longer fits
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _scroll.hasClients && _scroll.position.maxScrollExtent > _scroll.offset) {
+        _scroll.animateTo(_scroll.position.maxScrollExtent, duration: const Duration(milliseconds: 400), curve: Curves.easeOut);
+      }
+    });
   }
 
   @override
@@ -261,7 +261,7 @@ class _DayLinesState extends State<_DayLines> {
         if (mounted && _scroll.hasClients) _scroll.jumpTo(_scroll.position.maxScrollExtent);
       });
     }
-    Widget list = SizedBox(
+    final list = SizedBox(
       height: rows * _rowH,
       child: SingleChildScrollView(
         key: const ValueKey('day-lines'),
@@ -269,9 +269,9 @@ class _DayLinesState extends State<_DayLines> {
         physics: const NeverScrollableScrollPhysics(),
         child: Column(children: [
           for (var i = 0; i < _shown; i++)
-            SizedBox(
+            Padding(
               key: ValueKey(i),
-              height: _rowH,
+              padding: const EdgeInsets.only(bottom: _rowGap),
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 SizedBox(width: 62, child: Text('${widget.lines[i].$1.month}월 ${widget.lines[i].$1.day}일', style: nm(12.5, color: C.ink2))),
                 Expanded(child: _Typed(widget.lines[i].$2, still: widget.still)),
@@ -280,16 +280,16 @@ class _DayLinesState extends State<_DayLines> {
         ]),
       ),
     );
-    if (_shown > dayLineRows) {
-      // the row leaving at the top fades out
-      list = ShaderMask(
-        shaderCallback: (r) => const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [0, .22], colors: [Color(0x00FFFFFF), Color(0xFFFFFFFF)])
-            .createShader(r),
-        blendMode: BlendMode.dstIn,
-        child: list,
-      );
-    }
-    return list;
+    // the row leaving at the top fades out. The mask is always there (clear until the list scrolls): wrapping the list only
+    // from the sixth line on rebuilt every row, and every line typed itself out again (operator 12-03).
+    final fade = _shown > dayLineRows;
+    return ShaderMask(
+      shaderCallback: (r) => LinearGradient(
+              begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: const [0, .22], colors: [fade ? const Color(0x00FFFFFF) : const Color(0xFFFFFFFF), const Color(0xFFFFFFFF)])
+          .createShader(r),
+      blendMode: BlendMode.dstIn,
+      child: list,
+    );
   }
 }
 
@@ -302,7 +302,7 @@ class _Typed extends StatelessWidget {
   Widget build(BuildContext context) => TweenAnimationBuilder<double>(
         tween: Tween(begin: still ? 1 : 0, end: 1),
         duration: still ? Duration.zero : Duration(milliseconds: 60 * text.length),
-        builder: (_, v, _) => Text(text.substring(0, (text.length * v).round()), maxLines: 2, style: ui(13, color: C.ink, h: 1.4)),
+        builder: (_, v, _) => Text(text.substring(0, (text.length * v).round()), maxLines: 2, style: ui(13, color: C.ink, h: 1.38)),
       );
 }
 
