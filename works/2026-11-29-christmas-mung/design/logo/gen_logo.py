@@ -25,11 +25,30 @@ IDEAS = {
   "tree": "Back view: the mascot sits small-shouldered in the snow, scarf tail behind, looking up at one simple chunky pine tree with a gold star, the two shapes overlapping as one silhouette.",
 }
 
+REDRAW = ("Use your image generation tool to create exactly one image, using the attached picture only as the reference for "
+  "the character, pose and composition, then reply with one word: done.\n\n"
+  "Redraw the attached scene as a simple LOGO MARK, not a 3D render: keep the same idea (a chubby egg-shaped grey rice-cake "
+  "creature with two dash eyes and a red scarf, sitting in snow in front of a small pine tree with a gold star, a tiny campfire "
+  "at its feet, night-blue background), but drop the felt texture, the fur, depth of field, bokeh and realistic lighting. "
+  "Few shapes, clean edges, limited palette: night blue #1b2547, snow white #f7f5f1, body #d9d4cc, scarf red #c2463b, "
+  "pine green #4f8f6c, star gold #f4c64e, fire orange #ff8a3d, line brown #3b3331. Must read as a round profile picture at "
+  "48 pixels: everything inside the central circle. Square 1:1 full-bleed, background reaches all four edges, no circle, "
+  "badge frame or border drawn, no text, letters or numbers.\nStyle: ")
+STYLES = {
+  "flat": "flat vector logo, solid colour fills only, no gradients, no outlines, a few simple snow dots, like a modern app logo.",
+  "sticker": "cute sticker logo: thick even dark-brown outline around every shape, flat fills with one small soft highlight, a white sticker border around the whole character group only.",
+  "crayon": "hand-drawn children's-book logo: slightly wobbly brown line, flat soft colour fills with a subtle paper grain, warm and handmade.",
+  "soft": "simple 2D illustration logo with very soft shading (one shade per colour), rounded chunky shapes, a gentle warm glow around the fire only.",
+}
+
 def run(key: str) -> None:
     dest, started = OUT / f"{key}.png", time.time()
     prompt = f"Use your image generation tool to create exactly one image, then reply with one word: done.\n\n{COMMON}\nConcept: {IDEAS.get(key)}"
     args = [CODEX, "exec", "--json", "--sandbox", "read-only", "--config", 'approval_policy="never"',
             "--config", 'web_search="disabled"', "--skip-git-repo-check"]
+    if key.startswith("fire-"):
+        prompt = REDRAW + STYLES[key[5:]]
+        args += ["-i", str(OUT / "fire.png")]
     args += ["-"]
     with tempfile.TemporaryDirectory() as cwd:
         p = subprocess.run(args, input=prompt, capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=cwd, timeout=540)

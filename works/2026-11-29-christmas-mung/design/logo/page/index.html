@@ -14,7 +14,7 @@ body{margin:0;background:linear-gradient(#0f1830,#2a3560 60%,#0f1830);color:var(
 main{max-width:520px;margin:0 auto;padding:28px 16px 60px}
 h1{font-size:32px;line-height:1.1;margin:0 0 8px;font-weight:800}
 p{margin:0 0 14px;color:var(--dim)}
-.row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:18px 0 30px;text-align:center}
+.row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:18px 0 30px;text-align:center}
 .row img{width:100%;max-width:110px;aspect-ratio:1;border-radius:50%;display:block;margin:0 auto 6px}
 .row span{font-size:13px;color:var(--dim)}
 .card{background:rgba(255,255,255,.05);border-radius:18px;padding:16px;margin-bottom:22px}
@@ -31,18 +31,19 @@ p{margin:0 0 14px;color:var(--dim)}
 .end .sub{font-size:14px;color:var(--dim)}
 .label{font-size:13px;color:var(--dim);margin:14px 0 6px}
 </style></head><body><main>
-<h1>멍빌리지 로고 시안 4개</h1>
-<p>그림만 GPT 이미지로 만들었습니다. 글자 "멍빌리지"는 이미지 모델이 한글을 뭉개서, 우리 폰트로 따로 얹습니다. 프로필 사진은 그림만 씁니다.</p>
+<h1>멍빌리지 로고 시안 — 3번을 로고풍으로</h1>
+<p>3번(트리 앞 모닥불)의 캐릭터·자세·구도는 그대로 두고, 털 질감과 입체감을 빼서 로고처럼 다시 그렸습니다. 그림만 GPT 이미지로 만들었습니다. 글자 "멍빌리지"는 이미지 모델이 한글을 뭉개서, 우리 폰트로 따로 얹습니다. 프로필 사진은 그림만 씁니다.</p>
 <div class="row" id="row"></div>
 <div id="cards"></div>
 <p>마음에 드는 것과 고칠 점(예: 별의 표정을 얼굴처럼, 눈을 더 쌓기)을 알려 주시면 그 그림을 바탕으로 수정합니다.</p>
 </main>
 <script>{
-const C=[["face","1. 얼굴 클로즈업","눈 감고 조는 얼굴, 머리 위에 눈. 작게 줄여도 가장 잘 보입니다."],
-["star","2. 별 안기","커다란 금색 별을 품에 안았습니다. 크리스마스 느낌이 가장 강합니다."],
-["fire","3. 트리 앞 모닥불","트리 앞에 앉아 작은 불을 쬡니다. 게임 장면에 가장 가깝습니다."],
-["tree","4. 트리 뒷모습","뒤돌아 트리를 올려다봅니다. 작게 줄이면 덩어리가 겹쳐 보입니다."]];
-document.getElementById('row').innerHTML=C.map(c=>`<div><img src="${c[0]}.jpg" alt=""><span>${c[1].slice(3)}</span></div>`).join('');
+const C=[["fire","원래 3번","털 질감의 입체 그림. 비교용으로 둡니다."],
+["fire-flat","가. 플랫","단색 면만, 외곽선 없음. 요즘 앱 로고 느낌입니다."],
+["fire-sticker","나. 스티커","굵은 갈색 외곽선 + 흰 스티커 테두리. 작아도 윤곽이 또렷합니다."],
+["fire-crayon","다. 손그림","살짝 흔들린 선과 종이 질감. 그림책 느낌입니다."],
+["fire-soft","라. 소프트","옅은 음영 한 단계, 모닥불 빛만 은은하게. 원래 3번에 가장 가깝습니다."]];
+document.getElementById('row').innerHTML=C.map(c=>`<div><img src="${c[0]}.jpg" alt=""><span>${c[1].replace(/^.*\. /,"")}</span></div>`).join('');
 document.getElementById('cards').innerHTML=C.map(c=>`<section class="card"><h2>${c[1]}</h2><p>${c[2]}</p>
 <img class="big" src="${c[0]}.jpg" alt="${c[1]}">
 <div class="label">인스타그램 프로필에 붙였을 때</div>
