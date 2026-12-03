@@ -1021,7 +1021,7 @@ class Pipeline {
   /// 다닌 길: the route and its maps, fetched once and saved in the book. No map (offline, Overpass busy) -> no route
   /// page this time; b.map stays null so the next write asks again. Never throws.
   Future<void> _routeMap(Book b) async {
-    if (b.map != null) return;
+    if (b.map != null || !b.opts.extras.contains('map')) return; // 동선 지도 off: no fetch, no route page
     try {
       final r = routeOf(b.pool);
       if (r == null) {
@@ -1366,7 +1366,7 @@ List<LayoutDef> offered(List<LayoutDef> defs, Book b) {
   final picked = {for (final p in b.picks) p.id};
   final series = b.groups.any((g) => g.$1 == '연속' && g.$2.where(picked.contains).length >= 3);
   final m = b.map;
-  final route = m != null && m['base'] != null;
+  final route = b.opts.extras.contains('map') && m != null && m['base'] != null;
   final legs = route && ((m['legs'] as List?)?.length ?? 0) >= 2;
   final stops = route ? [for (final s in (m['stops'] as List)) (s as Map)['label']] : const [];
   final stays = legs ? [for (final l in (m['legs'] as List)) (l as Map)['label']] : const [];

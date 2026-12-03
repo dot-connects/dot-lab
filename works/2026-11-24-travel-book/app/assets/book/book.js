@@ -682,28 +682,56 @@
   //          -> bridge("crop", {page, slot, pos})
   let edit = null;
 
-  /** Typing: the page grows around the words being typed so they stay readable above the keyboard. */
-  function zoomTo(pg, el) {
-    pg.style.transform = "";
+  /** Typing: the page (one translate+scale) grows around the words so they stay readable above the keyboard (r39-C).
+   *  The scale comes from the text size (about 17 px on screen, 1.0-1.8x) and holds while typing; only the position is
+   *  recomputed, after a resize settles (80 ms) or when the words wrap onto another line. */
+  const EASE_IN = "cubic-bezier(.2,.8,.2,1)", EASE_OUT = "cubic-bezier(.3,0,.2,1)";
+  const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let zs = null; // what is applied now: { tx, ty, k, lines }
+  const lineCount = el => {
+    const cs = getComputedStyle(el), fs = parseFloat(cs.fontSize) || 16;
+    return Math.max(1, Math.round(el.getBoundingClientRect().height / (parseFloat(cs.lineHeight) || fs * 1.4)));
+  };
+  /** [how]: "enter" (first zoom), "move" (next word: 220 ms) or "stay" (follow a resize or a new line: no animation). */
+  function zoomTo(pg, el, how) {
+    const cs = getComputedStyle(el), fs = parseFloat(cs.fontSize) || 16;
     const pr = pg.getBoundingClientRect(), er = el.getBoundingClientRect();
-    const vw = innerWidth, vh = innerHeight;
-    const k = Math.min(2.6, (vw - 40) / Math.max(er.width, 60), (vh * 0.6) / Math.max(er.height, 20));
-    if (k <= 1.05) return;
-    const cx = er.left + er.width / 2 - pr.left, cy = er.top + er.height / 2 - pr.top;
-    Object.assign(pg.style, { transformOrigin: "0 0", transition: "transform .22s ease", position: "relative", zIndex: 5,
-      transform: `translate(${(vw / 2 - pr.left - cx * k).toFixed(1)}px,${(vh / 2 - pr.top - cy * k).toFixed(1)}px) scale(${k.toFixed(3)})` });
+    const k0 = zs ? zs.k : 1, tx0 = zs ? zs.tx : 0, ty0 = zs ? zs.ty : 0;
+    // where the page and the words sit without the transform (origin is 0 0, so the page's corner only moves by t)
+    const px = pr.left - tx0, py = pr.top - ty0;
+    const cx = (er.left + er.width / 2 - pr.left) / k0, cy = (er.top + er.height / 2 - pr.top) / k0;
+    const k = how === "stay" && zs ? zs.k : Math.min(1.8, Math.max(1, 17 / fs));
+    if (k < 1.05) return unzoom(pg);
+    const tx = innerWidth / 2 - px - cx * k, ty = innerHeight / 2 - py - cy * k;
+    const ms = how === "enter" ? 320 : how === "move" ? 220 : 0;
+    if (reduced()) {
+      pg.style.transition = "none";
+      pg.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150 });
+    } else pg.style.transition = ms ? `transform ${ms}ms ${EASE_IN}` : "none";
+    Object.assign(pg.style, { transformOrigin: "0 0", position: "relative", zIndex: 5,
+      transform: `translate(${tx.toFixed(1)}px,${ty.toFixed(1)}px) scale(${k.toFixed(3)})` });
+    zs = { tx, ty, k, lines: lineCount(el) };
   }
-  function unzoom(pg) { if (pg) pg.style.transform = ""; }
-  // the keyboard opening (or closing) resizes the view: keep the words being typed in the middle
-  let curEl = null;
-  addEventListener("resize", () => { if (edit && edit.mode === "text" && curEl) zoomTo(edit.pg, curEl); });
+  function unzoom(pg) {
+    if (!pg || !zs) return;
+    zs = null;
+    pg.style.transition = reduced() ? "none" : `transform 260ms ${EASE_OUT}`;
+    pg.style.transform = "";
+    if (reduced()) pg.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150 });
+  }
+  // the keyboard opening (or closing) resizes the view: keep the words being typed in the middle, once it settles
+  let curEl = null, settle = 0;
+  addEventListener("resize", () => {
+    clearTimeout(settle);
+    settle = setTimeout(() => { if (edit && edit.mode === "text" && curEl && zs) zoomTo(edit.pg, curEl, "move"); }, 80);
+  });
   const textEls = pg => [...pg.querySelectorAll("[data-text]")].filter(el => el.classList.contains("editing"));
   function pick(el) {
     if (curEl) curEl.classList.remove("cur");
     curEl = el;
     if (!el) return unzoom(edit && edit.pg);
     el.classList.add("cur");
-    zoomTo(edit.pg, el);
+    zoomTo(edit.pg, el, zs ? "move" : "enter");
     bridge("edit", { page: edit.n, key: el.dataset.text, value: el.textContent.replace(/\s+/g, " ").trim(), keys: textEls(edit.pg).map(x => x.dataset.text) });
   }
   const byKey = (n, key) => { const pg = document.querySelector(`.pg[data-page="${n}"]`); return pg && textEls(pg).find(x => x.dataset.text === key); };
@@ -714,7 +742,7 @@
     if (!el) return;
     el.textContent = value;
     if (key === "title") fitBig(edit.pg);
-    if (curEl === el) zoomTo(edit.pg, el);
+    if (curEl === el && zs && lineCount(el) !== zs.lines) zoomTo(edit.pg, el, "stay");
   };
 
   window.editMode = function (mode, n, slot) {

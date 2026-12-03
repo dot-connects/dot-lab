@@ -124,7 +124,7 @@ class BookEdit {
   int moved = 0, swapped = 0, removed = 0;
   final Set<String> trimmed = {}; // videos whose clip the person changed (their cut file is made again on save)
   final Set<int> typedPages = {};
-  _Snap? _undo;
+  _Undo? _undo;
 
   BookEdit(Book book, this.defs)
       : b = _copy(book),
@@ -253,6 +253,7 @@ class BookEdit {
 
   // ----- 원본 -----
   void reset(EditStep s) {
+    final before = _ResetSnap(this); // reset is undoable (r39-B): one snapshot of everything a reset can touch
     _undo = null;
     switch (s) {
       case EditStep.cover:
@@ -293,6 +294,7 @@ class BookEdit {
         _undo = null;
       case EditStep.check:
     }
+    _undo = before;
   }
 
   bool changed(EditStep s) => switch (s) {
@@ -391,7 +393,48 @@ class BookEdit {
   void _remember() => _undo = _Snap(this);
 }
 
-class _Snap {
+abstract class _Undo {
+  void restore(BookEdit e);
+}
+
+/// Everything [BookEdit.reset] can change, so a reset can be taken back.
+class _ResetSnap implements _Undo {
+  final _Snap pagesPart;
+  final String? coverColor, pageColor, font, title;
+  final String textSize;
+  final List<Clip> clips;
+  final Set<int> typedPages;
+  final Set<String> trimmed;
+  _ResetSnap(BookEdit e)
+      : pagesPart = _Snap(e),
+        coverColor = e.b.coverColor,
+        pageColor = e.b.pageColor,
+        font = e.b.font,
+        title = e.b.title,
+        textSize = e.b.textSize,
+        clips = [...e.b.clips],
+        typedPages = {...e.typedPages},
+        trimmed = {...e.trimmed};
+  @override
+  void restore(BookEdit e) {
+    pagesPart.restore(e);
+    e.b
+      ..coverColor = coverColor
+      ..pageColor = pageColor
+      ..font = font
+      ..title = title!
+      ..textSize = textSize
+      ..clips = clips;
+    e.typedPages
+      ..clear()
+      ..addAll(typedPages);
+    e.trimmed
+      ..clear()
+      ..addAll(trimmed);
+  }
+}
+
+class _Snap implements _Undo {
   final List<Map<String, dynamic>> pages;
   final List<int> origin;
   final List<Pick> picks;
@@ -407,6 +450,7 @@ class _Snap {
         moved = e.moved,
         swapped = e.swapped,
         removed = e.removed;
+  @override
   void restore(BookEdit e) {
     e.b.pages = [for (final p in pages) PageSpec.fromJson(jsonDecode(jsonEncode(p)) as Map<String, dynamic>)];
     e.origin = [...origin];

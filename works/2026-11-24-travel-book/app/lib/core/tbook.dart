@@ -17,6 +17,9 @@ const tbookMime = 'application/x-tbook';
 const tbookWarnBytes = 200 * 1024 * 1024;
 const smallLong = 1000;
 
+/// Where a person without the app gets it (the share text carries it; the receiver needs the app to open a .tbook).
+const playInstallLink = 'https://play.google.com/store/apps/details?id=kr.dot.tripbook';
+
 // what the importer accepts (a friendly error beyond these)
 const tbookMaxFile = 600 * 1024 * 1024, _maxJson = 2 * 1024 * 1024, _maxEntries = 700, _maxEntry = 80 * 1024 * 1024, _maxTotal = 900 * 1024 * 1024, _maxPages = 300;
 
@@ -94,7 +97,7 @@ Future<File> packTbook({required Book book, required Directory bookDir, required
   try {
     await out.parent.create(recursive: true);
     enc.create(out.path);
-    final manifest = {'format': 'tbook', 'version': tbookVersion, 'app': '여행 한 권', 'title': book.title, 'bookId': book.id, 'shrunk': shrink};
+    final manifest = {'format': 'tbook', 'version': tbookVersion, 'app': '여행 한 권', 'title': book.title, 'bookId': book.id, 'shrunk': shrink, if ((giver ?? '').trim().isNotEmpty) 'giver': giver!.trim()};
     // everything is stored, never deflated: the importer refuses compressed entries (a small file that unpacks huge)
     enc.addArchiveFile(ArchiveFile.bytes('manifest.json', utf8.encode(jsonEncode(manifest)))..compression = CompressionType.none);
     enc.addArchiveFile(ArchiveFile.bytes('book.json', utf8.encode(jsonEncode(giftJson(book, giver: giver))))..compression = CompressionType.none);
@@ -135,7 +138,9 @@ Future<Map<String, String>> _shrinkAll(List<(String, String)> photos, String out
 /// Opens [file] and checks it without writing anything: the manifest, the book JSON and every entry name and size.
 /// Returns the parsed book, the media entries to copy and [close] (the file stays open until the entries are read).
 /// Throws [TbookError] (with the file already closed).
-({Book book, List<ArchiveFile> media, Future<void> Function() close}) readTbook(File file) {
+typedef TbookRead = ({Book book, List<ArchiveFile> media, Future<void> Function() close, String? giver, String? bookId});
+
+TbookRead readTbook(File file) {
   if (!file.existsSync()) throw const TbookError('파일을 열 수 없어요');
   final size = file.lengthSync();
   if (size > tbookMaxFile) throw const TbookError('책 파일이 너무 커요 (600MB까지)');
@@ -149,7 +154,7 @@ Future<Map<String, String>> _shrinkAll(List<(String, String)> photos, String out
   }
 }
 
-({Book book, List<ArchiveFile> media, Future<void> Function() close}) _check(InputFileStream input) {
+TbookRead _check(InputFileStream input) {
   final Archive zip;
   try {
     zip = ZipDecoder().decodeStream(input);
@@ -206,21 +211,44 @@ Future<Map<String, String>> _shrinkAll(List<(String, String)> photos, String out
       if (!have.contains('img/${fileIdOf(id)}.jpg')) throw const TbookError('책 파일에 사진이 빠져 있어요');
     }
   }
-  return (book: book, media: media, close: () async => input.close());
+  String? text(Object? v) => v is String && v.trim().isNotEmpty && v.length <= 200 ? v.trim() : null;
+  return (book: book, media: media, close: () async => input.close(), giver: text(m['giver']) ?? book.giftFrom, bookId: text(m['bookId']));
 }
 
 /// Same rule as pipeline.dart fileId (the pure core cannot import the pipeline).
 String fileIdOf(String id) => id.replaceAll(RegExp(r'[^\w-]'), '_');
 
+/// What the arrival screen shows before anything is written: the title, the sender, the book's own id, the page count.
+typedef TbookInfo = ({String title, String? giver, String? bookId, int pages, int bytes});
+
+/// Reads and checks [file] without writing anything; throws [TbookError].
+Future<TbookInfo> peekTbook(File file) async {
+  final r = readTbook(file);
+  try {
+    return (title: r.book.title, giver: r.giver, bookId: r.bookId, pages: r.book.pages.length, bytes: file.lengthSync());
+  } finally {
+    await r.close();
+  }
+}
+
+/// The book on the shelf that came from the same gift (or is the giver's own copy), or null. A second import of the
+/// same .tbook is offered "있는 책 열기 / 한 권 더 꽂기" instead of a silent duplicate.
+Book? findGiftDuplicate(Iterable<Book> shelf, String? bookId) {
+  if (bookId == null) return null;
+  return shelf.where((b) => b.id == bookId || b.giftBookId == bookId).firstOrNull;
+}
+
 /// Imports [file] as a new book with id [newId] under [booksRoot]: validated first, copied into a temp folder, moved
 /// into place only when complete. The receiver's copy is unlocked, gifted, and keeps the giver's name.
-Future<Book> importTbook({required File file, required Directory booksRoot, required String newId}) async {
+Future<Book> importTbook({required File file, required Directory booksRoot, required String newId, void Function(double)? onProgress}) async {
   final r = readTbook(file);
   final book = r.book;
   final dest = Directory('${booksRoot.path}/$newId'), tmp = Directory('${booksRoot.path}/$newId.incoming');
   try {
     if (await tmp.exists()) await tmp.delete(recursive: true);
+    var done = 0;
     for (final f in r.media) {
+      onProgress?.call(done++ / (r.media.length + 1));
       final target = File('${tmp.path}/${f.name}'); // the name matched _mediaName: img/ or vid/ plus a plain file name
       await target.parent.create(recursive: true);
       // straight to disk (a gift of hundreds of MB never sits in memory); the size is checked on what was written
@@ -233,9 +261,12 @@ Future<Book> importTbook({required File file, required Directory booksRoot, requ
       if (await target.length() > _maxEntry) throw const TbookError('파일 안에 너무 큰 항목이 있어요');
       if (f.name.startsWith('vid/')) await target.copy('${tmp.path}/${f.name.replaceFirst('.mp4', '.orig.mp4')}'); // the source of later trims
     }
-    final b = Book.fromJson({...book.toJson(), 'id': newId});
+    final b = Book.fromJson({...book.toJson(), 'id': newId})
+      ..giftFrom = r.giver
+      ..giftBookId = r.bookId;
     await File('${tmp.path}/book.json').writeAsString(jsonEncode(b.toJson()), flush: true);
     await tmp.rename(dest.path);
+    onProgress?.call(1);
     return b;
   } catch (e) {
     if (await tmp.exists()) await tmp.delete(recursive: true);

@@ -60,14 +60,14 @@ void main() {
     await t.tap(photoChip);
     await t.pumpAndSettle();
     expect((d.opts.theme, d.opts.textAmount), ('photo', 'photos'));
-    expect(find.text('사진만 테마는 글 없이 만들어요'), findsOneWidget);
+    expect(find.text('캡션 + 글'), findsNothing); // the 글 row is not offered with a words-free theme
     await t.ensureVisible(find.text('여백의 책 추천'));
     await t.pumpAndSettle();
     await t.tap(find.text('여백의 책 추천'));
     await t.pumpAndSettle();
     expect((d.opts.theme, d.opts.textAmount), ('a', 'caption')); // back to the recommendation, not stuck on 사진만
 
-    await t.tap(find.text('길게'));
+    await t.tap(find.text('길게 36'));
     await t.pump();
     expect(d.opts.length, 'long');
     await t.tap(find.text('이 모양으로 책 만들기'));
@@ -92,21 +92,21 @@ void main() {
     await pump(t, ChooseThemeScreen(
         draft: d, recommended: 'a', photos: _photos, title: '협재 해변', stats: (photos: 38, portrait: 6, days: 3, notes: false),
         videos: 3, onBack: no, onMake: no), 'r38-video-option');
-    await t.ensureVisible(find.text('영상 포함'));
+    await t.ensureVisible(find.text('넣기'));
     await t.pumpAndSettle();
-    expect(find.text('영상 3개'), findsOneWidget);
+    expect(find.text('3개'), findsOneWidget);
     expect(d.opts.extras.contains('video'), isTrue);
-    await t.tap(find.text('사진만').last); // the 글 row has one too; the 영상 row is the last
+    await t.tap(find.text('빼기'));
     await t.pump();
     expect(d.opts.extras.contains('video'), isFalse);
-    await t.tap(find.text('영상 포함'));
+    await t.tap(find.text('넣기'));
     await t.pump();
     expect(d.opts.extras.contains('video'), isTrue);
   });
 
   testWidgets('choose theme: no videos in the trip, no 영상 option', (t) async {
     await pump(t, choose(NewBookDraft()));
-    expect(find.text('영상 포함'), findsNothing);
+    expect(find.text('넣기'), findsNothing);
   });
 
   testWidgets('choose theme: a swipe or a tap turns the page, a chip changes the theme back at the cover', (t) async {

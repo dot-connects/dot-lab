@@ -126,11 +126,8 @@ class BookView extends StatelessWidget {
         child: const SizedBox(width: 44, height: 44, child: Icon(Icons.more_horiz, size: 24, color: C.ink)),
       ),
     );
-    return Scaffold(
-      backgroundColor: bookBg,
-      body: SafeArea(
-        // clip: the hidden bar slides up by its own height, which would otherwise paint under the status bar
-        child: ClipRect(child: Stack(children: [
+    // clip: the hidden bar slides up by its own height, which would otherwise paint under the status bar
+    final book = ClipRect(child: Stack(children: [
           Positioned.fill(child: page),
           // the bar floats over the book (like an e-reader) and slides away while reading
           Positioned(
@@ -236,22 +233,6 @@ class BookView extends StatelessWidget {
                       Text(statusLine!, style: ui(12, color: C.body)),
                       if (statusAction != null) TextButton(onPressed: onStatusAction, child: Text(statusAction!)),
                     ]))),
-              if (onConfirm != null)
-                Positioned(left: 0, right: 0, bottom: 0,
-                  child: Container(
-                    padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
-                    decoration: const BoxDecoration(color: C.paper, borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-                        boxShadow: [BoxShadow(color: Color(0x2E3C2814), blurRadius: 18, offset: Offset(0, -4))]),
-                    child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      Text(previewTitle ?? '', key: const ValueKey('preview-title'), style: ui(14.5, w: FontWeight.w800, h: 1.35)),
-                      if (previewNote != null) Padding(padding: const EdgeInsets.only(top: 3), child: Text(kw(previewNote!), style: ui(12, color: C.body, h: 1.45))),
-                      const SizedBox(height: 12),
-                      Btn(confirmLabel ?? '확정하고 다듬기', key: const ValueKey('confirm'), onTap: onConfirm),
-                      if (onRefund != null) ...[
-                        const SizedBox(height: 8),
-                        Btn(refundLabel ?? '취소하고 환불받기', key: const ValueKey('refund'), ghost: true, onTap: onRefund),
-                      ],
-                    ]))),
               if (t != null)
                 Positioned(
                   left: 18,
@@ -273,8 +254,47 @@ class BookView extends StatelessWidget {
                     ]),
                   ),
                 ),
-        ])),
+    ]));
+    // before confirming, the sheet takes its own space (a bottom strip, or a right column when wide) so it never covers
+    // the page or its number (r39-A)
+    final size = MediaQuery.sizeOf(context);
+    final wide = size.width > size.height;
+    return Scaffold(
+      backgroundColor: bookBg,
+      body: SafeArea(
+        child: onConfirm == null
+            ? book
+            : wide
+                ? Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Expanded(child: book), SizedBox(width: 250, child: _confirmSheet(wide: true))])
+                : Column(children: [Expanded(child: book), _confirmSheet(wide: false)]),
       ),
+    );
+  }
+
+  Widget _confirmSheet({required bool wide}) {
+    final cancel = onRefund == null
+        ? null
+        : Btn(refundLabel ?? '취소하고 환불받기', key: const ValueKey('refund'), ghost: true, onTap: onRefund, height: 46);
+    final ok = Btn(confirmLabel ?? '확정하고 다듬기', key: const ValueKey('confirm'), onTap: onConfirm, height: 46);
+    return Container(
+      padding: EdgeInsets.fromLTRB(18, wide ? 18 : 14, 18, wide ? 18 : 14),
+      decoration: BoxDecoration(
+          color: C.paper,
+          borderRadius: wide ? const BorderRadius.horizontal(left: Radius.circular(22)) : const BorderRadius.vertical(top: Radius.circular(22)),
+          boxShadow: const [BoxShadow(color: Color(0x2E3C2814), blurRadius: 18, offset: Offset(0, -4))]),
+      child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(previewTitle ?? '', key: const ValueKey('preview-title'), style: ui(14.5, w: FontWeight.w800, h: 1.35)),
+        if (previewNote != null) Padding(padding: const EdgeInsets.only(top: 3), child: Text(kw(previewNote!), style: ui(12, color: C.body, h: 1.45))),
+        const SizedBox(height: 12),
+        if (wide) ...[
+          ok,
+          if (cancel != null) ...[const SizedBox(height: 8), cancel],
+        ] else
+          Row(children: [
+            if (cancel != null) ...[Expanded(flex: 5, child: cancel), const SizedBox(width: 10)],
+            Expanded(flex: 7, child: ok),
+          ]),
+      ]),
     );
   }
 

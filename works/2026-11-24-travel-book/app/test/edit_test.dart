@@ -153,6 +153,28 @@ void main() {
     expect(e.anyChange, isFalse);
   });
 
+  test('reset can be undone: every field it touched comes back', () {
+    final e = BookEdit(_book(), _defs);
+    e.b.font = 'Gowun Batang';
+    e.setText(0, 'title', '섬');
+    e.setText(3, 'cap', '파도');
+    e.remove(2, 0, []);
+    final pages = e.b.pages.map((p) => [...p.ids]).toList();
+    for (final s in [EditStep.photos, EditStep.words, EditStep.type]) {
+      e.reset(s);
+      expect(e.canUndo, isTrue);
+      e.undo();
+    }
+    expect(e.b.font, 'Gowun Batang');
+    expect(e.b.title, '섬');
+    expect(e.b.pages.any((p) => p.text['cap'] == '파도'), isTrue); // page 3 is page 2 once page 2 is gone
+    expect(e.b.pages.map((p) => p.ids), pages);
+    expect(e.removed, 1);
+    e.reset(EditStep.words);
+    e.setText(0, 'title', 'x'); // a later edit forgets the undo
+    expect(e.canUndo, isFalse);
+  });
+
   test('words 원본 after a dropped page maps each page to where it came from', () {
     final e = BookEdit(_book(), _defs);
     e.remove(2, 0, []);

@@ -106,10 +106,17 @@ void main() {
     expect(e.b.coverColor, '#1F3A6E');
     expect(seen.last.page, 0);
     expect(find.text('표지 글자는 흰색으로 맞췄어요.'), findsOneWidget);
-    await t.tap(find.text('원본으로'));
+    await t.tap(find.byKey(const ValueKey('reset')));
     await t.pump();
     expect(e.b.coverColor, isNull);
-    expect(find.text('원본으로'), findsNothing); // nothing to put back: the link goes
+    expect(find.byKey(const ValueKey('reset')), findsNothing); // nothing to put back: the pill goes
+    expect(find.text('처음대로 되돌렸어요'), findsOneWidget);
+    await t.tap(find.text('취소')); // the reset itself can be taken back
+    await t.pump();
+    expect(e.b.coverColor, '#1F3A6E');
+    await t.tap(find.byKey(const ValueKey('reset')));
+    await t.pump();
+    expect(e.b.coverColor, isNull);
     await t.ensureVisible(find.bySemanticsLabel('쪽 바탕색 차콜'));
     await t.pumpAndSettle();
     await t.tap(find.bySemanticsLabel('쪽 바탕색 차콜'));
@@ -163,7 +170,7 @@ void main() {
     await t.pumpAndSettle();
     expect(e.b.pages[1].ids, ['p4']);
     expect(e.swapped, 1);
-    await t.tap(find.text('되돌리기'));
+    await t.tap(find.text('취소'));
     await t.pumpAndSettle();
     expect(e.b.pages[1].ids, ['p1']);
   });

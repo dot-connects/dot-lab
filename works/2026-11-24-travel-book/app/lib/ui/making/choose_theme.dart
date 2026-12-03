@@ -322,6 +322,40 @@ class _ChooseThemeScreenState extends State<ChooseThemeScreen> {
     );
   }
 
+  /// d1 (r39): one card, a row per choice: the name on the left, the choices on the right. The recommended value is
+  /// preselected and carries the small brown dot; a row that does not apply is not there (no videos, a words-free theme).
+  Widget _optionsCard(PickStats s, String lenRec, String textRec, bool noWords) {
+    final print = o.format != 'phone'; // print formats want the original files (set on the more screen)
+    final rows = <Widget>[
+      OptRow('길이', [for (final l in lengthNames.keys) OptChoice(l, '${lengthNames[l]!} ${lengthPages[l]}', rec: l == lenRec)], o.length,
+          (v) => setState(() => o.length = v)),
+      if (!noWords)
+        OptRow('글', [
+          for (final (k, l) in const [('photos', '사진만'), ('caption', '짧은 캡션'), ('caption_essay', '캡션 + 글')]) OptChoice(k, l, rec: k == textRec),
+        ], o.textAmount, (v) => setState(() => o.textAmount = v)),
+      OptRow('사람 사진', const [OptChoice('mix', '섞어서', rec: true), OptChoice('scenery', '풍경 위주'), OptChoice('people', '사람 위주')], o.people,
+          (v) => setState(() => o.people = v)),
+      if (widget.videos > 0)
+        OptRow('영상', const [OptChoice('video', '넣기', rec: true), OptChoice('photos', '빼기')], o.extras.contains('video') ? 'video' : 'photos',
+            (v) => setState(() => v == 'video' ? o.extras.add('video') : o.extras.remove('video')),
+            note: '${widget.videos}개'),
+      OptRow('화질', const [OptChoice('reduced', '가볍게', rec: true), OptChoice('original', '원본 · 인쇄용')], print ? 'original' : o.quality,
+          (v) => setState(() => o.quality = v),
+          locked: print, note: print ? '인쇄 판형' : null),
+    ];
+    return Container(
+      key: const ValueKey('options-card'),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(18), border: Border.all(color: C.cardEdge)),
+      child: Column(children: [
+        for (final (i, r) in rows.indexed) ...[
+          if (i > 0) const Divider(height: 1, thickness: 1, color: C.line),
+          r,
+        ],
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = widget.stats, t = _t, rec = t == widget.recommended, pages = samplePages[t]!;
@@ -415,27 +449,19 @@ class _ChooseThemeScreenState extends State<ChooseThemeScreen> {
           style: ui(12.5, color: C.body, h: 1.45),
         ),
         Text(themeFit[t]!.$2, textAlign: TextAlign.center, style: ui(11.5, color: C.ink2, h: 1.4)),
-        OptLabel('길이', note: '사진 ${fmtInt(s.photos)}장 · ${dayWord(s.days)}', top: 10),
-        Sg([for (final l in lengthNames.keys) SgItem(l, lengthNames[l]!, sub: '${lengthPages[l]}쪽', rec: l == lenRec)], o.length,
-            (v) => setState(() => o.length = v)),
-        OptLabel('글', note: noWords ? '사진만 테마는 글 없이 만들어요' : null, top: 10),
-        IgnorePointer(
-          ignoring: noWords,
-          child: Opacity(
-            opacity: noWords ? .45 : 1,
-            child: Sg([
-              for (final (k, l) in const [('photos', '사진만'), ('caption', '짧은 캡션'), ('caption_essay', '캡션 + 글')]) SgItem(k, l, rec: k == textRec),
-            ], o.textAmount, (v) => setState(() => o.textAmount = v)),
-          ),
+        const SizedBox(height: 14),
+        _optionsCard(s, lenRec, textRec, noWords),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 9, 4, 0),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Padding(padding: EdgeInsets.only(top: 5), child: _Dot(C.oak2)),
+            const SizedBox(width: 6),
+            Expanded(child: Text('사진 ${fmtInt(s.photos)}장 · ${s.days}일에 맞춘 추천이에요', style: ui(11.5, color: C.ink2, h: 1.4))),
+          ]),
         ),
-        if (widget.videos > 0) ...[
-          OptLabel('영상', note: '영상 ${widget.videos}개', top: 10),
-          Sg([const SgItem('video', '영상 포함'), const SgItem('photos', '사진만')], o.extras.contains('video') ? 'video' : 'photos',
-              (v) => setState(() => v == 'video' ? o.extras.add('video') : o.extras.remove('video'))),
-        ],
         if (widget.onMore != null)
           Align(
-            alignment: Alignment.centerRight,
+            alignment: Alignment.centerLeft,
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: () async {
@@ -450,11 +476,91 @@ class _ChooseThemeScreenState extends State<ChooseThemeScreen> {
                   }
                 });
               },
-              child: Padding(padding: const EdgeInsets.fromLTRB(8, 10, 2, 2), child: Text('말투·판형·영상 더 보기 ›', style: ui(12, w: FontWeight.w600, color: C.ink2))),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(4, 14, 2, 2),
+                child: Row(children: [
+                  Text('더 고르기', style: ui(13, w: FontWeight.w700)),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text('말투 · 장 나누기 · 넣을 쪽 · 판형', maxLines: 1, overflow: TextOverflow.ellipsis, style: ui(12, color: C.ink2))),
+                  const Icon(Icons.chevron_right, size: 20, color: C.ink2),
+                ]),
+              ),
             ),
           ),
       ]),
       foot: [Btn(widget.action ?? (widget.price == null ? '이 모양으로 책 만들기' : '이 모양으로 책 만들기 · ${widget.price}'), onTap: widget.onMake)],
     );
   }
+}
+
+class _Dot extends StatelessWidget {
+  final Color color;
+  const _Dot(this.color);
+  @override
+  Widget build(BuildContext context) => Container(width: 5, height: 5, decoration: BoxDecoration(color: color, shape: BoxShape.circle));
+}
+
+class OptChoice {
+  final String value, label;
+  final bool rec; // the recommended one: carries the brown dot
+  const OptChoice(this.value, this.label, {this.rec = false});
+}
+
+/// One row of the options card: the name (and a small note) on the left, the choices on the right.
+class OptRow extends StatelessWidget {
+  final String label;
+  final String? note;
+  final List<OptChoice> choices;
+  final String value;
+  final ValueChanged<String> onChanged;
+  final bool locked;
+  const OptRow(this.label, this.choices, this.value, this.onChanged, {super.key, this.note, this.locked = false});
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Row(children: [
+          SizedBox(
+            width: 78,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(label, style: ui(13, w: FontWeight.w700, h: 1.25)),
+              if (note != null) Text(note!, style: ui(11, color: C.ink2, h: 1.25)),
+            ]),
+          ),
+          Expanded(
+            child: IgnorePointer(
+              ignoring: locked,
+              child: Opacity(
+                opacity: locked ? .55 : 1,
+                child: Container(
+                  padding: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(color: C.tint, borderRadius: BorderRadius.circular(14)),
+                  child: Row(children: [
+                    for (final c in choices)
+                      Expanded(
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => onChanged(c.value),
+                          child: Container(
+                            height: 36,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(color: c.value == value ? C.ink : Colors.transparent, borderRadius: BorderRadius.circular(11)),
+                            child: Row(mainAxisSize: MainAxisSize.min, children: [
+                              if (c.rec) ...[_Dot(c.value == value ? C.oak1 : C.oak2), const SizedBox(width: 4)],
+                              Flexible(
+                                child: Text(c.label,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: ui(12.5, w: c.value == value ? FontWeight.w700 : FontWeight.w600, color: c.value == value ? C.paper : C.ink)),
+                              ),
+                            ]),
+                          ),
+                        ),
+                      ),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        ]),
+      );
 }

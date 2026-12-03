@@ -152,7 +152,7 @@ class _EditScreenState extends State<EditScreen> {
       });
 
   void _go(EditStep s) => setState(() {
-        if (_step == EditStep.photos && s != EditStep.photos) e.forgetUndo();
+        e.forgetUndo();
         _step = s;
         _slot = 0;
         _swapMode = false;
@@ -302,7 +302,7 @@ class _EditScreenState extends State<EditScreen> {
         _slot = slot;
         _swapMode = false;
       }),
-      // no note for a move or zoom (operator 11-27: it shrank the page); 원본으로 takes it back
+      // no note for a move or zoom (operator 11-27: it shrank the page); 되돌리기 takes it back
       (page, slot, pos) => setState(() => e.setCrop(page, slot, pos)),
       (paper) {
         if (paper != _coverPaper && mounted) setState(() => _coverPaper = paper);
@@ -328,7 +328,7 @@ class _EditScreenState extends State<EditScreen> {
         backgroundColor: C.paper,
         body: SafeArea(
           child: Column(children: [
-            if (!typing) ...[_topBar(last), _tabs()],
+            _fade(typing, Column(mainAxisSize: MainAxisSize.min, children: [_topBar(last), _tabs()])),
             // keyed: the keyboard drops the bars around it, and an unkeyed Expanded would be rebuilt (WebView reload, focus lost)
             Expanded(
               key: const ValueKey('page'),
@@ -366,23 +366,47 @@ class _EditScreenState extends State<EditScreen> {
                       ),
                     ),
                   if (_snack != null) Positioned(left: 0, right: 0, bottom: 34, child: _snackBar()),
+                  if (!typing && _edit == null && _step != EditStep.check && e.changed(_step)) Positioned(right: 10, bottom: 5, child: _reset()),
                 ]),
               ),
             ),
             if (_edit != null)
               _fieldPanel()
-            else if (!typing) ...[
-              ConstrainedBox(
-                // the controls dock at the bottom; the page above gets the rest of the height
-                constraints: BoxConstraints(maxHeight: math.max(120, math.min(avail * .46, avail - 330))),
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _card()),
-                ),
+            else
+              _fade(
+                typing,
+                Column(mainAxisSize: MainAxisSize.min, children: [
+                  ConstrainedBox(
+                    // the controls dock at the bottom; the page above gets the rest of the height
+                    constraints: BoxConstraints(maxHeight: math.max(120, math.min(avail * .46, avail - 330))),
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _card()),
+                    ),
+                  ),
+                  Padding(padding: const EdgeInsets.fromLTRB(20, 10, 20, 14), child: _buttons(last)),
+                ]),
               ),
-              Padding(padding: const EdgeInsets.fromLTRB(20, 10, 20, 14), child: _buttons(last)),
-            ],
           ]),
+        ),
+      ),
+    );
+  }
+
+  /// The top bar and the controls fade and fold away while typing with the same timing as the page's zoom in book.js
+  /// (320 ms in, 260 ms out; reduced motion: a 150 ms fade).
+  Widget _fade(bool hide, Widget child) {
+    final d = Duration(milliseconds: MediaQuery.disableAnimationsOf(context) ? 150 : hide ? 320 : 260);
+    final c = hide ? const Cubic(.2, .8, .2, 1) : const Cubic(.3, 0, .2, 1);
+    return IgnorePointer(
+      ignoring: hide,
+      child: ClipRect(
+        child: AnimatedAlign(
+          alignment: Alignment.topCenter,
+          heightFactor: hide ? 0 : 1,
+          duration: d,
+          curve: c,
+          child: AnimatedOpacity(opacity: hide ? 0 : 1, duration: d, curve: c, child: child),
         ),
       ),
     );
@@ -455,7 +479,7 @@ class _EditScreenState extends State<EditScreen> {
         decoration: BoxDecoration(color: C.ink, borderRadius: BorderRadius.circular(12)),
         child: Row(children: [
           Expanded(child: Text(_snack!, style: ui(13, color: C.paper))),
-          if (_undoable && e.canUndo && _step == EditStep.photos)
+          if (_undoable && e.canUndo)
             TextButton(
               onPressed: () => _redraw(() {
                 e.undo();
@@ -463,7 +487,7 @@ class _EditScreenState extends State<EditScreen> {
                 _undoable = false;
                 _slot = 0;
               }),
-              child: Text('되돌리기', style: ui(13, w: FontWeight.w700, color: C.oak1)),
+              child: Text('취소', style: ui(13, w: FontWeight.w700, color: C.oak1)),
             )
           else
             const SizedBox(height: 40),
@@ -489,29 +513,34 @@ class _EditScreenState extends State<EditScreen> {
     return Row(children: [...prev, Expanded(child: next)]);
   }
 
-  /// 원본으로 (only when this step changed something), right-aligned above the controls.
-  Widget _reset() => _step != EditStep.check && e.changed(_step)
-      ? Align(
-          alignment: Alignment.centerRight,
-          child: GestureDetector(
-            onTap: () {
-              e.reset(_step);
-              _withMedia(e.b.pages.first.ids.toSet(), () => _snack = null);
-            },
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                const Icon(Icons.undo_rounded, size: 15, color: C.ink2),
-                const SizedBox(width: 3),
-                Text('원본으로', style: ui(12.5, w: FontWeight.w600, color: C.ink2)),
-              ]),
-            ),
+  /// 되돌리기: a floating pill at the bottom-right of the preview (only when this step changed something); it takes
+  /// no layout room, so the page never shrinks when it appears (r39-B).
+  Widget _reset() => Semantics(
+        button: true,
+        label: '되돌리기',
+        child: GestureDetector(
+          key: const ValueKey('reset'),
+          onTap: () {
+            e.reset(_step);
+            _withMedia(e.b.pages.first.ids.toSet(), () {
+              _slot = 0;
+              _note('처음대로 되돌렸어요', undoable: true);
+            });
+          },
+          child: Container(
+            height: 30,
+            padding: const EdgeInsets.symmetric(horizontal: 11),
+            decoration: BoxDecoration(color: C.ink.withValues(alpha: .72), borderRadius: BorderRadius.circular(15)),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.undo_rounded, size: 15, color: C.paper),
+              const SizedBox(width: 4),
+              Text('되돌리기', style: ui(12.5, w: FontWeight.w600, color: C.paper)),
+            ]),
           ),
-        )
-      : const SizedBox.shrink();
+        ),
+      );
 
   List<Widget> _card() => [
-        _reset(),
         ...switch (_step) {
           EditStep.cover => _coverCard(),
           EditStep.color => _colorCard(),

@@ -21,14 +21,15 @@ class Btn extends StatelessWidget {
   final String label;
   final VoidCallback? onTap;
   final bool ghost;
-  const Btn(this.label, {super.key, this.onTap, this.ghost = false});
+  final double height;
+  const Btn(this.label, {super.key, this.onTap, this.ghost = false, this.height = 50});
   @override
   Widget build(BuildContext context) => Opacity(
         opacity: onTap == null ? .4 : 1,
         child: GestureDetector(
           onTap: onTap,
           child: Container(
-            height: 50,
+            height: height,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: ghost ? Colors.transparent : C.ink,

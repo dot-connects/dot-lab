@@ -15,6 +15,7 @@ class SettingsScreen extends StatelessWidget {
   final ValueChanged<ShelfView> onView;
   final ValueChanged<String> onQuality;
   final VoidCallback onBack, onAccess;
+  final VoidCallback? onGiftIn; // 선물 받은 책 넣기 at the top once there are books (the empty shelf has its own button)
   final VoidCallback? onTerms; // null until the policy page is up: the row only informs
   final VoidCallback? onLab; // test builds only: share the last pick's previews and numbers
   const SettingsScreen({
@@ -29,6 +30,7 @@ class SettingsScreen extends StatelessWidget {
     required this.onQuality,
     required this.onBack,
     required this.onAccess,
+    this.onGiftIn,
     this.onTerms,
     this.onLab,
   });
@@ -62,6 +64,10 @@ class SettingsScreen extends StatelessWidget {
       onBack: onBack,
       title: '설정',
       body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (onGiftIn != null) ...[
+          group([row('선물 받은 책 넣기', '받은 .tbook 파일을 골라요', null, onTap: onGiftIn, first: true)]),
+          const SizedBox(height: 18),
+        ],
         const OptLabel('책장 기본 보기', top: 0),
         Sg([for (final v in ShelfView.values) SgItem(v, v.label)], view, onView),
         const OptLabel('화질 기본값', note: '책마다 바꿀 수 있어요'),

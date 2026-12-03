@@ -466,6 +466,8 @@ class _MakingFlowState extends State<MakingFlow> {
         onMake: make,
         onMore: () => nav.push(MaterialPageRoute<void>(
           builder: (_) => BookShapeScreen(
+            moreOnly: true,
+            action: '이대로 책 만들기',
             draft: d,
             recommended: b.theme,
             reason: '고른 사진에 맞춰',

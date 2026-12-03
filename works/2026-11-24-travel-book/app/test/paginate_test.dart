@@ -67,7 +67,7 @@ void main() {
 
   test('turning numbers off removes the numbers page; a kind with no layout is skipped', () {
     final (chs, plan) = trip();
-    final on = paginate(plan, chs, BookOptions(), defs, cover: 'a/c1', title: '제주');
+    final on = paginate(plan, chs, BookOptions()..extras = {'numbers', 'video'}, defs, cover: 'a/c1', title: '제주');
     final off = paginate(plan, chs, BookOptions()..extras = {'video'}, defs, cover: 'a/c1', title: '제주');
     expect(on.pages.last.layout, 'a/en');
     expect(off.pages.any((p) => p.layout == 'a/en'), isFalse);

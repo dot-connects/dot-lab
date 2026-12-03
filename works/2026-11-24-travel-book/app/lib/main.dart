@@ -143,6 +143,16 @@ class _RootState extends State<_Root> with WidgetsBindingObserver {
   Future<void> _takeGift() async {
     final path = await takeIncomingGift();
     if (path == null || !mounted) return;
+    await _receive(path);
+  }
+
+  /// 선물 받은 책 넣기: pick any file, and treat it like a .tbook that was tapped.
+  Future<void> _pickGift() async {
+    final path = await pickGiftFile(context);
+    if (path != null && mounted) await _receive(path);
+  }
+
+  Future<void> _receive(String path) async {
     final b = await receiveGift(context, app, path);
     if (b == null || !mounted) return;
     await _reload();
@@ -351,6 +361,7 @@ class _RootState extends State<_Root> with WidgetsBindingObserver {
             ..save()),
           onBack: Navigator.of(c).pop,
           onAccess: g.openSettings,
+          onGiftIn: _books.isEmpty ? null : _pickGift,
           onLab: kLab ? _shareLab : null,
         ),
       ));
@@ -407,6 +418,7 @@ class _RootState extends State<_Root> with WidgetsBindingObserver {
         await _reload();
       },
       onSettings: _settings,
+      onGiftIn: _pickGift,
       onNew: _new,
       newBlocked: app.capHit.value,
     );

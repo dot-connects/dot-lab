@@ -36,6 +36,7 @@ class Book {
   bool editLocked; // the one full 다듬기 after confirming has been opened: from now on the limited mode
   bool gifted; // a book received as a gift (.tbook): unlocked, not counted, no theme change / photo swap
   String? giftFrom; // the giver's name, when they gave one
+  String? giftBookId; // the id the giver's phone gave this book (the .tbook manifest's bookId): a second import of it is spotted
   bool provisionalEdited;
   String? pickJob;
   List<String> pickSentIds;
@@ -82,6 +83,7 @@ class Book {
     this.editLocked = false,
     this.gifted = false,
     this.giftFrom,
+    this.giftBookId,
     this.provisionalEdited = false,
     this.pickJob,
     this.pickSentIds = const [],
@@ -107,7 +109,7 @@ class Book {
         'texts': {for (final e in texts.entries) e.key: e.value.toJson()}, 'rewrites': rewrites, 'cover': cover,
           'coverColor': coverColor, 'pageColor': pageColor, 'font': font, 'size': textSize, 'pages': [for (final p in pages) p.toJson()],
         'original': [for (final p in original) p.toJson()], 'spare': spare, 'job': job, 'jobFix': jobFix, 'aiError': aiError,
-        'aiPickPending': aiPickPending, 'aiLayoutPending': aiLayoutPending, 'unlocked': unlocked, if (paid) 'paid': true, if (editOnce) 'editOnce': true, if (editLocked) 'editLocked': true, if (gifted) 'gifted': true, if (giftFrom != null) 'giftFrom': giftFrom,
+        'aiPickPending': aiPickPending, 'aiLayoutPending': aiLayoutPending, 'unlocked': unlocked, if (paid) 'paid': true, if (editOnce) 'editOnce': true, if (editLocked) 'editLocked': true, if (gifted) 'gifted': true, if (giftFrom != null) 'giftFrom': giftFrom, if (giftBookId != null) 'giftBookId': giftBookId,
         'provisionalEdited': provisionalEdited, 'pickJob': pickJob, 'pickSentIds': pickSentIds,
         if (aiPicksReady != null) 'aiPicksReady': [for (final p in aiPicksReady!) p.toJson()],
         if (aiPagesReady != null) 'aiPagesReady': [for (final p in aiPagesReady!) p.toJson()],
@@ -152,6 +154,7 @@ class Book {
         editLocked: j['editLocked'] as bool? ?? false,
         gifted: j['gifted'] as bool? ?? false,
         giftFrom: j['giftFrom'] as String?,
+        giftBookId: j['giftBookId'] as String?,
         provisionalEdited: j['provisionalEdited'] as bool? ?? false,
         pickJob: j['pickJob'] as String?,
         pickSentIds: (j['pickSentIds'] as List? ?? const []).cast<String>(),

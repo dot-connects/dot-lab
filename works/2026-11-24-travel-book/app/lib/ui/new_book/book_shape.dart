@@ -16,6 +16,12 @@ const _themeNotes = {
   'photo': '글 없이 사진만',
 };
 
+/// Which themes have each optional page (their layouts.json kinds; test/more_options_test.dart checks this against the files).
+const pageThemes = {
+  'map': ['a', 'album', 'b', 'c', 'diary', 'mag', 'photo'],
+  'toc': ['a', 'b', 'diary'],
+};
+
 const _toneExample = {
   'diary': '물이 생각보다 차갑다.',
   'kind': '물이 생각보다 차가웠어요.', // guessed: the mockup only shows the diary example
@@ -62,10 +68,10 @@ class _BookShapeScreenState extends State<BookShapeScreen> {
     return [
       _tone != 'diary',
       o.chapterBy != d.chapterBy,
-      o.people != d.people,
-      !(o.extras.containsAll(['map', 'numbers', 'video'])),
+      !widget.moreOnly && o.people != d.people,
+      !o.extras.contains('map') || o.extras.contains('toc') || (!widget.moreOnly && !o.extras.contains('video')),
       o.format != d.format,
-      o.quality != d.quality,
+      !widget.moreOnly && o.quality != d.quality,
       o.toneMatch != d.toneMatch,
     ].where((x) => x).length;
   }
@@ -88,10 +94,14 @@ class _BookShapeScreenState extends State<BookShapeScreen> {
         onTap: widget.moreOnly
             ? (_moreChanged > 0
                 ? () => _set(() {
+                      // theme, length, text, people, video and quality are on the front screen: they stay
                       final d = BookOptions()
                         ..theme = o.theme
                         ..length = o.length
-                        ..textAmount = o.textAmount;
+                        ..textAmount = o.textAmount
+                        ..people = o.people
+                        ..quality = o.format == 'phone' ? o.quality : 'original';
+                      if (!o.extras.contains('video')) d.extras.remove('video');
                       widget.draft.opts = d;
                     })
                 : null)
@@ -190,7 +200,7 @@ class _BookShapeScreenState extends State<BookShapeScreen> {
     );
   }
 
-  Widget _toggleRow(String t, String s, bool on, ValueChanged<bool> f, {bool first = false}) => Container(
+  Widget _toggleRow(String t, String s, bool on, ValueChanged<bool> f, {bool first = false, String? themes}) => Container(
         padding: EdgeInsets.only(top: first ? 2 : 9, bottom: 9),
         decoration: first ? null : const BoxDecoration(border: Border(top: BorderSide(color: C.line))),
         child: Row(children: [
@@ -199,12 +209,32 @@ class _BookShapeScreenState extends State<BookShapeScreen> {
               Text(t, style: ui(12.5, w: FontWeight.w600)),
               const SizedBox(height: 1),
               Text(kw(s), style: ui(10.5, color: C.ink2, h: 1.38)),
+              if (themes != null) _themeChips(themes),
             ]),
           ),
           const SizedBox(width: 10),
           Tg(on, f),
         ]),
       );
+
+  /// Which themes have this page; the one chosen now is dark ("모든 테마" when every theme has it).
+  Widget _themeChips(String page) {
+    final has = pageThemes[page]!, now = o.theme ?? widget.recommended;
+    Widget chip(String t, bool cur) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+          decoration: BoxDecoration(color: cur ? C.ink : C.tint, borderRadius: BorderRadius.circular(10)),
+          child: Text(t, style: ui(11, w: FontWeight.w600, color: cur ? C.paper : C.ink2, h: 1.2)),
+        );
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Wrap(spacing: 5, runSpacing: 4, children: [
+        if (has.length == themeNames.length)
+          chip('모든 테마', false)
+        else
+          for (final t in has) chip(themeNames[t]!, t == now),
+      ]),
+    );
+  }
 
   Widget _eg(String s) => Padding(
         padding: const EdgeInsets.only(top: 7),
@@ -220,27 +250,31 @@ class _BookShapeScreenState extends State<BookShapeScreen> {
         const OptLabel('장 나누기'),
         Sg([const SgItem('day', '날짜별', sub: '첫째 날 · 둘째 날 · 셋째 날'), SgItem('place', '장소별', sub: widget.placesHint)], o.chapterBy,
             (v) => _set(() => o.chapterBy = v)),
-        const OptLabel('사람 사진'),
-        Sg(const [SgItem('mix', '섞어서', rec: true), SgItem('scenery', '풍경 위주'), SgItem('people', '사람 위주')], o.people,
-            (v) => _set(() => o.people = v)),
-        const OptLabel('넣을 쪽', note: '마지막 글은 "글의 양"에서'),
-        _toggleRow('동선 지도', '사진에 든 위치로 그려요. 타임라인을 넣으면 다닌 길까지', o.extras.contains('map'), (v) => _extra('map', v), first: true),
-        _toggleRow('숫자 쪽', '며칠 · 몇 곳 · 몇 km', o.extras.contains('numbers'), (v) => _extra('numbers', v)),
-        _toggleRow('영상 쪽', '영상 ${widget.videos}개 중 고른 것에서 3–5초씩', o.extras.contains('video'), (v) => _extra('video', v)),
-        _toggleRow('차례 쪽', '표지 다음에 날마다 들른 곳과 쪽수를 적어요 · 여백의 책·기록 카드·일기', o.extras.contains('toc'), (v) => _extra('toc', v)),
+        if (!widget.moreOnly) ...[
+          const OptLabel('사람 사진'),
+          Sg(const [SgItem('mix', '섞어서', rec: true), SgItem('scenery', '풍경 위주'), SgItem('people', '사람 위주')], o.people,
+              (v) => _set(() => o.people = v)),
+        ],
+        OptLabel('넣을 쪽', note: widget.moreOnly ? '지금 고른 테마: ${themeNames[o.theme ?? widget.recommended]}' : '마지막 글은 "글의 양"에서'),
+        _toggleRow('동선 지도', '사진에 든 위치로 다닌 길을 그려요', o.extras.contains('map'), (v) => _extra('map', v), first: true, themes: 'map'),
+        if (!widget.moreOnly)
+          _toggleRow('영상 쪽', '영상 ${widget.videos}개 중 고른 것에서 3–5초씩', o.extras.contains('video'), (v) => _extra('video', v)),
+        _toggleRow('차례 쪽', '표지 다음에 날마다 들른 곳과 쪽수를 적어요', o.extras.contains('toc'), (v) => _extra('toc', v), themes: 'toc'),
         const OptLabel('판형', note: 'PDF는 고른 판형으로 다시 짜요'),
         Sg(const [SgItem('phone', '폰 세로', sub: '화면으로 볼 때'), SgItem('a5', 'A5 세로', sub: '인쇄'), SgItem('square', '정사각', sub: '20cm · 인쇄')],
             o.format, (v) => _set(() {
                   o.format = v;
                   if (v != 'phone') o.quality = 'original'; // print sizes want the original files
                 })),
-        const OptLabel('사진·영상 화질'),
-        Sg(const [SgItem('reduced', '조금 낮추기', sub: '화면으로 볼 때', rec: true), SgItem('original', '원본 그대로', sub: '인쇄용 · 2400px')], o.quality,
-            (v) => _set(() => o.quality = v)),
-        Padding(
-          padding: const EdgeInsets.only(top: 7),
-          child: Text('인쇄 판형을 고르면 "원본 그대로"로 바꿔 둬요.', style: ui(11, color: C.ink2, h: 1.45)),
-        ),
+        if (!widget.moreOnly) ...[
+  const OptLabel('사진·영상 화질'),
+          Sg(const [SgItem('reduced', '조금 낮추기', sub: '화면으로 볼 때', rec: true), SgItem('original', '원본 그대로', sub: '인쇄용 · 2400px')], o.quality,
+              (v) => _set(() => o.quality = v)),
+          Padding(
+            padding: const EdgeInsets.only(top: 7),
+            child: Text('인쇄 판형을 고르면 "원본 그대로"로 바꿔 둬요.', style: ui(11, color: C.ink2, h: 1.45)),
+          ),
+        ],
         const SizedBox(height: 8),
         _toggleRow('사진 톤 맞추기', '끄면 찍은 색 그대로. 켜면 한 권을 같은 느낌으로 (원본 파일은 안 바뀌어요)', o.toneMatch, (v) => _set(() => o.toneMatch = v),
             first: true),

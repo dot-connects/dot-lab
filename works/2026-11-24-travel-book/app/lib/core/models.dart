@@ -89,7 +89,7 @@ class BookOptions {
   String tone = 'auto'; // auto|diary|kind|humor
   String chapterBy = 'day'; // day|place
   String people = 'mix'; // mix|scenery|people
-  Set<String> extras = {'numbers', 'map', 'essay', 'video'};
+  Set<String> extras = {'map', 'essay', 'video'}; // 'numbers' is gone: no theme has a numbers page
   String format = 'phone'; // phone|a5|square
   String quality = 'reduced'; // reduced|original
   bool toneMatch = false;
@@ -108,7 +108,7 @@ class BookOptions {
     ..tone = j['tone'] as String
     ..chapterBy = j['chapterBy'] as String
     ..people = j['people'] as String
-    ..extras = (j['extras'] as List).cast<String>().toSet()
+    ..extras = ((j['extras'] as List).cast<String>().toSet()..remove('numbers')) // older books saved it; it never did anything
     ..format = j['format'] as String
     ..quality = j['quality'] as String
     ..toneMatch = j['toneMatch'] as bool

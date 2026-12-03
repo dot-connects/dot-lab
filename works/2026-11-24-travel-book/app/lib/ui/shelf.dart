@@ -7,6 +7,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:material_ui/material_ui.dart';
 
 import '../core/library.dart';
+import 'gift_arrival.dart';
 import 'tokens.dart';
 
 /// The mode button walks these in order: 진열 -> 연도 -> 한 권씩 -> 진열.
@@ -29,6 +30,7 @@ class Shelf extends StatefulWidget {
   final ValueChanged<ShelfView> onViewChanged; // the caller remembers the choice (settings)
   final ValueChanged<ShelfBook> onOpen, onExport, onRename, onDelete;
   final VoidCallback onNew, onSettings;
+  final VoidCallback? onGiftIn; // 선물 받은 책 넣기: on the empty shelf (null = not offered)
   final bool newBlocked; // the month's AI ceiling is reached: 새 책 is off with a line saying so
   final DateTime? now;
   const Shelf({
@@ -42,6 +44,7 @@ class Shelf extends StatefulWidget {
     required this.onDelete,
     required this.onNew,
     required this.onSettings,
+    this.onGiftIn,
     this.newBlocked = false,
     this.now,
   });
@@ -157,6 +160,7 @@ class _ShelfState extends State<Shelf> {
                 ),
               ),
             ]),
+            if (books.isEmpty && widget.onGiftIn != null) Positioned(left: 20, bottom: 24, child: _giftIn()),
             Positioned(right: 20, bottom: 24, child: _fab(books.isEmpty ? '첫 책 만들기' : '새 책')),
             if (_menu != null) ..._overlay(),
           ]),
@@ -164,6 +168,26 @@ class _ShelfState extends State<Shelf> {
       ]),
     );
   }
+
+  /// 선물 받은 책 넣기 (r39 e5): the quiet button at the left foot of the empty shelf.
+  Widget _giftIn() => Semantics(
+        button: true,
+        label: '선물 받은 책 넣기',
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onGiftIn,
+          child: Container(
+            height: 50,
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(25), border: Border.all(color: C.dash, width: 1.2)),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.card_giftcard_outlined, size: 20, color: C.ink),
+              const SizedBox(width: 8),
+              Text('선물 받은 책 넣기', style: ui(13.5, w: FontWeight.w700)),
+            ]),
+          ),
+        ),
+      );
 
   Widget _body(ShelfView v, List<ShelfBook> ordered) => switch (v) {
         _ when widget.books.isEmpty => switch (v) { ShelfView.year => _emptyTimeline(), ShelfView.one => _emptyOne(), _ => _empty() },
@@ -351,7 +375,7 @@ class _ShelfState extends State<Shelf> {
       const SizedBox(height: 20),
       row([
         for (final c in caps)
-          Text(c, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: nm(12.5, color: _cap, ls: .25)),
+          Text(c, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: nm(12.5, color: _cap, ls: .25)),
       ]),
     ]);
   }
@@ -365,7 +389,7 @@ class _ShelfState extends State<Shelf> {
               w,
               [for (var j = i; j < i + 2; j++) j < b.length ? _book(b[j], w: w, h: h) : null],
               // date · pages only: the title is on the cover, the rendered first page (operator 11-29)
-              [for (var j = i; j < i + 2 && j < b.length; j++) b[j].busy ?? '${_short(b[j].start)} · ${b[j].pages}쪽${b[j].gifted ? ' · 선물' : ''}'],
+              [for (var j = i; j < i + 2 && j < b.length; j++) b[j].busy ?? '${_short(b[j].start)} · ${b[j].pages}쪽${b[j].gifted ? '\n${giftShelfLine(b[j].giftFrom)}' : ''}'],
             ),
         ]);
       });
@@ -516,7 +540,7 @@ class _ShelfState extends State<Shelf> {
                     padding: const EdgeInsets.symmetric(vertical: 2),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(_dates(b), style: nm(12.5, color: C.ink2)),
-                      if (b.gifted) Text(b.giftFrom == null ? '선물받은 책' : '선물받은 책 · from ${b.giftFrom}', style: ui(11.5, w: FontWeight.w600, color: C.oak2)),
+                      if (b.gifted) Text(giftShelfLine(b.giftFrom), style: ui(11.5, w: FontWeight.w600, color: C.oak2)),
                       const SizedBox(height: 4),
                       Text(b.title,
                           style: ui(17, w: FontWeight.w800, h: 1.3).copyWith(letterSpacing: -.4), maxLines: 2, overflow: TextOverflow.ellipsis),
@@ -670,6 +694,7 @@ class _Cover extends StatelessWidget {
               child: Text(b.title, maxLines: 4, overflow: TextOverflow.ellipsis, style: ui(w > 100 ? 13 : 9, w: FontWeight.w700)),
             ),
           IgnorePointer(child: CustomPaint(painter: _Finish(u))),
+          if (b.gifted && w >= 60) Positioned(top: 10 * u, right: 0, child: GiftRibbon(scale: math.max(.55, math.min(1, w / 190)))),
           if (b.busy != null) Positioned(left: 0, right: 0, bottom: 0, child: _Busy(b.busy!, small: w < 100)),
           if (w >= 60)
             IgnorePointer(

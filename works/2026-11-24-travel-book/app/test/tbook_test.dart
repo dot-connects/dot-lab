@@ -139,4 +139,23 @@ void main() {
     expect(freeLeft([shelf, shelf]), 2); // two gifts use none of the free books
     expect(canStartPreview([shelf, shelf, shelf]), isTrue); // and are no locked previews
   });
+
+  test('the sender name and the book id travel in the manifest; the receiver keeps both, and a second import is spotted', () async {
+    final b = _book(), d = await _dir(b);
+    final out = await packTbook(book: b, bookDir: d, out: File('${tmp.path}/g2.tbook'), giver: ' 민지 ');
+    final info = await peekTbook(out);
+    expect((info.title, info.giver, info.bookId, info.pages), ('제주', '민지', 'giver1', 2));
+    final root = Directory('${tmp.path}/me2')..createSync();
+    final got = await importTbook(file: out, booksRoot: root, newId: 'recv1');
+    expect((got.giftFrom, got.giftBookId), ('민지', 'giver1'));
+    // survives a save and load
+    expect(Book.fromJson(jsonDecode(File('${root.path}/recv1/book.json').readAsStringSync()) as Map<String, dynamic>).giftBookId, 'giver1');
+    expect(findGiftDuplicate([got], info.bookId)?.id, 'recv1');
+    expect(findGiftDuplicate([got], 'other'), isNull);
+    expect(findGiftDuplicate([got], null), isNull);
+    expect(findGiftDuplicate([_book()], 'giver1'), isNotNull); // the giver's own phone has it too
+    // no name given: none shown
+    final anon = await packTbook(book: b, bookDir: d, out: File('${tmp.path}/g3.tbook'));
+    expect((await peekTbook(anon)).giver, isNull);
+  });
 }
