@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>멍빌리지 릴스 v5 · 실제 게임 화면 비교</title>
+<style>
+  body { margin: 0; padding: 20px 16px 60px; background: #14161c; color: #f3efe6; font: 16px/1.6 "Noto Sans KR", "Malgun Gothic", sans-serif; }
+  main { max-width: 440px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  h2 { font-size: 19px; margin: 44px 0 4px; }
+  h3 { font-size: 17px; margin: 26px 0 4px; color: #ffcd50; }
+  p { margin: 4px 0 10px; color: #cfc9bc; }
+  .v { position: relative; border-radius: 14px; overflow: hidden; background: #000; }
+  video { display: block; width: 100%; aspect-ratio: 9 / 16; }
+  .v button { position: absolute; inset: 0; width: 100%; border: 0; background: rgba(0, 0, 0, .35); color: #fff; font: 700 18px/1 inherit; cursor: pointer; }
+  .v.on button { display: none; }
+</style>
+</head>
+<body>
+<main>
+<h1>실제 게임 화면으로 비교</h1>
+<p>그림이 아니라 고친 게임을 그대로 찍은 화면입니다. 영상을 누르면 게임 소리와 함께 반복 재생됩니다.</p>
+
+<h2>1. 장식을 걸었을 때</h2>
+<p>산타에게 받은 빨간 양말을 같은 자리에 걸었습니다. 트리를 누르기 0.7초 전부터 4초 뒤까지입니다.</p>
+<h3>B · 불빛 물결</h3>
+<p>장식에서 시작한 빛이 전구를 타고 번집니다.</p>
+<p><b>아직 못 찍었습니다.</b> 게임에는 들어가 있지만(<code>?impact=b</code>) 촬영이 로딩에서 계속 멈췄습니다. 찍는 대로 여기에 넣겠습니다.</p>
+<h3>C · 빛나며 흔들</h3>
+<p>장식 뒤로 따뜻한 빛이 번지고, 장식이 줄에 매달린 듯 흔들리다 멈춥니다.</p>
+<div class="v"><video src="c.mp4" loop playsinline preload="metadata"></video><button>눌러서 재생 (소리 남)</button></div>
+
+<h2>2. 마지막 암전 지점</h2>
+<p>12월 24일 밤 금빛 물결이 올라가는 4초와 암전 0.6초(무음)입니다. 폭죽은 이제 별보다 1초 먼저 출발합니다.</p>
+<h3>A · 폭죽이 올라가는 중, 별은 아직 꺼짐</h3>
+<div class="v"><video src="end-a.mp4" loop playsinline preload="metadata"></video><button>눌러서 재생 (소리 남)</button></div>
+<h3>B · 별이 켜지고 폭죽이 터진 0.2초 뒤</h3>
+<div class="v"><video src="end-b.mp4" loop playsinline preload="metadata"></video><button>눌러서 재생 (소리 남)</button></div>
+</main>
+<script>
+// one clip at a time: a tap starts it with sound, a second tap stops it
+const boxes = [...document.querySelectorAll(".v")];
+for (const box of boxes) {
+  const video = box.querySelector("video");
+  box.querySelector("button").onclick = () => {
+    for (const other of boxes) if (other !== box) { other.querySelector("video").pause(); other.classList.remove("on"); }
+    video.currentTime = 0; video.play(); box.classList.add("on");
+  };
+  video.onclick = () => { video.pause(); box.classList.remove("on"); };
+}
+</script>
+</body>
+</html>
