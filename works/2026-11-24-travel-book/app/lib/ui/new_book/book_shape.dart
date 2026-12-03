@@ -2,6 +2,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/models.dart' show BookOptions;
+import '../../core/plan_check.dart' show pickableThemes;
 import '../tokens.dart';
 import '../widgets.dart';
 import 'draft.dart';
@@ -122,7 +123,7 @@ class _BookShapeScreenState extends State<BookShapeScreen> {
           childAspectRatio: .74,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          children: [for (final t in themeNames.keys) _theme(t, t == theme)],
+          children: [for (final t in pickableThemes) _theme(t, t == theme)],
         ),
         OptLabel('길이', note: '사진 ${fmtInt(widget.photos)}장 · ${dayWord(widget.days)}', top: 10),
         Sg([
@@ -219,7 +220,7 @@ class _BookShapeScreenState extends State<BookShapeScreen> {
 
   /// Which themes have this page; the one chosen now is dark ("모든 테마" when every theme has it).
   Widget _themeChips(String page) {
-    final has = pageThemes[page]!, now = o.theme ?? widget.recommended;
+    final has = [for (final t in pickableThemes) if (pageThemes[page]!.contains(t)) t], now = o.theme ?? widget.recommended;
     Widget chip(String t, bool cur) => Container(
           padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
           decoration: BoxDecoration(color: cur ? C.ink : C.tint, borderRadius: BorderRadius.circular(10)),
@@ -228,7 +229,7 @@ class _BookShapeScreenState extends State<BookShapeScreen> {
     return Padding(
       padding: const EdgeInsets.only(top: 6),
       child: Wrap(spacing: 5, runSpacing: 4, children: [
-        if (has.length == themeNames.length)
+        if (has.length == pickableThemes.length)
           chip('모든 테마', false)
         else
           for (final t in has) chip(themeNames[t]!, t == now),

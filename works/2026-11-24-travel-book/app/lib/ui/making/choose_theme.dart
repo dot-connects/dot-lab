@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../book/theme_preview.dart' show ThemeRender, samplePages, samplePhotoAsset, samplePhotoIds;
 import '../../core/models.dart' show BookOptions;
+import '../../core/plan_check.dart' show pickableThemes;
 import '../new_book/draft.dart';
 import '../tokens.dart';
 import '../widgets.dart';
@@ -163,7 +164,7 @@ class ChooseThemeScreen extends StatefulWidget {
 }
 
 class _ChooseThemeScreenState extends State<ChooseThemeScreen> {
-  late final _order = [widget.recommended, ...themeNames.keys.where((t) => t != widget.recommended)];
+  late final _order = pickableThemes; // a fixed order; the recommendation is marked, not moved first
   late final _chipKeys = [for (final _ in _order) GlobalKey()];
   late int _i;
   int _pg = 0, _dir = 1; // the page shown (0 = cover), and the way it last turned

@@ -1,6 +1,6 @@
 // r39 E: the arrival screen, the empty shelf's gift button, settings' gift row, and the sender wording.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart' show Widget;
+import 'package:material_ui/material_ui.dart' show ValueKey, Widget;
 import 'package:tripbook/core/library.dart';
 import 'package:tripbook/flow/gift_flow.dart';
 import 'package:tripbook/ui/gift_arrival.dart';
@@ -46,10 +46,26 @@ void main() {
     expect(find.text('선물 받은 책 넣기'), findsOneWidget);
   });
 
+  testWidgets('gift card: top line follows the name; the dialog shows 이렇게 가요 and the card updates as typed', (t) async {
+    await pump(t, const GiftCard(giver: '민지', title: '캐나다', pages: 32), 'r40-card');
+    expect(find.text('민지 님이 보낸 책'), findsOneWidget);
+    expect(find.text('캐나다 · 32쪽'), findsOneWidget);
+    await pump(t, const GiftCard(giver: null, title: '캐나다', pages: 32));
+    expect(find.text('선물받은 책'), findsOneWidget);
+    await pump(t, const GiftDialog(name: '', mb: 45, big: false, title: '캐나다', pages: 32), 'r40-dialog');
+    expect(find.text('이렇게 가요'), findsOneWidget);
+    expect(find.text('2  책 파일 약 45MB'), findsOneWidget);
+    expect(find.text('선물받은 책'), findsOneWidget);
+    await t.enterText(find.byKey(const ValueKey('gift-name')), '민지');
+    await t.pump();
+    expect(find.text('민지 님이 보낸 책'), findsOneWidget);
+  });
+
   test('a failure says what to do next, and the share text carries the install link', () {
     expect(giftNextStep('책 파일이 너무 커요 (600MB까지)'), contains('작게'));
     expect(giftNextStep('여행 한 권 책 파일이 아니에요'), contains('다시'));
     expect(giftNextStep('더 새로운 앱으로 만든 책이에요. 앱을 업데이트한 뒤 다시 열어 주세요'), isEmpty);
-    expect(giftShareText, contains('https://play.google.com/store/apps/details?id=kr.dot.tripbook'));
+    expect(giftShareText(withLink: true), contains('https://play.google.com/store/apps/details?id=kr.dot.tripbook'));
+    expect(giftShareText(withLink: false), isNot(contains('https')));
   });
 }

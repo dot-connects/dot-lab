@@ -120,6 +120,12 @@ void main() {
     expect(out.pages.first.text['title'], '제주');
   });
 
+  test('repair: a cover title is never cut, the runtime shrinks it to fit (operator 12-03: 이탈리아 became 이탈)', () {
+    final out = repairLayout({'pages': [_pg('a/c-paper', ['l1'], {'title': '이탈리아', 'period': '6월'}), _pg('a/drop', ['l3'])]}, defs, pool,
+        fallbackTitle: 't');
+    expect(out.pages.first.text['title'], '이탈리아');
+  });
+
   test('repair: drops broken pages, cuts text, puts the cover first, fills crops', () {
     final body = {
       'title': '제주',

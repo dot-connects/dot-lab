@@ -1405,18 +1405,21 @@ List<Map<String, Object>> _pins(Book b, Map<String, Candidate> pool, Set<String>
   return [for (final k in keys.take(5)) {'id': best[k]!.$1, 'lat': best[k]!.$2, 'lng': best[k]!.$3}];
 }
 
+/// Pages shown before the book is confirmed (cover + 5; operator 12-03, was 4).
+const previewPages = 6;
+
 Map<String, Object?> bookJs(Book b, {String base = '/books'}) {
   final pool = {for (final c in b.pool) c.id: c};
   final locked = b.written && !b.unlocked;
-  final visible = locked ? b.pages.take(4).toList() : b.pages;
+  final visible = locked ? b.pages.take(previewPages).toList() : b.pages;
   final ids = {for (final p in visible) ...p.ids};
   return {
     'id': b.id,
     'theme': b.theme,
     'format': b.opts.format,
     'toneMatch': b.opts.toneMatch,
-    'pages': [for (final (i, p) in b.pages.indexed) i < 4 || !locked ? p.toJson() : PageSpec(p.layout, const []).toJson()],
-    if (locked) 'lockedFrom': 4,
+    'pages': [for (final (i, p) in b.pages.indexed) i < previewPages || !locked ? p.toJson() : PageSpec(p.layout, const []).toJson()],
+    if (locked) 'lockedFrom': previewPages,
     'style': {'font': knownFont(b.font), 'size': textScale[b.textSize] ?? 1.0, 'cover': b.coverColor, 'page': b.pageColor},
     if (b.map?['base'] != null && b.pages.any((p) => p.layout.contains('/route'))) 'route': {...b.map!, 'pins': _pins(b, pool, ids)},
     'media': {

@@ -241,8 +241,18 @@ const _months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 
   final pages = <PageSpec>[];
   final usedBody = <String>{};
   for (final p in _pages(body)) {
-    final d = by[_s(p['layout'])];
+    var d = by[_s(p['layout'])];
     if (d == null || isIndexLayout(d)) continue;
+    // a title is never cut (operator 12-03: 이탈리아 came out as 이탈): a cover whose title room is too small for it
+    // gives way to a cover design with the same photo slots and room for the whole title
+    if (d.kind == 'cover') {
+      final t = [for (final x in _list(p['texts'])) if (_s(x['key']) == 'title') _s(x['text']).trim()].firstOrNull ?? '';
+      final room = d.limits['title'];
+      if (room != null && t.length > room) {
+        final slots = d.slots.join();
+        d = defs.where((o) => o.kind == 'cover' && o.slots.join() == slots && (o.limits['title'] == null || o.limits['title']! >= t.length)).firstOrNull ?? d;
+      }
+    }
     final photos = [for (final x in _list(p['photos'])) if (pool.containsKey(_s(x['id']))) x];
     if (photos.length < d.slots.length) continue; // an empty slot would show a hole
     if ({for (final x in photos.take(d.slots.length)) _s(x['id'])}.length != d.slots.length) continue;
@@ -260,7 +270,7 @@ const _months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 
       if (!d.texts.contains(k)) continue;
       final max = d.limits[k];
       final v = _s(t['text']).trim();
-      text[k] = max != null && v.length > max ? v.substring(0, max) : v;
+      text[k] = max != null && v.length > max && !(d.kind == 'cover' && k == 'title') ? v.substring(0, max) : v;
     }
     pages.add(PageSpec(d.id, ids, crop: crop, text: text));
   }

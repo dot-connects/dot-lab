@@ -436,8 +436,8 @@ void main() {
     final shelf = shelfOf((await store.load('b1'))!, store.root.path);
     expect(shelf.stage, 'written');
     expect(freeLeft([shelf]), 2); // a finished preview uses no free slot until it is received
-    expect((js['lockedFrom'] as int), 4);
-    expect((js['pages'] as List).skip(4).every((p) => (p as Map)['ids'].isEmpty), isTrue);
+    expect((js['lockedFrom'] as int), previewPages);
+    expect((js['pages'] as List).skip(previewPages).every((p) => (p as Map)['ids'].isEmpty), isTrue);
   });
 
   test('write failure keeps the picks and stage; [다시 시도] writes only', () async {
@@ -493,16 +493,16 @@ void main() {
     expect(freeLeft([shelfOf(r.book, store.root.path)]), 1);
   });
 
-  test('a locked finished book shows the cover and 3 inner pages, an unlocked one all', () async {
+  test('a locked finished book shows the cover and 5 inner pages, an unlocked one all', () async {
     final p = pipe(src());
     final r = await p.pick(from: DateTime(2026, 6, 12), to: DateTime(2026, 6, 14), shots: trip(), inRange: 25, albums: 1, opts: BookOptions());
     expect(await p.write(r.book), AiState.ok);
     final b = r.book..unlocked = false;
     final locked = bookJs(b);
-    expect(locked['lockedFrom'], 4);
+    expect(locked['lockedFrom'], previewPages);
     final pages = locked['pages'] as List;
     expect(pages.length, b.pages.length);
-    for (final pg in pages.skip(4)) { expect((pg as Map)['ids'], isEmpty); }
+    for (final pg in pages.skip(previewPages)) { expect((pg as Map)['ids'], isEmpty); }
     b.unlocked = true;
     expect(bookJs(b).containsKey('lockedFrom'), isFalse);
   });
@@ -553,7 +553,7 @@ void main() {
     r.book
       ..unlocked = false
       ..aiPickPending = true;
-    expect(bookJs(r.book)['lockedFrom'], 4);
+    expect(bookJs(r.book)['lockedFrom'], previewPages);
   });
 
   test('a failed retry keeps the edits made on the provisional book, and a later AI layout asks instead of replacing', () async {

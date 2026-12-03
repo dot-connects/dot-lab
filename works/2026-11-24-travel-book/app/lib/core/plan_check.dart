@@ -7,6 +7,10 @@ import 'text_shape.dart';
 
 const themes = ['a', 'b', 'c', 'diary', 'mag', 'album', 'photo'];
 
+/// The themes a new book can take, in the order they are offered (operator 12-03: 여행 수첩 'c' is gone from the
+/// choice; books already made in it still open).
+const pickableThemes = ['photo', 'b', 'mag', 'a', 'album', 'diary'];
+
 /// Photos and videos one book may carry into /write (its 48-image cap).
 const maxPickPhotos = 44, maxPickVideos = 4, maxBookImages = 48;
 
@@ -130,7 +134,7 @@ BookPlan checkPick(Map<String, dynamic>? ai, List<Candidate> sent, BookOptions o
   final aiTheme = ai['theme'];
   return BookPlan(
     titles: const ['', '', ''],
-    theme: o.theme ?? (themes.contains(aiTheme) ? aiTheme as String : recommended),
+    theme: o.theme ?? (pickableThemes.contains(aiTheme) ? aiTheme as String : recommended),
     picks: picks,
     ask: ask,
     chapterLines: _lines(ai['chapters']),
