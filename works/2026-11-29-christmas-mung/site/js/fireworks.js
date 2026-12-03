@@ -86,7 +86,7 @@ export function makeShow(scene, tex, sfx) {
   /** A rocket from the hills that bursts at `at` with shell `type`, k times the usual size. */
   function launch(at, type, face, k = 1, flight) {
     const from = new THREE.Vector3(at.x + (Math.random() - 0.5) * 6, 0, at.z + (Math.random() - 0.5) * 6), t = flight || 1.1 + Math.random() * 0.4;
-    K = 1; const i = spawn(from.x, from.y, from.z, (at.x - from.x) / t, (at.y - from.y) / t + 3 * t / 2, (at.z - from.z) / t, "#ffe9b0", t, 1.0, 1, 3, 8 | 1);
+    K = 1; const i = spawn(from.x, from.y, from.z, (at.x - from.x) / t, (at.y - from.y) / t + 3 * t / 2, (at.z - from.z) / t, "#ffe9b0", t, 1.8, 1, 3, 8 | 1);   // a fat bright head: "rising" has to read in one frame (operator 12-03, D55)
     shell.push({ i, k, type: type || TYPES[Math.floor(Math.random() * TYPES.length)], pal: pick(), pal2: pick(), face: face || new THREE.Vector3(1, 0, 0) });
     sfx?.("whistle");
   }
@@ -130,7 +130,9 @@ export function makeShow(scene, tex, sfx) {
       if (flag[i] & 1 && life[i] > 0 && (emit[i] -= dt) <= 0) {   // trails: a fading spark left behind
         const rocket = flag[i] & 8; emit[i] = rocket ? 0.012 : 0.05;
         C.setRGB(col[i * 3] * 0.8 + 0.2, col[i * 3 + 1] * 0.8 + 0.15, col[i * 3 + 2] * 0.8 + 0.05); K = 1;
-        spawn(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2], vel[i * 3] * 0.05, vel[i * 3 + 1] * 0.05, vel[i * 3 + 2] * 0.05, rocket ? "#ffcf8a" : "#" + C.getHexString(), rocket ? 0.45 : (flag[i] & 2 ? 1.4 : 0.8), base[i] * 0.5, 0.9, 1.5 * scl[i], flag[i] & 2);
+        // a rocket lays three sparks along the stretch it flew this frame: an unbroken tail, not a dotted line (D55)
+        for (let j = 0, n = rocket ? 3 : 1; j < n; j++) { const b = dt * j / n;
+          spawn(pos[i * 3] - vel[i * 3] * b, pos[i * 3 + 1] - vel[i * 3 + 1] * b, pos[i * 3 + 2] - vel[i * 3 + 2] * b, vel[i * 3] * 0.05, vel[i * 3 + 1] * 0.05, vel[i * 3 + 2] * 0.05, rocket ? "#ffcf8a" : "#" + C.getHexString(), rocket ? 0.75 : (flag[i] & 2 ? 1.4 : 0.8), base[i] * 0.5, 0.9, 1.5 * scl[i], flag[i] & 2); }
       }
       if (life[i] > 0) continue;
       at.set(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]); pos[i * 3 + 1] = -999; alpha[i] = 0; spos[i * 6 + 1] = spos[i * 6 + 4] = -999;

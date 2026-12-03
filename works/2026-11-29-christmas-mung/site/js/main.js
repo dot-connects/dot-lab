@@ -640,9 +640,9 @@ function lighting(dt) {
   if (!waveDone) { me.faceTree = true;
     focus = { until: T + 0.5, far: true, wave, sky: showT >= 0 ? Math.min(1, showT / 2.5) : -1 };   // from my seat; the gaze climbs, then opens to the show
     // a golden spiral climbs the tree with the wave; ornaments pop as it passes
-    if (wave < 1) for (let k = 0; k < 5; k++) { const y = 1.3 * W.tree.scale.y + wave * (th - 1.3 * W.tree.scale.y), a = wave * 6.283 * 3 + k * 1.2566, r = treeRadius(y / W.tree.scale.y) * W.tree.scale.x + 0.25; show.spark(Math.sin(a) * r, y, Math.cos(a) * r, k % 2 ? "#ffd66b" : "#fff3c4", 1.1); }
+    if (wave < 1) for (let k = 0; k < 5; k++) { const y = 1.3 * W.tree.scale.y + wave * (th - 1.3 * W.tree.scale.y), a = wave * 6.283 * 3 + k * 1.2566, r = treeRadius(y / W.tree.scale.y) * W.tree.scale.x + 0.25; show.spark(Math.sin(a) * r, y, Math.cos(a) * r, k % 2 ? "#ffd66b" : "#fff3c4", 0.45); }   // small and crisp: at 1.1 they piled into one white cloud (operator 12-03, D55)
     const [, sy] = orn.scale();
-    while (pts0 && sparkled < Math.min(pts0.length, 80) && (pts0[sparkled].y / sy - 1.3) / 7 < wave) { const q = pts0[sparkled]; for (let k = 0; k < 6; k++) show.spark(q.x, q.y, q.z, "#fff3c4", 0.8); sparkled++; }
+    while (pts0 && sparkled < Math.min(pts0.length, 80) && (pts0[sparkled].y / sy - 1.3) / 7 < wave) { const q = pts0[sparkled]; for (let k = 0; k < 4; k++) show.spark(q.x, q.y, q.z, "#fff3c4", 0.4); sparkled++; }
     W.treeMats.forEach(m => m.emissive?.set(tmpC.set("#10301f").lerp(GLOW_PEAK, Math.min(1, wave) * (lightT < WAVE_S + 1.5 ? 1 : 0.5))));
     // the first rockets leave one flight (FL) before the star, so the first bursts open with it (reel v5, D53: "a firework already rising")
     if (lightT >= WAVE_S - FL && !SCRIPT.length) { frameFest(); SCRIPT = festival(); cue = 0; }
@@ -750,7 +750,7 @@ function runShow(t) { while (cue < SCRIPT.length && SCRIPT[cue][0] <= t) SCRIPT[
 // tree sparkle A (D46): four-point glints flare on the ornaments while the tree is lit at night, one draw call
 const NG = 160, gPos = new Float32Array(NG * 3).fill(-99), gSize = new Float32Array(NG), gA = new Float32Array(NG), gLife = new Float32Array(NG), gGeo = new THREE.BufferGeometry();
 gGeo.setAttribute("position", new THREE.BufferAttribute(gPos, 3)); gGeo.setAttribute("aSize", new THREE.BufferAttribute(gSize, 1)); gGeo.setAttribute("aAlpha", new THREE.BufferAttribute(gA, 1));
-const glints = new THREE.Points(gGeo, new THREE.ShaderMaterial({ uniforms: { map: { value: canvasTex((g, n) => { g.translate(n / 2, n / 2); const r = g.createRadialGradient(0, 0, 0, 0, 0, n / 2); r.addColorStop(0, "#fff"); r.addColorStop(0.15, "rgba(255,255,255,.7)"); r.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = r; for (let k = 0; k < 4; k++) { g.rotate(Math.PI / 2); g.beginPath(); g.moveTo(-n * 0.035, 0); g.lineTo(0, -n / 2); g.lineTo(n * 0.035, 0); g.fill(); } g.beginPath(); g.arc(0, 0, n * 0.12, 0, 6.283); g.fill(); }, 64) } },
+const glints = new THREE.Points(gGeo, new THREE.ShaderMaterial({ uniforms: { map: { value: canvasTex((g, n) => { g.translate(n / 2, n / 2); const r = g.createRadialGradient(0, 0, 0, 0, 0, n / 2); r.addColorStop(0, "#fff"); r.addColorStop(0.1, "rgba(255,255,255,.6)"); r.addColorStop(0.45, "rgba(255,255,255,0)"); /* a tight glow: sharp core, narrow bloom (D55) */ g.fillStyle = r; for (let k = 0; k < 4; k++) { g.rotate(Math.PI / 2); g.beginPath(); g.moveTo(-n * 0.035, 0); g.lineTo(0, -n / 2); g.lineTo(n * 0.035, 0); g.fill(); } g.beginPath(); g.arc(0, 0, n * 0.07, 0, 6.283); g.fill(); }, 64) } },
   transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   vertexShader: "attribute float aSize; attribute float aAlpha; varying float vA; void main(){ vA = aAlpha; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = aSize * 420.0 / max(1.0, -mv.z); gl_Position = projectionMatrix * mv; }",
   fragmentShader: "uniform sampler2D map; varying float vA; void main(){ vec4 t = texture2D(map, gl_PointCoord); gl_FragColor = vec4(t.rgb * vA, t.a * vA); }" }));
@@ -767,7 +767,7 @@ function sparkleA(dt, on) {
   gLive = any || on; for (const k of ["position", "aSize", "aAlpha"]) gGeo.attributes[k].needsUpdate = true;
 }
 const glintAt = (x, y, z, size) => { const i = gSlot = (gSlot + 1) % NG; gPos[i * 3] = x; gPos[i * 3 + 1] = y; gPos[i * 3 + 2] = z; gLife[i] = 1; gSize[i] = size; gLive = 1; };
-const hitHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: flake, color: "#ffd682", transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); hitHalo.visible = false; scene.add(hitHalo);
+const hitHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex((g, n) => { const r = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2); r.addColorStop(0, "#fff"); r.addColorStop(0.3, "rgba(255,255,255,.45)"); r.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = r; g.fillRect(0, 0, n, n); }, 64), color: "#ffb45e", transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); hitHalo.visible = false; scene.add(hitHalo);
 function impactFx(dt) {
   if (!hit) return;
   const k = hit.t += dt, [sx, sy] = orn.scale(), o = hit.at;
@@ -780,9 +780,9 @@ function impactFx(dt) {
     hit.r0 = r1;
   } else {   // c: the light sits behind the ornament and dies down with the swing (ornaments.js swings it)
     const a = Math.max(0, 1 - k / 2.6), l = Math.hypot(o.x, o.z) || 1;
-    hitHalo.visible = true; hitHalo.position.set(o.x - o.x / l * 0.08, o.y - 0.16, o.z - o.z / l * 0.08); hitHalo.scale.setScalar(2.0 + 0.5 * a);
-    hitHalo.material.opacity = 0.8 * a * (0.75 + 0.25 * Math.sin(k * 9));
-    if (k < 2.2 && k * 6 > hit.n) { hit.n++; const b = Math.random() * 6.283; glintAt(o.x + Math.cos(b) * 0.3, o.y - 0.16 - Math.random() * 0.45, o.z + Math.sin(b) * 0.3, 0.5 * a); }   // a few motes drift under it
+    hitHalo.visible = true; hitHalo.position.set(o.x - o.x / l * 0.08, o.y - 0.22, o.z - o.z / l * 0.08); hitHalo.scale.setScalar(1.25 + 0.2 * a);   // just past the ornament's edge, not a disc on the leaves (D55)
+    hitHalo.material.opacity = 0.85 * Math.min(1, a * 1.6) * (0.8 + 0.2 * Math.sin(k * 9));
+    if (k < 2.2 && k * 6 > hit.n) { hit.n++; const b = Math.random() * 6.283; glintAt(o.x + Math.cos(b) * 0.4, o.y - 0.2 - Math.random() * 0.5, o.z + Math.sin(b) * 0.4, 0.45 * a); }   // a few motes drift under it
   }
   if (lightT < 0) sparkleA(dt, false);   // before the 25th nothing else ages the glints
   if (k > 2.6) { hit = null; hitHalo.visible = false; }
@@ -835,7 +835,7 @@ function recapCard(info) {
 let focus = null;   // { at, until }: the camera visits a freshly hung ornament
 // reel v5 trial (design/plan-v5.md, operator picks from real footage): what the tree does when I hang one. ?impact=b = light
 // runs out along the garland bulbs, ?impact=c = a warm halo and the ornament swings on its string; both come closer and
-// hold the ornament 1.3x for the visit. Without the param everything is as before.
+// hold the ornament 1.8x and lit for the visit. Without the param everything is as before.
 const IMPACT = /^[bc]$/.test(Q.get("impact") || "") ? Q.get("impact") : null;
 let hit = null;   // { at, t, r0, n }: the impact playing now
 const FW_LIVE = { until: -1 };
@@ -927,7 +927,7 @@ function frame(now) {
     camLook.lerp(focus.sky >= 0 ? tmp.copy(wpt(0, 18.6 * (0.66 + 0.2 * focus.sky), -8 * focus.sky)) : tmp.set(0, th * (0.3 + 0.45 * w), 0), dt * 1.6);   // the mockup's gaze
   } else if (focus) {   // visit the ornament I just hung, then come back
     const fo = tmp.set(focus.at.x, 0, focus.at.z).normalize();
-    const vd = IMPACT ? 3.4 : 4.5;
+    const vd = IMPACT ? 2.2 : 4.5;
     camPos.lerp(new THREE.Vector3(focus.at.x + fo.x * vd, focus.at.y + vd * 0.27, focus.at.z + fo.z * vd), dt * 2.5); camLook.lerp(focus.at, dt * 3);
   } else {
     camPos.lerp(tmp.set(p.x + out.x * dist * 0.9, p.y + dist * 0.5 - lookUp * 0.6, p.z + out.z * dist * 0.9), dt * 1.5);

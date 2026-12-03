@@ -134,7 +134,11 @@ if (SCENE === "count") {
   await touch("touchEnd"); await skip(0.5);
   mark("hang"); await rec(0.7);
   const c = await scr(`new ${V}(0,${hy},0)`); await tap(c[0], c[1]);
-  mark("tap"); await rec(0.3); console.log("hung", await ev(`__dbg.light().focus ? "ok" : "NO FOCUS"`)); await rec(4.0);
+  mark("tap"); await rec(0.3);
+  // a tap that did not hang (seen once, cause unknown): say what the page shows and tap once more a little higher
+  if (!(await ev(`__dbg.light().focus`))) { console.log("NO FOCUS: tap", c, "toast", await ev(`document.getElementById("toast")?.textContent`), "walking", await ev(`!!__dbg.me.target`), "ui", await ev(`!!window.__uiOpen`));
+    const c2 = await scr(`new ${V}(0,${hy + 0.4},0)`); await tap(c2[0], c2[1]); mark("tap"); await rec(0.3); }
+  console.log("hung", await ev(`__dbg.light().focus ? "ok" : "NO FOCUS"`)); await rec(4.0);
 } else {
   // off record: sit by the fire and let the village settle
   await ev(`__dbg.me.root.position.set(${SEAT[0]},0,${SEAT[1]}); __dbg.me.target=null`);

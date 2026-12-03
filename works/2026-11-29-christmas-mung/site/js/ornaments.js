@@ -29,13 +29,13 @@ export function makeOrnaments(scene) {
   const tile = document.createElement("canvas"); tile.width = tile.height = TS; const tg = tile.getContext("2d");
   const mat = new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.5, side: THREE.DoubleSide });
   // the 12-25 lighting (D44): a wave climbs the tree (uWave 0..1 over the tree's height) and each ornament lights as it passes
-  const glowU = { uWave: { value: 0 }, uGlow: { value: 0 }, uY0: { value: TREE_Y[0] }, uY1: { value: TREE_Y[1] }, uTime: { value: 0 }, uTw: { value: 0 } };   // uTw: tree sparkle A, each ornament flares on its own beat (D46)
+  const glowU = { uWave: { value: 0 }, uGlow: { value: 0 }, uY0: { value: TREE_Y[0] }, uY1: { value: TREE_Y[1] }, uTime: { value: 0 }, uTw: { value: 0 }, uPop: { value: new THREE.Vector3(0, -99, 0) }, uPopK: { value: 0 } };   // uPop: the one just hung glows in its own colour (night turns red to black)   // uTw: tree sparkle A, each ornament flares on its own beat (D46)
   mat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, glowU);
-    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 aTile;\nuniform float uWave, uY0, uY1;\nvarying float vLit, vPh;")
-      .replace("#include <uv_vertex>", `#include <uv_vertex>\nvMapUv = vMapUv * ${(1 / PER).toFixed(6)} + aTile;\nvec3 o0 = (instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz; vLit = clamp((uWave - (o0.y - uY0) / (uY1 - uY0)) * 8.0, 0.0, 1.0); vPh = fract(sin(dot(o0, vec3(12.9898, 78.233, 37.719))) * 43758.5453);`);
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uGlow, uTime, uTw;\nvarying float vLit, vPh;")
-      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vLit * uGlow * mix(1.0, 0.35 + 1.6 * pow(abs(sin(uTime * (1.2 + vPh * 2.5) + vPh * 40.0)), 10.0), uTw);");
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 aTile;\nuniform float uWave, uY0, uY1;\nuniform vec3 uPop;\nvarying float vLit, vPh, vPop;")
+      .replace("#include <uv_vertex>", `#include <uv_vertex>\nvMapUv = vMapUv * ${(1 / PER).toFixed(6)} + aTile;\nvec3 o0 = (instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz; vLit = clamp((uWave - (o0.y - uY0) / (uY1 - uY0)) * 8.0, 0.0, 1.0); vPh = fract(sin(dot(o0, vec3(12.9898, 78.233, 37.719))) * 43758.5453); vPop = 1.0 - step(0.05, distance(o0, uPop));`);
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uGlow, uTime, uTw, uPopK;\nvarying float vLit, vPh, vPop;")
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vLit * uGlow * mix(1.0, 0.35 + 1.6 * pow(abs(sin(uTime * (1.2 + vPh * 2.5) + vPh * 40.0)), 10.0), uTw) + diffuseColor.rgb * vPop * uPopK;");
   };
   const geo = new THREE.PlaneGeometry(0.36, 0.36).translate(0, -0.12, 0);
   const tiles = new THREE.InstancedBufferAttribute(new Float32Array((MAX + 1) * 2), 2); geo.setAttribute("aTile", tiles);
@@ -46,11 +46,11 @@ export function makeOrnaments(scene) {
   const queue = [];   // [slot, ornament] still to paint: 400 smoothed tiles at once froze a phone for a second
   const paintSlot = ([slot, o]) => { if (slotOf.get(o.id) !== slot) return; paintTile(tg, o, TS); atlas.drawImage(tile, (slot % PER) * TS, Math.floor(slot / PER) * TS); };
   const P0 = new THREE.Vector3(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s1 = new THREE.Vector3(1, 1, 1), Y = new THREE.Vector3(0, 1, 0);
-  let badge = 1, pop = null;   // pop: { id, t, fx } the ornament I just hung grows in; fx (main.js ?impact= trial): it stays 1.3x for the 2.6 s visit, "c" also swings it
+  let badge = 1, pop = null;   // pop: { id, t, fx } the ornament I just hung grows in; fx (main.js ?impact= trial): it stays 1.8x and lit for the 2.6 s visit, "c" also swings it
   const sc = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1), qz = new THREE.Quaternion();
   const sizeOf = i => {
     if (!pop || list[i]?.id !== pop.id) return sc.set(badge, badge, badge);
-    const k = Math.min(1, pop.t / 0.5), big = pop.fx ? 1 + 0.3 * Math.min(1, Math.max(0, (2.6 - pop.t) / 0.4)) : 1;
+    const k = Math.min(1, pop.t / 0.5), big = pop.fx ? 1 + 0.8 * Math.min(1, Math.max(0, (2.6 - pop.t) / 0.4)) : 1;
     const b = badge * big * (k < 1 ? (k < 0.7 ? k / 0.7 * 1.2 : 1.2 - (k - 0.7) / 0.3 * 0.2) : 1); return sc.set(b, b, b);
   };
   // the plane hangs from its top edge (geo is shifted down), so a turn about its own z is a pendulum swing
@@ -87,10 +87,11 @@ export function makeOrnaments(scene) {
     /** Badges read bigger while the tree is small (review 4 win 3). */
     setBadge(b) { if (b === badge) return false; badge = b; list.forEach((o, i) => place(i, o)); mesh.instanceMatrix.needsUpdate = true; return true; },
     /** The one I just hung pops in; returns its world position (or null). */
-    popIn(id, fx) { pop = { id, t: 0, fx }; const j = queue.findIndex(x => x[1].id === id); if (j >= 0) { paintSlot(queue.splice(j, 1)[0]); tex.needsUpdate = true; } const i = list.findIndex(o => o.id === id); if (i < 0) return null; mesh.getMatrixAt(i, m4); return new THREE.Vector3().setFromMatrixPosition(m4); },
+    popIn(id, fx) { pop = { id, t: 0, fx }; const j = queue.findIndex(x => x[1].id === id); if (j >= 0) { paintSlot(queue.splice(j, 1)[0]); tex.needsUpdate = true; } const i = list.findIndex(o => o.id === id); if (i < 0) return null; mesh.getMatrixAt(i, m4); const at = new THREE.Vector3().setFromMatrixPosition(m4); if (fx) glowU.uPop.value.copy(at); return at; },
     tick(dt) {
       if (queue.length) { for (const job of queue.splice(0, 25)) paintSlot(job); tex.needsUpdate = true; }
-      if (pop && (pop.t += dt) > (pop.fx ? 2.6 : 0.6)) pop = null; return !!pop;
+      if (pop && (pop.t += dt) > (pop.fx ? 2.6 : 0.6)) pop = null;
+      glowU.uPopK.value = pop?.fx ? 0.8 * Math.min(1, pop.t / 0.3, (2.6 - pop.t) / 0.4) : 0; return !!pop;
     },
     pick(ray) { const h = ray.intersectObject(mesh)[0]; return h ? list[h.instanceId] : null; },
     scale: () => [sx, sy],
