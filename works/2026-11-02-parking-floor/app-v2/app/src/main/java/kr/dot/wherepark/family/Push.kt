@@ -136,10 +136,16 @@ object Push {
         if (!Merge.state(ctx, st, gen)) return true  // queue changed: nothing merged, the next pull notifies
         WidgetRefresh.request(ctx)
         val meId = st.me?.id ?: GroupStore.me(ctx)?.id
-        st.cars.filter { !it.isMine(meId) }.forEach { car ->
+        // every car, my own too (operator 12-03: a family member saved where MY car was and I heard nothing); only what this
+        // phone did itself stays silent
+        st.cars.forEach { car ->
             val p = st.parks[car.id] ?: return@forEach
             val old = oldParks[car.id]
             if (old?.id == p.id && old.state == p.state) return@forEach  // an undo or a repeat: nothing new
+            val byMe = meId != null && (if (p.state == ParkState.DRIVING) (p.drivingById ?: p.byId) else p.byId) == meId
+            if (byMe) return@forEach
+            // someone else saved where the car is: this phone's own "어디 댔어요?" question for it is answered
+            if (p.state == ParkState.PARKED) kr.dot.wherepark.car.ExitNotifier.cancel(ctx, car.id)
             when (p.state) {
                 ParkState.DRIVING -> if (enabled(ctx, "drive:${car.id}"))
                     post(ctx, CH_DRIVE, "d${car.id}".hashCode(), driveText(p.drivingOther, p.drivingBy ?: p.byName, car.name), car.id)

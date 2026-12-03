@@ -138,9 +138,23 @@ class PushTest {
         assertEquals(listOf(Push.CH_DRIVE to "다른 그룹에서 차 a를 가져갔어요"), posted)
     }
 
-    @Test fun myOwnCarsNeverNotify() {
+    @Test fun familyParkOfMyOwnCarNotifiesAndAnswersMyExitQuestion() {
+        val cancelled = mutableListOf<String>()
+        kr.dot.wherepark.car.ExitNotifier.cancel = { _, id -> cancelled += id }
+        val st = JSONObject(serverState(100))
+        st.getJSONArray("cars").put(0, Wire.carJson(car("a"), 0))  // my car; 아빠 (m2) parked it
+        serve(st.toString())
+        Push.pullAndNotify(ctx)
+        assertEquals(1, posted.size)
+        assertTrue(posted[0].second.startsWith("아빠가 차 a를 댔어요"))
+        assertEquals(listOf("a"), cancelled)
+        kr.dot.wherepark.car.ExitNotifier.cancel = kr.dot.wherepark.car.ExitNotifier::cancelNotice
+    }
+
+    @Test fun whatThisPhoneSavedItselfNeverNotifies() {
         val st = JSONObject(serverState(100))
         st.getJSONArray("cars").put(0, Wire.carJson(car("a"), 0))
+        st.getJSONObject("parks").getJSONObject("a").put("byId", "m1").put("by", "나")
         serve(st.toString())
         Push.pullAndNotify(ctx)
         assertTrue(posted.isEmpty())
