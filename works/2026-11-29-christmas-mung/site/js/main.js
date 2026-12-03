@@ -1,7 +1,7 @@
 // Snow Village Christmas: the loop. Tap to walk, 3 s still = sit and 멍; the shared tree grows with everyone's 멍 time.
 import * as THREE from "three";
 import { buildWorld, treeMetres, sizeTree, LIMITS, DISTRICTS, ME_VIEW, treeRadius } from "./world.js";
-import { makeMe, makeStrangers, nearFire, hop } from "./people.js";
+import { makeMe, makeStrangers, nearFire, hop, apart } from "./people.js";
 import { makeSanta } from "./santa.js";
 import { makeCreature, SPECS, setShells } from "./creatures.js";
 import { furTint, canvasTex } from "./tteok3d.js";
@@ -633,7 +633,7 @@ function lighting(dt) {
     bigNum.classList.remove("on"); banner.classList.remove("on");
     if (!NOW_OFF && net.store.get("mung.litSeen") === String(wall().getFullYear())) {   // a ?now preview always replays and never marks the real one seen
     lightT = 99; waveDone = true; showT = 99; }
-    else { lightT = 0; if (!NOW_OFF) net.store.set("mung.litSeen", String(wall().getFullYear())); pts0 = orn.points(); me.wake(); starMat.color.copy(STAR_OFF); W.halo.visible = false; }   // a replay starts dark too
+    else { lightT = 0; if (!NOW_OFF) net.store.set("mung.litSeen", String(wall().getFullYear())); pts0 = orn.points(); me.wake(); starMat.color.copy(STAR_OFF); W.halo.visible = false; sound.sfx("shimmer", 4); }   // a replay starts dark too
   }
   lightT += dt;
   const WAVE_S = 4, wave = waveDone ? 2 : lightT / WAVE_S, night = clock().night, th = W.tree.scale.y * 9.3;
@@ -859,6 +859,7 @@ function frame(now) {
       const k = (T - r.born) / 0.55; r.o.scale.setScalar(k <= 0 ? 0.01 : k >= 1 ? 2.4 : 2.4 * (1 + 2.70158 * (k - 1) ** 3 + 1.70158 * (k - 1) ** 2));
       if (k >= 1) { r.born = null; r.c.setPose("hop"); }
     } else if ((r.wait -= dt) < 0) { r.target = FIELD.clone().add(new THREE.Vector3((Math.random() - 0.5) * 9, 0, (Math.random() - 0.5) * 9)); r.c.setPose("hop"); }
+    apart(r.o.position, me.root.position, 0.95);   // a fluff never sits inside me (D56)
     r.c.update(dt);
   }
   // the tree eases toward the live height

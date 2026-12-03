@@ -1,4 +1,8 @@
-"""Cut the Mung Village reel v5 (design/plan-v5.md, DECISIONS D53-D55; v4 = plan-v4.md A "the dark star") from reelcap.mjs takes.
+"""Cut the Mung Village reel v6 (design/plan-v6.md, DECISIONS D53-D56; v4 = plan-v4.md A "the dark star") from reelcap.mjs takes.
+
+v6: no star between the takes. The snowball shot, still after the last ball, dissolves (20 frames) into the seated view
+of the 12-24 night; the line and the counter stay through it, then half a second of nothing, then the 3. The swing
+from the stocking to the snowball field is dropped for a 10-frame dissolve. The sound follows the frames that are shown.
 
 v5: a line of the story under the counter in every shot (six lines, the third in gold), the two takes dissolve into
 each other on the dark star (8 frames: the same close-up in both), 3-2-1, the gold wave with the rockets already
@@ -12,7 +16,9 @@ climbs -> black one frame before the star lights, 0.6 s of silence -> the closin
 Text sits between y 270 and 1250 (Reels covers the top ~14% and bottom ~35%); the sound is the game's own, re-rendered
 once over the whole cut (tools/sndmix.mjs) and stopped dead at the black.
 """
+import bisect
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -59,31 +65,44 @@ def main(scratch: Path, out: Path, pn: str, kn: str, past: int = 0) -> None:
     pframe = lambda i: Image.open(play / "f" / f"{i:05d}.jpg").convert("RGB").resize((W, H))
     kframe = lambda i: Image.open(count / "f" / f"{i:05d}.jpg").convert("RGB").resize((W, H))
 
-    # the one cut: as the snowballs land, a dissolve into the 12-24 night just as the 5 comes up
-    D, BLACK, TITLE, LOGO = 8, 18, 72, 24
-    a0, cut, kcut = pm["star"] + 24, pm["top"] + 4, km["three"] - D // 2   # under 35 s: 0.2 s still on the star at the start   # both sides of the dissolve are the dark star; it ends on the frame before the 3 (and its chime)
+    # two joins. Inside the play take the swing from the stocking to the snowball field goes (W frames of dissolve from
+    # the stocking to the settled shot); the play take ends still after the last ball and dissolves (D frames) into the
+    # count take, which then sits for 15 frames before its 3 (and the 3's chime)
+    D, WD, BLACK, TITLE, LOGO = 20, 10, 18, 90, 24
+    a0, whip, snow, end, k0 = pm["star"] + 24, pm["whip"] - 12, pm["snow"] + 2, pm["end"] - 1, km["three"] - 15   # under 35 s: 0.2 s still on the star at the start, 0.4 s less of the stocking
+    assert k0 - D >= 1, "the count take starts too late for the dissolve"
     k_end = km["lit"] - 2 + past   # the last frame before the star lights: the mark is the frame after the first lit one (+ past: an alternative ending)
-    src = [("p", i) for i in range(a0, cut - D // 2)]
-    src += [("x", cut - D // 2 + k, kcut - D // 2 + k, (k + 1) / (D + 1)) for k in range(D)]
-    n_cut = len(src) - D // 2   # the reel frame that shows count frame kcut
-    src += [("k", i) for i in range(kcut + D // 2, k_end + 1)]
+    src = [("p", i) for i in range(a0, whip - WD)]
+    n_whip = len(src)
+    src += [("y", whip - WD + k, snow + k, (k + 1) / (WD + 1)) for k in range(WD)]
+    src += [("p", i) for i in range(snow + WD, end - D)]
+    src += [("x", end - D + k, k0 - D + k, (k + 1) / (D + 1)) for k in range(D)]
+    n_k0 = len(src)   # the first frame that is the count take alone
+    src += [("k", i) for i in range(k0, k_end + 1)]
     n_black = len(src)
     src += [("b",)] * BLACK + [("t", k) for k in range(TITLE)]
-    print("cut: play", cut, "-> count", kcut, "black at", n_black, "of", len(src))
+    pw, kw = {}, {}   # play / count frame -> reel frame (0-based): where a mark is on the reel, and where a sound goes
+    for n, sp in enumerate(src):
+        if sp[0] in "pyx":
+            pw.setdefault(sp[1], n)
+        if sp[0] == "y":
+            pw.setdefault(sp[2], n)
+        if sp[0] == "k":
+            kw[sp[1]] = n
+    print("joins: stocking -> field at", n_whip, "play -> count at", n_k0 - D, "black at", n_black, "of", len(src))
 
-    out_of = lambda mark: mark - a0   # play frame -> reel frame (0-based)
     one = lambda text, colour=CREAM: caption([(text, 68, colour)], 392)
-    m = lambda name: out_of(pm[name])
+    m = lambda name: pw[pm[name]]
     caps = [  # (first reel frame, last, layer): each line comes with its shot and leaves 0.3 s before the next
         (3, m("push") - 9, one("멍빌리지에서는요,")),
         (m("push"), m("grow") - 9, one("가만히 앉아 멍때리고 있으면,")),
         (m("grow"), m("santa") - 18, one("트리가 자라요.", GOLD)),
-        (m("santa"), m("hang") - 9, one("산타한테 장식도 받아서")),
-        (m("hang"), m("snow") - 12, one("트리를 꾸밀 수도 있고요.")),
-        (m("snow"), m("up") + 12, one("눈싸움도 하면서 시간을 보내면,")),
+        (m("santa"), m("hang") + 3, one("산타한테 장식도 받아서")),
+        (m("hang") + 15, n_whip + 2, one("트리를 꾸밀 수도 있고요.")),   # on the tree, not on Santa's back
+        (n_whip + 8, n_k0 + 10, one("눈싸움도 하면서 시간을 보내면,")),   # across the dissolve: the comma is the time that passes
     ]
     # the time-lapse counter: everyone's hours as the take set them, the tree's height as the game drew it
-    c0, c1, cf = out_of(pm["grow"]), n_cut, font(54, 600)
+    c0, c1, cf = m("grow"), n_k0 + 10, font(54, 600)   # it stays through the dissolve: 50 h over the grown tree
     cx = (W - ImageDraw.Draw(Image.new("RGB", (8, 8))).textlength("모두의 멍 50시간 · 트리 9.4m", font=cf)) / 2
     tall = 0.0
 
@@ -120,9 +139,9 @@ def main(scratch: Path, out: Path, pn: str, kn: str, past: int = 0) -> None:
             im = pframe(sp[1])
         elif sp[0] == "k":
             im = kframe(sp[1])
-        elif sp[0] == "x":
+        elif sp[0] in "xy":
             u = sp[3] * sp[3] * (3 - 2 * sp[3])
-            im = Image.blend(pframe(sp[1]), kframe(sp[2]), u)
+            im = Image.blend(pframe(sp[1]), (kframe if sp[0] == "x" else pframe)(sp[2]), u)
         else:
             im = Image.new("RGB", (W, H), (0, 0, 0))
             if sp[0] == "t":
@@ -134,19 +153,24 @@ def main(scratch: Path, out: Path, pn: str, kn: str, past: int = 0) -> None:
         for f0, f1, layer in caps:
             if f0 <= n <= f1:
                 im.alpha_composite(fade(layer, max(0.0, min(1.0, (n - f0 + 1) / 9, (f1 - n + 1) / 9))))   # each line eases in and out, 0.3 s
-        if c0 <= n < c1 and sp[0] in "px":
-            im.alpha_composite(counter(sp[1], max(0.0, min(1.0, (n - c0) / 10, (c1 - n) / 10))), (0, 270))
+        if c0 <= n < c1:
+            im.alpha_composite(counter({"p": sp[1], "x": sp[1], "y": sp[-2]}.get(sp[0], end), max(0.0, min(1.0, (n - c0) / 10, (c1 - n) / 10))), (0, 270))
         im.convert("RGB").save(frames / f"{n + 1:05d}.jpg", quality=93)
     dur, tb, tl = len(src) / FPS, n_black / FPS, (n_black + BLACK + LOGO) / FPS
-    # the sound calls of what is on screen, moved onto the reel clock: the play take up to the cut, the count take after
-    # it, one toggle at 0 (so the carol never restarts). It stops dead at the black; the logo gets one chime (the
-    # game's chime: 1568 Hz, then 2093 Hz 0.09 s later, set here because the page's sound has no off-and-one-note)
-    p0, pc, kc = ptimes[a0 - 1] - 1 / FPS, ptimes[cut - 1], ktimes[kcut - 1]
-    events = [[e[0] - p0] + e[1:] for e in psnd if p0 <= e[0] < pc and e[1] != "toggle"]
-    events += [[n_cut / FPS + e[0] - kc] + e[1:] for e in ksnd if kc <= e[0] <= ktimes[k_end - 1] and e[1] != "toggle"]
-    events = [[0.0, "toggle"]] + sorted(events, key=lambda e: e[0])
+    # the sound calls of what is on screen, moved onto the reel clock frame by frame (a call belongs to the frame it was
+    # made in; calls of frames the cut dropped are dropped): the play take up to the end of the dissolve, the count
+    # take after it, one toggle at 0 (so the carol never restarts). It stops dead at the black; the logo gets one chime
+    # (the game's chime: 1568 Hz, then 2093 Hz 0.09 s later, set here because the page's sound has no off-and-one-note)
+    def onto(snd: list, times: list, where: dict) -> list:
+        out = []
+        for e in snd:
+            f = bisect.bisect_left(times, e[0]) + 1
+            if e[1] != "toggle" and f in where and f <= len(times):
+                out.append([max(0.0, (where[f] + 1) / FPS - (times[f - 1] - e[0]))] + e[1:])
+        return out
+    events = [[0.0, "toggle"]] + sorted(onto(psnd, ptimes, pw) + onto(ksnd, ktimes, kw), key=lambda e: e[0])
     (scratch / "cut-events.json").write_text(json.dumps(events))
-    subprocess.run(["node", str(HERE / "sndmix.mjs"), str(scratch / "cut-events.json"), str(tb + 0.5), str(scratch / "cut.wav")], check=True)
+    subprocess.run(["node", str(HERE / "sndmix.mjs"), str(scratch / "cut-events.json"), str(tb + 0.5), str(scratch / "cut.wav")] + ([os.environ["REEL_ORIGIN"]] if "REEL_ORIGIN" in os.environ else []), check=True)
     chime = "0.22*sin(2*PI*1568*t)*exp(-6.2*t)+0.22*gt(t,0.09)*sin(2*PI*2093*(t-0.09))*exp(-6.2*(t-0.09))"
     af = (f"[1:a]atrim=0:{tb:.4f},loudnorm=I=-16:TP=-1.5,aresample=48000,afade=t=in:d=0.3,afade=t=out:st={tb - 0.02:.4f}:d=0.02[a];"
           f"aevalsrc='{chime}':d=1.3:s=48000:c=stereo,adelay={round(tl * 1000)}:all=1[c];[a][c]amix=inputs=2:normalize=0:duration=longest,apad[o]")
@@ -154,7 +178,7 @@ def main(scratch: Path, out: Path, pn: str, kn: str, past: int = 0) -> None:
                     "-i", str(scratch / "cut.wav"), "-filter_complex", af, "-map", "0:v", "-map", "[o]",
                     "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k",
                     "-t", f"{dur}", "-movflags", "+faststart", str(out)], check=True)
-    print(out, round(dur, 2), "s", "black at", round(tb, 2), "logo at", round(tl, 2), "counter ends", grow[cut - 1], "tallest shown", round(tall, 2))
+    print(out, round(dur, 2), "s", "black at", round(tb, 2), "logo at", round(tl, 2), "counter ends", grow[end - 1], "tallest shown", round(tall, 2))
 
 
 if __name__ == "__main__":

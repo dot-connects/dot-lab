@@ -63,7 +63,15 @@ export function sfx(kind, delay = 0) {
     return;
   }
   if (kind === "boom" || kind === "crackle" || kind === "whistle") {   // the firework show (D44)
-    if (kind === "whistle") { if (t - lastWhistle < 0.3) return; lastWhistle = t; const o = ctx.createOscillator(), g = ctx.createGain(); o.type = "sine"; o.frequency.setValueAtTime(900, t); o.frequency.exponentialRampToValueAtTime(2400, t + 1.1); g.gain.setValueAtTime(0.015, t); g.gain.linearRampToValueAtTime(0, t + 1.1); o.connect(g).connect(master); o.start(t); o.stop(t + 1.15); return; }
+    if (kind === "whistle") {   // a rocket rising: a soft whoosh of air with a low whistle inside it, not a shrill one (operator 12-03, D56: it could not be heard)
+      if (t - lastWhistle < 0.3) return; lastWhistle = t;
+      const n = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), ng = ctx.createGain(), o = ctx.createOscillator(), g = ctx.createGain();
+      n.buffer = air(); bp.type = "bandpass"; bp.Q.value = 1.4; bp.frequency.setValueAtTime(500, t); bp.frequency.exponentialRampToValueAtTime(2600, t + 1.0);
+      ng.gain.setValueAtTime(0, t); ng.gain.linearRampToValueAtTime(0.36, t + 0.25); ng.gain.linearRampToValueAtTime(0, t + 1.1);
+      n.connect(bp).connect(ng).connect(master); n.start(t, Math.random() * 0.3, 1.15);
+      o.type = "sine"; o.frequency.setValueAtTime(520, t); o.frequency.exponentialRampToValueAtTime(1250, t + 1.1);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.04, t + 0.3); g.gain.linearRampToValueAtTime(0, t + 1.1);
+      o.connect(g).connect(master); o.start(t); o.stop(t + 1.15); return; }
     if (t - lastBoom < 0.08) return; lastBoom = t;
     const src = ctx.createBufferSource(), lp = ctx.createBiquadFilter(), g = ctx.createGain(), boom = kind === "boom";
     src.buffer = bufs()[1]; src.playbackRate.value = boom ? 0.18 + Math.random() * 0.06 : 1.6; lp.type = "lowpass"; lp.frequency.value = boom ? 380 : 5000;
@@ -81,6 +89,18 @@ export function sfx(kind, delay = 0) {
     g.gain.setValueAtTime(0.06, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18); o.connect(g).connect(master); o.start(t); o.stop(t + 0.2);
     return;
   }
+  if (kind === "shimmer") {   // the gold wave climbing the tree: small bells up a pentatonic scale, five up and three back, closer and brighter toward the top; `delay` = how long the climb takes (D56)
+    const secs = delay || 4, N = 30, SC = [0, 2, 4, 7, 9];
+    for (let k = 0; k < N; k++) {
+      const u = k / (N - 1), at = t + secs * (1 - (1 - u) ** 1.25) * 0.97, m = k - 3 * Math.floor(k / 5), f = 523.25 * 2 ** ((SC[m % 5] + 12 * Math.floor(m / 5)) / 12), vol = 0.035 + 0.05 * u;
+      for (const [mul, v] of [[1, vol], [2.01, vol * 0.3]]) {
+        const o = ctx.createOscillator(), g = ctx.createGain(); o.type = "sine"; o.frequency.value = f * mul;
+        g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(v, at + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.7);
+        o.connect(g).connect(master); o.start(at); o.stop(at + 0.75);
+      }
+    }
+    return;
+  }
   const notes = kind === "chime" ? [[1568, 0], [2093, 0.09]] : [[1319, 0], [1568, 0.08], [1976, 0.16], [2637, 0.24]];
   for (const [f, at] of notes) {
     const o = ctx.createOscillator(), g = ctx.createGain(); o.type = "sine"; o.frequency.value = f;
@@ -90,6 +110,8 @@ export function sfx(kind, delay = 0) {
 }
 export const isOn = () => on;
 let lastStep = 0, stepBufs = null, stepI = 0, lastBoom = 0, lastWhistle = 0;
+let airBuf = null, airCtx = null;
+const air = () => { if (airCtx !== ctx) { airCtx = ctx; const n = Math.floor(ctx.sampleRate * 1.5); airBuf = ctx.createBuffer(1, n, ctx.sampleRate); const d = airBuf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; } return airBuf; };
 const bufs = () => stepBufs ||= [0, 1].map(() => { const n = Math.floor(ctx.sampleRate * 0.09), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (n * 0.25)); return b; });
 // iOS suspends a context it did not start inside a gesture: resume on the next touch
 addEventListener("pointerdown", () => { if (ctx && on && ctx.state === "suspended" && !document.hidden) ctx.resume(); }, { passive: true });

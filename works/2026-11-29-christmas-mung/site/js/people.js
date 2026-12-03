@@ -43,6 +43,17 @@ function walk(o, a, dt, speed) {
   faceTo(o, a.target.x, a.target.z, dt);
   return false;
 }
+/** Nobody stands on anybody (operator 12-03, D56): if `p` is closer than `min` to `q` on the ground, p steps back to
+ *  that distance (share 1), or both give way (share 0.5). Returns true when it had to. */
+export function apart(p, q, min, share = 1) {
+  let dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz);
+  if (d >= min) return false;
+  if (d < 1e-3) { dx = Math.sin(p.x * 91 + q.z * 57); dz = Math.cos(p.x * 91 + q.z * 57); d = 1; }   // exactly on top: any way out
+  const k = (min - d) / d * share; p.x += dx * k; p.z += dz * k;
+  if (share < 1) { q.x -= dx * k; q.z -= dz * k; }
+  return true;
+}
+export const CLEAR_ME = 1.35, CLEAR_EACH = 1.05;   // metres between centres: a body is about a metre wide
 export const clampTarget = p => { const r = Math.hypot(p.x, p.z), k = Math.min(R - 2, Math.max(LIMITS.treeR, r)) / (r || 1); return new THREE.Vector3(p.x * k, 0, p.z * k); };
 
 /** A little hop after a tap (t0 = when). Call after animate(). */
@@ -105,6 +116,16 @@ export function makeStrangers(scene, n, furN, me, shells) {
             s.target = s.toFire ? new THREE.Vector3(s.toFire[0] + Math.sin(fa) * fr, 0, s.toFire[1] + Math.cos(fa) * fr) : randomSpot();
           }
         }
+      }
+      // room for everyone: a walk that would end on me ends beside me, whoever is on me steps back (the one I am talking
+      // to keeps the distance the talk set), and two villagers on one spot give way to each other; one that is being
+      // held off the last step of its walk has arrived
+      const mp = me.root.position, settle = s => { if (s.target && Math.hypot(s.target.x - s.root.position.x, s.target.z - s.root.position.z) < CLEAR_EACH + 0.4) { s.target = null; s.path = null; s.wait = 3 + Math.random() * 6; s.pose = s.toFire ? "sit" : "stand"; } };
+      for (let i = 0; i < list.length; i++) {
+        const s = list[i], p = s.root.position;
+        if (!s.talk) { if (s.target) apart(s.target, mp, CLEAR_ME + 0.2); if (apart(p, mp, CLEAR_ME)) settle(s); }
+        for (let j = i + 1; j < list.length; j++) if (apart(p, list[j].root.position, CLEAR_EACH, 0.5)) { settle(s); settle(list[j]); list[j].root.position.y = groundY(list[j].root.position.x, list[j].root.position.z); }
+        p.y = groundY(p.x, p.z);
       }
       // fur on the nearest few, toon on the rest
       const near = [...list].sort((a, b) => a.root.position.distanceToSquared(me.root.position) - b.root.position.distanceToSquared(me.root.position));

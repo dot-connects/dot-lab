@@ -11,6 +11,11 @@
 // v5 (operator 12-03, design/plan-v5.md, DECISIONS D55): a line of the story under every shot, a red stocking hung big,
 //         and the two takes meet on the dark star: play ends with the camera up on it, count starts on it (the same rig)
 //         and comes down to the game's camera as the 3 comes up.
+// v6 (operator 12-03, design/plan-v6.md, DECISIONS D56): no star between the takes. play ends on the snowball shot, held
+//         still after the last ball (the cut dissolves from there); count is the game's camera from the 5 on (number
+//         hidden until the 3), with nobody standing between the camera and me. The snowball camera sits north of the
+//         lamp post at 132 deg, which used to stand in the middle of the picture.
+// probe = one still per snowball rig candidate (OUT/probe-N.jpg), to choose the camera without a take.
 // hang  = v5 phase 1 (design/plan-v5.md): only the hang, for comparing ?impact=b and c in real footage. Off record: the
 //         tree at 31 h, Santa's gift, the editor's red stocking sample. On record: the tap on the tree and 4.3 s after it,
 //         the game's own camera, the same spot every take (remove the ornament between takes).
@@ -37,7 +42,7 @@ const ev = async e => { const r = (await send("Runtime.evaluate", { expression: 
 // a fetch that never ends holds virtual time for ever: after 60 real seconds say which, and stop
 const adv = ms => new Promise(r => { const w = setTimeout(() => { console.log("STALLED at frame", n, "waiting for", JSON.stringify([...open.values()]), "errors", JSON.stringify(errors)); p.kill(); process.exit(2); }, 60000);
   expired = () => { clearTimeout(w); r(); }; send("Emulation.setVirtualTimePolicy", { policy: "pauseIfNetworkFetchesPending", budget: ms }); });
-let n = 0, tick = 0, H = SCENE === "count" ? 50 : SCENE === "hang" ? 31 : 0, ramp = null; const marks = [], times = [], pos = [], grow = [];
+let n = 0, tick = 0, H = SCENE === "count" ? 50 : SCENE === "hang" ? 31 : SCENE === "probe" ? 45 : 0, ramp = null; const marks = [], times = [], pos = [], grow = [];
 // the camera: the game's own zoom, plus a rig (installed below) that can take over for close tracking shots.
 // w = how much the rig rules (0 = the game's camera); it sits `back` metres out from me (away from the tree), `side`
 // metres round, `h` up, and looks `ly` above me; s pulls the centre toward Santa, tl turns the gaze to the tree at ty.
@@ -107,6 +112,8 @@ const AT = (deg, r) => [+(Math.sin(deg * Math.PI / 180) * r).toFixed(2), +(Math.
 // capsule machine, and the seat at 100 deg has a snowman (95 deg) between the camera and me
 const SEAT = AT(155, 7.6), PA = AT(140, 8), PB = AT(115, 11), PC = AT(110, 14.5);   // my seat, the snowball spot, the walk
 const walkTo = (...pts) => ev(`__rig.path=${JSON.stringify(pts)}`), ARRIVED = `!__rig.path.length && !__dbg.me.target`;
+const SNOW_A = [1.4, -6.3], SNOW_B = [0.6, -8.7];   // v6: the two I throw at (v5: [1.0, -4.7], [0.2, -8.0]), in line with the new camera
+const SNOW_RIG = { w: 1, back: 1.8, side: -4.6, h: 2.3, ly: 0.8, s: 0, tl: 0 };   // v6: from the north-east, the lamp at 132 deg out of the picture (v5: back 3.5, side -5.5)
 const WALK = { w: 1, back: -6.3, side: -1.0, h: 2.4, ly: 0.55, s: 0, tl: 0 };   // from the tree side, looking out over me at the villagers and the fluff field I walk into
 
 // the dark star close-up at the tree's height now: 2.6 m from the trunk on my side, a little above it (both takes)
@@ -117,15 +124,33 @@ if (SCENE === "count") {
   const left = sec => `document.getElementById("banner").textContent.includes("00:00:${sec}")`, num = k => `document.getElementById("bignum").textContent==="${k}"`;
   await until(left("08"), 90); for (let i = 0; i < 90 && !(await ev(num(6))); i++) await adv(1000 / 30);
   console.log("tree", await ev(`__dbg.orn.scale()[1]*9.3`), "sitting", await ev(`__dbg.me.sitting`));
-  // v5: on the dark star from the 4 on (its number hidden), down to the game's camera in 0.5 s as the 3 comes up
-  for (let i = 0; i < 90 && !(await ev(num(4))); i++) await adv(1000 / 30);
+  // v6: the game's camera all the way. From the 5 on its number is hidden (the cut dissolves in here), back for the 3.
+  // Off record, places only (as in the play take): whoever stands near me or between the camera and me, or walks
+  // there, sits down beyond the fire, and nobody sets off on a new walk during the count.
+  for (let i = 0; i < 150 && !(await ev(num(5))); i++) await adv(1000 / 30);
   await ev(`document.getElementById("bignum").style.opacity=0`);
-  Object.assign(cam, await starRig()); await push(); await adv(1000 / 30);
-  mark("pre"); await recUntil(num(3), 2);
+  console.log("cleared", await ev(`(()=>{const L=__dbg.strangers.list,me=__dbg.me.root.position,F=${JSON.stringify(AT(155, 6))};
+    const hold=(s,p,f,pose)=>{s.root.position.set(p[0],0,p[1]);s.target=null;s.path=null;s.toFire=null;s.talk=false;s.wait=45;s.pose=pose;s.root.rotation.y=Math.atan2(f[0]-p[0],f[1]-p[1]);};
+    const ol=Math.hypot(me.x,me.z),ox=me.x/ol,oz=me.z/ol,seats=[[-75,1.7],[75,1.7],[-35,2.0],[48,2.4],[-55,3.0],[100,2.4],[20,3.2],[-100,2.6]];let moved=0,stopped=0;
+    const inWay=(x,z)=>{const dx=x-me.x,dz=z-me.z,d=Math.hypot(dx,dz);return d<2.5||(d<9.5&&(dx*ox+dz*oz)/d>Math.cos(28*Math.PI/180));};
+    for(const s of L){const p=s.root.position,t=s.target;
+      if(inWay(p.x,p.z)){const [deg,r]=seats[moved++%seats.length],a=Math.atan2(-ox,-oz)+deg*Math.PI/180;hold(s,[F[0]+Math.sin(a)*r,F[1]+Math.cos(a)*r],F,"sit");}
+      else if(t&&[...Array(13)].some((_,k)=>inWay(p.x+(t.x-p.x)*k/12,p.z+(t.z-p.z)*k/12))){s.target=null;s.path=null;s.wait=20;s.pose="stand";stopped++;}
+      else if(!t)s.wait=Math.max(s.wait,20);}
+    return {moved,stopped};})()`));
+  await adv(1000 / 30); await adv(1000 / 30);
+  mark("pre"); await recUntil(num(3), 3);
   await ev(`document.getElementById("bignum").style.opacity=""`);
-  mark("three"); to({ w: 0 }, 0.5); await recUntil(`__dbg.light().lightT>=0`, 5);
+  mark("three"); await recUntil(`__dbg.light().lightT>=0`, 5);
   mark("zero"); await recUntil(`__dbg.light().showT>=0`, 6);
   mark("lit"); console.log("at the star", JSON.stringify(await ev(`__dbg.light()`))); await rec(1.0);
+} else if (SCENE === "probe") {
+  await ev(`__dbg.me.root.position.set(${PA[0]},0,${PA[1]}); __dbg.me.target=null; __dbg.me.noSit=true`); await push(); await skip(8);
+  await ev(`(()=>{const L=__dbg.strangers.list;[${JSON.stringify(SNOW_A)},${JSON.stringify(SNOW_B)}].forEach((p,i)=>{const s=L[i];s.root.position.set(p[0],0,p[1]);s.target=null;s.path=null;s.wait=99;s.pose="stand";});})()`);
+  const rigs = JSON.parse(process.env.PROBE || "[]");
+  for (let i = 0; i < rigs.length; i++) { Object.assign(cam, SNOW_RIG, rigs[i]); await push(); await skip(1.5); await push(); await adv(1000 / 30);
+    const r = await send("Page.captureScreenshot", { format: "jpeg", quality: 85 }); fs.writeFileSync(`${OUT}/probe-${i}.jpg`, Buffer.from(r.result.data, "base64")); console.log("probe", i, JSON.stringify(rigs[i])); }
+  p.kill(); process.exit(0);
 } else if (SCENE === "hang") {
   await ev(`__dbg.me.root.position.set(${SEAT[0]},0,${SEAT[1]}); __dbg.me.target=null`); await push(); await skip(9);   // the tree eases up to 31 h
   await ev(`__dbg.santa.st.walkT=${(72 * Math.PI / 180 / 0.12).toFixed(2)};__dbg.santa.st.nearT=0`); await skip(0.5);
@@ -158,7 +183,7 @@ if (SCENE === "count") {
   // stands on me or between me and the camera, or is walking there, sits down at the far side of the fire (operator
   // 12-03: the first shot had villagers on top of me). Santa is put at 72 deg (v3: 95, with 3.3 s less before I get up): he strolls in, stops 5 m from me (his
   // own rule) and is there when I get up.
-  const A = [1.0, -4.7], B = [0.2, -8.0], G = [[10.2, -7.6], [11.9, -6.6], [11.6, -9.0], [9.6, -8.8]];
+  const A = SNOW_A, B = SNOW_B, G = [[10.2, -7.6], [11.9, -6.6], [11.6, -9.0], [9.6, -8.8]];
   console.log("staged", await ev(`(()=>{const L=__dbg.strangers.list,me=__dbg.me.root.position,F=${JSON.stringify(AT(155, 6))},PA=${JSON.stringify(PA)};
     const hold=(s,p,f,pose)=>{s.root.position.set(p[0],0,p[1]);s.target=null;s.path=null;s.toFire=null;s.talk=false;s.wait=45;s.pose=pose;s.root.rotation.y=Math.atan2(f[0]-p[0],f[1]-p[1]);};
     hold(L[0],${JSON.stringify(A)},PA,"stand");hold(L[1],${JSON.stringify(B)},PA,"stand");
@@ -220,7 +245,7 @@ if (SCENE === "count") {
   // whose fat tap target would catch my throws), is put on the far side of the tree, if he is out of the picture
   console.log("santa moved", await ev(`(()=>{const v=${SP}.clone().setY(1).project(__dbg.cam),seen=v.z<1&&Math.abs(v.x)<1.15&&Math.abs(v.y)<1.3;__dbg.santa.st.walkT=${(250 * Math.PI / 180 / 0.12).toFixed(2)};return seen?"IN THE PICTURE":"unseen"})()`));
   // from the field side: my back, the two of them beyond the fire, the balls crossing the whole picture
-  to({ w: 1, back: 3.5, side: -5.5, h: 2.6, ly: 0.8, s: 0 }, 1.0); await rec(0.6);
+  mark("whip"); to(SNOW_RIG, 1.0); await rec(0.6);   // the cut drops this swing (a dissolve from the stocking to the settled shot)
   console.log("at the spot", await ev(`[__dbg.me.root.position.x.toFixed(2),__dbg.me.root.position.z.toFixed(2),!__dbg.me.target]`));
   mark("snow");
   const head = i => scr(`__dbg.strangers.list[${i}].root.position.clone().setY(1)`);
@@ -228,9 +253,9 @@ if (SCENE === "count") {
   await rec(3.5, async i => { if (i % 18 === 0 && i < 54) { const h = await head(i === 18 ? 1 : 0); shots.push(h); await touch("touchStart", h[0], h[1]); } else if (i % 18 === 1 && i < 56) await touch("touchEnd"); flying = await ev(`__ballsUp()`); });
   for (let i = 0; i < 18 && flying; i++) { await frame(); flying = await ev(`__ballsUp()`); }   // never cut on a ball in the air
   console.log("snow taps", JSON.stringify(shots), "thrown back", await ev(`__back`)); await ev(`__dbg.setSnow(false)`);
-  // v5: up from the field to the dark star in 0.7 s and hold: the count take starts on the same star
-  mark("up"); to(await starRig(), 0.7); await rec(0.7);
-  mark("top"); await rec(0.7);
+  // v6: no star. Still for 0.8 s after the last ball has landed, then 0.7 s more for the cut's dissolve into the count take
+  for (let i = 0; i < 45 && (await ev(`__ballsUp()`)); i++) await frame();   // a ball thrown back after the mode went off
+  await rec(1.5); mark("end");
 }
 fs.writeFileSync(`${OUT}/pos.json`, JSON.stringify(pos)); fs.writeFileSync(`${OUT}/grow.json`, JSON.stringify(grow));
 fs.writeFileSync(`${OUT}/marks.json`, JSON.stringify(marks)); fs.writeFileSync(`${OUT}/times.json`, JSON.stringify(times));
