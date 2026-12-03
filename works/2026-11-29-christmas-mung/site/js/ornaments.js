@@ -46,18 +46,22 @@ export function makeOrnaments(scene) {
   const queue = [];   // [slot, ornament] still to paint: 400 smoothed tiles at once froze a phone for a second
   const paintSlot = ([slot, o]) => { if (slotOf.get(o.id) !== slot) return; paintTile(tg, o, TS); atlas.drawImage(tile, (slot % PER) * TS, Math.floor(slot / PER) * TS); };
   const P0 = new THREE.Vector3(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s1 = new THREE.Vector3(1, 1, 1), Y = new THREE.Vector3(0, 1, 0);
-  let badge = 1, pop = null;   // pop: { id, t, fx } the ornament I just hung grows in; fx (main.js ?impact= trial): it stays 1.8x and lit for the 2.6 s visit, "c" also swings it
+  let badge = 1, pop = null;   // pop: { id, t, base } the ornament I just hung grows in: 1.8x, lit, swinging and held out from the tree for the 2.6 s visit (D55)
   const sc = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1), qz = new THREE.Quaternion();
   const sizeOf = i => {
     if (!pop || list[i]?.id !== pop.id) return sc.set(badge, badge, badge);
-    const k = Math.min(1, pop.t / 0.5), big = pop.fx ? 1 + 0.8 * Math.min(1, Math.max(0, (2.6 - pop.t) / 0.4)) : 1;
+    const k = Math.min(1, pop.t / 0.5), big = 1 + 0.8 * Math.min(1, Math.max(0, (2.6 - pop.t) / 0.4));
     const b = badge * big * (k < 1 ? (k < 0.7 ? k / 0.7 * 1.2 : 1.2 - (k - 0.7) / 0.3 * 0.2) : 1); return sc.set(b, b, b);
   };
   // the plane hangs from its top edge (geo is shifted down), so a turn about its own z is a pendulum swing
-  const swing = i => { if (pop?.fx === "c" && list[i]?.id === pop.id) q.multiply(qz.setFromAxisAngle(Z, 0.42 * Math.exp(-pop.t * 1.5) * Math.sin(pop.t * 9.5))); };
+  const swing = i => { if (pop && list[i]?.id === pop.id) q.multiply(qz.setFromAxisAngle(Z, 0.42 * Math.exp(-pop.t * 1.5) * Math.sin(pop.t * 9.5))); };
+  // 1.8x it would dip into the boughs under it: for the visit it floats out from the tree, up to 0.6 m, and the glow follows
+  const lift = (i, p) => { if (!pop?.base || list[i]?.id !== pop.id) return; const b = pop.base, l = Math.hypot(b.x, b.z) || 1, d = 0.6 * Math.min(1, pop.t / 0.4, Math.max(0, (2.6 - pop.t) / 0.4));
+    p.set(b.x + b.x / l * d, b.y, b.z + b.z / l * d); glowU.uPop.value.copy(p); };
   function place(i, o) {
     const { p, a } = surface(o.u, o.v, sx, sy);
     p.x += Math.sin(a) * 0.2; p.z += Math.cos(a) * 0.2;   // clear of the foliage up close (review 5 A16)
+    if (pop && o.id === pop.id) pop.base = p.clone(); lift(i, p);
     q.setFromAxisAngle(Y, a); swing(i); m4.compose(p, q, sizeOf(i)); mesh.setMatrixAt(i, m4);
   }
   const api = {
@@ -87,11 +91,11 @@ export function makeOrnaments(scene) {
     /** Badges read bigger while the tree is small (review 4 win 3). */
     setBadge(b) { if (b === badge) return false; badge = b; list.forEach((o, i) => place(i, o)); mesh.instanceMatrix.needsUpdate = true; return true; },
     /** The one I just hung pops in; returns its world position (or null). */
-    popIn(id, fx) { pop = { id, t: 0, fx }; const j = queue.findIndex(x => x[1].id === id); if (j >= 0) { paintSlot(queue.splice(j, 1)[0]); tex.needsUpdate = true; } const i = list.findIndex(o => o.id === id); if (i < 0) return null; mesh.getMatrixAt(i, m4); const at = new THREE.Vector3().setFromMatrixPosition(m4); if (fx) glowU.uPop.value.copy(at); return at; },
+    popIn(id) { pop = { id, t: 0 }; const j = queue.findIndex(x => x[1].id === id); if (j >= 0) { paintSlot(queue.splice(j, 1)[0]); tex.needsUpdate = true; } const i = list.findIndex(o => o.id === id); if (i < 0) return null; mesh.getMatrixAt(i, m4); const at = new THREE.Vector3().setFromMatrixPosition(m4); glowU.uPop.value.copy(at); pop.base = at.clone(); return at; },
     tick(dt) {
       if (queue.length) { for (const job of queue.splice(0, 25)) paintSlot(job); tex.needsUpdate = true; }
-      if (pop && (pop.t += dt) > (pop.fx ? 2.6 : 0.6)) pop = null;
-      glowU.uPopK.value = pop?.fx ? 0.8 * Math.min(1, pop.t / 0.3, (2.6 - pop.t) / 0.4) : 0; return !!pop;
+      if (pop && (pop.t += dt) > 2.6) pop = null;
+      glowU.uPopK.value = pop ? 0.8 * Math.min(1, pop.t / 0.3, (2.6 - pop.t) / 0.4) : 0; return !!pop;
     },
     pick(ray) { const h = ray.intersectObject(mesh)[0]; return h ? list[h.instanceId] : null; },
     scale: () => [sx, sy],
@@ -102,7 +106,7 @@ export function makeOrnaments(scene) {
     /** Turn every ornament to face the camera around the vertical (felt badges read best face-on). */
     face(cam) {
       for (let i = 0; i < list.length; i++) {
-        mesh.getMatrixAt(i, m4); const p = P0.setFromMatrixPosition(m4);
+        mesh.getMatrixAt(i, m4); const p = P0.setFromMatrixPosition(m4); lift(i, p);
         q.setFromAxisAngle(Y, Math.atan2(cam.position.x - p.x, cam.position.z - p.z)); swing(i); m4.compose(p, q, sizeOf(i)); mesh.setMatrixAt(i, m4);
       }
       mesh.instanceMatrix.needsUpdate = true; mesh.boundingSphere = null;

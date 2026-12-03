@@ -1,4 +1,8 @@
-"""Cut the Mung Village reel v4 (design/plan-v4.md A "the dark star", DECISIONS D53-D54) from reelcap.mjs takes.
+"""Cut the Mung Village reel v5 (design/plan-v5.md, DECISIONS D53-D55; v4 = plan-v4.md A "the dark star") from reelcap.mjs takes.
+
+v5: a line of the story under the counter in every shot (six lines, the third in gold), the two takes dissolve into
+each other on the dark star (8 frames: the same close-up in both), 3-2-1, the gold wave with the rockets already
+rising, black two frames before the star.
 
 python tools/reelcut.py <scratch dir with takes> <out.mp4> <play take> <count take> [frames past the star, default 0]
 One through-line, four lines of text: the dark star -> me by the fire, my minute flies to the tree -> the tree grows
@@ -56,8 +60,8 @@ def main(scratch: Path, out: Path, pn: str, kn: str, past: int = 0) -> None:
     kframe = lambda i: Image.open(count / "f" / f"{i:05d}.jpg").convert("RGB").resize((W, H))
 
     # the one cut: as the snowballs land, a dissolve into the 12-24 night just as the 5 comes up
-    D, BLACK, TITLE, LOGO = 16, 18, 90, 24
-    a0, cut, kcut = pm["star"] + 9, pm["end"] - 4, km["five"] + D // 2   # under 35 s: 0.4 s on the star, out as the last balls land
+    D, BLACK, TITLE, LOGO = 8, 18, 72, 24
+    a0, cut, kcut = pm["star"] + 24, pm["top"] + 4, km["three"] - D // 2   # under 35 s: 0.2 s still on the star at the start   # both sides of the dissolve are the dark star; it ends on the frame before the 3 (and its chime)
     k_end = km["lit"] - 2 + past   # the last frame before the star lights: the mark is the frame after the first lit one (+ past: an alternative ending)
     src = [("p", i) for i in range(a0, cut - D // 2)]
     src += [("x", cut - D // 2 + k, kcut - D // 2 + k, (k + 1) / (D + 1)) for k in range(D)]
@@ -68,14 +72,18 @@ def main(scratch: Path, out: Path, pn: str, kn: str, past: int = 0) -> None:
     print("cut: play", cut, "-> count", kcut, "black at", n_black, "of", len(src))
 
     out_of = lambda mark: mark - a0   # play frame -> reel frame (0-based)
-    one = lambda text, colour=CREAM, y=360: caption([(text, 76, colour)], y)
-    caps = [  # (first reel frame, last, layer)
-        (12, out_of(pm["push"]) + 30, one("가만히 앉아 있으면")),
-        (out_of(pm["grow"]) + 6, out_of(pm["grow"]) + 100, one("트리가 자라요", GOLD, 400)),
-        (n_cut - 2, n_cut + 62, one("12월 24일 밤")),
+    one = lambda text, colour=CREAM: caption([(text, 68, colour)], 392)
+    m = lambda name: out_of(pm[name])
+    caps = [  # (first reel frame, last, layer): each line comes with its shot and leaves 0.3 s before the next
+        (3, m("push") - 9, one("멍빌리지에서는요,")),
+        (m("push"), m("grow") - 9, one("가만히 앉아 멍때리고 있으면,")),
+        (m("grow"), m("santa") - 18, one("트리가 자라요.", GOLD)),
+        (m("santa"), m("hang") - 9, one("산타한테 장식도 받아서")),
+        (m("hang"), m("snow") - 12, one("트리를 꾸밀 수도 있고요.")),
+        (m("snow"), m("up") + 12, one("눈싸움도 하면서 시간을 보내면,")),
     ]
     # the time-lapse counter: everyone's hours as the take set them, the tree's height as the game drew it
-    c0, c1, cf = out_of(pm["grow"]) + 6, n_cut - D // 2, font(50, 600)
+    c0, c1, cf = out_of(pm["grow"]), n_cut, font(54, 600)
     cx = (W - ImageDraw.Draw(Image.new("RGB", (8, 8))).textlength("모두의 멍 50시간 · 트리 9.4m", font=cf)) / 2
     tall = 0.0
 
@@ -125,7 +133,7 @@ def main(scratch: Path, out: Path, pn: str, kn: str, past: int = 0) -> None:
         im = im.convert("RGBA")
         for f0, f1, layer in caps:
             if f0 <= n <= f1:
-                im.alpha_composite(fade(layer, max(0.0, min(1.0, (n - f0) / 10, (f1 - n) / 10))))   # each line eases in and out
+                im.alpha_composite(fade(layer, max(0.0, min(1.0, (n - f0 + 1) / 9, (f1 - n + 1) / 9))))   # each line eases in and out, 0.3 s
         if c0 <= n < c1 and sp[0] in "px":
             im.alpha_composite(counter(sp[1], max(0.0, min(1.0, (n - c0) / 10, (c1 - n) / 10))), (0, 270))
         im.convert("RGB").save(frames / f"{n + 1:05d}.jpg", quality=93)

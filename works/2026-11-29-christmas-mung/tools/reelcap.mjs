@@ -8,6 +8,9 @@
 //         counter). While it grows: Santa's gift, hang it, a snowball fight. URL needs &santa=walk.
 // count = the 12-24 night at 50 h, the game's own camera: 6..1, the gold wave, the star and 1.5 s of the show
 //         (the cut stops before the star; the rest is there to see what comes when).
+// v5 (operator 12-03, design/plan-v5.md, DECISIONS D55): a line of the story under every shot, a red stocking hung big,
+//         and the two takes meet on the dark star: play ends with the camera up on it, count starts on it (the same rig)
+//         and comes down to the game's camera as the 3 comes up.
 // hang  = v5 phase 1 (design/plan-v5.md): only the hang, for comparing ?impact=b and c in real footage. Off record: the
 //         tree at 31 h, Santa's gift, the editor's red stocking sample. On record: the tap on the tree and 4.3 s after it,
 //         the game's own camera, the same spot every take (remove the ornament between takes).
@@ -106,16 +109,23 @@ const SEAT = AT(155, 7.6), PA = AT(140, 8), PB = AT(115, 11), PC = AT(110, 14.5)
 const walkTo = (...pts) => ev(`__rig.path=${JSON.stringify(pts)}`), ARRIVED = `!__rig.path.length && !__dbg.me.target`;
 const WALK = { w: 1, back: -6.3, side: -1.0, h: 2.4, ly: 0.55, s: 0, tl: 0 };   // from the tree side, looking out over me at the villagers and the fluff field I walk into
 
+// the dark star close-up at the tree's height now: 2.6 m from the trunk on my side, a little above it (both takes)
+const starRig = async () => { const [y, r] = await ev(`[__dbg.orn.scale()[1]*8.9,Math.hypot(__dbg.me.root.position.x,__dbg.me.root.position.z)]`); return { w: 1, tl: 1, s: 0, ty: +y.toFixed(2), back: +(2.6 - r).toFixed(2), side: 0.5, h: +(y + 0.45).toFixed(2), ly: 0.9 }; };
 if (SCENE === "count") {
   // at my seat, the game's own lighting camera (low behind me from 15 s before, the gaze climbs with the wave)
   await ev(`__dbg.me.root.position.set(${SEAT[0]},0,${SEAT[1]}); __dbg.me.target=null`);
   const left = sec => `document.getElementById("banner").textContent.includes("00:00:${sec}")`, num = k => `document.getElementById("bignum").textContent==="${k}"`;
   await until(left("08"), 90); for (let i = 0; i < 90 && !(await ev(num(6))); i++) await adv(1000 / 30);
   console.log("tree", await ev(`__dbg.orn.scale()[1]*9.3`), "sitting", await ev(`__dbg.me.sitting`));
-  mark("six"); await recUntil(num(5), 2);
-  mark("five"); await recUntil(`__dbg.light().lightT>=0`, 7);
+  // v5: on the dark star from the 4 on (its number hidden), down to the game's camera in 0.5 s as the 3 comes up
+  for (let i = 0; i < 90 && !(await ev(num(4))); i++) await adv(1000 / 30);
+  await ev(`document.getElementById("bignum").style.opacity=0`);
+  Object.assign(cam, await starRig()); await push(); await adv(1000 / 30);
+  mark("pre"); await recUntil(num(3), 2);
+  await ev(`document.getElementById("bignum").style.opacity=""`);
+  mark("three"); to({ w: 0 }, 0.5); await recUntil(`__dbg.light().lightT>=0`, 5);
   mark("zero"); await recUntil(`__dbg.light().showT>=0`, 6);
-  mark("lit"); console.log("at the star", JSON.stringify(await ev(`__dbg.light()`))); await rec(1.5);
+  mark("lit"); console.log("at the star", JSON.stringify(await ev(`__dbg.light()`))); await rec(1.0);
 } else if (SCENE === "hang") {
   await ev(`__dbg.me.root.position.set(${SEAT[0]},0,${SEAT[1]}); __dbg.me.target=null`); await push(); await skip(9);   // the tree eases up to 31 h
   await ev(`__dbg.santa.st.walkT=${(72 * Math.PI / 180 / 0.12).toFixed(2)};__dbg.santa.st.nearT=0`); await skip(0.5);
@@ -171,10 +181,10 @@ if (SCENE === "count") {
   // 1. the dark star, and back along the tree to me by the fire  2. a slow drift while my minute flies to the tree
   // (sixty real seconds of sitting, less the wait)  3. the same view, still: the tree grows with everyone's hours
   console.log("tree", await ev(`__dbg.orn.scale()[1]*9.3`), "sitting", await ev(`__dbg.me.sitting`));
-  await ev(`__dbg.me.sitStart=__dbg.T()-60+4.2`);
-  mark("star"); await rec(0.7); to({ back: 6.2, side: -1.4, h: 2.0, ty: 3.5 }, 3.1); await rec(3.1);
-  mark("push"); to({ back: 7.0, ty: 4.1 }, 2.6); await rec(2.6);
-  mark("grow"); ramp = { to: 50, i: 0, n: 13 * 30 }; await rec(3.6);
+  await ev(`__dbg.me.sitStart=__dbg.T()-60+4.4`);
+  mark("star"); await rec(0.7); to({ back: 6.2, side: -1.4, h: 2.0, ty: 3.5 }, 2.6); await rec(2.6);
+  mark("push"); to({ back: 7.0, ty: 4.1 }, 3.9); await rec(3.9);
+  mark("grow"); ramp = { to: 50, i: 0, n: Math.round(16.5 * 30) }; await rec(4.3);
   // 4. Santa: I get up and walk over; the camera comes round beside me. The gift (its card is hidden; he hops, it jingles)
   console.log("santa at", await ev(`[__dbg.santa.walker.root.position.x,__dbg.santa.walker.root.position.z,__dbg.santa.st.phase]`));
   // wide enough that both of us stand well inside the frame; from behind my shoulder, so it is his face and not his sack
@@ -187,34 +197,40 @@ if (SCENE === "count") {
   // 5. hang it: bag -> the ornament -> hang (all hidden); the camera lifts to the whole tree. The game sends me to the
   // tree's front (0, 6.5), the far side from here; a tap on the ground still walks in hang mode, so I go to PA instead
   await ev(`__dbg.talk.close()`); await click("#bagBtn"); await rec(0.2); await click("#sheet .grid .it"); await rec(0.2);
+  // v5: red (the first swatch), the stocking sample
+  const SMP = [...fs.readFileSync("site/js/ornstyle.js", "utf8").matchAll(/^  (\w+)\(p, c\)/gm)].map(m => m[1]).indexOf("stocking");
+  console.log("stocking", SMP, await ev(`(()=>{const sw=document.querySelector("#sheet .sw"),sm=document.querySelectorAll("#sheet .smp")[${SMP}];sw&&sw.click();sm&&sm.click();return [!!sw,!!sm]})()`)); await rec(0.1);
   await ev(`[...document.querySelectorAll("#sheet .btn")].find(x=>!x.classList.contains("ghost")).click()`);
   await ev(`__dbg.me.goTo(new ${V}(${PA[0]},0,${PA[1]}))`);
-  mark("hang"); to({ w: 0, s: 0 }, 1.2); cam.zoom = 1.0; await rec(0.7);
+  mark("hang"); to({ w: 0, s: 0 }, 1.0); cam.zoom = 1.0; await rec(0.4);
   // a new spot every take (operator 12-03: every take hung it in the same place, so they piled up): a sideways drag
   // turns the tree a random amount, then the tap lands at a random height on the tree's middle column
-  const turn = (Math.random() < 0.5 ? -1 : 1) * Math.round(40 + Math.random() * 110),   // > 14 px, or it is a tap
-    hy = 2.4 + Math.random() * 1.6, K = 27;   // not low: the visit to a low ornament looks at the campfire instead
+  const turn = 80, hy = 3.6, K = 21;   // v5: the spot the phase-1 takes proved (the take's ornament is removed after, so nothing piles up)
   await touch("touchStart", 200, 450);
   for (let k = 1; k <= K; k++) { const u = k / K; await send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 200 + turn * u * u * (3 - 2 * u), y: 450 }] }); await frame(); }
-  await touch("touchEnd"); await rec(0.5);
+  await touch("touchEnd"); await rec(0.3);
   const c = await scr(`new ${V}(0,${hy.toFixed(2)},0)`); console.log("hang spot", turn, hy.toFixed(2));
-  await tap(c[0], c[1]); await rec(0.3); console.log("hung", await ev(`__dbg.light().focus ? "ok" : "NO FOCUS"`));
+  await tap(c[0], c[1]); mark("tap"); await rec(0.3);
+  if (!(await ev(`__dbg.light().focus`))) { console.log("NO FOCUS: tap again"); const c2 = await scr(`new ${V}(0,${(hy + 0.4).toFixed(2)},0)`); await tap(c2[0], c2[1]); mark("tap"); await rec(0.3); }
+  console.log("hung", await ev(`__dbg.light().focus ? "ok" : "NO FOCUS"`)); await rec(1.9);   // the whole visit: the stocking big, lit, swinging
   // 6. the snowball fight (the game's own mode, the button's function): on from here, so the village's first throw at
   // me (3 s after it starts, the game's rule) lands inside the shot
-  await ev(`__dbg.setSnow(true)`); await rec(0.7);
+  await ev(`__dbg.setSnow(true)`); await rec(0.4);
   // while the picture is on the ornament: Santa, who would walk his round straight through the snowball fight (and
   // whose fat tap target would catch my throws), is put on the far side of the tree, if he is out of the picture
   console.log("santa moved", await ev(`(()=>{const v=${SP}.clone().setY(1).project(__dbg.cam),seen=v.z<1&&Math.abs(v.x)<1.15&&Math.abs(v.y)<1.3;__dbg.santa.st.walkT=${(250 * Math.PI / 180 / 0.12).toFixed(2)};return seen?"IN THE PICTURE":"unseen"})()`));
   // from the field side: my back, the two of them beyond the fire, the balls crossing the whole picture
-  to({ w: 1, back: 3.5, side: -5.5, h: 2.6, ly: 0.8, s: 0 }, 1.2); await rec(1.0);
+  to({ w: 1, back: 3.5, side: -5.5, h: 2.6, ly: 0.8, s: 0 }, 1.0); await rec(0.6);
   console.log("at the spot", await ev(`[__dbg.me.root.position.x.toFixed(2),__dbg.me.root.position.z.toFixed(2),!__dbg.me.target]`));
   mark("snow");
   const head = i => scr(`__dbg.strangers.list[${i}].root.position.clone().setY(1)`);
   let flying = 0; const shots = [];   // three taps (one frame long each): A, B, A
-  await rec(3.4, async i => { if (i % 18 === 0 && i < 54) { const h = await head(i === 18 ? 1 : 0); shots.push(h); await touch("touchStart", h[0], h[1]); } else if (i % 18 === 1 && i < 56) await touch("touchEnd"); flying = await ev(`__ballsUp()`); });
+  await rec(3.5, async i => { if (i % 18 === 0 && i < 54) { const h = await head(i === 18 ? 1 : 0); shots.push(h); await touch("touchStart", h[0], h[1]); } else if (i % 18 === 1 && i < 56) await touch("touchEnd"); flying = await ev(`__ballsUp()`); });
   for (let i = 0; i < 18 && flying; i++) { await frame(); flying = await ev(`__ballsUp()`); }   // never cut on a ball in the air
   console.log("snow taps", JSON.stringify(shots), "thrown back", await ev(`__back`)); await ev(`__dbg.setSnow(false)`);
-  mark("end"); await rec(0.8);   // the dissolve into the 12-24 night
+  // v5: up from the field to the dark star in 0.7 s and hold: the count take starts on the same star
+  mark("up"); to(await starRig(), 0.7); await rec(0.7);
+  mark("top"); await rec(0.7);
 }
 fs.writeFileSync(`${OUT}/pos.json`, JSON.stringify(pos)); fs.writeFileSync(`${OUT}/grow.json`, JSON.stringify(grow));
 fs.writeFileSync(`${OUT}/marks.json`, JSON.stringify(marks)); fs.writeFileSync(`${OUT}/times.json`, JSON.stringify(times));

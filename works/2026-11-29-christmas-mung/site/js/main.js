@@ -1,6 +1,6 @@
 // Snow Village Christmas: the loop. Tap to walk, 3 s still = sit and 멍; the shared tree grows with everyone's 멍 time.
 import * as THREE from "three";
-import { buildWorld, treeMetres, sizeTree, LIMITS, DISTRICTS, ME_VIEW, treeRadius, TREE_Y } from "./world.js";
+import { buildWorld, treeMetres, sizeTree, LIMITS, DISTRICTS, ME_VIEW, treeRadius } from "./world.js";
 import { makeMe, makeStrangers, nearFire, hop } from "./people.js";
 import { makeSanta } from "./santa.js";
 import { makeCreature, SPECS, setShells } from "./creatures.js";
@@ -354,7 +354,7 @@ function tapAt(x, y) {
     if (d.outline) body.outline = d.outline;
     net.placeOrnament(body).then(o => {
       net.store.del("mung.draft." + d.item); toast("🎄 " + phrase(d.phrase)); sound.sfx("jingle");
-      const at = o && orn.popIn(o.id, IMPACT); if (at) { focus = { at, until: T + 2.6 }; if (IMPACT !== "c") burstAt(at, IMPACT ? 10 : 26, IMPACT ? 1.6 : 2.2); if (IMPACT) hit = { at, t: 0, r0: 0, n: 0 }; }   // the payoff: fly to it (review 4 win 3)
+      const at = o && orn.popIn(o.id); if (at) { focus = { at, until: T + 2.6 }; hit = { at, t: 0, n: 0 }; }   // the payoff: fly to it (review 4 win 3), a warm halo behind it while it swings (D55)
     })
       .catch(err => { toast(err.message === "busy" ? "⏳" : "⚠ " + err.message); });
     return;
@@ -640,9 +640,9 @@ function lighting(dt) {
   if (!waveDone) { me.faceTree = true;
     focus = { until: T + 0.5, far: true, wave, sky: showT >= 0 ? Math.min(1, showT / 2.5) : -1 };   // from my seat; the gaze climbs, then opens to the show
     // a golden spiral climbs the tree with the wave; ornaments pop as it passes
-    if (wave < 1) for (let k = 0; k < 5; k++) { const y = 1.3 * W.tree.scale.y + wave * (th - 1.3 * W.tree.scale.y), a = wave * 6.283 * 3 + k * 1.2566, r = treeRadius(y / W.tree.scale.y) * W.tree.scale.x + 0.25; show.spark(Math.sin(a) * r, y, Math.cos(a) * r, k % 2 ? "#ffd66b" : "#fff3c4", 0.45); }   // small and crisp: at 1.1 they piled into one white cloud (operator 12-03, D55)
+    if (wave < 1) for (let k = 0; k < 5; k++) { const y = 1.3 * W.tree.scale.y + wave * (th - 1.3 * W.tree.scale.y), a = wave * 6.283 * 3 + k * 1.2566, r = treeRadius(y / W.tree.scale.y) * W.tree.scale.x + 0.25; show.spark(Math.sin(a) * r, y, Math.cos(a) * r, k % 2 ? "#ffb52e" : "#ffd052", 0.45); }   // small and crisp: at 1.1 they piled into one white cloud (operator 12-03, D55)
     const [, sy] = orn.scale();
-    while (pts0 && sparkled < Math.min(pts0.length, 80) && (pts0[sparkled].y / sy - 1.3) / 7 < wave) { const q = pts0[sparkled]; for (let k = 0; k < 4; k++) show.spark(q.x, q.y, q.z, "#fff3c4", 0.4); sparkled++; }
+    while (pts0 && sparkled < Math.min(pts0.length, 80) && (pts0[sparkled].y / sy - 1.3) / 7 < wave) { const q = pts0[sparkled]; for (let k = 0; k < 4; k++) show.spark(q.x, q.y, q.z, "#ffd052", 0.4); sparkled++; }
     W.treeMats.forEach(m => m.emissive?.set(tmpC.set("#10301f").lerp(GLOW_PEAK, Math.min(1, wave) * (lightT < WAVE_S + 1.5 ? 1 : 0.5))));
     // the first rockets leave one flight (FL) before the star, so the first bursts open with it (reel v5, D53: "a firework already rising")
     if (lightT >= WAVE_S - FL && !SCRIPT.length) { frameFest(); SCRIPT = festival(); cue = 0; }
@@ -770,15 +770,8 @@ const glintAt = (x, y, z, size) => { const i = gSlot = (gSlot + 1) % NG; gPos[i 
 const hitHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex((g, n) => { const r = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2); r.addColorStop(0, "#fff"); r.addColorStop(0.3, "rgba(255,255,255,.45)"); r.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = r; g.fillRect(0, 0, n, n); }, 64), color: "#ffb45e", transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); hitHalo.visible = false; scene.add(hitHalo);
 function impactFx(dt) {
   if (!hit) return;
-  const k = hit.t += dt, [sx, sy] = orn.scale(), o = hit.at;
-  if (IMPACT === "b") {   // each garland bulb (world.js: 90 on a spiral) flares as a front passes it, 3.2 m/s out from the ornament, fading over 1.9 s
-    const r1 = k * 3.2;
-    if (k < 1.9) for (let j = 0; j < 90; j++) {
-      const f = j / 90, y = TREE_Y[0] + 0.2 + f * (TREE_Y[1] - TREE_Y[0] - 0.6), a = f * 6.283 * 5.5, r = (treeRadius(y) + 0.2) * sx, x = Math.sin(a) * r, z = Math.cos(a) * r, d = Math.hypot(x - o.x, y * sy - o.y, z - o.z);
-      if (d > hit.r0 && d <= r1) glintAt(x, y * sy, z, 2.1 - k);
-    }
-    hit.r0 = r1;
-  } else {   // c: the light sits behind the ornament and dies down with the swing (ornaments.js swings it)
+  const k = hit.t += dt, o = hit.at;
+  {   // the light sits behind the ornament and dies down with the swing (ornaments.js swings it)
     const a = Math.max(0, 1 - k / 2.6), l = Math.hypot(o.x, o.z) || 1;
     hitHalo.visible = true; hitHalo.position.set(o.x - o.x / l * 0.08, o.y - 0.22, o.z - o.z / l * 0.08); hitHalo.scale.setScalar(1.25 + 0.2 * a);   // just past the ornament's edge, not a disc on the leaves (D55)
     hitHalo.material.opacity = 0.85 * Math.min(1, a * 1.6) * (0.8 + 0.2 * Math.sin(k * 9));
@@ -833,11 +826,7 @@ function recapCard(info) {
 
 // ---------- loop ----------
 let focus = null;   // { at, until }: the camera visits a freshly hung ornament
-// reel v5 trial (design/plan-v5.md, operator picks from real footage): what the tree does when I hang one. ?impact=b = light
-// runs out along the garland bulbs, ?impact=c = a warm halo and the ornament swings on its string; both come closer and
-// hold the ornament 1.8x and lit for the visit. Without the param everything is as before.
-const IMPACT = /^[bc]$/.test(Q.get("impact") || "") ? Q.get("impact") : null;
-let hit = null;   // { at, t, r0, n }: the impact playing now
+let hit = null;   // { at, t, n }: the hang's payoff playing now (operator 12-03, D55: a warm halo, the ornament swings, big and lit for the visit)
 const FW_LIVE = { until: -1 };
 function burstAt(o, n, speed) {
   const c = new THREE.Color().setHSL(0.12, 0.9, 0.7); FW_LIVE.until = T + 2.5; fireworks.visible = true;
@@ -927,7 +916,7 @@ function frame(now) {
     camLook.lerp(focus.sky >= 0 ? tmp.copy(wpt(0, 18.6 * (0.66 + 0.2 * focus.sky), -8 * focus.sky)) : tmp.set(0, th * (0.3 + 0.45 * w), 0), dt * 1.6);   // the mockup's gaze
   } else if (focus) {   // visit the ornament I just hung, then come back
     const fo = tmp.set(focus.at.x, 0, focus.at.z).normalize();
-    const vd = IMPACT ? 2.2 : 4.5;
+    const vd = 2.2;   // close: the ornament is the picture (was 4.5)
     camPos.lerp(new THREE.Vector3(focus.at.x + fo.x * vd, focus.at.y + vd * 0.27, focus.at.z + fo.z * vd), dt * 2.5); camLook.lerp(focus.at, dt * 3);
   } else {
     camPos.lerp(tmp.set(p.x + out.x * dist * 0.9, p.y + dist * 0.5 - lookUp * 0.6, p.z + out.z * dist * 0.9), dt * 1.5);
