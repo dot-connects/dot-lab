@@ -1,5 +1,7 @@
-"""Cut the Mung Village reel v6 (design/plan-v6.md, DECISIONS D53-D56; v4 = plan-v4.md A "the dark star") from reelcap.mjs takes.
+"""Cut the Mung Village reel v7 (design/plan-v6.md, DECISIONS D53-D57; v4 = plan-v4.md A "the dark star") from reelcap.mjs takes.
 
+v7: no camera swings. Every shot of the play take is still or drifts; the take jumps the camera off record and the cut
+dissolves (12 frames) across each jump: star -> seat -> Santa -> the tree -> the snowball fight seen from far out.
 v6: no star between the takes. The snowball shot, still after the last ball, dissolves (20 frames) into the seated view
 of the 12-24 night; the line and the counter stay through it, then half a second of nothing, then the 3. The swing
 from the stocking to the snowball field is dropped for a 10-frame dissolve. The sound follows the frames that are shown.
@@ -65,17 +67,22 @@ def main(scratch: Path, out: Path, pn: str, kn: str, past: int = 0) -> None:
     pframe = lambda i: Image.open(play / "f" / f"{i:05d}.jpg").convert("RGB").resize((W, H))
     kframe = lambda i: Image.open(count / "f" / f"{i:05d}.jpg").convert("RGB").resize((W, H))
 
-    # two joins. Inside the play take the swing from the stocking to the snowball field goes (W frames of dissolve from
-    # the stocking to the settled shot); the play take ends still after the last ball and dissolves (D frames) into the
-    # count take, which then sits for 15 frames before its 3 (and the 3's chime)
-    D, WD, BLACK, TITLE, LOGO = 20, 10, 18, 90, 24
-    a0, whip, snow, end, k0 = pm["star"] + 24, pm["whip"] - 12, pm["snow"] + 2, pm["end"] - 1, km["three"] - 15   # under 35 s: 0.2 s still on the star at the start, 0.4 s less of the stocking
+    # the play take is five shots, the camera jumping between them off record (marks seat, santa, tree, snow = the first
+    # frame of a shot): the last J frames of a shot dissolve into the first J of the next. It ends still after the last
+    # ball and dissolves (D frames) into the count take, which then sits for 15 frames before its 3 (and the 3's chime)
+    D, J, BLACK, TITLE, LOGO = 20, 12, 18, 90, 24
+    LESS = {"seat": 0, "santa": 0, "tree": 0, "snow": 0}   # frames taken off the end of the shot before that join (the reel stays under 35 s)
+    a0, end, k0 = pm["star"], pm["end"] - 1, km["three"] - 15
     assert k0 - D >= 1, "the count take starts too late for the dissolve"
     k_end = km["lit"] - 2 + past   # the last frame before the star lights: the mark is the frame after the first lit one (+ past: an alternative ending)
-    src = [("p", i) for i in range(a0, whip - WD)]
-    n_whip = len(src)
-    src += [("y", whip - WD + k, snow + k, (k + 1) / (WD + 1)) for k in range(WD)]
-    src += [("p", i) for i in range(snow + WD, end - D)]
+    src, nj, at = [], {}, a0
+    for name in LESS:
+        c, a = pm[name], pm[name] - J - LESS[name]
+        src += [("p", i) for i in range(at, a)]
+        nj[name] = len(src)   # the reel frame where this dissolve starts
+        src += [("y", a + k, c + k, (k + 1) / (J + 1)) for k in range(J)]
+        at = c + J
+    src += [("p", i) for i in range(at, end - D)]
     src += [("x", end - D + k, k0 - D + k, (k + 1) / (D + 1)) for k in range(D)]
     n_k0 = len(src)   # the first frame that is the count take alone
     src += [("k", i) for i in range(k0, k_end + 1)]
@@ -89,17 +96,17 @@ def main(scratch: Path, out: Path, pn: str, kn: str, past: int = 0) -> None:
             pw.setdefault(sp[2], n)
         if sp[0] == "k":
             kw[sp[1]] = n
-    print("joins: stocking -> field at", n_whip, "play -> count at", n_k0 - D, "black at", n_black, "of", len(src))
+    print("joins:", nj, "play -> count at", n_k0 - D, "black at", n_black, "of", len(src))
 
     one = lambda text, colour=CREAM: caption([(text, 68, colour)], 392)
     m = lambda name: pw[pm[name]]
     caps = [  # (first reel frame, last, layer): each line comes with its shot and leaves 0.3 s before the next
         (3, m("push") - 9, one("멍빌리지에서는요,")),
         (m("push"), m("grow") - 9, one("가만히 앉아 멍때리고 있으면,")),
-        (m("grow"), m("santa") - 18, one("트리가 자라요.", GOLD)),
-        (m("santa"), m("hang") + 3, one("산타한테 장식도 받아서")),
-        (m("hang") + 15, n_whip + 2, one("트리를 꾸밀 수도 있고요.")),   # on the tree, not on Santa's back
-        (n_whip + 8, n_k0 + 10, one("눈싸움도 하면서 시간을 보내면,")),   # across the dissolve: the comma is the time that passes
+        (m("grow"), nj["santa"] - 18, one("트리가 자라요.", GOLD)),
+        (nj["santa"] - 9, nj["tree"] + 3, one("산타한테 장식도 받아서")),
+        (nj["tree"] + 8, nj["snow"] + 2, one("트리를 꾸밀 수도 있고요.")),   # on the tree, not on Santa's back
+        (nj["snow"] + 8, n_k0 + 10, one("눈싸움도 하면서 시간을 보내면,")),   # across the dissolve: the comma is the time that passes
     ]
     # the time-lapse counter: everyone's hours as the take set them, the tree's height as the game drew it
     c0, c1, cf = m("grow"), n_k0 + 10, font(54, 600)   # it stays through the dissolve: 50 h over the grown tree
@@ -171,8 +178,9 @@ def main(scratch: Path, out: Path, pn: str, kn: str, past: int = 0) -> None:
     events = [[0.0, "toggle"]] + sorted(onto(psnd, ptimes, pw) + onto(ksnd, ktimes, kw), key=lambda e: e[0])
     (scratch / "cut-events.json").write_text(json.dumps(events))
     subprocess.run(["node", str(HERE / "sndmix.mjs"), str(scratch / "cut-events.json"), str(tb + 0.5), str(scratch / "cut.wav")] + ([os.environ["REEL_ORIGIN"]] if "REEL_ORIGIN" in os.environ else []), check=True)
+    tz = kw[km["zero"]] / FPS   # the wave starts: 2.5 dB down from here, so it is never louder than the 3-2-1 chimes (loudnorm lifts it when the play take is quiet)
     chime = "0.22*sin(2*PI*1568*t)*exp(-6.2*t)+0.22*gt(t,0.09)*sin(2*PI*2093*(t-0.09))*exp(-6.2*(t-0.09))"
-    af = (f"[1:a]atrim=0:{tb:.4f},loudnorm=I=-16:TP=-1.5,aresample=48000,afade=t=in:d=0.3,afade=t=out:st={tb - 0.02:.4f}:d=0.02[a];"
+    af = (f"[1:a]atrim=0:{tb:.4f},loudnorm=I=-16:TP=-1.5,volume='1-0.25*clip((t-{tz:.3f})/0.4,0,1)':eval=frame,aresample=48000,afade=t=in:d=0.3,afade=t=out:st={tb - 0.02:.4f}:d=0.02[a];"
           f"aevalsrc='{chime}':d=1.3:s=48000:c=stereo,adelay={round(tl * 1000)}:all=1[c];[a][c]amix=inputs=2:normalize=0:duration=longest,apad[o]")
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-threads", "2", "-framerate", str(FPS), "-i", str(frames / "%05d.jpg"),
                     "-i", str(scratch / "cut.wav"), "-filter_complex", af, "-map", "0:v", "-map", "[o]",

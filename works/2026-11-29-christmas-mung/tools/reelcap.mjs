@@ -15,6 +15,12 @@
 //         still after the last ball (the cut dissolves from there); count is the game's camera from the 5 on (number
 //         hidden until the 3), with nobody standing between the camera and me. The snowball camera sits north of the
 //         lamp post at 132 deg, which used to stand in the middle of the picture.
+// v7 (operator 12-03, DECISIONS D57): "dizzy, and the move to Santa is choppy". (1) The page's rAF fired on the real
+//         compositor clock, so a captured 1/30 s held 0, 1 or 2 game frames: whoever walked moved 0 / 8 / 16 cm a frame
+//         under an even camera. Now the game's clock steps exactly once per captured frame (__t).
+//         (2) No camera swings: every shot is still or drifts slowly, the camera jumps between shots off record and the
+//         cut dissolves across (marks seat, santa, tree, snow = the first frame of a new shot). (3) The snowball fight is
+//         seen from far out, the tree behind it, between the lamps at 132 and 192 deg; two throws, 3.7 s apart.
 // probe = one still per snowball rig candidate (OUT/probe-N.jpg), to choose the camera without a take.
 // hang  = v5 phase 1 (design/plan-v5.md): only the hang, for comparing ?impact=b and c in real footage. Off record: the
 //         tree at 31 h, Santa's gift, the editor's red stocking sample. On record: the tap on the tree and 4.3 s after it,
@@ -37,11 +43,12 @@ ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && pend[m.id]) { pe
   if (m.method === "Emulation.virtualTimeBudgetExpired" && expired) { const f = expired; expired = null; f(); }
   if (m.method === "Network.requestWillBeSent") open.set(m.params.requestId, m.params.request.url); if (m.method === "Network.loadingFinished" || m.method === "Network.loadingFailed") open.delete(m.params.requestId);
   if (m.method === "Runtime.exceptionThrown") errors.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text); };
-const send = (method, params = {}) => new Promise(r => { const i = ++id; pend[i] = r; ws.send(JSON.stringify({ id: i, method, params })); });
+// a call that never answers (seen now and then before the first frame, cause unknown) says which, and stops: run the take again
+const send = (method, params = {}) => new Promise(r => { const i = ++id, w = setTimeout(() => { console.log("NO ANSWER in 90 s:", method, JSON.stringify(params).slice(0, 120), "frame", n); p.kill(); process.exit(4); }, 90000); pend[i] = m => { clearTimeout(w); r(m); }; ws.send(JSON.stringify({ id: i, method, params })); });
 const ev = async e => { const r = (await send("Runtime.evaluate", { expression: e, awaitPromise: true, returnByValue: true })).result; if (r?.exceptionDetails) errors.push("eval: " + (r.exceptionDetails.exception?.description || r.exceptionDetails.text)); return r?.result?.value; };
 // a fetch that never ends holds virtual time for ever: after 60 real seconds say which, and stop
 const adv = ms => new Promise(r => { const w = setTimeout(() => { console.log("STALLED at frame", n, "waiting for", JSON.stringify([...open.values()]), "errors", JSON.stringify(errors)); p.kill(); process.exit(2); }, 60000);
-  expired = () => { clearTimeout(w); r(); }; send("Emulation.setVirtualTimePolicy", { policy: "pauseIfNetworkFetchesPending", budget: ms }); });
+  expired = () => { clearTimeout(w); manual ? send("Runtime.evaluate", { expression: "new Promise(res=>{window.__t=performance.now();window.__done=res})", awaitPromise: true }).then(r) : r(); }; send("Emulation.setVirtualTimePolicy", { policy: "pauseIfNetworkFetchesPending", budget: ms }); });
 let n = 0, tick = 0, H = SCENE === "count" ? 50 : SCENE === "hang" ? 31 : SCENE === "probe" ? 45 : 0, ramp = null; const marks = [], times = [], pos = [], grow = [];
 // the camera: the game's own zoom, plus a rig (installed below) that can take over for close tracking shots.
 // w = how much the rig rules (0 = the game's camera); it sits `back` metres out from me (away from the tree), `side`
@@ -61,8 +68,8 @@ const frame = async () => {
   const r = await send("Page.captureScreenshot", { format: "jpeg", quality: 92 }); fs.writeFileSync(`${OUT}/f/${String(++n).padStart(5, "0")}.jpg`, Buffer.from(r.result.data, "base64")); };
 const rec = async (secs, each) => { for (let i = 0, k = Math.round(secs * 30); i < k; i++) { if (each) await each(i); await frame(); } };
 const recUntil = async (cond, max) => { let i = 0; for (; i < max * 30 && !(await ev(cond)); i++) await frame(); return i / 30; };
-const skip = async secs => { for (let i = 0; i < secs * 10; i++) await adv(100); };
-const until = async (cond, max = 30) => { for (let i = 0; i < max * 10 && !(await ev(cond)); i++) await adv(100); };
+const skip = async secs => { for (let i = 0; i < secs * 30; i++) await adv(1000 / 30); };   // 1/30 s steps: the game caps a frame at 50 ms
+const until = async (cond, max = 30) => { for (let i = 0; i < max * 30 && !(await ev(cond)); i++) await adv(1000 / 30); };
 const mark = name => { marks.push([name, n + 1]); console.log("scene", name, n + 1); };
 const touch = (type, x, y) => send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
 const tap = async (x, y) => { await touch("touchStart", x, y); await adv(60); await touch("touchEnd"); };
@@ -72,7 +79,8 @@ const V = "__dbg.me.root.position.constructor";
 
 await send("Runtime.enable"); await send("Page.enable"); await send("Network.enable");
 // rAF hands the page the compositor's real frame time; the game must see virtual time, or it runs as fast as the capture is slow
-await send("Page.addScriptToEvaluateOnNewDocument", { source: "window.__snd=[];{const r=requestAnimationFrame.bind(window);window.requestAnimationFrame=cb=>r(()=>cb(performance.now()));}" });
+await send("Page.addScriptToEvaluateOnNewDocument", { source: "window.__snd=[];{const r=requestAnimationFrame.bind(window);window.__man=false;window.requestAnimationFrame=cb=>r(()=>{const t=window.__man?window.__t:performance.now();cb(t);if(window.__done&&window.__man){const d=window.__done;window.__done=null;d();}});}" });
+let manual = false;   // v7: from the pause on the game's clock is a number set here once per step (__t). The real rAF goes on firing as it likes (touch input needs it), but every frame between two steps sees the same time: dt 0, nothing moves. So the game takes exactly one step per captured frame
 await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 693, deviceScaleFactor: 2.77, mobile: true });   // 1080x1920: the series frame screen is 9:16
 await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 2 });
 await send("Page.navigate", { url: URL_ }); await sleep(2500);
@@ -82,6 +90,7 @@ await send("Page.reload"); await sleep(1500);
   if (!up) { console.log("NOT LOADED in 90 s", JSON.stringify(errors)); p.kill(); process.exit(3); } errors.length = 0; await sleep(4000); }
 await ev(`document.querySelector("#sheet .btn.wide")?.click()`);
 await send("Emulation.setVirtualTimePolicy", { policy: "pause" });
+await ev("window.__t=performance.now();window.__man=true"); manual = true;
 await tap(...await center("#snd")); await skip(0.3);   // sound on, as a visitor would
 
 // a clean picture (operator 12-02 + research: no game UI in the reel): only the 3D view and the countdown number
@@ -92,7 +101,7 @@ await ev(`(()=>{const cam=__dbg.cam,me=__dbg.me.root.position,P=me.constructor,u
 cam.updateMatrixWorld=function(f){
   if(!this.position.equals(last)){
     if(R.path&&R.path.length){const t=__dbg.me.target;if(!t||Math.hypot(t.x-me.x,t.z-me.z)<0.35){const p=R.path.shift();__dbg.me.goTo(new P(p[0],0,p[1]));}}
-    if(R.w>0){sp.lerp(me,0.14);gp.copy(this.position);gq.copy(this.quaternion);
+    if(R.w>0){sp.lerp(me,0.26);gp.copy(this.position);gq.copy(this.quaternion);
       c.copy(sp);if(R.s>0){const s=__dbg.santa.walker.root.position;c.x+=(s.x-c.x)*R.s;c.z+=(s.z-c.z)*R.s;}
       const l=Math.hypot(c.x,c.z)||1,ox=c.x/l,oz=c.z/l;
       this.position.set(c.x+ox*R.back+oz*R.side,c.y+R.h,c.z+oz*R.back-ox*R.side);
@@ -110,10 +119,13 @@ const click = sel => ev(`(()=>{const b=document.querySelector(${JSON.stringify(s
 const AT = (deg, r) => [+(Math.sin(deg * Math.PI / 180) * r).toFixed(2), +(Math.cos(deg * Math.PI / 180) * r).toFixed(2)];
 // PB, PC are not the plan's AT(125, 12), AT(100, 12.5): that line runs into a lamp post (132 deg), its camera into the
 // capsule machine, and the seat at 100 deg has a snowman (95 deg) between the camera and me
-const SEAT = AT(155, 7.6), PA = AT(140, 8), PB = AT(115, 11), PC = AT(110, 14.5);   // my seat, the snowball spot, the walk
+const SEAT = AT(155, 7.6), PA = AT(162, 11), PB = AT(115, 11), PC = AT(110, 14.5);   // my seat, the snowball spot, the walk
 const walkTo = (...pts) => ev(`__rig.path=${JSON.stringify(pts)}`), ARRIVED = `!__rig.path.length && !__dbg.me.target`;
-const SNOW_A = [1.4, -6.3], SNOW_B = [0.6, -8.7];   // v6: the two I throw at (v5: [1.0, -4.7], [0.2, -8.0]), in line with the new camera
-const SNOW_RIG = { w: 1, back: 1.8, side: -4.6, h: 2.3, ly: 0.8, s: 0, tl: 0 };   // v6: from the north-east, the lamp at 132 deg out of the picture (v5: back 3.5, side -5.5)
+// v7: the snowball spot is out in the square at 162 deg, half way between the lamps at 132 and 192 deg (v6: AT(140, 8), 2.3 m
+// from a lamp); the two I throw at stand between me and the tree; the camera is far out behind me, looking in at the tree
+const SNOW_A = AT(150, 7.6), SNOW_B = AT(174, 7.6);
+const SNOW_RIG = { w: 1, back: 11, side: 0, h: 5, ly: 2, s: 0, tl: 0 };
+const snap = async goal => { tw = []; Object.assign(cam, goal); await push(); };   // a new shot: the camera is simply there (the cut dissolves)
 const WALK = { w: 1, back: -6.3, side: -1.0, h: 2.4, ly: 0.55, s: 0, tl: 0 };   // from the tree side, looking out over me at the villagers and the fluff field I walk into
 
 // the dark star close-up at the tree's height now: 2.6 m from the trunk on my side, a little above it (both takes)
@@ -147,6 +159,8 @@ if (SCENE === "count") {
 } else if (SCENE === "probe") {
   await ev(`__dbg.me.root.position.set(${PA[0]},0,${PA[1]}); __dbg.me.target=null; __dbg.me.noSit=true`); await push(); await skip(8);
   await ev(`(()=>{const L=__dbg.strangers.list;[${JSON.stringify(SNOW_A)},${JSON.stringify(SNOW_B)}].forEach((p,i)=>{const s=L[i];s.root.position.set(p[0],0,p[1]);s.target=null;s.path=null;s.wait=99;s.pose="stand";});})()`);
+  { await ev(`__dbg.me.goTo(new ${V}(${PA[0] + 2},0,${PA[1]}))`); const xs = []; for (let i = 0; i < 24; i++) { await adv(1000 / 30); xs.push(await ev(`__dbg.me.root.position.x`)); }
+    console.log("walk steps, cm a frame:", xs.slice(1).map((x, i) => Math.round((x - xs[i]) * 100)).join(" ")); await ev(`__dbg.me.goTo(new ${V}(${PA[0]},0,${PA[1]}))`); await skip(2.5); }
   const rigs = JSON.parse(process.env.PROBE || "[]");
   for (let i = 0; i < rigs.length; i++) { Object.assign(cam, SNOW_RIG, rigs[i]); await push(); await skip(1.5); await push(); await adv(1000 / 30);
     const r = await send("Page.captureScreenshot", { format: "jpeg", quality: 85 }); fs.writeFileSync(`${OUT}/probe-${i}.jpg`, Buffer.from(r.result.data, "base64")); console.log("probe", i, JSON.stringify(rigs[i])); }
@@ -206,19 +220,23 @@ if (SCENE === "count") {
   // 1. the dark star, and back along the tree to me by the fire  2. a slow drift while my minute flies to the tree
   // (sixty real seconds of sitting, less the wait)  3. the same view, still: the tree grows with everyone's hours
   console.log("tree", await ev(`__dbg.orn.scale()[1]*9.3`), "sitting", await ev(`__dbg.me.sitting`));
-  await ev(`__dbg.me.sitStart=__dbg.T()-60+4.4`);
-  mark("star"); await rec(0.7); to({ back: 6.2, side: -1.4, h: 2.0, ty: 3.5 }, 2.6); await rec(2.6);
+  await ev(`__dbg.me.sitStart=__dbg.T()-60+3.7`);
+  mark("star"); to({ h: cam.h + 0.12, side: cam.side + 0.1 }, 1.8); await rec(1.8);   // the dark star, a breath of drift
+  await snap({ back: 6.2, side: -1.4, h: 2.0, ty: 3.5 }); await adv(1000 / 30);
+  mark("seat"); to({ back: 6.4, ty: 3.65 }, 1.0); await rec(1.0);
   mark("push"); to({ back: 7.0, ty: 4.1 }, 3.9); await rec(3.9);
-  mark("grow"); ramp = { to: 50, i: 0, n: Math.round(16.5 * 30) }; await rec(4.3);
-  // 4. Santa: I get up and walk over; the camera comes round beside me. The gift (its card is hidden; he hops, it jingles)
+  mark("grow"); ramp = { to: 50, i: 0, n: Math.round(14.5 * 30) }; await rec(4.3);
+  // 4. Santa: off record I get up and walk over, and the camera is beside us (v6: it swung round in 2.6 s). The gift
+  // (its card is hidden; he hops, it jingles)
   console.log("santa at", await ev(`[__dbg.santa.walker.root.position.x,__dbg.santa.walker.root.position.z,__dbg.santa.st.phase]`));
   // wide enough that both of us stand well inside the frame; from behind my shoulder, so it is his face and not his sack
-  mark("santa"); await ev(`__dbg.approach("santa", __dbg.santa)`); to({ tl: 0, s: 0.5, back: 0.3, side: 7.4, h: 2.4, ly: 1.5 }, 2.6);   // ly: his hat and the gift over it stay under the caption
-  const tS = await recUntil(`__dbg.talk.open`, 8); console.log("to santa", tS); await rec(Math.max(0.5, 2.9 - tS));   // the camera has come round before the gift
+  await ev(`__dbg.approach("santa", __dbg.santa)`); await snap({ tl: 0, s: 0.5, back: 0.3, side: 7.4, h: 2.4, ly: 1.5 });   // ly: his hat and the gift over it stay under the caption
+  await until(`__dbg.talk.open`, 8); await skip(0.8);   // arrived, and the camera's follow has come to rest
+  mark("santa"); to({ side: 7.1 }, 3.0); await rec(0.8);
   // the gift button is the one with the 🎁 (the main button can be "Bye" when Santa has nothing yet)
   const gave = await ev(`(()=>{const b=[...document.querySelectorAll("#talkBtns button")].find(x=>x.textContent.includes("🎁"));b&&b.click();return b?b.textContent:[...document.querySelectorAll("#talkBtns button")].map(x=>x.textContent).join("|")})()`);
   const SP = `__dbg.santa.walker.root.position`;
-  console.log("santa buttons", gave, "me", await scr(`__dbg.me.root.position.clone().setY(1)`), "santa", await scr(`${SP}.clone().setY(1)`), "hat", await scr(`${SP}.clone().setY(2.2)`), "of 390x693"); await rec(1.4);
+  console.log("santa buttons", gave, "me", await scr(`__dbg.me.root.position.clone().setY(1)`), "santa", await scr(`${SP}.clone().setY(1)`), "hat", await scr(`${SP}.clone().setY(2.2)`), "of 390x693"); await rec(1.7);
   // 5. hang it: bag -> the ornament -> hang (all hidden); the camera lifts to the whole tree. The game sends me to the
   // tree's front (0, 6.5), the far side from here; a tap on the ground still walks in hang mode, so I go to PA instead
   await ev(`__dbg.talk.close()`); await click("#bagBtn"); await rec(0.2); await click("#sheet .grid .it"); await rec(0.2);
@@ -227,31 +245,35 @@ if (SCENE === "count") {
   console.log("stocking", SMP, await ev(`(()=>{const sw=document.querySelector("#sheet .sw"),sm=document.querySelectorAll("#sheet .smp")[${SMP}];sw&&sw.click();sm&&sm.click();return [!!sw,!!sm]})()`)); await rec(0.1);
   await ev(`[...document.querySelectorAll("#sheet .btn")].find(x=>!x.classList.contains("ghost")).click()`);
   await ev(`__dbg.me.goTo(new ${V}(${PA[0]},0,${PA[1]}))`);
-  mark("hang"); to({ w: 0, s: 0 }, 1.0); cam.zoom = 1.0; await rec(0.4);
+  // v7: off record the camera is the game's again (the whole tree) and the tree is turned to the spot; then it stands
+  cam.zoom = 1.0; await snap({ w: 0, s: 0 }); await skip(0.4);
   // a new spot every take (operator 12-03: every take hung it in the same place, so they piled up): a sideways drag
   // turns the tree a random amount, then the tap lands at a random height on the tree's middle column
   const turn = 80, hy = 3.6, K = 21;   // v5: the spot the phase-1 takes proved (the take's ornament is removed after, so nothing piles up)
   await touch("touchStart", 200, 450);
-  for (let k = 1; k <= K; k++) { const u = k / K; await send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 200 + turn * u * u * (3 - 2 * u), y: 450 }] }); await frame(); }
-  await touch("touchEnd"); await rec(0.3);
+  for (let k = 1; k <= K; k++) { const u = k / K; await send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 200 + turn * u * u * (3 - 2 * u), y: 450 }] }); await adv(1000 / 30); }
+  await touch("touchEnd"); await skip(1.0);
+  mark("tree"); await rec(0.9);
   const c = await scr(`new ${V}(0,${hy.toFixed(2)},0)`); console.log("hang spot", turn, hy.toFixed(2));
   await tap(c[0], c[1]); mark("tap"); await rec(0.3);
   if (!(await ev(`__dbg.light().focus`))) { console.log("NO FOCUS: tap again"); const c2 = await scr(`new ${V}(0,${(hy + 0.4).toFixed(2)},0)`); await tap(c2[0], c2[1]); mark("tap"); await rec(0.3); }
   console.log("hung", await ev(`__dbg.light().focus ? "ok" : "NO FOCUS"`)); await rec(1.9);   // the whole visit: the stocking big, lit, swinging
   // 6. the snowball fight (the game's own mode, the button's function): on from here, so the village's first throw at
   // me (3 s after it starts, the game's rule) lands inside the shot
-  await ev(`__dbg.setSnow(true)`); await rec(0.4);
+  await rec(0.4);
   // while the picture is on the ornament: Santa, who would walk his round straight through the snowball fight (and
   // whose fat tap target would catch my throws), is put on the far side of the tree, if he is out of the picture
   console.log("santa moved", await ev(`(()=>{const v=${SP}.clone().setY(1).project(__dbg.cam),seen=v.z<1&&Math.abs(v.x)<1.15&&Math.abs(v.y)<1.3;__dbg.santa.st.walkT=${(250 * Math.PI / 180 / 0.12).toFixed(2)};return seen?"IN THE PICTURE":"unseen"})()`));
-  // from the field side: my back, the two of them beyond the fire, the balls crossing the whole picture
-  mark("whip"); to(SNOW_RIG, 1.0); await rec(0.6);   // the cut drops this swing (a dissolve from the stocking to the settled shot)
+  // v7: from far out in the square, still: my back small, the two of them and the tree beyond. Two throws 3.7 s apart
+  // (v6: three in 1.2 s, from close behind me); whoever is hit may throw one back (the game's rule)
+  await snap(SNOW_RIG); await skip(1.0);
   console.log("at the spot", await ev(`[__dbg.me.root.position.x.toFixed(2),__dbg.me.root.position.z.toFixed(2),!__dbg.me.target]`));
-  mark("snow");
+  await ev(`__dbg.setSnow(true)`);   // on here: the village's own first throw at me comes 3 s later (the game's rule), between my two
+  mark("snow"); to({ back: SNOW_RIG.back + 0.5 }, 7);   // a very slow drift back
   const head = i => scr(`__dbg.strangers.list[${i}].root.position.clone().setY(1)`);
-  let flying = 0; const shots = [];   // three taps (one frame long each): A, B, A
-  await rec(3.5, async i => { if (i % 18 === 0 && i < 54) { const h = await head(i === 18 ? 1 : 0); shots.push(h); await touch("touchStart", h[0], h[1]); } else if (i % 18 === 1 && i < 56) await touch("touchEnd"); flying = await ev(`__ballsUp()`); });
-  for (let i = 0; i < 18 && flying; i++) { await frame(); flying = await ev(`__ballsUp()`); }   // never cut on a ball in the air
+  let flying = 0; const shots = [];   // two taps (one frame long each): A, then B
+  await rec(5.0, async i => { if (i === 15 || i === 126) { const h = await head(i === 15 ? 0 : 1); shots.push(h); await touch("touchStart", h[0], h[1]); } else if (i === 16 || i === 127) await touch("touchEnd"); flying = await ev(`__ballsUp()`); });
+  for (let i = 0; i < 45 && flying; i++) { await frame(); flying = await ev(`__ballsUp()`); }   // never cut on a ball in the air
   console.log("snow taps", JSON.stringify(shots), "thrown back", await ev(`__back`)); await ev(`__dbg.setSnow(false)`);
   // v6: no star. Still for 0.8 s after the last ball has landed, then 0.7 s more for the cut's dissolve into the count take
   for (let i = 0; i < 45 && (await ev(`__ballsUp()`)); i++) await frame();   // a ball thrown back after the mode went off
@@ -262,7 +284,7 @@ fs.writeFileSync(`${OUT}/marks.json`, JSON.stringify(marks)); fs.writeFileSync(`
 // the sound: the same sound.js in an OfflineAudioContext, fed the recorded calls; WAV time 0 = the sound-on tap
 const snd = await ev("__snd"), t0 = snd.find(e => e[1] === "toggle")[0];
 fs.writeFileSync(`${OUT}/sound.json`, JSON.stringify({ t0, snd }));
-await send("Emulation.setVirtualTimePolicy", { policy: "advance" });
+manual = false; await send("Emulation.setVirtualTimePolicy", { policy: "advance" });
 await send("Page.navigate", { url: new URL("/tools/sndrender.html", URL_).href }); await sleep(3000);
 const b64 = await ev(`(async()=>{for(let i=0;i<50&&!window.ready;i++)await new Promise(r=>setTimeout(r,100));return render(${JSON.stringify(snd)}, ${times.at(-1) - t0 + 1})})()`);
 if (b64) fs.writeFileSync(`${OUT}/sound.wav`, Buffer.from(b64, "base64"));
