@@ -17,7 +17,7 @@ WORKS_DIR = Path(__file__).resolve().parent.parent / "works"
 
 
 def load(slug: str) -> dict:
-    """Frame settings from works/<slug>/manifest.json "series": {n, name, desc, bg, ink, sub, accent} (colours = RGB lists)."""
+    """Frame settings from works/<slug>/manifest.json "series": {n, name, desc, bg, ink, sub, accent} (colours = RGB lists; optional cta, cta_sub = the two end lines)."""
     m = __import__("json").loads((WORKS_DIR / slug / "manifest.json").read_text(encoding="utf-8"))
     c = dict(m["series"])
     for k in ("bg", "ink", "sub", "accent"):
@@ -63,8 +63,8 @@ def build(key: str) -> None:
     ty = SY + SH + PAD + 34
     for tag, parts in (
         ("a", [[(c["name"], font(44, 800), c["ink"]), ("  ·  " + c["desc"], font(36, 500), c["sub"])]]),
-        ("b", [[("지금 테스터 모집 중", font(44, 800), c["accent"])],
-               [("많이 써 주시면 진짜 출시해 볼게요", font(34, 500), c["sub"])]]),
+        ("b", [[(c.get("cta", "지금 테스터 모집 중"), font(44, 800), c["accent"])],   # "cta"/"cta_sub": a web game has no testers to recruit
+               [(c.get("cta_sub", "많이 써 주시면 진짜 출시해 볼게요"), font(34, 500), c["sub"])]]),
     ):
         im = Image.new("RGBA", (W, H - ty), (0, 0, 0, 0))
         dd = ImageDraw.Draw(im)

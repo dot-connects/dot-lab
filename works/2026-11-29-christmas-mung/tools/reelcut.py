@@ -2,9 +2,10 @@
 
 python tools/reelcut.py <scratch dir with takes> <out.mp4> <play take> <count take>
 The play take is one unbroken shot (operator 12-03: the cuts were choppy), so its "shots" only change the caption:
-wide village -> push in on the sitter -> back out to the one tree -> walk to Santa, the gift -> hang it -> walk off.
-The count take starts on the same walk, so the one cut is a dissolve from me walking into me walking (matched by my
-position, pos.json); then the countdown 10..1, and on 0 (no lighting, no fireworks) the title over the opening view.
+wide village -> push in on the sitter -> back out to the one tree -> walk to Santa, the gift -> hang it -> a snowball
+fight -> walk in among villagers and fluffs. The count take starts on a walk seen the same way (my back, the same
+distance), so the one cut is a dissolve from me walking into me walking; then the countdown 10..1, and on 0 (no
+lighting, no fireworks) the logo and the title over the opening view.
 Text sits between y 270 and 1250 (Reels covers the top ~14% and bottom ~35%); the sound is the game's own, re-rendered
 once over the whole cut (tools/sndmix.mjs) so the music-box carol does not restart at the cut.
 """
@@ -50,17 +51,16 @@ def main(scratch: Path, out: Path, pn: str, kn: str) -> None:
     play, count = scratch / pn, scratch / kn
     load = lambda d, f: json.loads((d / f).read_text())
     pm, km = dict(load(play, "marks.json")), dict(load(count, "marks.json"))
-    ptimes, ktimes, ppos, kpos = load(play, "times.json"), load(count, "times.json"), load(play, "pos.json"), load(count, "pos.json")
+    ptimes, ktimes = load(play, "times.json"), load(count, "times.json")
     psnd, ksnd = load(play, "sound.json")["snd"], load(count, "sound.json")["snd"]
     pframe = lambda i: Image.open(play / "f" / f"{i:05d}.jpg").convert("RGB").resize((W, H))
     kframe = lambda i: Image.open(count / "f" / f"{i:05d}.jpg").convert("RGB").resize((W, H))
 
-    # the one cut: WALK_S into the play take's walk, dissolve into the count take's frame where I stand on the same spot
-    WALK_S, D, DT, TITLE = 2.4, 14, 12, 72
+    # the one cut: WALK_S into the play take's walk, dissolve into the start of the count take's walk
+    WALK_S, D, DT, TITLE = 2.8, 14, 12, 72
     a0, cut = pm["wide"], min(pm["walk"] + round(WALK_S * FPS), len(ptimes) - D // 2)
-    px, pz = ppos[cut - 1]
-    kcut = min(range(D // 2 + 1, km["count"]), key=lambda i: (kpos[i - 1][0] - px) ** 2 + (kpos[i - 1][1] - pz) ** 2)
-    print("cut: play", cut, ppos[cut - 1], "-> count", kcut, kpos[kcut - 1])
+    kcut = km["walk"] + D // 2 + 1
+    print("cut: play", cut, "-> count", kcut)
     k_end = len(ktimes)   # the take stops as the 1 goes out: that is 0
     src = [("p", i) for i in range(a0, cut - D // 2)]
     src += [("x", cut - D // 2 + k, kcut - D // 2 + k, (k + 1) / (D + 1)) for k in range(D)]
@@ -77,12 +77,22 @@ def main(scratch: Path, out: Path, pn: str, kn: str) -> None:
         (out_of(pm["crowd"]), T("모두의 멍이 모여", "트리 한 그루가 자라요")),
         (out_of(pm["santa"]), T("산타가 장식을", "하나 줘요")),
         (out_of(pm["hang"]), T("마음에 드는 곳에", "걸어요")),
-        (out_of(pm["walk"]) + 12, T("눈 오는 마을을", "천천히 걸어요")),
+        (out_of(pm["snow"]), T("눈덩이를 던지면", "주민들이 받아쳐요")),
+        (out_of(pm["walk"]) + 12, T("주민들, 털뭉치들 사이를", "천천히 걸어요")),
         (n_cut + km["count"] - kcut, T("12월 25일 0시,", "트리에 불이 켜져요")),
         (n_zero - DT // 2, None),
     ]
     layers = [(f, caption(c) if c else None) for f, c in caps]
-    title = caption([("멍빌리지", 120, GOLD), ("mung.dotconnects.kr", 54, CREAM), ("설치·가입 없이 폰 브라우저에서", 44, CREAM)], 640)
+    # the end card: the logo mark (operator 12-03, design/logo/mark.png) in a circle, the wordmark set here under it
+    title = caption([("멍빌리지", 120, GOLD), ("mung.dotconnects.kr", 54, CREAM), ("설치·가입 없이 폰 브라우저에서", 44, CREAM)], 820)
+    S, MS = 300, 4   # the circle, and how much bigger its mask is drawn (smooth edge)
+    mark = Image.open(HERE.parent / "design" / "logo" / "mark.png").convert("RGB").resize((S, S), Image.LANCZOS)
+    mask = Image.new("L", (S * MS, S * MS), 0)
+    ImageDraw.Draw(mask).ellipse((0, 0, S * MS - 1, S * MS - 1), fill=255)
+    ring = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    ImageDraw.Draw(ring).ellipse(((W - S) // 2 - 5, 620 - S // 2 - 5, (W + S) // 2 + 4, 620 + S // 2 + 4), fill=CREAM + (255,))
+    title.alpha_composite(ring)
+    title.paste(mark, ((W - S) // 2, 620 - S // 2), mask.resize((S, S), Image.LANCZOS))
     fade = lambda layer, alpha: (lambda lay: (lay.putalpha(lay.getchannel("A").point(lambda v: int(v * alpha))), lay)[1])(layer.copy())
 
     frames = scratch / "cut"
