@@ -7,11 +7,11 @@ OUT = Path(__file__).parent / "_series_frame"  # intermediate PNGs
 OUT.mkdir(exist_ok=True)
 FONT = r"C:\Windows\Fonts\NotoSansKR-VF.ttf"
 W, H = 1080, 1920
-SH = 1340
-SW = round(SH * 1080 / 1920)  # 754
-PAD = 16
-SX = (W - SW) // 2
-SY = 318
+# phone layouts: "now" (default) and "big" = a 25% larger screen, thinner bezel, smaller title (operator 12-04, mung)
+LAYOUTS = {
+    "now": dict(SH=1340, SY=318, PAD=16, CHIP=92, TITLE=168, TPX=80),
+    "big": dict(SH=1500, SY=262, PAD=12, CHIP=54, TITLE=118, TPX=72),
+}
 
 WORKS_DIR = Path(__file__).resolve().parent.parent / "works"
 
@@ -42,16 +42,20 @@ def centered(d: ImageDraw.ImageDraw, y: int, parts: list[tuple[str, ImageFont.Fr
 
 def build(key: str) -> None:
     c = load(key)
+    L = LAYOUTS[c.get("layout", "now")]   # manifest series.layout picks one; other works keep "now"
+    SH, SY, PAD = L["SH"], L["SY"], L["PAD"]
+    SW = round(SH * 1080 / 1920)
+    SX = (W - SW) // 2
     # background + title + phone body
     bg = Image.new("RGB", (W, H), c["bg"])
     d = ImageDraw.Draw(bg)
     chip = font(30, 600)
     label = "그냥 시켜봄"
     lw = d.textlength(label, font=chip)
-    d.rounded_rectangle(((W - lw) / 2 - 22, 92, (W + lw) / 2 + 22, 142), 25, outline=c["sub"], width=2)
-    d.text(((W - lw) / 2, 98), label, font=chip, fill=c["sub"])
-    big = font(80, 800)
-    centered(d, 168, [(f"{c['n']}번째", big, c["accent"]), (" 그냥 시켜본 것", big, c["ink"])])
+    d.rounded_rectangle(((W - lw) / 2 - 22, L["CHIP"], (W + lw) / 2 + 22, L["CHIP"] + 50), 25, outline=c["sub"], width=2)
+    d.text(((W - lw) / 2, L["CHIP"] + 6), label, font=chip, fill=c["sub"])
+    big = font(L["TPX"], 800)
+    centered(d, L["TITLE"], [(f"{c['n']}번째", big, c["accent"]), (" 그냥 시켜본 것", big, c["ink"])])
     d.rounded_rectangle((SX - PAD, SY - PAD, SX + SW + PAD, SY + SH + PAD), 72, fill=(17, 17, 19))
     d.rounded_rectangle((SX - PAD + 3, SY - PAD + 3, SX + SW + PAD - 3, SY + SH + PAD - 3), 69, outline=(70, 70, 76), width=2)
     bg.save(OUT / f"{key}-bg.png")
