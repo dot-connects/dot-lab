@@ -1,10 +1,13 @@
 // Reel capture for work #6: GPU headless Chrome, CDP virtual time, one JPEG per 1/30 s (smooth at any render speed),
 // with the page's own sound (music box carol, campfire, chimes, steps) re-rendered offline in step (tools/sndrender.html).
 // node tools/reelcap.mjs <OUT> <site URL> <play|count> [stride]
-// play  = ONE unbroken shot (operator 12-03: the cuts were choppy): sit by the fire while my minute flies to the tree,
-//         stand up, walk to Santa, the gift, hang it, a snowball fight, walk past villagers and fluffs. URL needs &santa=walk.
-// count = the 12-24 night: walking too (so the cut can dissolve walk into walk), sit, the countdown 10..1 (the page's
-//         ?now clock, e.g. now=12-24T23:59:05), stopped at 0: the lighting and the fireworks are never recorded.
+// v4 (operator 12-03, design/plan-v4.md A, DECISIONS D53-D54): one through-line, few words.
+// play  = ONE unbroken shot: the dark star, back to me by the fire, my minute flies to the tree, and the tree grows as
+//         everyone's hours go 0 -> 50 in 13 s (a time-lapse of the total only: window.__H stands in for the Worker's
+//         total, the height and the growing are the game's; grow.json keeps hours and height per frame for the cut's
+//         counter). While it grows: Santa's gift, hang it, a snowball fight. URL needs &santa=walk.
+// count = the 12-24 night at 50 h, the game's own camera: 6..1, the gold wave, the star and 1.5 s of the show
+//         (the cut stops before the star; the rest is there to see what comes when).
 // stride = keep only every n-th frame (a quick framing preview; the page still steps 1/30 s).
 // Out: OUT/f/00001.jpg ..., OUT/times.json (each frame's page time, s), OUT/pos.json (my x, z per frame),
 //      OUT/marks.json, OUT/sound.wav (from sound-on).
@@ -25,7 +28,7 @@ ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && pend[m.id]) { pe
 const send = (method, params = {}) => new Promise(r => { const i = ++id; pend[i] = r; ws.send(JSON.stringify({ id: i, method, params })); });
 const ev = async e => { const r = (await send("Runtime.evaluate", { expression: e, awaitPromise: true, returnByValue: true })).result; if (r?.exceptionDetails) errors.push("eval: " + (r.exceptionDetails.exception?.description || r.exceptionDetails.text)); return r?.result?.value; };
 const adv = ms => new Promise(r => { expired = r; send("Emulation.setVirtualTimePolicy", { policy: "pauseIfNetworkFetchesPending", budget: ms }); });
-let n = 0, tick = 0; const marks = [], times = [], pos = [];
+let n = 0, tick = 0, H = SCENE === "count" ? 50 : 0, ramp = null; const marks = [], times = [], pos = [], grow = [];
 // the camera: the game's own zoom, plus a rig (installed below) that can take over for close tracking shots.
 // w = how much the rig rules (0 = the game's camera); it sits `back` metres out from me (away from the tree), `side`
 // metres round, `h` up, and looks `ly` above me; s pulls the centre toward Santa, tl turns the gaze to the tree at ty.
@@ -35,11 +38,12 @@ const to = (goal, secs) => { for (const k in goal) { tw = tw.filter(x => x.k !==
 // dip: come this much closer on the way (past the snowman at 95 deg)
 const orbit = (back, side, secs, dip = 0) => { const a0 = Math.atan2(cam.side, cam.back), a1 = Math.atan2(side, back), r0 = Math.hypot(cam.side, cam.back), r1 = Math.hypot(side, back);
   tw = tw.filter(x => x.k !== "back" && x.k !== "side"); tw.push({ k: "back", i: 0, n: Math.max(1, Math.round(secs * 30)), f: u => { const a = a0 + (a1 - a0) * u, r = r0 + (r1 - r0) * u - dip * Math.sin(Math.PI * u); cam.back = r * Math.cos(a); cam.side = r * Math.sin(a); } }); };
-const push = () => ev(`__dbg.setZoom(${cam.zoom.toFixed(4)});Object.assign(__rig,${JSON.stringify(cam)})`);
+const push = () => ev(`window.__H=${H};__dbg.setZoom(${cam.zoom.toFixed(4)});Object.assign(__rig,${JSON.stringify(cam)})`);
 const frame = async () => {
   for (const x of tw) { const u = ++x.i / x.n, e = u * u * (3 - 2 * u); if (x.f) x.f(e); else cam[x.k] = x.a + (x.b - x.a) * e; } tw = tw.filter(x => x.i < x.n);
+  if (ramp) H = ramp.to * Math.min(1, ++ramp.i / ramp.n);
   await push(); await adv(1000 / 30); if (tick++ % STRIDE) return;
-  const [t, x, z] = await ev("[performance.now()/1000,__dbg.me.root.position.x,__dbg.me.root.position.z]"); times.push(t); pos.push([+x.toFixed(2), +z.toFixed(2)]);
+  const [t, x, z, th] = await ev("[performance.now()/1000,__dbg.me.root.position.x,__dbg.me.root.position.z,__dbg.orn.scale()[1]*9.3]"); times.push(t); grow.push([+H.toFixed(2), +th.toFixed(3)]); pos.push([+x.toFixed(2), +z.toFixed(2)]);
   const r = await send("Page.captureScreenshot", { format: "jpeg", quality: 92 }); fs.writeFileSync(`${OUT}/f/${String(++n).padStart(5, "0")}.jpg`, Buffer.from(r.result.data, "base64")); };
 const rec = async (secs, each) => { for (let i = 0, k = Math.round(secs * 30); i < k; i++) { if (each) await each(i); await frame(); } };
 const recUntil = async (cond, max) => { let i = 0; for (; i < max * 30 && !(await ev(cond)); i++) await frame(); return i / 30; };
@@ -82,6 +86,8 @@ cam.updateMatrixWorld=function(f){
     last.copy(this.position);
   }
   return up.call(this,f);};})()`);
+// everyone's hours: the page reads window.__H where it would read the Worker's total (its 60 s poll cannot undo it)
+await ev(`window.__H=${H};Object.defineProperty(__dbg.S,"totalHours",{get:()=>window.__H,set(){}})`);
 const click = sel => ev(`(()=>{const b=document.querySelector(${JSON.stringify(sel)});b&&b.click();return !!b})()`);
 // v3 (operator 12-03, design/plan-v3.md B): everything happens round the campfire at 155 deg, next to the fluff field.
 // AT is the game's own polar helper (world.js): [x, z] at `deg` round the tree, `r` metres out.
@@ -93,30 +99,23 @@ const walkTo = (...pts) => ev(`__rig.path=${JSON.stringify(pts)}`), ARRIVED = `!
 const WALK = { w: 1, back: -6.3, side: -1.0, h: 2.4, ly: 0.55, s: 0, tl: 0 };   // from the tree side, looking out over me at the villagers and the fluff field I walk into
 
 if (SCENE === "count") {
-  // walking already, seen from behind as the play take leaves me (so the one cut can dissolve my back into my back),
-  // but on the way back to my seat by the fire: the field the play take ends in is no place to watch the tree from
-  // (far off, a snowman and the fluffs between). The banner (hidden) carries the clock.
-  const K0 = AT(150, 11.5);
-  Object.assign(cam, WALK, { back: -WALK.back, zoom: 1.0 }); await push();
-  await ev(`__dbg.me.root.position.set(${K0[0]},0,${K0[1]}); __dbg.me.target=null`);
-  const left = sec => `document.getElementById("banner").textContent.includes("00:00:${sec}")`;
-  await until(left(11), 90); await walkTo(SEAT); await skip(0.3);   // 4 m: I am still walking when the 10 comes up
-  const ty = await ev(`__dbg.orn.scale()[1]*9.3`); console.log("tree", ty);
-  mark("walk"); await rec(0.4);
-  // the camera looks up from me to the tree before the 10 lands on me; I stop, sit down facing the tree, and it
-  // creeps in and looks further up as the numbers fall
-  mark("count"); to({ tl: 1, ty: ty * 0.45 }, 1.2); to({ back: 5.6, side: -1.3, h: 2.2 }, 2.6); await rec(2.6);
-  to({ back: 4.8, side: -1.0, h: 1.9, ty: ty * 0.6 }, 8.5);
-  for (let i = 0; i < 400 && !(await ev(`document.getElementById("bignum").classList.contains("on")`)); i++) await frame();
-  for (let i = 0; i < 400 && await ev(`document.getElementById("bignum").classList.contains("on")`); i++) await frame();
+  // at my seat, the game's own lighting camera (low behind me from 15 s before, the gaze climbs with the wave)
+  await ev(`__dbg.me.root.position.set(${SEAT[0]},0,${SEAT[1]}); __dbg.me.target=null`);
+  const left = sec => `document.getElementById("banner").textContent.includes("00:00:${sec}")`, num = k => `document.getElementById("bignum").textContent==="${k}"`;
+  await until(left("08"), 90); for (let i = 0; i < 90 && !(await ev(num(6))); i++) await adv(1000 / 30);
+  console.log("tree", await ev(`__dbg.orn.scale()[1]*9.3`), "sitting", await ev(`__dbg.me.sitting`));
+  mark("six"); await recUntil(num(5), 2);
+  mark("five"); await recUntil(`__dbg.light().lightT>=0`, 7);
+  mark("zero"); await recUntil(`__dbg.light().showT>=0`, 6);
+  mark("lit"); console.log("at the star", JSON.stringify(await ev(`__dbg.light()`))); await rec(1.5);
 } else {
   // off record: sit by the fire and let the village settle
   await ev(`__dbg.me.root.position.set(${SEAT[0]},0,${SEAT[1]}); __dbg.me.target=null`);
-  cam.zoom = 1.62; await push(); await skip(6);
+  Object.assign(cam, { zoom: 1.3, w: 1, tl: 1, ty: 4.05, back: -5.3, side: 0.5, h: 4.5 }); await push(); await skip(6);   // on the dark star
   // off record, the staging (places only: what everyone does is the game's): two villagers stand beyond the fire for
   // the snowball fight (A, B), four stand together at the edge of the fluff field, where I walk past (G), and whoever
   // stands on me or between me and the camera, or is walking there, sits down at the far side of the fire (operator
-  // 12-03: the first shot had villagers on top of me). Santa is put at 95 deg: he strolls in, stops 5 m from me (his
+  // 12-03: the first shot had villagers on top of me). Santa is put at 72 deg (v3: 95, with 3.3 s less before I get up): he strolls in, stops 5 m from me (his
   // own rule) and is there when I get up.
   const A = [1.0, -4.7], B = [0.2, -8.0], G = [[10.2, -7.6], [11.9, -6.6], [11.6, -9.0], [9.6, -8.8]];
   console.log("staged", await ev(`(()=>{const L=__dbg.strangers.list,me=__dbg.me.root.position,F=${JSON.stringify(AT(155, 6))},PA=${JSON.stringify(PA)};
@@ -124,11 +123,11 @@ if (SCENE === "count") {
     hold(L[0],${JSON.stringify(A)},PA,"stand");hold(L[1],${JSON.stringify(B)},PA,"stand");
     ${JSON.stringify(G)}.forEach((g,i)=>hold(L[2+i],g,i%2?[10.6,-7.6]:[8.5,-5.2],"stand"));
     const ol=Math.hypot(me.x,me.z),ox=me.x/ol,oz=me.z/ol,seats=[[-75,1.7],[75,1.7],[-35,2.0],[48,2.4],[-55,3.0],[100,2.4]];let moved=0;
-    const inWay=(x,z)=>{const dx=x-me.x,dz=z-me.z,d=Math.hypot(dx,dz);return d<2.5||(d<6&&(dx*ox+dz*oz)/d>Math.cos(25*Math.PI/180));};
+    const inWay=(x,z)=>{const dx=x-me.x,dz=z-me.z,d=Math.hypot(dx,dz);return d<2.5||(d<9.5&&(dx*ox+dz*oz)/d>Math.cos(25*Math.PI/180));};
     for(const s of L.slice(6)){const p=s.root.position,t=s.target;
       if(inWay(p.x,p.z)){const [deg,r]=seats[moved++%seats.length],a=Math.atan2(-ox,-oz)+deg*Math.PI/180;hold(s,[F[0]+Math.sin(a)*r,F[1]+Math.cos(a)*r],F,"sit");}
       else if(t&&[...Array(13)].some((_,k)=>inWay(p.x+(t.x-p.x)*k/12,p.z+(t.z-p.z)*k/12))){s.target=null;s.path=null;s.wait=20;s.pose="stand";}}
-    __dbg.santa.st.walkT=${(95 * Math.PI / 180 / 0.12).toFixed(2)};__dbg.santa.st.nearT=0;
+    __dbg.santa.st.walkT=${(72 * Math.PI / 180 / 0.12).toFixed(2)};__dbg.santa.st.nearT=0;
     // snowballs in the air, and how many of them were not mine (thrown back at me)
     const balls=__dbg.scene.children.filter(m=>m.isMesh&&!m.visible&&m.geometry.type==="SphereGeometry"&&m.geometry.parameters.radius===0.13),up=new Set();window.__back=0;
     window.__ballsUp=()=>{let n=0;for(const m of balls){if(!m.visible){up.delete(m);continue;}n++;if(!up.has(m)){up.add(m);if(Math.hypot(m.position.x-me.x,m.position.z-me.z)>1.5)__back++;}}return n;};
@@ -138,19 +137,18 @@ if (SCENE === "count") {
     for(let i=nearN;i<3&&i<fl.length;i++)fl[i].position.set(spots[i][0],fl[i].position.y,spots[i][1]);
     window.__fl=fl;return {moved,balls:balls.length,fluffs:fl.length,nearPB:nearN};})()`));
   await skip(0.5);
-  // 1. the whole village, me small by the fire  2. slow push in while my minute flies to the tree (the minute is set
-  // to end 2 s in: sixty real seconds of sitting, less the wait)  3. back out: the tree answers, one tree for everyone
-  await ev(`__dbg.me.sitStart=__dbg.T()-58`);
-  mark("wide"); to({ zoom: 1.5 }, 1.6); await rec(1.6);
-  mark("push"); to({ zoom: 0.9 }, 3.0); await rec(3.0);
-  mark("crowd"); to({ zoom: 1.25 }, 2.2); await rec(1.7);
-  // 4. Santa: I get up and walk over, the camera drops in beside me; the gift (its card is hidden; he hops, it jingles)
+  // 1. the dark star, and back along the tree to me by the fire  2. a slow drift while my minute flies to the tree
+  // (sixty real seconds of sitting, less the wait)  3. the same view, still: the tree grows with everyone's hours
+  console.log("tree", await ev(`__dbg.orn.scale()[1]*9.3`), "sitting", await ev(`__dbg.me.sitting`));
+  await ev(`__dbg.me.sitStart=__dbg.T()-60+4.2`);
+  mark("star"); await rec(0.7); to({ back: 6.2, side: -1.4, h: 2.0, ty: 3.5 }, 3.1); await rec(3.1);
+  mark("push"); to({ back: 7.0, ty: 4.1 }, 2.6); await rec(2.6);
+  mark("grow"); ramp = { to: 50, i: 0, n: 13 * 30 }; await rec(3.6);
+  // 4. Santa: I get up and walk over; the camera comes round beside me. The gift (its card is hidden; he hops, it jingles)
   console.log("santa at", await ev(`[__dbg.santa.walker.root.position.x,__dbg.santa.walker.root.position.z,__dbg.santa.st.phase]`));
-  to({ w: 1, back: 5.5, side: 2.5, h: 2.0, ly: 0.7 }, 1.4); await rec(0.4);
-  // wide enough that both of us stand well inside the frame (operator 12-03: v2 was too close, we were at the edges);
-  // from behind my shoulder, so it is his face and not his sack (the plan's side -1.6 was v2's, mirrored: his back)
-  mark("santa"); await ev(`__dbg.approach("santa", __dbg.santa)`); to({ s: 0.5, back: 0.3, side: 7.4, h: 2.4, ly: 1.5 }, 2.0);   // ly: his hat and the gift over it stay under the caption
-  console.log("to santa", await recUntil(`__dbg.talk.open`, 8)); await rec(0.5);
+  // wide enough that both of us stand well inside the frame; from behind my shoulder, so it is his face and not his sack
+  mark("santa"); await ev(`__dbg.approach("santa", __dbg.santa)`); to({ tl: 0, s: 0.5, back: 0.3, side: 7.4, h: 2.4, ly: 1.5 }, 2.6);   // ly: his hat and the gift over it stay under the caption
+  const tS = await recUntil(`__dbg.talk.open`, 8); console.log("to santa", tS); await rec(Math.max(0.5, 2.9 - tS));   // the camera has come round before the gift
   // the gift button is the one with the 🎁 (the main button can be "Bye" when Santa has nothing yet)
   const gave = await ev(`(()=>{const b=[...document.querySelectorAll("#talkBtns button")].find(x=>x.textContent.includes("🎁"));b&&b.click();return b?b.textContent:[...document.querySelectorAll("#talkBtns button")].map(x=>x.textContent).join("|")})()`);
   const SP = `__dbg.santa.walker.root.position`;
@@ -185,12 +183,9 @@ if (SCENE === "count") {
   await rec(3.4, async i => { if (i % 18 === 0 && i < 54) { const h = await head(i === 18 ? 1 : 0); shots.push(h); await touch("touchStart", h[0], h[1]); } else if (i % 18 === 1 && i < 56) await touch("touchEnd"); flying = await ev(`__ballsUp()`); });
   for (let i = 0; i < 18 && flying; i++) { await frame(); flying = await ev(`__ballsUp()`); }   // never cut on a ball in the air
   console.log("snow taps", JSON.stringify(shots), "thrown back", await ev(`__back`)); await ev(`__dbg.setSnow(false)`);
-  // 7. a slow walk past the villagers and the fluffs (operator 12-03); the camera swings round to walk ahead of me
-  console.log("fluffs near the corner", await ev(`__fl.filter(o=>Math.hypot(o.position.x-(${PB[0]}),o.position.z-(${PB[1]}))<5).length`));
-  mark("walk"); await walkTo(PB, PC); orbit(WALK.back, WALK.side, 2.0, 2.5); to({ h: WALK.h, ly: WALK.ly }, 2.0);
-  console.log("walk", await recUntil(ARRIVED, 6));
+  mark("end"); await rec(0.8);   // the dissolve into the 12-24 night
 }
-fs.writeFileSync(`${OUT}/pos.json`, JSON.stringify(pos));
+fs.writeFileSync(`${OUT}/pos.json`, JSON.stringify(pos)); fs.writeFileSync(`${OUT}/grow.json`, JSON.stringify(grow));
 fs.writeFileSync(`${OUT}/marks.json`, JSON.stringify(marks)); fs.writeFileSync(`${OUT}/times.json`, JSON.stringify(times));
 // the sound: the same sound.js in an OfflineAudioContext, fed the recorded calls; WAV time 0 = the sound-on tap
 const snd = await ev("__snd"), t0 = snd.find(e => e[1] === "toggle")[0];

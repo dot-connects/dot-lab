@@ -1,20 +1,19 @@
-"""Cut the Mung Village reel from reelcap.mjs takes: clean frames, one line of text per shot, one unbroken sound track.
+"""Cut the Mung Village reel v4 (design/plan-v4.md A "the dark star", DECISIONS D53-D54) from reelcap.mjs takes.
 
-python tools/reelcut.py <scratch dir with takes> <out.mp4> <play take> <count take>
-The play take is one unbroken shot (operator 12-03: the cuts were choppy), so its "shots" only change the caption:
-wide village -> push in on the sitter -> back out to the one tree -> walk to Santa, the gift -> hang it -> a snowball
-fight -> walk in among villagers and fluffs. The count take starts on a walk seen the same way (my back, the same
-distance), so the one cut is a dissolve from me walking into me walking; then the countdown 10..1, and on 0 (no
-lighting, no fireworks) the logo and the title over the opening view.
+python tools/reelcut.py <scratch dir with takes> <out.mp4> <play take> <count take> [frames past the star, default 0]
+One through-line, four lines of text: the dark star -> me by the fire, my minute flies to the tree -> the tree grows
+(a time-lapse: the counter shows everyone's hours and the tree's real height, both from the take's grow.json) while
+Santa, an ornament and a snowball fight pass without a word -> a dissolve into the 12-24 night, 5..1, the gold wave
+climbs -> black one frame before the star lights, 0.6 s of silence -> the closing line, the logo, one chime.
 Text sits between y 270 and 1250 (Reels covers the top ~14% and bottom ~35%); the sound is the game's own, re-rendered
-once over the whole cut (tools/sndmix.mjs) so the music-box carol does not restart at the cut.
+once over the whole cut (tools/sndmix.mjs) and stopped dead at the black.
 """
 import json
 import subprocess
 import sys
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 FPS = 30
 W, H = 1080, 1920
@@ -47,52 +46,61 @@ def caption(lines: list[tuple[str, int, tuple]], y: int = 360) -> Image.Image:
     return layer
 
 
-def main(scratch: Path, out: Path, pn: str, kn: str) -> None:
+def main(scratch: Path, out: Path, pn: str, kn: str, past: int = 0) -> None:
     play, count = scratch / pn, scratch / kn
     load = lambda d, f: json.loads((d / f).read_text())
     pm, km = dict(load(play, "marks.json")), dict(load(count, "marks.json"))
-    ptimes, ktimes = load(play, "times.json"), load(count, "times.json")
+    ptimes, ktimes, grow = load(play, "times.json"), load(count, "times.json"), load(play, "grow.json")
     psnd, ksnd = load(play, "sound.json")["snd"], load(count, "sound.json")["snd"]
     pframe = lambda i: Image.open(play / "f" / f"{i:05d}.jpg").convert("RGB").resize((W, H))
     kframe = lambda i: Image.open(count / "f" / f"{i:05d}.jpg").convert("RGB").resize((W, H))
 
-    # the one cut: WALK_S into the play take's walk, dissolve into the start of the count take's walk
-    WALK_S, D, DT, TITLE = 2.8, 14, 12, 72
-    a0, cut = pm["wide"], min(pm["walk"] + round(WALK_S * FPS), len(ptimes) - D // 2)
-    kcut = km["walk"] + D // 2 + 1
-    print("cut: play", cut, "-> count", kcut)
-    k_end = len(ktimes)   # the take stops as the 1 goes out: that is 0
+    # the one cut: as the snowballs land, a dissolve into the 12-24 night just as the 5 comes up
+    D, BLACK, TITLE, LOGO = 16, 18, 90, 24
+    a0, cut, kcut = pm["star"] + 9, pm["end"] - 4, km["five"] + D // 2   # under 35 s: 0.4 s on the star, out as the last balls land
+    k_end = km["lit"] - 2 + past   # the last frame before the star lights: the mark is the frame after the first lit one (+ past: an alternative ending)
     src = [("p", i) for i in range(a0, cut - D // 2)]
     src += [("x", cut - D // 2 + k, kcut - D // 2 + k, (k + 1) / (D + 1)) for k in range(D)]
     n_cut = len(src) - D // 2   # the reel frame that shows count frame kcut
-    src += [("k", i) for i in range(kcut + D // 2, k_end - DT // 2 + 1)]
-    n_zero = len(src) + DT // 2
-    src += [("t", min(k_end, k_end - DT // 2 + 1 + k), k) for k in range(TITLE)]   # the title, over the opening view dimmed
+    src += [("k", i) for i in range(kcut + D // 2, k_end + 1)]
+    n_black = len(src)
+    src += [("b",)] * BLACK + [("t", k) for k in range(TITLE)]
+    print("cut: play", cut, "-> count", kcut, "black at", n_black, "of", len(src))
 
     out_of = lambda mark: mark - a0   # play frame -> reel frame (0-based)
-    T = (lambda a, b, size=76: [(a, size, CREAM)] + ([(b, size, GOLD)] if b else []))
-    caps = [  # (first reel frame, caption); each runs to the next
-        (0, [("멍", 170, GOLD), ("아무것도 안 하고 가만히", 60, CREAM)]),
-        (out_of(pm["push"]), T("가만히 있으면", "내 1분이 트리로 가요")),
-        (out_of(pm["crowd"]), T("모두의 멍이 모여", "트리 한 그루가 자라요")),
-        (out_of(pm["santa"]), T("산타가 장식을", "하나 줘요")),
-        (out_of(pm["hang"]), T("마음에 드는 곳에", "걸어요")),
-        (out_of(pm["snow"]), T("눈덩이를 던지면", "주민들이 받아쳐요")),
-        (out_of(pm["walk"]) + 12, T("주민들, 털뭉치들 사이를", "천천히 걸어요")),
-        (n_cut + km["count"] - kcut, T("12월 25일 0시,", "트리에 불이 켜져요")),
-        (n_zero - DT // 2, None),
+    one = lambda text, colour=CREAM, y=360: caption([(text, 76, colour)], y)
+    caps = [  # (first reel frame, last, layer)
+        (12, out_of(pm["push"]) + 30, one("가만히 앉아 있으면")),
+        (out_of(pm["grow"]) + 6, out_of(pm["grow"]) + 100, one("트리가 자라요", GOLD, 400)),
+        (n_cut - 2, n_cut + 62, one("12월 24일 밤")),
     ]
-    layers = [(f, caption(c) if c else None) for f, c in caps]
-    # the end card: the logo mark (operator 12-03, design/logo/mark.png) in a circle, the wordmark set here under it
-    title = caption([("멍빌리지", 120, GOLD), ("mung.dotconnects.kr", 54, CREAM), ("설치·가입 없이 폰 브라우저에서", 44, CREAM)], 820)
-    S, MS = 300, 4   # the circle, and how much bigger its mask is drawn (smooth edge)
+    # the time-lapse counter: everyone's hours as the take set them, the tree's height as the game drew it
+    c0, c1, cf = out_of(pm["grow"]) + 6, n_cut - D // 2, font(50, 600)
+    cx = (W - ImageDraw.Draw(Image.new("RGB", (8, 8))).textlength("모두의 멍 50시간 · 트리 9.4m", font=cf)) / 2
+    tall = 0.0
+
+    def counter(i: int, alpha: float) -> Image.Image:
+        nonlocal tall
+        hours, m = grow[i - 1]
+        tall = max(tall, m)   # the squash when a minute lands is not growth
+        strip = Image.new("RGBA", (W, 140), (0, 0, 0, 0))
+        text = f"모두의 멍 {int(hours)}시간 · 트리 {tall:.1f}m"
+        ImageDraw.Draw(strip).text((cx, 40), text, font=cf, fill=(8, 12, 28, 220))
+        strip = strip.filter(ImageFilter.GaussianBlur(12))
+        ImageDraw.Draw(strip).text((cx, 40), text, font=cf, fill=CREAM + (255,))
+        return fade(strip, alpha)
+
+    # the end card: the closing line first, then the logo mark (design/logo/mark.png) in a circle and the wordmark
+    line = caption([("별은 12월 25일 0시에 켜져요", 64, CREAM)], 420)
+    title = caption([("멍빌리지", 110, GOLD), ("mung.dotconnects.kr", 50, CREAM)], 930)
+    S, MS, CY = 260, 4, 760   # the circle, how much bigger its mask is drawn (smooth edge), its centre
     mark = Image.open(HERE.parent / "design" / "logo" / "mark.png").convert("RGB").resize((S, S), Image.LANCZOS)
     mask = Image.new("L", (S * MS, S * MS), 0)
     ImageDraw.Draw(mask).ellipse((0, 0, S * MS - 1, S * MS - 1), fill=255)
     ring = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    ImageDraw.Draw(ring).ellipse(((W - S) // 2 - 5, 620 - S // 2 - 5, (W + S) // 2 + 4, 620 + S // 2 + 4), fill=CREAM + (255,))
+    ImageDraw.Draw(ring).ellipse(((W - S) // 2 - 5, CY - S // 2 - 5, (W + S) // 2 + 4, CY + S // 2 + 4), fill=CREAM + (255,))
     title.alpha_composite(ring)
-    title.paste(mark, ((W - S) // 2, 620 - S // 2), mask.resize((S, S), Image.LANCZOS))
+    title.paste(mark, ((W - S) // 2, CY - S // 2), mask.resize((S, S), Image.LANCZOS))
     fade = lambda layer, alpha: (lambda lay: (lay.putalpha(lay.getchannel("A").point(lambda v: int(v * alpha))), lay)[1])(layer.copy())
 
     frames = scratch / "cut"
@@ -108,32 +116,38 @@ def main(scratch: Path, out: Path, pn: str, kn: str) -> None:
             u = sp[3] * sp[3] * (3 - 2 * sp[3])
             im = Image.blend(pframe(sp[1]), kframe(sp[2]), u)
         else:
-            u = min(1.0, (sp[2] + 1) / DT)
-            bg = ImageEnhance.Brightness(pframe(a0 + sp[2])).enhance(0.3)
-            im = Image.blend(kframe(sp[1]), bg, u * u * (3 - 2 * u)).convert("RGBA")
-            im.alpha_composite(fade(title, min(1.0, sp[2] / (DT + 4))))
-        ci = max(i for i, (f, _) in enumerate(layers) if f <= n)
-        if layers[ci][1] is not None:
-            j, k = n - layers[ci][0], layers[ci + 1][0] - layers[ci][0]
-            alpha = max(0.0, min(1.0, (j - 3) / 8, (k - 1 - j) / 8))   # each line eases in, and out before the next
-            im = im.convert("RGBA")
-            im.alpha_composite(fade(layers[ci][1], alpha))
+            im = Image.new("RGB", (W, H), (0, 0, 0))
+            if sp[0] == "t":
+                im = im.convert("RGBA")
+                im.alpha_composite(fade(line, min(1.0, (sp[1] + 1) / 12)))
+                if sp[1] >= LOGO:
+                    im.alpha_composite(fade(title, min(1.0, (sp[1] - LOGO + 1) / 12)))
+        im = im.convert("RGBA")
+        for f0, f1, layer in caps:
+            if f0 <= n <= f1:
+                im.alpha_composite(fade(layer, max(0.0, min(1.0, (n - f0) / 10, (f1 - n) / 10))))   # each line eases in and out
+        if c0 <= n < c1 and sp[0] in "px":
+            im.alpha_composite(counter(sp[1], max(0.0, min(1.0, (n - c0) / 10, (c1 - n) / 10))), (0, 270))
         im.convert("RGB").save(frames / f"{n + 1:05d}.jpg", quality=93)
-    dur = len(src) / FPS
+    dur, tb, tl = len(src) / FPS, n_black / FPS, (n_black + BLACK + LOGO) / FPS
     # the sound calls of what is on screen, moved onto the reel clock: the play take up to the cut, the count take after
-    # it, one toggle at 0 (so the carol never restarts) and one more chime as the title lands on 0
+    # it, one toggle at 0 (so the carol never restarts). It stops dead at the black; the logo gets one chime (the
+    # game's chime: 1568 Hz, then 2093 Hz 0.09 s later, set here because the page's sound has no off-and-one-note)
     p0, pc, kc = ptimes[a0 - 1] - 1 / FPS, ptimes[cut - 1], ktimes[kcut - 1]
     events = [[e[0] - p0] + e[1:] for e in psnd if p0 <= e[0] < pc and e[1] != "toggle"]
-    events += [[n_cut / FPS + e[0] - kc] + e[1:] for e in ksnd if e[0] >= kc and e[1] != "toggle"]
-    events = [[0.0, "toggle"]] + sorted(events + [[n_zero / FPS, "sfx", "chime"]], key=lambda e: e[0])
+    events += [[n_cut / FPS + e[0] - kc] + e[1:] for e in ksnd if kc <= e[0] <= ktimes[k_end - 1] and e[1] != "toggle"]
+    events = [[0.0, "toggle"]] + sorted(events, key=lambda e: e[0])
     (scratch / "cut-events.json").write_text(json.dumps(events))
-    subprocess.run(["node", str(HERE / "sndmix.mjs"), str(scratch / "cut-events.json"), str(dur + 0.5), str(scratch / "cut.wav")], check=True)
+    subprocess.run(["node", str(HERE / "sndmix.mjs"), str(scratch / "cut-events.json"), str(tb + 0.5), str(scratch / "cut.wav")], check=True)
+    chime = "0.22*sin(2*PI*1568*t)*exp(-6.2*t)+0.22*gt(t,0.09)*sin(2*PI*2093*(t-0.09))*exp(-6.2*(t-0.09))"
+    af = (f"[1:a]atrim=0:{tb:.4f},loudnorm=I=-16:TP=-1.5,aresample=48000,afade=t=in:d=0.3,afade=t=out:st={tb - 0.02:.4f}:d=0.02[a];"
+          f"aevalsrc='{chime}':d=1.3:s=48000:c=stereo,adelay={round(tl * 1000)}:all=1[c];[a][c]amix=inputs=2:normalize=0:duration=longest,apad[o]")
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-threads", "2", "-framerate", str(FPS), "-i", str(frames / "%05d.jpg"),
-                    "-i", str(scratch / "cut.wav"), "-af", f"loudnorm=I=-16:TP=-1.5,afade=t=in:d=0.3,afade=t=out:st={dur - 1.5}:d=1.5",
+                    "-i", str(scratch / "cut.wav"), "-filter_complex", af, "-map", "0:v", "-map", "[o]",
                     "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k",
                     "-t", f"{dur}", "-movflags", "+faststart", str(out)], check=True)
-    print(out, round(dur, 2), "s", "zero at", round(n_zero / FPS, 2))
+    print(out, round(dur, 2), "s", "black at", round(tb, 2), "logo at", round(tl, 2), "counter ends", grow[cut - 1], "tallest shown", round(tall, 2))
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3], sys.argv[4])
+    main(Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3], sys.argv[4], int(sys.argv[5]) if len(sys.argv) > 5 else 0)
