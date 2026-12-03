@@ -2,7 +2,7 @@
 // Flutter calls window.renderBook(book); JS talks back through flutter_inappwebview's callHandler.
 //
 // book = { id, theme, format: "phone"|"a5"|"square", pages: [PageSpec], media: { <shotId>: { src, frames?: [src], video? } } }
-// PageSpec = { layout, ids, crop, text }   (lib/core/models.dart)
+// PageSpec = { layout, ids, crop, text, free? }   (lib/core/models.dart; free = frames placed by hand, 자유 다듬기 r42)
 // book.style = { font?: family, size?: 0.9|1|1.15, cover?: "#rrggbb" }   (다듬기)
 (function () {
   const RATIO = { phone: 4 / 3, a5: 1.4142, square: 1 };
@@ -19,11 +19,16 @@
     document.getElementById("tpl").innerHTML = html;
   }
 
-  /** A slot's crop "x% y%" or "x% y% s": where the photo sits in its frame, and how far it is zoomed (s >= 1). */
+  /** A slot's crop "x% y%", "x% y% s" or "x% y% s r": where the photo sits in its frame, how far it is zoomed (s >= 1) and
+   *  turned (r degrees; older apps read the first three and show it upright). A photo that is its own frame never turns. */
   function setCrop(el, c) {
-    let [x = 50, y = 50, s = 1] = (c || "50% 50%").split(" ").map(parseFloat);
+    let [x = 50, y = 50, s = 1, r = 0] = (c || "50% 50%").split(" ").map(parseFloat);
     s = Math.max(1, Math.min(4, s || 1));
-    el.dataset.c = s > 1.005 ? `${x.toFixed(1)}% ${y.toFixed(1)}% ${s.toFixed(2)}` : `${x.toFixed(1)}% ${y.toFixed(1)}%`;
+    const p = el.parentElement;
+    r = p && !p.classList.contains("pg") ? Math.round(window.Free.norm(r || 0) * 10) / 10 : 0;
+    el.dataset.c = s > 1.005 || r ? `${x.toFixed(1)}% ${y.toFixed(1)}% ${s.toFixed(2)}${r ? " " + r.toFixed(1) : ""}` : `${x.toFixed(1)}% ${y.toFixed(1)}%`;
+    el.dataset.rot = r ? String(r) : "";
+    if (el.isConnected) fitRot(el);
     el.style.objectPosition = `${x}% ${y}%`;
     // zoom = a smaller view box of the picture, placed by the same x/y; it stays inside its frame (no transform spill)
     const w = 100 / s, l = x / 100 * (100 - w), t = y / 100 * (100 - w);
@@ -303,10 +308,10 @@
         // the clip plays in place of its first frame, only while visible; export keeps the poster
         const v = document.createElement("video");
         Object.assign(v, { muted: true, loop: true, playsInline: true, poster: img.src, src: m.video });
-        setCrop(v, img.dataset.c);
         v.dataset.clip = "1";
         v.dataset.slot = img.dataset.slot;
         img.replaceWith(v);
+        setCrop(v, img.dataset.c); // in place: a turn needs its frame
       }
     }
     for (const el of pg.querySelectorAll("[data-text]")) el.textContent = spec.text[el.dataset.text] || "";
@@ -332,6 +337,178 @@
     if (pg.classList.contains("c-band")) {
       const no = pg.querySelector('[data-text="no"]'), y = /(20\d\d)/.exec(spec.text.period || "");
       if (no && !spec.text.no && y) no.textContent = y[1].slice(2);
+    }
+  }
+
+  // ----- 자유 다듬기 (r42): frames placed by hand. A page's spec.free lifts those frames off the theme's flow (an empty box of
+  // the same size keeps their place, so the theme's grid never shifts) and puts them where the person left them. Everything
+  // else stays the theme's layout: the 7 themes' CSS is not touched. Units: cqw of the page (width 100).
+  const MIN = 8; // the smallest frame side
+  const cqOf = pg => pg.offsetWidth / 100 || 1;
+  const frameKind = key => (key.startsWith("t:") ? "t" : "s");
+
+  /** The element of frame [key] ("s<slot>" = the photo's frame, "t:<text key>" = the words) on [pg]. */
+  function frameEl(pg, key) {
+    if (key.startsWith("t:")) return pg.querySelector(`[data-text="${CSS.escape(key.slice(2))}"]`);
+    const im = pg.querySelector(`[data-slot="${parseInt(key.slice(1), 10)}"]`);
+    return im && (im.parentElement === pg ? im : im.parentElement);
+  }
+
+  /** Where [el] sits on [pg] in page units, from the layout (a zoomed or turned page measures the same). */
+  function homeBox(pg, el) {
+    let x = 0, y = 0, n = el;
+    while (n && n !== pg) {
+      x += n.offsetLeft;
+      y += n.offsetTop;
+      n = n.offsetParent;
+      if (n && n !== pg) { x += n.clientLeft; y += n.clientTop; }
+    }
+    const cq = cqOf(pg);
+    return { x: x / cq, y: y / cq, w: el.offsetWidth / cq, h: el.offsetHeight / cq };
+  }
+
+  /** The angle the theme gives [el] (album photos sit tilted). */
+  function themeAngle(el) {
+    const cs = getComputedStyle(el);
+    let r = 0;
+    if (cs.transform && cs.transform !== "none") { const m = new DOMMatrix(cs.transform); r += Math.atan2(m.b, m.a) * 180 / Math.PI; }
+    if (cs.rotate && cs.rotate !== "none") r += parseFloat(cs.rotate.split(" ").pop()) || 0;
+    return Math.round(r * 10) / 10;
+  }
+
+  // what a frame nested in a theme wrapper inherited there, kept when it moves up to the page
+  const TEXT_PROPS = ["fontFamily", "fontWeight", "fontStyle", "color", "letterSpacing", "textAlign", "textTransform", "whiteSpace", "textShadow", "wordBreak"];
+  const BOX_PROPS = ["borderTop", "borderRight", "borderBottom", "borderLeft", "borderRadius", "boxShadow", "padding", "backgroundColor"];
+
+  /** Lifts [el] off the theme's flow onto [pg] as frame [key]: an empty box of its size keeps its place. Returns where it was.
+   *  [size]: the book's text size already applied to its words (1 before sizeText runs). */
+  function float(pg, el, key, size = 1) {
+    if (el.dataset.free) return el._f;
+    const cq = cqOf(pg), b = homeBox(pg, el), cs = getComputedStyle(el), r = themeAngle(el), nested = el.parentElement !== pg;
+    if (frameKind(key) === "t") {
+      const fs = parseFloat(cs.fontSize), lh = parseFloat(cs.lineHeight);
+      if (nested) for (const p of TEXT_PROPS) el.style[p] = cs[p];
+      el.dataset.fb = String(fs / cq / size);
+      if (lh) el.style.lineHeight = String(lh / fs); // a ratio: the lines grow with the letters
+    }
+    if (nested) for (const p of BOX_PROPS) el.style[p] = cs[p];
+    const ph = el.cloneNode(false);
+    for (const a of ["data-slot", "data-text", "data-frame", "data-c", "data-fk", "data-free", "src", "poster", "id"]) ph.removeAttribute(a);
+    ph.classList.remove("selslot", "editing", "cur");
+    ph.classList.add("fph");
+    Object.assign(ph.style, { width: b.w + "cqw", height: b.h + "cqw", flex: "none", visibility: "hidden", transform: "none" });
+    el.replaceWith(ph);
+    pg.append(el);
+    el._ph = ph;
+    el.dataset.free = key;
+    el.classList.add("ff");
+    const f = { x: b.x, y: b.y, w: b.w, h: b.h, r, z: 0 };
+    if (frameKind(key) === "t") f.k = 1;
+    if (frameKind(key) === "s") liftTexts(pg);
+    return f;
+  }
+
+  /** Words stay over photos (a moved photo frame is positioned now; the words may not have been). Words inside a theme
+   *  wrapper lift the wrapper (it may be what stacks them), unless the wrapper holds photos too. */
+  function liftTexts(pg) {
+    const up = el => {
+      const cs = getComputedStyle(el);
+      if (cs.position === "static") el.style.position = "relative";
+      if (cs.zIndex === "auto" || +cs.zIndex < 500) el.style.zIndex = "500";
+    };
+    for (const el of pg.querySelectorAll("[data-text]")) {
+      if (el.dataset.free || el.classList.contains("where")) continue;
+      up(el);
+      let top = el;
+      while (top.parentElement && top.parentElement !== pg) top = top.parentElement;
+      if (top !== el && top.parentElement === pg && !top.querySelector("[data-slot]")) up(top);
+    }
+  }
+
+  /** Puts a lifted frame at [f]: text frames take only a width (their height follows the words) and their letters times k. */
+  function place(el, f, size = 1) {
+    const s = el.style;
+    s.left = f.x.toFixed(3) + "cqw";
+    s.top = f.y.toFixed(3) + "cqw";
+    s.width = f.w.toFixed(3) + "cqw";
+    if (frameKind(el.dataset.free) === "t") {
+      s.height = "auto";
+      s.fontSize = (+el.dataset.fb * (f.k || 1) * size).toFixed(3) + "cqw";
+      s.zIndex = String(500 + (f.z || 0));
+    } else {
+      s.height = f.h.toFixed(3) + "cqw";
+      s.zIndex = String(1 + (f.z || 0));
+    }
+    s.transform = f.r ? `rotate(${f.r}deg)` : "none";
+    el._f = { ...f };
+    for (const im of el.querySelectorAll("[data-rot]")) fitRot(im);
+  }
+
+  /** A frame's box on the page {cx, cy, w, h, r}: a lifted one where it is now (text: its height measured), else its home. */
+  function boxOf(pg, el) {
+    if (el._f) return window.Free.toBox({ ...el._f, h: frameKind(el.dataset.free) === "t" ? el.offsetHeight / cqOf(pg) : el._f.h });
+    return { ...window.Free.toBox(homeBox(pg, el)), r: themeAngle(el) };
+  }
+  const pageH = pg => pg.offsetHeight / cqOf(pg);
+
+  /** fill() + layout: the page's free frames go where they were left (render time: the words' size is applied after). */
+  function applyFree(pg, spec) {
+    const free = spec && spec.free;
+    if (!free) return;
+    for (const key of Object.keys(free)) {
+      const el = frameEl(pg, key);
+      if (!el) continue;
+      float(pg, el, key, 1);
+      place(el, free[key], 1);
+    }
+  }
+
+  /** After the words got their final size: a text frame that grew past the page edge is moved back in (shown only). */
+  function settleFree(pg) {
+    const W = 100, H = pageH(pg);
+    for (const el of pg.querySelectorAll(".ff")) {
+      const b = boxOf(pg, el), c = window.Free.clamp(b, W, H);
+      if (Math.abs(c.cx - b.cx) + Math.abs(c.cy - b.cy) > 0.01) {
+        el.style.left = (c.cx - c.w / 2).toFixed(3) + "cqw";
+        el.style.top = (c.cy - c.h / 2).toFixed(3) + "cqw";
+      }
+    }
+    laps(pg);
+  }
+
+  /** A turned photo inside its frame: enlarged so the frame has no empty corner. */
+  function fitRot(el) {
+    const r = +(el.dataset.rot || 0);
+    if (!r) { el.style.transform = ""; return; }
+    el.style.transform = `rotate(${r}deg) scale(${window.Free.coverScale(el.offsetWidth, el.offsetHeight, r).toFixed(4)})`;
+    if (el.parentElement) el.parentElement.style.overflow = "hidden";
+  }
+
+  /** Where two photo frames overlap, a thin line of the page's colour runs round the upper one, only over the lower one:
+   *  an empty box at the upper frame's place inside the lower frame (it clips), with a paper-coloured ring. */
+  function laps(pg) {
+    for (const l of pg.querySelectorAll(".lap")) l.remove();
+    const frames = [...pg.querySelectorAll("[data-slot]")].map(im => (im.parentElement === pg ? im : im.parentElement));
+    if (!frames.some(f => f._f)) return;
+    const F = window.Free, cq = cqOf(pg), paper = getComputedStyle(pg).backgroundColor;
+    const color = !paper || paper === "rgba(0, 0, 0, 0)" || paper === "transparent" ? "#fff" : paper;
+    const zOf = el => (el._f ? 1 + (el._f.z || 0) : 0);
+    const order = frames.map((el, i) => ({ el, i, b: boxOf(pg, el), z: zOf(el) })).sort((a, b) => a.z - b.z || a.i - b.i);
+    for (let i = 0; i < order.length; i++) for (let j = i + 1; j < order.length; j++) {
+      const A = order[i], B = order[j];
+      if (A.el.tagName === "IMG" || A.el.tagName === "VIDEO") continue;
+      const ea = F.extent(A.b), eb = F.extent(B.b);
+      if (Math.abs(A.b.cx - B.b.cx) >= ea.ex + eb.ex || Math.abs(A.b.cy - B.b.cy) >= ea.ey + eb.ey) continue;
+      const [lx, ly] = F.toLocal(B.b.cx - A.b.cx, B.b.cy - A.b.cy, A.b.r);
+      const lap = document.createElement("div");
+      lap.className = "lap";
+      Object.assign(lap.style, {
+        left: (A.b.w / 2 + lx - B.b.w / 2 - A.el.clientLeft / cq).toFixed(3) + "cqw", top: (A.b.h / 2 + ly - B.b.h / 2 - A.el.clientTop / cq).toFixed(3) + "cqw",
+        width: B.b.w.toFixed(3) + "cqw", height: B.b.h.toFixed(3) + "cqw", transform: `rotate(${(B.b.r - A.b.r).toFixed(2)}deg)`, boxShadow: `0 0 0 .5cqw ${color}`,
+      });
+      if (getComputedStyle(A.el).position === "static") A.el.style.position = "relative";
+      A.el.style.overflow = "hidden";
+      A.el.append(lap);
     }
   }
 
@@ -630,6 +807,7 @@
     const pgs = [...root.querySelectorAll(".pg[data-page]")];
     if (pgs[0]) coverColor(pgs[0], st.cover);
     if (st.page) pgs.slice(1).forEach(pg => { if (!pg.classList.contains("route")) coverColor(pg, st.page); }); // every inner page, ink follows
+    for (const pg of pgs) applyFree(pg, book.pages[+pg.dataset.page]); // after the colours (the words keep their ink), before the size
     sizeText(pgs, st.size); // before the fit: a larger size must still fit
     pgs.forEach(fitBig);
     if (st.size && st.size !== 1) fitOverflow(pgs);
@@ -638,6 +816,8 @@
     const wheres = [...root.querySelectorAll(".where")].map(w => [w, w.parentElement]).filter(([, f]) => f && !f.classList.contains("pg"));
     const statics = wheres.filter(([, f]) => getComputedStyle(f).position === "static");
     for (const [, f] of statics) f.style.position = "relative";
+    for (const im of root.querySelectorAll("[data-rot]")) if (im.dataset.rot) fitRot(im);
+    for (const pg of pgs) if (pg.querySelector(".ff")) settleFree(pg);
     // land on the same page as before; its photos decode before the swap
     const target = pgs.find(p => +p.dataset.page === keep) || pgs[0];
     const sh = target ? target.closest(".sheet") : null;
@@ -750,9 +930,13 @@
     for (const el of document.querySelectorAll(".editing")) { el.onclick = null; el.classList.remove("editing", "cur"); }
     curEl = null;
     for (const el of document.querySelectorAll(".selslot")) el.classList.remove("selslot");
+    for (const el of document.querySelectorAll(".fsel,.fguide,.fang")) el.remove();
     if (edit) unzoom(edit.pg);
+    if (edit && (!pg || edit.pg !== pg || !mode)) fitBook(true); // a page turn (or leaving) fits the page again
+    if (n != null && n !== selPage) { selKey = null; selPage = n; } // a redraw of the same page keeps the selection
     edit = mode && pg ? { mode, n, slot: slot || 0, pg } : null;
     document.body.classList.toggle("photoedit", !!edit && mode === "photo");
+    document.body.classList.toggle("frameedit", !!edit && mode === "frame");
     if (!edit) return;
     if (mode === "text") {
       for (const el of pg.querySelectorAll("[data-text]")) {
@@ -769,47 +953,342 @@
         if (box !== sel && getComputedStyle(box).position === "static") box.style.position = "relative";
         box.classList.add("selslot");
       }
+    } else if (mode === "frame") {
+      tagFrames(pg);
+      const el = selKey && pg.querySelector(`[data-fk="${CSS.escape(selKey)}"]`);
+      if (el) select(el, false);
     }
   };
 
-  // photo edit: one finger moves what shows, two fingers zoom and move; the result goes back once all lift
+  // ----- touch: 사진 (move / zoom / turn the photo in its frame), 틀 (move / size / turn the frames), and the book itself -----
+  const F = window.Free;
   const pts = new Map();
-  let g = null;
+  let g = null; // 사진: the photo being moved
+  let fg = null; // 틀: the frame being moved
+  let zg = null; // two fingers on an empty spot: the page grows (1-3x)
+  let bz = null; // the page's zoom now {k, tx, ty}
+  let selKey = null, selPage = null; // 틀: the selected frame and its page
+  let lastTap = null;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const mid = ps => ({ x: ps.reduce((t, p) => t + p.x, 0) / ps.length, y: ps.reduce((t, p) => t + p.y, 0) / ps.length });
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) || 1;
-  function rebase() {
-    const [x = 50, y = 50, s = 1] = (g.im.dataset.c || "50% 50%").split(" ").map(parseFloat);
-    Object.assign(g, { x, y, s, start: [...pts.values()].map(p => ({ ...p })) });
+  const angle = ps => Math.atan2(ps[1].y - ps[0].y, ps[1].x - ps[0].x) * 180 / Math.PI;
+  const haptic = () => bridge("haptic", {});
+  const snapped = (st, r) => { const a = F.snapAngle(r); if (a.hit && !st.snap) haptic(); st.snap = a.hit; return a.r; };
+
+  // ----- the book: two fingers on an empty spot zoom and move the page inside the fixed preview; a double tap or 맞춤 fits it -----
+  function zoomBook(pg, z, animate) {
+    bz = z && z.k > 1.001 ? z : null;
+    pg.style.transition = animate && !reduced() ? `transform 220ms ${EASE_OUT}` : "none";
+    pg.style.transformOrigin = "0 0";
+    pg.style.transform = bz ? `translate(${bz.tx.toFixed(1)}px,${bz.ty.toFixed(1)}px) scale(${bz.k.toFixed(3)})` : "";
   }
-  document.addEventListener("pointerdown", e => {
-    if (!edit || edit.mode !== "photo") return;
-    const im = e.target.closest && e.target.closest("[data-slot]");
-    if (!im || !edit.pg.contains(im) || (g && g.im !== im)) return;
-    const slot = +im.dataset.slot;
-    if (slot !== edit.slot) { edit.slot = slot; window.editMode("photo", edit.n, slot); bridge("slot", { page: edit.n, slot }); }
-    e.preventDefault();
-    im.setPointerCapture(e.pointerId);
-    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (!g) g = { im, slot, n: edit.n, r: im.getBoundingClientRect(), moved: false, c0: im.dataset.c };
-    rebase();
-  });
-  document.addEventListener("pointermove", e => {
-    if (!g || !pts.has(e.pointerId)) return;
-    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    const now = [...pts.values()], a = g.start, m0 = mid(a), m1 = mid(now);
-    const s = now.length > 1 && a.length > 1 ? clamp(g.s * dist(now[0], now[1]) / dist(a[0], a[1]), 1, 4) : g.s;
+  function fitBook(tell = true) {
+    if (!edit || !bz) return;
+    zoomBook(edit.pg, null, true);
+    if (tell) bridge("zoom", { k: 1 });
+  }
+  window.fitBook = () => fitBook(true);
+  function zoomStart() {
+    const r = edit.pg.getBoundingClientRect(), z = bz || { k: 1, tx: 0, ty: 0 };
+    zg = { z, start: [...pts.values()].map(p => ({ ...p })), x0: r.left - z.tx, y0: r.top - z.ty, w: edit.pg.offsetWidth, moved: !!(zg && zg.moved) };
+  }
+  function zoomMove() {
+    const now = [...pts.values()], a = zg.start, z0 = zg.z;
+    if (now.length !== a.length) return;
+    const m0 = mid(a), m1 = mid(now);
+    const k = now.length > 1 ? clamp(z0.k * dist(now[0], now[1]) / dist(a[0], a[1]), 1, 3) : z0.k;
+    if (k <= 1.001 && z0.k <= 1.001) return; // one finger on an unzoomed page: nothing to move
+    if (Math.abs(m1.x - m0.x) + Math.abs(m1.y - m0.y) > 3 || k !== z0.k) zg.moved = true;
+    // the page point under the fingers stays under them
+    const px = (m0.x - zg.x0 - z0.tx) / z0.k, py = (m0.y - zg.y0 - z0.ty) / z0.k;
+    let tx = m1.x - zg.x0 - px * k, ty = m1.y - zg.y0 - py * k;
+    const half = zg.w * k / 2;
+    tx = clamp(tx, -zg.x0 - half, innerWidth - zg.x0 - half);
+    ty = clamp(ty, -zg.y0 - half, innerHeight - zg.y0 - half);
+    zoomBook(edit.pg, { k, tx, ty }, false);
+  }
+
+  // ----- 사진: one finger moves what shows, two zoom, move and turn it; the result goes back once all lift -----
+  function rebase() {
+    const [x = 50, y = 50, s = 1, r = 0] = (g.im.dataset.c || "50% 50%").split(" ").map(parseFloat);
+    Object.assign(g, { x, y, s, r, snap: F.snapAngle(r).hit, start: [...pts.values()].map(p => ({ ...p })) });
+  }
+  function cropMove() {
+    const now = [...pts.values()], a = g.start, m0 = mid(a), m1 = mid(now), two = now.length > 1 && a.length > 1;
+    const s = two ? clamp(g.s * dist(now[0], now[1]) / dist(a[0], a[1]), 1, 4) : g.s;
+    const r = two && g.turns ? snapped(g, F.norm(g.r + F.norm(angle(now) - angle(a)))) : g.r;
     const k = 160 / s; // a zoomed photo moves less per finger pixel
-    const x = clamp(g.x - (m1.x - m0.x) / g.r.width * k, 0, 100), y = clamp(g.y - (m1.y - m0.y) / g.r.height * k, 0, 100);
-    setCrop(g.im, `${x}% ${y}% ${s}`);
-    if (Math.abs(m1.x - m0.x) + Math.abs(m1.y - m0.y) > 3 || s !== g.s) g.moved = true;
+    const [dx, dy] = F.toLocal(m1.x - m0.x, m1.y - m0.y, r); // a turned photo moves along its own axes
+    const x = clamp(g.x - dx / g.box.width * k, 0, 100), y = clamp(g.y - dy / g.box.height * k, 0, 100);
+    setCrop(g.im, `${x}% ${y}% ${s} ${r}`);
+    if (Math.abs(m1.x - m0.x) + Math.abs(m1.y - m0.y) > 3 || s !== g.s || r !== g.r) g.moved = true;
+  }
+
+  // ----- 틀: frames of the shown page -----
+  /** Marks the page's frames: every photo's frame and every word (not the place line over a photo, not the day index). */
+  function tagFrames(pg) {
+    for (const im of pg.querySelectorAll("[data-slot]")) (im.parentElement === pg ? im : im.parentElement).dataset.fk = "s" + im.dataset.slot;
+    for (const el of pg.querySelectorAll("[data-text]")) {
+      const k = el.dataset.text;
+      if (k === "where" || el.closest("[data-index],[data-toc]") || !el.textContent.trim()) continue;
+      el.dataset.fk = "t:" + k;
+    }
+  }
+  const framesOf = pg => [...pg.querySelectorAll("[data-fk]")].filter(el => !el.classList.contains("fph"));
+
+  /** The selection: an ink box with 8 handles (a text frame: no top / bottom ones, its height follows the words) and a turn knob. */
+  function select(el, tell) {
+    selKey = el.dataset.fk;
+    drawSel(el);
+    if (tell) bridge("frameSel", { page: edit.n, key: selKey, free: !!el.dataset.free, text: frameKind(selKey) === "t" });
+  }
+  function drawSel(el) {
+    const pg = edit.pg;
+    let box = pg.querySelector(".fsel");
+    const text = frameKind(el.dataset.fk) === "t";
+    if (box && box.dataset.kind !== (text ? "t" : "s")) { box.remove(); box = null; }
+    if (!box) {
+      box = document.createElement("div");
+      box.className = "fsel";
+      box.dataset.kind = text ? "t" : "s";
+      for (const h of ["nw", "ne", "se", "sw", "n", "e", "s", "w"]) { // sides last: on a short text frame they sit over the corners
+        if (text && (h === "n" || h === "s")) continue;
+        const i = document.createElement("i");
+        i.dataset.h = h;
+        box.append(i);
+      }
+      const rt = document.createElement("b");
+      rt.dataset.h = "rot";
+      rt.innerHTML = '<svg viewBox="0 0 24 24" width="60%" height="60%" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg>';
+      box.append(rt);
+      pg.append(box);
+    }
+    const b = boxOf(pg, el);
+    Object.assign(box.style, { left: (b.cx - b.w / 2).toFixed(3) + "cqw", top: (b.cy - b.h / 2).toFixed(3) + "cqw", width: b.w.toFixed(3) + "cqw", height: b.h.toFixed(3) + "cqw", transform: b.r ? `rotate(${b.r}deg)` : "" });
+  }
+
+  function guide(cls, at) {
+    let l = edit.pg.querySelector("." + cls);
+    if (at == null) { if (l) l.remove(); return; }
+    if (!l) { l = document.createElement("div"); l.className = "fguide " + cls; edit.pg.append(l); }
+    if (cls === "gx") l.style.left = at.toFixed(3) + "cqw";
+    else l.style.top = at.toFixed(3) + "cqw";
+  }
+  function angleTag(b) {
+    let t = edit.pg.querySelector(".fang");
+    if (!b) { if (t) t.remove(); return; }
+    if (!t) { t = document.createElement("div"); t.className = "fang"; edit.pg.append(t); }
+    const r = Math.round(b.r);
+    t.textContent = `${r < 0 ? "−" : ""}${Math.abs(r)}°`;
+    const { ey } = F.extent(b);
+    t.style.left = b.cx.toFixed(2) + "cqw";
+    t.style.top = Math.max(4, b.cy - ey - 7).toFixed(2) + "cqw";
+  }
+
+  /** What the moving frame may stick to: the other frames, the page's middle and edges, and the theme's margins (where
+   *  the theme's own frames start and end). */
+  function magnetsFor(pg, el) {
+    const others = framesOf(pg).filter(o => o !== el && o.offsetWidth).map(o => boxOf(pg, o));
+    const homes = framesOf(pg).map(o => homeBox(pg, o._ph || o)).filter(h => h.w > 0);
+    const m = homes.length ? { l: Math.min(...homes.map(h => h.x)), t: Math.min(...homes.map(h => h.y)), r: Math.max(...homes.map(h => h.x + h.w)), b: Math.max(...homes.map(h => h.y + h.h)) } : null;
+    return F.targets(others, 100, pageH(pg), m);
+  }
+
+  /** The touched frame goes on top of its kind (photos among photos; words always stay over photos). */
+  function raise(f, el) {
+    const kind = frameKind(el.dataset.free), top = Math.max(-1, ...framesOf(edit.pg).filter(o => o !== el && o._f && frameKind(o.dataset.free) === kind).map(o => o._f.z || 0));
+    return f.z > top ? f : { ...f, z: top + 1 };
+  }
+
+  function frameStart(el, handle) {
+    const pg = edit.pg, text = frameKind(el.dataset.fk) === "t";
+    fg = { el, pg, key: el.dataset.fk, text, handle, moved: false, snap: false, size: (current && current.style && current.style.size) || 1 };
+    frameRebase();
+  }
+  function frameRebase() {
+    const b = boxOf(fg.pg, fg.el);
+    Object.assign(fg, { b0: b, last: b, snap: F.snapAngle(b.r).hit, k0: fg.el._f ? fg.el._f.k || 1 : 1, start: [...pts.values()].map(p => ({ ...p })), ts: null });
+  }
+  /** The frame data for box [b] (text frames: their height is not stored). */
+  function frameData(b, k) {
+    const f = { ...F.fromBox(b), z: fg.el._f ? fg.el._f.z || 0 : 0 };
+    if (fg.text) { delete f.h; f.k = k; }
+    return f;
+  }
+  const inside = (b, H) => { const { ex, ey } = F.extent(b); return b.cx - ex > -0.01 && b.cx + ex < 100.01 && b.cy - ey > -0.01 && b.cy + ey < H + 0.01; };
+
+  function frameMove() {
+    const pg = fg.pg, now = [...pts.values()], a = fg.start, H = pageH(pg), cq = pg.getBoundingClientRect().width / 100;
+    if (now.length !== a.length) return;
+    const m0 = mid(a), m1 = mid(now), dx = (m1.x - m0.x) / cq, dy = (m1.y - m0.y) / cq;
+    if (!fg.moved && Math.hypot(m1.x - m0.x, m1.y - m0.y) < 4 && now.length < 2) return;
+    if (!fg.moved) {
+      // first move: the frame leaves the theme's flow and comes on top
+      fg.moved = true;
+      if (!fg.el.dataset.free) place(fg.el, float(pg, fg.el, fg.key, fg.size), fg.size);
+      place(fg.el, raise(fg.el._f, fg.el), fg.size);
+      frameRebase();
+      fg.start = a; // keep the fingers' start: no jump
+      fg.ts = magnetsFor(pg, fg.el);
+    }
+    fg.ts = fg.ts || magnetsFor(pg, fg.el);
+    const b0 = fg.b0;
+    let b = b0, k = fg.k0, gx = null, gy = null, turning = false;
+    const h = fg.handle;
+    if (h === "rot") {
+      // the knob: the angle of the finger round the frame's centre
+      const r0 = pg.getBoundingClientRect(), c = { x: r0.left + b0.cx * cq, y: r0.top + b0.cy * cq };
+      const r = snapped(fg, F.norm(b0.r + F.norm(angle([c, now[0]]) - angle([c, a[0]]))));
+      const cand = F.clamp({ ...b0, r }, 100, H);
+      if (F.fits(cand, 100, H)) b = cand; else b = fg.last;
+      turning = true;
+    } else if (h) {
+      const hx = h.includes("e") ? 1 : h.includes("w") ? -1 : 0, hy = h.includes("s") ? 1 : h.includes("n") ? -1 : 0;
+      const ratio = fg.text && hx && hy;
+      let [lx, ly] = F.toLocal(dx, dy, b0.r);
+      // the dragged side sticks (an upright frame); a corner of a text frame keeps its ratio, no magnet
+      if (Math.abs(F.norm(b0.r)) < 0.01 && !ratio) {
+        const t = F.resize(b0, hx, hy, lx, ly, MIN, false), ex = t.w / 2, ey = t.h / 2;
+        const sx = hx ? F.snap1([t.cx + hx * ex], fg.ts.xs, 1.5) : null, sy = hy ? F.snap1([t.cy + hy * ey], fg.ts.ys, 1.5) : null;
+        if (sx) { lx += sx.d; gx = sx.at; }
+        if (sy) { ly += sy.d; gy = sy.at; }
+      }
+      // never past the page: the largest part of the drag that keeps all four corners on it
+      let lo = 0, hi = 1, cand = F.resize(b0, hx, hy, lx, ly, MIN, ratio);
+      if (!inside(cand, H)) {
+        gx = gy = null;
+        for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2; if (inside(F.resize(b0, hx, hy, lx * m, ly * m, MIN, ratio), H)) lo = m; else hi = m; }
+        cand = F.resize(b0, hx, hy, lx * lo, ly * lo, MIN, ratio);
+      }
+      b = cand;
+      if (ratio) k = fg.k0 * b.w / b0.w;
+    } else {
+      b = { ...b0, cx: b0.cx + dx, cy: b0.cy + dy };
+      if (now.length > 1) {
+        // two fingers: move + grow + turn
+        const sc = dist(now[0], now[1]) / dist(a[0], a[1]);
+        const r = snapped(fg, F.norm(b0.r + F.norm(angle(now) - angle(a))));
+        const cand = { ...b, w: b0.w * sc, h: b0.h * sc, r };
+        if (cand.w >= MIN && cand.h >= (fg.text ? 1 : MIN) && F.fits(cand, 100, H)) { b = cand; k = fg.k0 * sc; }
+        else { b = { ...b, w: fg.last.w, h: fg.last.h, r: fg.last.r }; k = fg.kLast || fg.k0; }
+        turning = Math.abs(F.norm(b.r - b0.r)) > 0.5 || b.r !== 0;
+      }
+      const s = F.magnet(b, fg.ts, 1.5);
+      const c = F.clamp(s, 100, H);
+      gx = Math.abs(c.cx - s.cx) < 0.01 ? s.gx : null;
+      gy = Math.abs(c.cy - s.cy) < 0.01 ? s.gy : null;
+      b = { cx: c.cx, cy: c.cy, w: c.w, h: c.h, r: c.r };
+    }
+    fg.last = b;
+    fg.kLast = k;
+    place(fg.el, frameData(b, k), fg.size);
+    if (fg.text && (h === "e" || h === "w")) {
+      // the words reflow to the new width: the top stays, the height follows
+      fg.last = boxOf(pg, fg.el);
+    }
+    guide("gx", gx);
+    guide("gy", gy);
+    angleTag(turning ? fg.last : null);
+    drawSel(fg.el);
+    laps(pg);
+  }
+  function frameEnd() {
+    guide("gx", null);
+    guide("gy", null);
+    angleTag(null);
+    if (fg.moved && fg.el._f) bridge("frames", { page: edit.n, frames: { [fg.key]: rounded(fg.el._f) } });
+    fg = null;
+  }
+  const rounded = f => Object.fromEntries(Object.entries(f).map(([k, v]) => [k, k === "z" ? Math.round(v) : Math.round(v * 100) / 100]));
+
+  /** 뒤로 보내기: the selected photo frame goes under the photos it overlaps (those leave the theme's flow too, unchanged). */
+  window.frameBack = function () {
+    if (!edit || edit.mode !== "frame" || !selKey) return;
+    const pg = edit.pg, el = pg.querySelector(`[data-fk="${CSS.escape(selKey)}"]`);
+    if (!el) return;
+    const kind = frameKind(selKey), size = (current && current.style && current.style.size) || 1, out = {};
+    const peers = framesOf(pg).filter(o => o !== el && frameKind(o.dataset.fk) === kind);
+    const b = boxOf(pg, el), e = F.extent(b);
+    for (const o of peers) {
+      if (o._f) continue;
+      const ob = boxOf(pg, o), oe = F.extent(ob);
+      if (Math.abs(ob.cx - b.cx) < e.ex + oe.ex && Math.abs(ob.cy - b.cy) < e.ey + oe.ey) place(o, float(pg, o, o.dataset.fk, size), size);
+    }
+    if (!el._f) place(el, float(pg, el, selKey, size), size);
+    // the frame takes 0, every other lifted frame of its kind moves up one
+    for (const o of peers) if (o._f) { place(o, { ...o._f, z: (o._f.z || 0) + 1 }, size); out[o.dataset.free] = rounded(o._f); }
+    place(el, { ...el._f, z: 0 }, size);
+    out[selKey] = rounded(el._f);
+    laps(pg);
+    drawSel(el);
+    bridge("frames", { page: edit.n, frames: out });
+  };
+
+  document.addEventListener("pointerdown", e => {
+    if (!edit || (edit.mode !== "photo" && edit.mode !== "frame")) return;
+    const p = { x: e.clientX, y: e.clientY };
+    if (g || fg || zg) {
+      // another finger joins what is going on (wherever it lands)
+      e.preventDefault();
+      pts.set(e.pointerId, p);
+      if (g) rebase(); else if (fg) frameRebase(); else zoomStart();
+      return;
+    }
+    const t = e.target.closest ? e.target : null;
+    if (edit.mode === "photo") {
+      const im = t && t.closest("[data-slot]");
+      if (im && edit.pg.contains(im)) {
+        const slot = +im.dataset.slot;
+        if (slot !== edit.slot) { edit.slot = slot; window.editMode("photo", edit.n, slot); bridge("slot", { page: edit.n, slot }); }
+        e.preventDefault();
+        try { im.setPointerCapture(e.pointerId); } catch (_) {}
+        pts.set(e.pointerId, p);
+        g = { im, slot, n: edit.n, box: im.getBoundingClientRect(), moved: false, c0: im.dataset.c, snap: false, turns: im.parentElement !== edit.pg };
+        rebase();
+        return;
+      }
+    } else {
+      const hd = t && t.closest("[data-h]"), fr = t && t.closest("[data-fk]");
+      const el = hd && selKey ? edit.pg.querySelector(`[data-fk="${CSS.escape(selKey)}"]`) : fr && edit.pg.contains(fr) ? fr : null;
+      if (el) {
+        e.preventDefault();
+        if (el.dataset.fk !== selKey) select(el, true);
+        pts.set(e.pointerId, p);
+        frameStart(el, hd ? hd.dataset.h : null);
+        return;
+      }
+    }
+    // an empty spot: a double tap fits the page again, else the fingers zoom the page
+    e.preventDefault();
+    const now = Date.now();
+    if (lastTap && now - lastTap.t < 320 && Math.hypot(p.x - lastTap.x, p.y - lastTap.y) < 30) { lastTap = null; fitBook(true); return; }
+    lastTap = { t: now, ...p };
+    pts.set(e.pointerId, p);
+    zg = null;
+    zoomStart();
+  });
+  // the fingers' moves are taken once per frame: two fingers moving together count as one step (no half-updated twist)
+  let raf = 0;
+  const step = () => { raf = 0; if (g) cropMove(); else if (fg) frameMove(); else if (zg) zoomMove(); };
+  document.addEventListener("pointermove", e => {
+    if (!pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (!raf) raf = requestAnimationFrame(step);
   });
   function lift(e) {
-    if (!g || !pts.has(e.pointerId)) return;
+    if (!pts.has(e.pointerId)) return;
+    if (raf) { cancelAnimationFrame(raf); step(); }
     pts.delete(e.pointerId);
-    if (pts.size) return rebase();
-    if (g.moved && g.im.dataset.c !== g.c0) bridge("crop", { page: g.n, slot: g.slot, pos: g.im.dataset.c });
-    g = null;
+    if (pts.size) { if (g) rebase(); else if (fg) frameRebase(); else if (zg) zoomStart(); return; }
+    if (g) {
+      if (g.moved && g.im.dataset.c !== g.c0) bridge("crop", { page: g.n, slot: g.slot, pos: g.im.dataset.c });
+      g = null;
+    } else if (fg) frameEnd();
+    else if (zg) {
+      if (zg.moved) bridge("zoom", { k: bz ? Math.round(bz.k * 10) / 10 : 1 });
+      zg = null;
+    }
   }
   document.addEventListener("pointerup", lift);
   document.addEventListener("pointercancel", lift);

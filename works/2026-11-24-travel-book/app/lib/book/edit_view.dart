@@ -3,10 +3,12 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/services.dart' show HapticFeedback;
 
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/models.dart' show FreeFrame;
 import '../ui/edit_screen.dart';
 import 'font_store.dart';
 import 'web_view.dart';
@@ -78,6 +80,11 @@ class _EditWebViewState extends State<EditWebView> with WidgetsBindingObserver, 
     if (a.version != o.version || a.page != o.page || a.mode != o.mode || a.slot != o.slot) _sync();
     final cmd = a.cmd;
     if (cmd != null && cmd.seq != o.cmd?.seq) _queue = _queue.then((_) => _text(a.page, cmd)).catchError((Object _) {});
+    final act = a.act;
+    if (act != null && act.seq != o.act?.seq) {
+      final js = switch (act.name) { PageActName.fit => 'window.fitBook();', PageActName.back => 'window.frameBack();' };
+      _queue = _queue.then((_) => _c?.evaluateJavascript(source: js)).catchError((Object _) {});
+    }
   }
 
   /// A word being typed: focus it, show what is typed so far, or let go (the page's words are tapped, typed in Flutter's field).
@@ -115,6 +122,23 @@ class _EditWebViewState extends State<EditWebView> with WidgetsBindingObserver, 
             final m = _arg(a);
             widget.events.onCrop(m['page'] as int, m['slot'] as int, m['pos'] as String);
           });
+          // 틀: frames placed by hand (one or several at once), the selected frame, the page's zoom, a snap's tick
+          c.addJavaScriptHandler(handlerName: 'frames', callback: (a) {
+            final m = _arg(a);
+            final Map<String, FreeFrame> fs;
+            try {
+              fs = {for (final e in (m['frames'] as Map).entries) e.key as String: FreeFrame.fromJson((e.value as Map).cast<String, dynamic>())};
+            } catch (_) {
+              return; // a frame the app cannot read is not kept
+            }
+            widget.events.onFrames?.call(m['page'] as int, fs);
+          });
+          c.addJavaScriptHandler(handlerName: 'frameSel', callback: (a) {
+            final m = _arg(a);
+            widget.events.onFrameSel?.call(m['page'] as int, m['key'] as String, m['text'] == true);
+          });
+          c.addJavaScriptHandler(handlerName: 'zoom', callback: (a) => widget.events.onZoom?.call((_arg(a)['k'] as num? ?? 1).toDouble()));
+          c.addJavaScriptHandler(handlerName: 'haptic', callback: (_) => HapticFeedback.lightImpact());
           c.addJavaScriptHandler(handlerName: 'rendered', callback: (a) {
             final paper = _arg(a)['coverPaper'];
             if (paper is bool) widget.events.onCoverPaper(paper);

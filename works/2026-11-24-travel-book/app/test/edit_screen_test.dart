@@ -175,6 +175,56 @@ void main() {
     expect(e.b.pages[1].ids, ['p1']);
   });
 
+  testWidgets('사진 / 틀 toggle: 틀 mode moves frames, the move can be taken back, 처음 자리로 and the 확인 chip 「틀 n곳」', (t) async {
+    final b = _book()..gifted = true; // a gifted book still moves its frames (only swap / remove are locked)
+    final e = BookEdit(b, _defs);
+    final seen = <EditPageArgs>[];
+    await pump(t, screen(e, seen: seen), null, const Size(412, 915));
+    await t.tap(find.byKey(const ValueKey('tab-4')));
+    await t.pumpAndSettle();
+    expect(seen.last.mode, EditMode.photo);
+    await t.tap(find.byKey(const ValueKey('mode-frame')));
+    await t.pumpAndSettle();
+    expect(seen.last.mode, EditMode.frame);
+    expect(find.text('처음 자리로'), findsOneWidget);
+    expect(find.byKey(const ValueKey('gift-reason')), findsOneWidget);
+    // the runtime reports a touched frame, then the frame where the finger left it
+    ev!.onFrameSel!(0, 's0', false);
+    ev!.onFrames!(0, {'s0': const FreeFrame(x: 10, y: 20, w: 50, h: 40, r: -8, z: 1)});
+    await t.pump();
+    expect(e.b.pages[0].free['s0']?.r, -8);
+    expect(find.text('틀을 옮겼어요'), findsOneWidget);
+    await t.tap(find.text('취소'));
+    await t.pumpAndSettle();
+    expect(e.b.pages[0].free, isEmpty);
+    // again, then 처음 자리로 for the touched frame
+    ev!.onFrames!(0, {'s0': const FreeFrame(x: 10, y: 20, w: 50, h: 40)});
+    await t.pump();
+    final v = seen.last.version;
+    await t.tap(find.text('처음 자리로'));
+    await t.pumpAndSettle();
+    expect(e.b.pages[0].free, isEmpty);
+    expect(seen.last.version, greaterThan(v)); // the page is drawn again
+    ev!.onFrames!(0, {'s0': const FreeFrame(x: 10, y: 20, w: 50, h: 40)});
+    await t.pump();
+    // 뒤로 보내기 goes to the page as a one-off command
+    await t.tap(find.text('뒤로 보내기'));
+    await t.pump();
+    expect(seen.last.act?.name, PageActName.back);
+    // the page zoomed: 맞춤 shows and fits it
+    ev!.onZoom!(1.6);
+    await t.pump();
+    expect(find.text('1.6×'), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('fit')));
+    await t.pump();
+    expect(seen.last.act?.name, PageActName.fit);
+    expect(find.byKey(const ValueKey('fit')), findsNothing);
+    await t.tap(find.byKey(const ValueKey('tab-5')));
+    await t.pumpAndSettle();
+    expect(find.text('틀 1곳'), findsOneWidget);
+    expect(find.textContaining('사진 '), findsNothing); // no photo was moved, only a frame
+  });
+
   testWidgets('a gifted book: swap and remove are greyed out with a one-line reason, nothing changes when tapped', (t) async {
     final b = _book()..gifted = true;
     final e = BookEdit(b, _defs);

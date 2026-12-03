@@ -10,7 +10,17 @@ import 'package:image/image.dart' as img;
 
 import 'book.dart';
 
-const tbookVersion = 1;
+/// The newest gift file this app opens. A book with frames placed by hand (자유 다듬기) or a turned photo packs as 2:
+/// an older app cannot draw those and asks for an update; any other book stays 1.
+const tbookVersion = 2;
+
+int tbookVersionOf(Book b) => b.pages.any((p) => p.free.isNotEmpty || p.crop.any(_turned)) ? 2 : 1;
+
+/// A crop "x% y% s r" with a rotation other than 0.
+bool _turned(String c) {
+  final v = c.split(' ');
+  return v.length > 3 && (double.tryParse(v[3]) ?? 0) != 0;
+}
 const tbookMime = 'application/x-tbook';
 
 /// Above this a gift is large for a chat app: the sender is offered a smaller version (photos at [smallLong] px).
@@ -63,6 +73,13 @@ Future<int> tbookSize(Directory dir) async {
 /// that travels (the original video is not in the file: its range is 0..clip length).
 Map<String, dynamic> giftJson(Book b, {String? giver}) {
   final j = jsonDecode(jsonEncode(b.toJson())) as Map<String, dynamic>;
+  // only the photos the book shows travel: the pool also holds the time and place of every other photo of the trip
+  final used = {for (final p in b.pages) ...p.ids};
+  j['pool'] = [for (final p in j['pool'] as List) if (used.contains(((p as Map)['shot'] as Map)['id'])) p];
+  // nothing else may point at the photos left behind: the receiver's 처음대로 is the book as it was given
+  j['original'] = j['pages'];
+  j['spare'] = const <Object>[];
+  if (j['picks'] is List) j['picks'] = [for (final p in j['picks'] as List) if (p is Map && used.contains(p['id'])) p];
   final len = {for (final c in b.clips) c.id: c.endMs - c.startMs};
   for (final p in j['pool'] as List) {
     final shot = (p as Map<String, dynamic>)['shot'] as Map<String, dynamic>;
@@ -97,7 +114,7 @@ Future<File> packTbook({required Book book, required Directory bookDir, required
   try {
     await out.parent.create(recursive: true);
     enc.create(out.path);
-    final manifest = {'format': 'tbook', 'version': tbookVersion, 'app': '여행 한 권', 'title': book.title, 'bookId': book.id, 'shrunk': shrink, if ((giver ?? '').trim().isNotEmpty) 'giver': giver!.trim()};
+    final manifest = {'format': 'tbook', 'version': tbookVersionOf(book), 'app': '여행 한 권', 'title': book.title, 'bookId': book.id, 'shrunk': shrink, if ((giver ?? '').trim().isNotEmpty) 'giver': giver!.trim()};
     // everything is stored, never deflated: the importer refuses compressed entries (a small file that unpacks huge)
     enc.addArchiveFile(ArchiveFile.bytes('manifest.json', utf8.encode(jsonEncode(manifest)))..compression = CompressionType.none);
     enc.addArchiveFile(ArchiveFile.bytes('book.json', utf8.encode(jsonEncode(giftJson(book, giver: giver))))..compression = CompressionType.none);

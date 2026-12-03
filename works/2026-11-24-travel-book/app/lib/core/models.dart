@@ -172,17 +172,54 @@ class LayoutDef {
   }
 }
 
+/// A frame placed by hand (자유 다듬기, r42), in page units: the page is 100 wide (cqw), [x]/[y] = the top-left of the
+/// unrotated box, [r] degrees, [z] = stacking (higher on top). A photo frame has [h]; a text frame's height follows its
+/// words ([h] null) and [k] scales its letters.
+class FreeFrame {
+  final double x, y, w, r;
+  final double? h, k;
+  final int z;
+  const FreeFrame({required this.x, required this.y, required this.w, this.h, this.r = 0, this.z = 0, this.k});
+
+  Map<String, dynamic> toJson() => {'x': x, 'y': y, 'w': w, if (h != null) 'h': h, 'r': r, 'z': z, if (k != null) 'k': k};
+
+  /// Throws on anything that is not a frame (the runtime's numbers, or a gifted file).
+  factory FreeFrame.fromJson(Map<String, dynamic> j) {
+    double n(Object? v) {
+      final d = (v as num).toDouble();
+      if (!d.isFinite || d.abs() > 1e4) throw const FormatException('frame number');
+      return d;
+    }
+
+    final f = FreeFrame(
+        x: n(j['x']), y: n(j['y']), w: n(j['w']), h: j['h'] == null ? null : n(j['h']), r: j['r'] == null ? 0 : n(j['r']),
+        z: j['z'] == null ? 0 : n(j['z']).round(), k: j['k'] == null ? null : n(j['k']));
+    if (f.w <= 0 || (f.h ?? 1) <= 0 || (f.k ?? 1) <= 0) throw const FormatException('frame size');
+    return f;
+  }
+
+  @override
+  bool operator ==(Object other) => other is FreeFrame && other.x == x && other.y == y && other.w == w && other.h == h && other.r == r && other.z == z && other.k == k;
+  @override
+  int get hashCode => Object.hash(x, y, w, h, r, z, k);
+}
+
 class PageSpec {
   final String layout;
   final List<String> ids;
   final List<String> crop;
   final Map<String, String> text;
-  PageSpec(this.layout, this.ids, {List<String>? crop, Map<String, String>? text})
+  /// Frames placed by hand: `s<slot>` = a photo frame, `t:<text key>` = a text frame. Empty = the theme's own layout.
+  final Map<String, FreeFrame> free;
+  PageSpec(this.layout, this.ids, {List<String>? crop, Map<String, String>? text, Map<String, FreeFrame>? free})
       : crop = crop ?? List.filled(ids.length, '50% 50%'),
-        text = text ?? {};
-  Map<String, dynamic> toJson() => {'layout': layout, 'ids': ids, 'crop': crop, 'text': text};
+        text = text ?? {},
+        free = free ?? {};
+  Map<String, dynamic> toJson() =>
+      {'layout': layout, 'ids': ids, 'crop': crop, 'text': text, if (free.isNotEmpty) 'free': {for (final e in free.entries) e.key: e.value.toJson()}};
   factory PageSpec.fromJson(Map<String, dynamic> j) => PageSpec(j['layout'] as String, (j['ids'] as List).cast<String>(),
-      crop: (j['crop'] as List).cast<String>(), text: (j['text'] as Map).cast<String, String>());
+      crop: (j['crop'] as List).cast<String>(), text: (j['text'] as Map).cast<String, String>(),
+      free: {for (final e in (j['free'] as Map? ?? const {}).entries) e.key as String: FreeFrame.fromJson((e.value as Map).cast<String, dynamic>())});
 }
 
 String ymd(DateTime d) =>

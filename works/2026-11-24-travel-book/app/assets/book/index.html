@@ -49,6 +49,25 @@ body.spread .pg.blank{background:#ece6dc}
 body.photoedit .pg [data-slot]{touch-action:none}
 .pg .selslot::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 0 3px #fff,inset 0 0 0 6px #2B2621;pointer-events:none;z-index:2}
 .pg img.selslot{outline:4px solid #2B2621;outline-offset:-4px}
+/* 자유 다듬기 (r42): frames placed by hand (.ff) over the empty box that keeps their place (.fph); in 틀 mode the selected frame
+   gets an ink box with handles, a turn knob below, a grey dashed guide while it sticks, its angle while it turns */
+.pg .ff{position:absolute!important;margin:0!important;right:auto!important;bottom:auto!important;max-width:none!important;max-height:none!important;min-width:0!important;
+  box-sizing:border-box;transform-origin:50% 50%;aspect-ratio:auto!important;translate:none!important;rotate:none!important;scale:none!important;grid-area:auto!important}
+.pg .lap{position:absolute;z-index:2;pointer-events:none}
+body.photoedit #book,body.photoedit #book *,body.frameedit #book,body.frameedit #book *{touch-action:none}
+body.frameedit .pg [data-fk]{cursor:move;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.pg .fsel{position:absolute;z-index:2000;pointer-events:none;box-shadow:0 0 0 .5cqw #fff,0 0 0 .95cqw #2B2621;transform-origin:50% 50%}
+.pg .fsel i,.pg .fsel b{position:absolute;pointer-events:auto;box-sizing:border-box;border-radius:50%;background:#fff;box-shadow:0 0 0 .55cqw #2B2621}
+.pg .fsel i{width:3.6cqw;height:3.6cqw;margin:-1.8cqw}
+.pg .fsel i::before{content:"";position:absolute;inset:-3.2cqw;border-radius:50%} /* a finger-sized target round a small dot */
+.pg .fsel i[data-h=nw]{left:0;top:0}.pg .fsel i[data-h=n]{left:50%;top:0}.pg .fsel i[data-h=ne]{left:100%;top:0}.pg .fsel i[data-h=e]{left:100%;top:50%}
+.pg .fsel i[data-h=se]{left:100%;top:100%}.pg .fsel i[data-h=s]{left:50%;top:100%}.pg .fsel i[data-h=sw]{left:0;top:100%}.pg .fsel i[data-h=w]{left:0;top:50%}
+.pg .fsel b{left:50%;top:100%;width:8cqw;height:8cqw;margin:5cqw 0 0 -4cqw;display:grid;place-items:center;color:#2B2621}
+.pg .fsel b::after{content:"";position:absolute;left:50%;bottom:100%;height:5cqw;border-left:.55cqw solid #2B2621;margin-left:-.27cqw}
+.pg .fguide{position:absolute;z-index:1999;pointer-events:none}
+.pg .fguide.gx{top:0;bottom:0;border-left:1px dashed rgba(70,66,60,.55)}
+.pg .fguide.gy{left:0;right:0;border-top:1px dashed rgba(70,66,60,.55)}
+.pg .fang{position:absolute;z-index:2001;transform:translate(-50%,-50%);padding:.6cqw 2cqw;border-radius:3cqw;background:rgba(43,38,33,.82);color:#fff;font:600 3.2cqw/1.2 "Inter Tight","Pretendard",sans-serif;pointer-events:none}
 /* 다닌 길 (every theme): a map drawn from OpenStreetMap by book.js (a / b fill the page, c = overview + close-ups) */
 .pg.route{position:relative;overflow:hidden;background:var(--map-land,#fbfaf6);color:var(--map-ink,#1d2326)}
 .pg.route svg{position:absolute;inset:0;width:100%;height:100%;display:block;font-family:var(--f,"Pretendard",sans-serif)}
@@ -68,6 +87,7 @@ body.export .pg{width:100vw}
 <div id="book"></div>
 <div id="tpl" hidden></div>
 <script src="land110.js"></script>
+<script src="free.js"></script>
 <script src="book.js"></script>
 </body>
 </html>

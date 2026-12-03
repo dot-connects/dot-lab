@@ -13,14 +13,25 @@ import 'tokens.dart';
 import 'video_trim.dart';
 import 'widgets.dart';
 
-enum EditMode { none, text, photo }
+/// photo = 사진 (the photo inside its frame), frame = 틀 (the frames themselves, 자유 다듬기 r42).
+enum EditMode { none, text, photo, frame }
 
 /// What the page view shows: page [page] of the working book, edited in [mode]; [version] bumps when it must redraw.
 class EditPageArgs {
   final int page, slot, version;
   final EditMode mode;
   final TextCmd? cmd; // the word being typed: focus it, show what is typed so far, or let go
-  const EditPageArgs(this.page, this.mode, this.slot, this.version, {this.cmd});
+  final PageAct? act; // a one-off command for the page (맞춤, 뒤로 보내기)
+  const EditPageArgs(this.page, this.mode, this.slot, this.version, {this.cmd, this.act});
+}
+
+enum PageActName { fit, back }
+
+/// [name] runs once on the page when [seq] is new.
+class PageAct {
+  final int seq;
+  final PageActName name;
+  const PageAct(this.seq, this.name);
 }
 
 /// A command for the page's words (v3: typing happens in a field above the keyboard, the page shows it live).
@@ -39,7 +50,10 @@ class EditEvents {
   final ValueChanged<bool> onCoverPaper; // false = the cover is all photo: its colour can't show
   final void Function(int page, String key, String value, List<String> keys) onEdit; // a word was tapped
   final void Function(int page, List<String> keys) onFields; // the words the shown page lets you edit
-  const EditEvents(this.onText, this.onSlot, this.onCrop, this.onCoverPaper, this.onEdit, this.onFields);
+  final void Function(int page, Map<String, FreeFrame> frames)? onFrames; // 틀: frames placed by hand (one undo)
+  final void Function(int page, String key, bool text)? onFrameSel; // 틀: the frame touched
+  final ValueChanged<double>? onZoom; // the page's zoom inside the preview (1 = fits)
+  const EditEvents(this.onText, this.onSlot, this.onCrop, this.onCoverPaper, this.onEdit, this.onFields, {this.onFrames, this.onFrameSel, this.onZoom});
 }
 
 /// Same rule as the runtime's whiteOn: white words when they read better on [hex] than near-black ones.
@@ -90,6 +104,11 @@ class _EditScreenState extends State<EditScreen> {
   final Map<EditStep, int> _at = {}; // page shown per step
   int _slot = 0, _version = 0;
   bool _swapMode = false, _coverPaper = true, _custom = false, _saving = false;
+  // 사진 step: 틀 mode (move the frames) instead of the photo inside; the frame touched last; the page's zoom
+  bool _frames = false, _frameText = false;
+  String? _frameKey;
+  double _zoom = 1;
+  PageAct? _act;
   bool _colorOnPage = false; // 색: the page colour row was touched last: the preview shows an inner page, else the cover
   String? _snack;
   bool _undoable = false; // the snack's change is the one undo() takes back
@@ -144,7 +163,9 @@ class _EditScreenState extends State<EditScreen> {
     return ps.contains(p) ? p : ps.firstWhere((x) => x >= p, orElse: () => ps.last);
   }
 
-  EditMode get _mode => switch (_step) { EditStep.words => EditMode.text, EditStep.photos => EditMode.photo, _ => EditMode.none };
+  EditMode get _mode => switch (_step) { EditStep.words => EditMode.text, EditStep.photos => _frames ? EditMode.frame : EditMode.photo, _ => EditMode.none };
+
+  void _pageAct(PageActName n) => _act = PageAct((_act?.seq ?? 0) + 1, n);
 
   void _redraw(VoidCallback f) => setState(() {
         f();
@@ -159,6 +180,8 @@ class _EditScreenState extends State<EditScreen> {
         _snack = null;
         _edit = null;
         _pending = 0;
+        _frameKey = null;
+        _zoom = 1;
         _fontPc?.dispose();
         _fontPc = null;
       });
@@ -173,6 +196,8 @@ class _EditScreenState extends State<EditScreen> {
       _snack = null;
       _edit = null;
       _pending = pending;
+      _frameKey = null;
+      _zoom = 1;
     });
   }
 
@@ -318,6 +343,21 @@ class _EditScreenState extends State<EditScreen> {
           setState(() => _send(key));
         }
       },
+      onFrames: (page, frames) => setState(() {
+        e.setFrames(page, frames);
+        _note('틀을 옮겼어요', undoable: true);
+      }),
+      onFrameSel: (page, key, text) {
+        if (page == _page && mounted) {
+          setState(() {
+            _frameKey = key;
+            _frameText = text;
+          });
+        }
+      },
+      onZoom: (k) {
+        if (mounted && k != _zoom) setState(() => _zoom = k);
+      },
     );
     return PopScope(
       canPop: false,
@@ -335,7 +375,7 @@ class _EditScreenState extends State<EditScreen> {
               child: Container(
                 color: C.gridBg,
                 child: Stack(children: [
-                  Positioned.fill(child: widget.page(EditPageArgs(_page, _mode, _slot, _version, cmd: _cmd), events)),
+                  Positioned.fill(child: widget.page(EditPageArgs(_page, _mode, _slot, _version, cmd: _cmd, act: _act), events)),
                   if (ps.length > 1 && !typing) ...[
                     Positioned(left: 6, top: 0, bottom: 0, child: Center(child: _round(Icons.chevron_left, k > 0 ? () => _turn(-1) : null, '이전 쪽'))),
                     Positioned(right: 6, top: 0, bottom: 0, child: Center(child: _round(Icons.chevron_right, k < ps.length - 1 ? () => _turn(1) : null, '다음 쪽'))),
@@ -352,19 +392,8 @@ class _EditScreenState extends State<EditScreen> {
                       ),
                     ),
                   ],
-                  if (_step == EditStep.photos && !typing)
-                    Positioned(
-                      top: 8,
-                      left: 0,
-                      right: 0,
-                      child: Center(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                          decoration: BoxDecoration(color: C.ink.withValues(alpha: .72), borderRadius: BorderRadius.circular(12)),
-                          child: Text('끌어서 옮기고 · 두 손가락으로 키워요', style: ui(11.5, color: C.paper)),
-                        ),
-                      ),
-                    ),
+                  if (_step == EditStep.photos && !typing) Positioned(top: 8, left: 0, right: 0, child: Center(child: _modeToggle())),
+                  if (_zoom > 1.01 && !typing) Positioned(left: 10, bottom: 5, child: _fitPill()),
                   if (_snack != null) Positioned(left: 0, right: 0, bottom: 34, child: _snackBar()),
                   if (!typing && _edit == null && _step != EditStep.check && e.changed(_step)) Positioned(right: 10, bottom: 5, child: _reset()),
                 ]),
@@ -540,6 +569,71 @@ class _EditScreenState extends State<EditScreen> {
         ),
       );
 
+  /// 사진 / 틀 (mockup r42 f1-f2): what a finger on the page moves — the photo inside its frame, or the frames.
+  Widget _modeToggle() {
+    Widget seg(bool frames, IconData icon, String label) {
+      final on = _frames == frames;
+      return Semantics(
+        button: true,
+        selected: on,
+        label: label == '틀' ? '틀 옮기기' : '사진 옮기기',
+        child: GestureDetector(
+          key: ValueKey(frames ? 'mode-frame' : 'mode-photo'),
+          onTap: on
+              ? null
+              : () => setState(() {
+                    _frames = frames;
+                    _frameKey = null;
+                    _swapMode = false;
+                    _snack = null;
+                  }),
+          child: Container(
+            height: 32,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            decoration: BoxDecoration(color: on ? C.ink : Colors.transparent, borderRadius: BorderRadius.circular(16)),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(icon, size: 16, color: on ? C.paper : C.ink2),
+              const SizedBox(width: 5),
+              Text(label, style: ui(13.5, w: on ? FontWeight.w700 : FontWeight.w500, color: on ? C.paper : C.ink2)),
+            ]),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+          color: C.paper.withValues(alpha: .96), borderRadius: BorderRadius.circular(19), boxShadow: const [BoxShadow(color: Color(0x403C2814), blurRadius: 3, offset: Offset(0, 1))]),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [seg(false, Icons.image_outlined, '사진'), seg(true, Icons.tag, '틀')]),
+    );
+  }
+
+  /// The page is zoomed inside the preview: 맞춤 fits it again (a double tap on an empty spot does too).
+  Widget _fitPill() => Semantics(
+        button: true,
+        label: '맞춤',
+        child: GestureDetector(
+          key: const ValueKey('fit'),
+          onTap: () => setState(() {
+            _zoom = 1;
+            _pageAct(PageActName.fit);
+          }),
+          child: Container(
+            height: 30,
+            padding: const EdgeInsets.fromLTRB(9, 0, 12, 0),
+            decoration: BoxDecoration(color: C.paper.withValues(alpha: .94), borderRadius: BorderRadius.circular(15)),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.fit_screen_outlined, size: 16, color: C.ink),
+              const SizedBox(width: 4),
+              Text('맞춤', style: ui(12.5, w: FontWeight.w700)),
+              const SizedBox(width: 6),
+              Text('${_zoom.toStringAsFixed(1)}×', style: nm(12, color: C.ink2)),
+            ]),
+          ),
+        ),
+      );
+
   List<Widget> _card() => [
         ...switch (_step) {
           EditStep.cover => _coverCard(),
@@ -555,8 +649,11 @@ class _EditScreenState extends State<EditScreen> {
   List<Widget> _coverCard() {
     final covers = e.coverLayouts, now = e.b.pages.first.layout;
     void pick(String id) {
+      final hadFrames = e.b.pages.first.free.isNotEmpty && id != now;
       e.setCoverLayout(id);
-      _withMedia(e.b.pages.first.ids.toSet(), () {});
+      _withMedia(e.b.pages.first.ids.toSet(), () {
+        if (hadFrames) _note('표지 모양을 바꿔서 옮긴 틀은 처음 자리로 돌아갔어요');
+      });
     }
 
     final shots = widget.coverShots;
@@ -567,7 +664,8 @@ class _EditScreenState extends State<EditScreen> {
       ];
     }
     final p0 = e.b.pages.first;
-    final key = [e.b.font, e.b.textSize, e.b.coverColor, p0.ids.firstOrNull, p0.crop.firstOrNull, ...p0.text.entries.map((x) => '${x.key}=${x.value}')].join('|');
+    final key = [e.b.font, e.b.textSize, e.b.coverColor, p0.ids.firstOrNull, p0.crop.firstOrNull, ...p0.text.entries.map((x) => '${x.key}=${x.value}'),
+      ...p0.free.entries.map((x) => '${x.key}=${x.value.toJson()}')].join('|');
     if (key != _coversKey) {
       _coversKey = key;
       _covers = shots([for (final d in covers) e.coverAs(d.id)!]);
@@ -936,6 +1034,30 @@ class _EditScreenState extends State<EditScreen> {
             ),
           ),
         );
+    Widget hint(String t) => Padding(padding: const EdgeInsets.only(top: 8), child: Text(t, textAlign: TextAlign.center, style: ui(12, color: C.ink2, h: 1.4)));
+    final giftNote = gifted
+        ? Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text('${e.b.gifted ? '선물받은' : '확정한'} 책은 사진을 바꾸거나 뺄 수 없어요. 사진 옮기기·키우기, 틀 바꾸기는 돼요.',
+                key: const ValueKey('gift-reason'), style: ui(12, color: C.ink2, h: 1.4)),
+          )
+        : null;
+    if (_frames) {
+      // 틀 (mockup r42 f2-f12): the frame touched last goes back to the theme's place, or under the photos it overlaps
+      final key = _frameKey, placed = key != null && p.free.containsKey(key);
+      return [
+        Row(children: [
+          act(Icons.undo_rounded, '처음 자리로', placed ? () => _redraw(() {
+                e.clearFrame(_page, key);
+                _note('처음 자리로 돌렸어요', undoable: true);
+              }) : null, flex: 3),
+          const SizedBox(width: 8),
+          act(Icons.flip_to_back_outlined, '뒤로 보내기', key != null ? () => setState(() => _pageAct(PageActName.back)) : null, flex: 2),
+        ]),
+        hint(_frameText ? '모서리는 글자까지 같이 커지고 · 옆은 줄 너비만' : '한 손가락으로 옮기고 · 두 손가락으로 키우고 돌려요'),
+        ?giftNote,
+      ];
+    }
     // operator 11-27: moving is what a finger on the photo always does (one finger moves, two zoom), so no 옮기기 button
     return [
       Row(children: [
@@ -943,11 +1065,8 @@ class _EditScreenState extends State<EditScreen> {
         const SizedBox(width: 8),
         act(Icons.delete_outline, '이 사진 빼기', gifted ? null : _remove, color: const Color(0xFFA3261B), flex: 2),
       ]),
-      if (gifted)
-        Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: Text('${e.b.gifted ? '선물받은' : '확정한'} 책은 사진을 바꾸거나 뺄 수 없어요. 크기·위치와 영상 구간은 고칠 수 있어요.', key: const ValueKey('gift-reason'), style: ui(12, color: C.ink2, h: 1.4)),
-        ),
+      if (!_swapMode) hint('끌면 사진이 움직여요 · 두 손가락으로 키우고 돌려요 · 빈 곳에서 벌리면 책이 커져요'),
+      ?giftNote,
       if (id != null && widget.scenes != null && (e.b.pool.where((x) => x.id == id).firstOrNull?.shot.isVideo ?? false) && e.clipOf(id) != null)
         Padding(
           padding: const EdgeInsets.only(top: 10),
@@ -1003,7 +1122,8 @@ class _EditScreenState extends State<EditScreen> {
       if (b.font != s0.font) (EditStep.type, '글꼴 ${b.font ?? '테마 기본'}', null),
       if (b.textSize != s0.textSize) (EditStep.type, '글자 ${textSizeNames[b.textSize] ?? ''}', null),
       if (e.changed(EditStep.words)) (EditStep.words, '문구 ${e.typedPages.isEmpty ? '제목' : '${e.typedPages.length}곳'}', null),
-      if (e.changed(EditStep.photos)) (EditStep.photos, '사진 ${e.moved + e.swapped + e.removed + e.trimmed.length}곳', null),
+      if (e.moved + e.swapped + e.removed + e.trimmed.length > 0) (EditStep.photos, '사진 ${e.moved + e.swapped + e.removed + e.trimmed.length}곳', null),
+      if (e.framesChanged > 0) (EditStep.photos, '틀 ${e.framesChanged}곳', null),
     ];
     return [
       Text('이렇게 저장할까요?', style: ui(17, w: FontWeight.w800)),

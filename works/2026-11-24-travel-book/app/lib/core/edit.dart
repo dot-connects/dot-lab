@@ -143,7 +143,8 @@ class BookEdit {
     if (d == null || p == null) return null;
     final photo = p.ids.firstOrNull ?? b.cover ?? start.pages.first.ids.firstOrNull;
     final ids = [if (d.slots.isNotEmpty && photo != null) photo];
-    return PageSpec(id, ids, crop: [for (final _ in ids) p.crop.firstOrNull ?? '50% 50%'], text: {...p.text});
+    // frames placed by hand belong to this shape: another shape starts from its own layout
+    return PageSpec(id, ids, crop: [for (final _ in ids) p.crop.firstOrNull ?? '50% 50%'], text: {...p.text}, free: id == p.layout ? {...p.free} : null);
   }
 
   void setCoverLayout(String id) {
@@ -189,6 +190,36 @@ class BookEdit {
     _remember();
     p.crop[slot] = pos;
     moved++;
+  }
+
+  // ----- 틀 (자유 다듬기) -----
+  /// Frame [key] (`s<slot>` or `t:<text key>`) of [page] placed by hand; one undo, like a photo move.
+  void setFrame(int page, String key, FreeFrame f) => setFrames(page, {key: f});
+
+  /// Several frames of [page] at once (뒤로 보내기 moves the frames it goes under too): still one undo.
+  void setFrames(int page, Map<String, FreeFrame> fs) {
+    if (page >= b.pages.length) return;
+    final free = b.pages[page].free;
+    if (fs.entries.every((x) => free[x.key] == x.value)) return;
+    _remember();
+    free.addAll(fs);
+  }
+
+  /// 처음 자리로: frame [key] goes back to the theme's layout.
+  void clearFrame(int page, String key) {
+    if (page >= b.pages.length || !b.pages[page].free.containsKey(key)) return;
+    _remember();
+    b.pages[page].free.remove(key);
+  }
+
+  /// Frames that differ from how 다듬기 found them (the 확인 chip 「틀 n곳」).
+  int get framesChanged {
+    var n = 0;
+    for (final (i, p) in b.pages.indexed) {
+      final was = start.pages[origin[i]].free;
+      n += {...p.free.keys, ...was.keys}.where((k) => p.free[k] != was[k]).length;
+    }
+    return n;
   }
 
   /// A gifted book keeps its photos: no swap, add or remove (its size, position and clips are still editable).
@@ -279,8 +310,8 @@ class BookEdit {
         b.pages = [
           for (final (o, p) in start.pages.indexed)
             o == 0
-                ? PageSpec(cover.layout, [...p.ids], crop: [...p.crop], text: text[0] ?? {...p.text})
-                : PageSpec(p.layout, [...p.ids], crop: [...p.crop], text: text[o] ?? {...p.text}),
+                ? PageSpec(cover.layout, [...p.ids], crop: [...p.crop], text: text[0] ?? {...p.text}, free: cover.layout == p.layout ? {...p.free} : null)
+                : PageSpec(p.layout, [...p.ids], crop: [...p.crop], text: text[o] ?? {...p.text}, free: {...p.free}),
         ];
         if (cover.ids.isEmpty) b.pages[0] = PageSpec(cover.layout, [], text: b.pages[0].text);
         origin = [for (var i = 0; i < b.pages.length; i++) i];
@@ -302,7 +333,7 @@ class BookEdit {
         EditStep.color => b.coverColor != start.coverColor || b.pageColor != start.pageColor,
         EditStep.type => b.font != start.font || b.textSize != start.textSize,
         EditStep.words => b.title != start.title || typedPages.isNotEmpty,
-        EditStep.photos => moved + swapped + removed > 0 || trimmed.isNotEmpty,
+        EditStep.photos => moved + swapped + removed > 0 || trimmed.isNotEmpty || framesChanged > 0,
         EditStep.check => false,
       };
   bool get anyChange => EditStep.values.any(changed);
