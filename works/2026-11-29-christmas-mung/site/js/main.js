@@ -1,6 +1,6 @@
 // Snow Village Christmas: the loop. Tap to walk, 3 s still = sit and 멍; the shared tree grows with everyone's 멍 time.
 import * as THREE from "three";
-import { buildWorld, treeMetres, sizeTree, LIMITS, DISTRICTS, ME_VIEW, treeRadius } from "./world.js";
+import { buildWorld, treeMetres, sizeTree, LIMITS, DISTRICTS, ME_VIEW, treeRadius, TREE_Y } from "./world.js";
 import { makeMe, makeStrangers, nearFire, hop } from "./people.js";
 import { makeSanta } from "./santa.js";
 import { makeCreature, SPECS, setShells } from "./creatures.js";
@@ -354,7 +354,7 @@ function tapAt(x, y) {
     if (d.outline) body.outline = d.outline;
     net.placeOrnament(body).then(o => {
       net.store.del("mung.draft." + d.item); toast("🎄 " + phrase(d.phrase)); sound.sfx("jingle");
-      const at = o && orn.popIn(o.id); if (at) { focus = { at, until: T + 2.6 }; burstAt(at, 26, 2.2); }   // the payoff: fly to it (review 4 win 3)
+      const at = o && orn.popIn(o.id, IMPACT); if (at) { focus = { at, until: T + 2.6 }; if (IMPACT !== "c") burstAt(at, IMPACT ? 10 : 26, IMPACT ? 1.6 : 2.2); if (IMPACT) hit = { at, t: 0, r0: 0, n: 0 }; }   // the payoff: fly to it (review 4 win 3)
     })
       .catch(err => { toast(err.message === "busy" ? "⏳" : "⚠ " + err.message); });
     return;
@@ -644,10 +644,13 @@ function lighting(dt) {
     const [, sy] = orn.scale();
     while (pts0 && sparkled < Math.min(pts0.length, 80) && (pts0[sparkled].y / sy - 1.3) / 7 < wave) { const q = pts0[sparkled]; for (let k = 0; k < 6; k++) show.spark(q.x, q.y, q.z, "#fff3c4", 0.8); sparkled++; }
     W.treeMats.forEach(m => m.emissive?.set(tmpC.set("#10301f").lerp(GLOW_PEAK, Math.min(1, wave) * (lightT < WAVE_S + 1.5 ? 1 : 0.5))));
+    // the first rockets leave one flight (FL) before the star, so the first bursts open with it (reel v5, D53: "a firework already rising")
+    if (lightT >= WAVE_S - FL && !SCRIPT.length) { frameFest(); SCRIPT = festival(); cue = 0; }
+    if (showT < 0 && SCRIPT.length) runShow(lightT - WAVE_S);
     if (lightT >= WAVE_S && showT < 0) {   // the star: flash, rays, a ring of light along the snow
       starMat.color.copy(STAR_ON); W.halo.visible = true; treePulse = T; const sp = W.star.getWorldPosition(new THREE.Vector3());
       show.SHELL.peony(sp, ["#ffd66b", "#fff6d0"]); show.SHELL.glitter(sp); sound.sfx("boom"); sound.sfx("jingle");
-      frameFest(); SCRIPT = festival(); cue = 0; sound.jingle(0);
+      sound.jingle(0);
       $("flash").classList.add("on"); setTimeout(() => $("flash").classList.remove("on"), 120);
       lightRing.visible = true; ringT = 0; showT = 0;
     }
@@ -716,6 +719,7 @@ const picture = (pts, c, k, lat = 0, h = 22) => { const p = wpt(lat * FRONT, h, 
 /** Cues [seconds after the star, fn]; a shell is launched FL before its beat so it bursts on the note. */
 function festival() {
   const c = [], burst = (b, f) => c.push([bt(b) - FL, f]), now = (b, f) => c.push([bt(b), f]);
+  c.push([-FL, () => row("peony", 3, "high")]);   // these open in the same moment as the star
   // 1 (bars 1-2) jingle bells, jingle bells: the whole front row on each note
   burst(0, () => row("strobe", 5, "mid")); burst(1, () => row("peony", 5, "mid")); burst(2, () => row("kamuro", 3, "high"));
   burst(4, () => pair("cross", 0.6, "mid", 3)); burst(5, () => pair("cross", 0.3, "mid", 3)); burst(6, () => shot("psyche", 0, "high"));
@@ -761,6 +765,27 @@ function sparkleA(dt, on) {
   if (!gLive) return;
   let any = 0; for (let i = 0; i < NG; i++) { gLife[i] = Math.max(0, gLife[i] - dt * 2.6); gA[i] = Math.sin(gLife[i] * Math.PI); any ||= gLife[i] > 0; }
   gLive = any || on; for (const k of ["position", "aSize", "aAlpha"]) gGeo.attributes[k].needsUpdate = true;
+}
+const glintAt = (x, y, z, size) => { const i = gSlot = (gSlot + 1) % NG; gPos[i * 3] = x; gPos[i * 3 + 1] = y; gPos[i * 3 + 2] = z; gLife[i] = 1; gSize[i] = size; gLive = 1; };
+const hitHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: flake, color: "#ffd682", transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); hitHalo.visible = false; scene.add(hitHalo);
+function impactFx(dt) {
+  if (!hit) return;
+  const k = hit.t += dt, [sx, sy] = orn.scale(), o = hit.at;
+  if (IMPACT === "b") {   // each garland bulb (world.js: 90 on a spiral) flares as a front passes it, 3.2 m/s out from the ornament, fading over 1.9 s
+    const r1 = k * 3.2;
+    if (k < 1.9) for (let j = 0; j < 90; j++) {
+      const f = j / 90, y = TREE_Y[0] + 0.2 + f * (TREE_Y[1] - TREE_Y[0] - 0.6), a = f * 6.283 * 5.5, r = (treeRadius(y) + 0.2) * sx, x = Math.sin(a) * r, z = Math.cos(a) * r, d = Math.hypot(x - o.x, y * sy - o.y, z - o.z);
+      if (d > hit.r0 && d <= r1) glintAt(x, y * sy, z, 2.1 - k);
+    }
+    hit.r0 = r1;
+  } else {   // c: the light sits behind the ornament and dies down with the swing (ornaments.js swings it)
+    const a = Math.max(0, 1 - k / 2.6), l = Math.hypot(o.x, o.z) || 1;
+    hitHalo.visible = true; hitHalo.position.set(o.x - o.x / l * 0.08, o.y - 0.16, o.z - o.z / l * 0.08); hitHalo.scale.setScalar(2.0 + 0.5 * a);
+    hitHalo.material.opacity = 0.8 * a * (0.75 + 0.25 * Math.sin(k * 9));
+    if (k < 2.2 && k * 6 > hit.n) { hit.n++; const b = Math.random() * 6.283; glintAt(o.x + Math.cos(b) * 0.3, o.y - 0.16 - Math.random() * 0.45, o.z + Math.sin(b) * 0.3, 0.5 * a); }   // a few motes drift under it
+  }
+  if (lightT < 0) sparkleA(dt, false);   // before the 25th nothing else ages the glints
+  if (k > 2.6) { hit = null; hitHalo.visible = false; }
 }
 
 // ---------- 12-25..31: my gift under the tree opens into "my year in the snow village" (D45) ----------
@@ -808,6 +833,11 @@ function recapCard(info) {
 
 // ---------- loop ----------
 let focus = null;   // { at, until }: the camera visits a freshly hung ornament
+// reel v5 trial (design/plan-v5.md, operator picks from real footage): what the tree does when I hang one. ?impact=b = light
+// runs out along the garland bulbs, ?impact=c = a warm halo and the ornament swings on its string; both come closer and
+// hold the ornament 1.3x for the visit. Without the param everything is as before.
+const IMPACT = /^[bc]$/.test(Q.get("impact") || "") ? Q.get("impact") : null;
+let hit = null;   // { at, t, r0, n }: the impact playing now
 const FW_LIVE = { until: -1 };
 function burstAt(o, n, speed) {
   const c = new THREE.Color().setHSL(0.12, 0.9, 0.7); FW_LIVE.until = T + 2.5; fireworks.visible = true;
@@ -851,7 +881,7 @@ function frame(now) {
   W.gifts.scale.set(W.tree.scale.x, 1, W.tree.scale.x);
   W.star.rotation.y = Math.atan2(camera.position.x, camera.position.z) + Math.sin(T * 0.8) * 0.5;   // faces me, sways (review 4 #5)
   { const fl = Math.max(0, 1 - (T - treePulse) / 1.2); W.halo.material.opacity = (c.night ? 0.75 : 0.35) + 0.15 * Math.sin(T * 2) + 0.5 * fl; W.halo.scale.setScalar(2.4 * (1 + fl)); }
-  lighting(dt);
+  lighting(dt); impactFx(dt);
   if ((frames & 7) === 0) {   // big height, quiet rest (review 3 #12)
     treeCard();
   }
@@ -897,7 +927,8 @@ function frame(now) {
     camLook.lerp(focus.sky >= 0 ? tmp.copy(wpt(0, 18.6 * (0.66 + 0.2 * focus.sky), -8 * focus.sky)) : tmp.set(0, th * (0.3 + 0.45 * w), 0), dt * 1.6);   // the mockup's gaze
   } else if (focus) {   // visit the ornament I just hung, then come back
     const fo = tmp.set(focus.at.x, 0, focus.at.z).normalize();
-    camPos.lerp(new THREE.Vector3(focus.at.x + fo.x * 4.5, focus.at.y + 1.2, focus.at.z + fo.z * 4.5), dt * 2.5); camLook.lerp(focus.at, dt * 3);
+    const vd = IMPACT ? 3.4 : 4.5;
+    camPos.lerp(new THREE.Vector3(focus.at.x + fo.x * vd, focus.at.y + vd * 0.27, focus.at.z + fo.z * vd), dt * 2.5); camLook.lerp(focus.at, dt * 3);
   } else {
     camPos.lerp(tmp.set(p.x + out.x * dist * 0.9, p.y + dist * 0.5 - lookUp * 0.6, p.z + out.z * dist * 0.9), dt * 1.5);
     camLook.lerp(tmp.set(p.x - out.x * 3.5, p.y + 1.6 + lookUp * 1.0 + lift * 0.45, p.z - out.z * 3.5), dt * 2);

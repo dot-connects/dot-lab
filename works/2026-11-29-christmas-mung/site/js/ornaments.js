@@ -46,13 +46,19 @@ export function makeOrnaments(scene) {
   const queue = [];   // [slot, ornament] still to paint: 400 smoothed tiles at once froze a phone for a second
   const paintSlot = ([slot, o]) => { if (slotOf.get(o.id) !== slot) return; paintTile(tg, o, TS); atlas.drawImage(tile, (slot % PER) * TS, Math.floor(slot / PER) * TS); };
   const P0 = new THREE.Vector3(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s1 = new THREE.Vector3(1, 1, 1), Y = new THREE.Vector3(0, 1, 0);
-  let badge = 1, pop = null;   // pop: { id, t } the ornament I just hung grows in
-  const sc = new THREE.Vector3();
-  const sizeOf = i => { const k = pop && list[i]?.id === pop.id ? Math.min(1, pop.t / 0.5) : 1; const b = k < 1 ? badge * (k < 0.7 ? k / 0.7 * 1.2 : 1.2 - (k - 0.7) / 0.3 * 0.2) : badge; return sc.set(b, b, b); };
+  let badge = 1, pop = null;   // pop: { id, t, fx } the ornament I just hung grows in; fx (main.js ?impact= trial): it stays 1.3x for the 2.6 s visit, "c" also swings it
+  const sc = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1), qz = new THREE.Quaternion();
+  const sizeOf = i => {
+    if (!pop || list[i]?.id !== pop.id) return sc.set(badge, badge, badge);
+    const k = Math.min(1, pop.t / 0.5), big = pop.fx ? 1 + 0.3 * Math.min(1, Math.max(0, (2.6 - pop.t) / 0.4)) : 1;
+    const b = badge * big * (k < 1 ? (k < 0.7 ? k / 0.7 * 1.2 : 1.2 - (k - 0.7) / 0.3 * 0.2) : 1); return sc.set(b, b, b);
+  };
+  // the plane hangs from its top edge (geo is shifted down), so a turn about its own z is a pendulum swing
+  const swing = i => { if (pop?.fx === "c" && list[i]?.id === pop.id) q.multiply(qz.setFromAxisAngle(Z, 0.42 * Math.exp(-pop.t * 1.5) * Math.sin(pop.t * 9.5))); };
   function place(i, o) {
     const { p, a } = surface(o.u, o.v, sx, sy);
     p.x += Math.sin(a) * 0.2; p.z += Math.cos(a) * 0.2;   // clear of the foliage up close (review 5 A16)
-    q.setFromAxisAngle(Y, a); m4.compose(p, q, sizeOf(i)); mesh.setMatrixAt(i, m4);
+    q.setFromAxisAngle(Y, a); swing(i); m4.compose(p, q, sizeOf(i)); mesh.setMatrixAt(i, m4);
   }
   const api = {
     mesh,
@@ -81,10 +87,10 @@ export function makeOrnaments(scene) {
     /** Badges read bigger while the tree is small (review 4 win 3). */
     setBadge(b) { if (b === badge) return false; badge = b; list.forEach((o, i) => place(i, o)); mesh.instanceMatrix.needsUpdate = true; return true; },
     /** The one I just hung pops in; returns its world position (or null). */
-    popIn(id) { pop = { id, t: 0 }; const j = queue.findIndex(x => x[1].id === id); if (j >= 0) { paintSlot(queue.splice(j, 1)[0]); tex.needsUpdate = true; } const i = list.findIndex(o => o.id === id); if (i < 0) return null; mesh.getMatrixAt(i, m4); return new THREE.Vector3().setFromMatrixPosition(m4); },
+    popIn(id, fx) { pop = { id, t: 0, fx }; const j = queue.findIndex(x => x[1].id === id); if (j >= 0) { paintSlot(queue.splice(j, 1)[0]); tex.needsUpdate = true; } const i = list.findIndex(o => o.id === id); if (i < 0) return null; mesh.getMatrixAt(i, m4); return new THREE.Vector3().setFromMatrixPosition(m4); },
     tick(dt) {
       if (queue.length) { for (const job of queue.splice(0, 25)) paintSlot(job); tex.needsUpdate = true; }
-      if (pop && (pop.t += dt) > 0.6) pop = null; return !!pop;
+      if (pop && (pop.t += dt) > (pop.fx ? 2.6 : 0.6)) pop = null; return !!pop;
     },
     pick(ray) { const h = ray.intersectObject(mesh)[0]; return h ? list[h.instanceId] : null; },
     scale: () => [sx, sy],
@@ -96,7 +102,7 @@ export function makeOrnaments(scene) {
     face(cam) {
       for (let i = 0; i < list.length; i++) {
         mesh.getMatrixAt(i, m4); const p = P0.setFromMatrixPosition(m4);
-        q.setFromAxisAngle(Y, Math.atan2(cam.position.x - p.x, cam.position.z - p.z)); m4.compose(p, q, sizeOf(i)); mesh.setMatrixAt(i, m4);
+        q.setFromAxisAngle(Y, Math.atan2(cam.position.x - p.x, cam.position.z - p.z)); swing(i); m4.compose(p, q, sizeOf(i)); mesh.setMatrixAt(i, m4);
       }
       mesh.instanceMatrix.needsUpdate = true; mesh.boundingSphere = null;
     },

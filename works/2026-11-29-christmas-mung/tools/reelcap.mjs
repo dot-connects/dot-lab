@@ -8,6 +8,9 @@
 //         counter). While it grows: Santa's gift, hang it, a snowball fight. URL needs &santa=walk.
 // count = the 12-24 night at 50 h, the game's own camera: 6..1, the gold wave, the star and 1.5 s of the show
 //         (the cut stops before the star; the rest is there to see what comes when).
+// hang  = v5 phase 1 (design/plan-v5.md): only the hang, for comparing ?impact=b and c in real footage. Off record: the
+//         tree at 31 h, Santa's gift, the editor's red stocking sample. On record: the tap on the tree and 4.3 s after it,
+//         the game's own camera, the same spot every take (remove the ornament between takes).
 // stride = keep only every n-th frame (a quick framing preview; the page still steps 1/30 s).
 // Out: OUT/f/00001.jpg ..., OUT/times.json (each frame's page time, s), OUT/pos.json (my x, z per frame),
 //      OUT/marks.json, OUT/sound.wav (from sound-on).
@@ -21,14 +24,17 @@ const p = spawn(CH, ["--headless=new", "--enable-gpu", "--use-angle=d3d11", "--i
 const sleep = ms => new Promise(r => setTimeout(r, ms)); const errors = [];
 let tg; for (let i = 0; i < 80 && !tg; i++) { try { tg = (await (await fetch(`http://127.0.0.1:${DP}/json`)).json()).find(x => x.type === "page"); } catch {} if (!tg) await sleep(250); }
 const ws = new WebSocket(tg.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r);
-let id = 0, expired = null; const pend = {};
+let id = 0, expired = null; const pend = {}, open = new Map();   // open: requests in flight (virtual time waits for them)
 ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && pend[m.id]) { pend[m.id](m); delete pend[m.id]; return; }
   if (m.method === "Emulation.virtualTimeBudgetExpired" && expired) { const f = expired; expired = null; f(); }
+  if (m.method === "Network.requestWillBeSent") open.set(m.params.requestId, m.params.request.url); if (m.method === "Network.loadingFinished" || m.method === "Network.loadingFailed") open.delete(m.params.requestId);
   if (m.method === "Runtime.exceptionThrown") errors.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text); };
 const send = (method, params = {}) => new Promise(r => { const i = ++id; pend[i] = r; ws.send(JSON.stringify({ id: i, method, params })); });
 const ev = async e => { const r = (await send("Runtime.evaluate", { expression: e, awaitPromise: true, returnByValue: true })).result; if (r?.exceptionDetails) errors.push("eval: " + (r.exceptionDetails.exception?.description || r.exceptionDetails.text)); return r?.result?.value; };
-const adv = ms => new Promise(r => { expired = r; send("Emulation.setVirtualTimePolicy", { policy: "pauseIfNetworkFetchesPending", budget: ms }); });
-let n = 0, tick = 0, H = SCENE === "count" ? 50 : 0, ramp = null; const marks = [], times = [], pos = [], grow = [];
+// a fetch that never ends holds virtual time for ever: after 60 real seconds say which, and stop
+const adv = ms => new Promise(r => { const w = setTimeout(() => { console.log("STALLED at frame", n, "waiting for", JSON.stringify([...open.values()]), "errors", JSON.stringify(errors)); p.kill(); process.exit(2); }, 60000);
+  expired = () => { clearTimeout(w); r(); }; send("Emulation.setVirtualTimePolicy", { policy: "pauseIfNetworkFetchesPending", budget: ms }); });
+let n = 0, tick = 0, H = SCENE === "count" ? 50 : SCENE === "hang" ? 31 : 0, ramp = null; const marks = [], times = [], pos = [], grow = [];
 // the camera: the game's own zoom, plus a rig (installed below) that can take over for close tracking shots.
 // w = how much the rig rules (0 = the game's camera); it sits `back` metres out from me (away from the tree), `side`
 // metres round, `h` up, and looks `ly` above me; s pulls the centre toward Santa, tl turns the gaze to the tree at ty.
@@ -56,7 +62,7 @@ const center = sel => ev(`(()=>{const r=document.querySelector(${JSON.stringify(
 const scr = expr => ev(`(()=>{const v=(${expr}).clone();v.project(__dbg.cam);return [Math.round((v.x+1)/2*innerWidth),Math.round((1-v.y)/2*innerHeight)]})()`);
 const V = "__dbg.me.root.position.constructor";
 
-await send("Runtime.enable"); await send("Page.enable");
+await send("Runtime.enable"); await send("Page.enable"); await send("Network.enable");
 // rAF hands the page the compositor's real frame time; the game must see virtual time, or it runs as fast as the capture is slow
 await send("Page.addScriptToEvaluateOnNewDocument", { source: "window.__snd=[];{const r=requestAnimationFrame.bind(window);window.requestAnimationFrame=cb=>r(()=>cb(performance.now()));}" });
 await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 693, deviceScaleFactor: 2.77, mobile: true });   // 1080x1920: the series frame screen is 9:16
@@ -108,6 +114,25 @@ if (SCENE === "count") {
   mark("five"); await recUntil(`__dbg.light().lightT>=0`, 7);
   mark("zero"); await recUntil(`__dbg.light().showT>=0`, 6);
   mark("lit"); console.log("at the star", JSON.stringify(await ev(`__dbg.light()`))); await rec(1.5);
+} else if (SCENE === "hang") {
+  await ev(`__dbg.me.root.position.set(${SEAT[0]},0,${SEAT[1]}); __dbg.me.target=null`); await push(); await skip(9);   // the tree eases up to 31 h
+  await ev(`__dbg.santa.st.walkT=${(72 * Math.PI / 180 / 0.12).toFixed(2)};__dbg.santa.st.nearT=0`); await skip(0.5);
+  await ev(`__dbg.approach("santa", __dbg.santa)`); await until(`__dbg.talk.open`, 12); await skip(0.5);
+  console.log("santa buttons", await ev(`(()=>{const b=[...document.querySelectorAll("#talkBtns button")].find(x=>x.textContent.includes("🎁"));b&&b.click();return b?b.textContent:"NO GIFT"})()`)); await skip(1.4);
+  // bag -> the gift -> red (the first swatch) -> the stocking sample -> hang
+  const SMP = [...fs.readFileSync("site/js/ornstyle.js", "utf8").matchAll(/^  (\w+)\(p, c\)/gm)].map(m => m[1]).indexOf("stocking");
+  await ev(`__dbg.talk.close()`); await click("#bagBtn"); await skip(0.2); await click("#sheet .grid .it"); await skip(0.3);
+  console.log("stocking", SMP, await ev(`(()=>{const sw=document.querySelector("#sheet .sw"),sm=document.querySelectorAll("#sheet .smp")[${SMP}];sw&&sw.click();sm&&sm.click();return [!!sw,!!sm]})()`)); await skip(0.3);
+  await ev(`[...document.querySelectorAll("#sheet .btn")].find(x=>!x.classList.contains("ghost")).click()`);
+  await ev(`__dbg.me.goTo(new ${V}(${PA[0]},0,${PA[1]}))`); cam.zoom = 1.0; await push(); await skip(1.6);
+  console.log("tree", await ev(`__dbg.orn.scale()[1]*9.3`));
+  const turn = 80, hy = 3.6, K = 27;
+  await touch("touchStart", 200, 450);
+  for (let k = 1; k <= K; k++) { const u = k / K; await send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 200 + turn * u * u * (3 - 2 * u), y: 450 }] }); await adv(1000 / 30); }
+  await touch("touchEnd"); await skip(0.5);
+  mark("hang"); await rec(0.7);
+  const c = await scr(`new ${V}(0,${hy},0)`); await tap(c[0], c[1]);
+  mark("tap"); await rec(0.3); console.log("hung", await ev(`__dbg.light().focus ? "ok" : "NO FOCUS"`)); await rec(4.0);
 } else {
   // off record: sit by the fire and let the village settle
   await ev(`__dbg.me.root.position.set(${SEAT[0]},0,${SEAT[1]}); __dbg.me.target=null`);
