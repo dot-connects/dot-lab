@@ -1,4 +1,4 @@
-"""Cut the Mung Village reel v7 (design/plan-v6.md, DECISIONS D53-D57; v4 = plan-v4.md A "the dark star") from reelcap.mjs takes.
+"""Cut the Mung Village reel v8 (design/plan-v6.md, DECISIONS D53-D58; v4 = plan-v4.md A "the dark star") from reelcap.mjs takes.
 
 v7: no camera swings. Every shot of the play take is still or drifts; the take jumps the camera off record and the cut
 dissolves (12 frames) across each jump: star -> seat -> Santa -> the tree -> the snowball fight seen from far out.
@@ -64,7 +64,14 @@ def main(scratch: Path, out: Path, pn: str, kn: str, past: int = 0) -> None:
     pm, km = dict(load(play, "marks.json")), dict(load(count, "marks.json"))
     ptimes, ktimes, grow = load(play, "times.json"), load(count, "times.json"), load(play, "grow.json")
     psnd, ksnd = load(play, "sound.json")["snd"], load(count, "sound.json")["snd"]
-    pframe = lambda i: Image.open(play / "f" / f"{i:05d}.jpg").convert("RGB").resize((W, H))
+    # v8: the snowball shot is cropped a little (1.2x, from the top left: the star, both throwers and I stay in), because
+    # 11 m back read too small (operator 12-03). A crop of the v7 take, not a new take
+    ZOOM = 1.2
+    def pframe(i: int) -> Image.Image:
+        im = Image.open(play / "f" / f"{i:05d}.jpg").convert("RGB")
+        if i >= pm["snow"]:
+            im = im.crop((0, 0, round(im.width / ZOOM), round(im.height / ZOOM)))
+        return im.resize((W, H), Image.LANCZOS)
     kframe = lambda i: Image.open(count / "f" / f"{i:05d}.jpg").convert("RGB").resize((W, H))
 
     # the play take is five shots, the camera jumping between them off record (marks seat, santa, tree, snow = the first
@@ -172,10 +179,13 @@ def main(scratch: Path, out: Path, pn: str, kn: str, past: int = 0) -> None:
         out = []
         for e in snd:
             f = bisect.bisect_left(times, e[0]) + 1
-            if e[1] != "toggle" and f in where and f <= len(times):
+            if e[1] not in ("toggle", "hush") and (e[1] != "fire" or where.get(f, 0) < n_k0 + 15) and f in where and f <= len(times):
                 out.append([max(0.0, (where[f] + 1) / FPS - (times[f - 1] - e[0]))] + e[1:])
         return out
-    events = [[0.0, "toggle"]] + sorted(onto(psnd, ptimes, pw) + onto(ksnd, ktimes, kw), key=lambda e: e[0])
+    # v8: when the 3 appears the carol stops (the game's hush, 0.15 s) and the fire drops to its floor: from there only the
+    # chimes, the rockets and the wave are heard. The takes' own hush calls (the game hushes at its 10) are dropped
+    t3 = (n_k0 + 15) / FPS
+    events = [[0.0, "toggle"]] + sorted(onto(psnd, ptimes, pw) + onto(ksnd, ktimes, kw) + [[t3, "hush"], [t3, "fire", 0]], key=lambda e: e[0])
     (scratch / "cut-events.json").write_text(json.dumps(events))
     subprocess.run(["node", str(HERE / "sndmix.mjs"), str(scratch / "cut-events.json"), str(tb + 0.5), str(scratch / "cut.wav")] + ([os.environ["REEL_ORIGIN"]] if "REEL_ORIGIN" in os.environ else []), check=True)
     tz = kw[km["zero"]] / FPS   # the wave starts: 2.5 dB down from here, so it is never louder than the 3-2-1 chimes (loudnorm lifts it when the play take is quiet)

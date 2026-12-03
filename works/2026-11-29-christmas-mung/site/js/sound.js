@@ -2,7 +2,7 @@
 // (Franz Gruber, 1818, public domain) synthesised on the spot. No audio files.
 // reel capture (tools/reelcap.mjs) records what the page asked of the sound, to re-render it offline in step with the frames
 const rec = (...a) => window.__snd?.push([performance.now() / 1000, ...a]);
-let ctx = null, master = null, tuneOut = null, crackleGain = null, on = false, timer = 0;
+let ctx = null, master = null, tuneOut = null, crackleGain = null, on = false, timer = 0, hushed = false;
 const SILENT_NIGHT = [["G4", 1.5], ["A4", .5], ["G4", 1], ["E4", 3], ["G4", 1.5], ["A4", .5], ["G4", 1], ["E4", 3], ["D5", 2], ["D5", 1], ["B4", 3],
   ["C5", 2], ["C5", 1], ["G4", 3], ["A4", 2], ["A4", 1], ["C5", 1.5], ["B4", .5], ["A4", 1], ["G4", 1.5], ["A4", .5], ["G4", 1], ["E4", 3],
   ["A4", 2], ["A4", 1], ["C5", 1.5], ["B4", .5], ["A4", 1], ["G4", 1.5], ["A4", .5], ["G4", 1], ["E4", 3], ["D5", 2], ["D5", 1], ["F5", 1.5], ["D5", .5], ["B4", 1],
@@ -12,7 +12,7 @@ function boot() {
   try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch {}   // iOS: play past the silent switch
   ctx = new (window.AudioContext || window.webkitAudioContext)();
   master = ctx.createGain(); master.gain.value = 0.55; master.connect(ctx.destination);
-  tuneOut = ctx.createGain(); tuneOut.connect(master);   // the carol, ducked under the 12-25 show
+  tuneOut = ctx.createGain(); tuneOut.gain.value = hushed ? 0 : 1; tuneOut.connect(master);   // the carol, ducked under the 12-25 show
   // crackle: sparse random pops in a looped noise buffer through a low-pass
   const len = ctx.sampleRate * 4, buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
   for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * 0.02;
@@ -46,6 +46,13 @@ export function toggle() {
 }
 document.addEventListener("visibilitychange", () => { if (!ctx) return; document.hidden ? ctx.suspend() : ctx.resume(); });
 /** 0..1: how close the nearest fire is. */
+/** The carol stops (0.15 s) for the midnight countdown and the lighting: only the chimes, the rockets and the wave are
+ *  heard (operator 12-03, D58). It comes back after the show's chorus (jingle). */
+export function hush() {
+  rec("hush"); hushed = true;
+  if (!ctx || !on) return;
+  const now = ctx.currentTime; tuneOut.gain.cancelScheduledValues(now); tuneOut.gain.setValueAtTime(tuneOut.gain.value, now); tuneOut.gain.linearRampToValueAtTime(0, now + 0.15);
+}
 export function setFire(k) { rec("fire", k); if (crackleGain) crackleGain.gain.setTargetAtTime(0.05 + 0.6 * k, ctx.currentTime, 0.3); }
 
 /** Small synthesised effects, only while sound is on: a snow crunch per step, a chime when a minute reaches the tree,
@@ -126,7 +133,7 @@ const MEL = [...A1, ["F", 1], ["F", 1], ["F", 1.5], ["F", 0.5], ["F", 1], ["E", 
 const ROOT = [130.8, 130.8, 130.8, 130.8, 174.6, 130.8, 146.8, 98, 130.8, 130.8, 130.8, 130.8, 174.6, 130.8, 98, 130.8];
 /** Play the chorus from `from` seconds after the star; the carol goes quiet meanwhile. */
 export function jingle(from = 0) {
-  rec("jingle", from);
+  rec("jingle", from); hushed = false;
   if (!ctx || !on) return;
   const now = ctx.currentTime, T0 = now - from, end = T0 + bt(64) + 1.5;
   tuneOut.gain.cancelScheduledValues(now); tuneOut.gain.setTargetAtTime(0, now, 0.2); tuneOut.gain.setTargetAtTime(1, end, 1.5);

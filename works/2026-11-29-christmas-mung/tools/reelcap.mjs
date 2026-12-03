@@ -124,7 +124,7 @@ const walkTo = (...pts) => ev(`__rig.path=${JSON.stringify(pts)}`), ARRIVED = `!
 // v7: the snowball spot is out in the square at 162 deg, half way between the lamps at 132 and 192 deg (v6: AT(140, 8), 2.3 m
 // from a lamp); the two I throw at stand between me and the tree; the camera is far out behind me, looking in at the tree
 const SNOW_A = AT(150, 7.6), SNOW_B = AT(174, 7.6);
-const SNOW_RIG = { w: 1, back: 11, side: 0, h: 5, ly: 2, s: 0, tl: 0 };
+const SNOW_RIG = { w: 1, back: 11, side: 0, h: 5, ly: 2, s: 0, tl: 0 };   // v8 is this take cropped 1.2x in the cut (a take at 8 m / 4 m framed well, but thrower A walks off its spot before the shot: re-place A and B first if this is taken again)
 const snap = async goal => { tw = []; Object.assign(cam, goal); await push(); };   // a new shot: the camera is simply there (the cut dissolves)
 const WALK = { w: 1, back: -6.3, side: -1.0, h: 2.4, ly: 0.55, s: 0, tl: 0 };   // from the tree side, looking out over me at the villagers and the fluff field I walk into
 
@@ -235,6 +235,7 @@ if (SCENE === "count") {
   mark("santa"); to({ side: 7.1 }, 3.0); await rec(0.8);
   // the gift button is the one with the 🎁 (the main button can be "Bye" when Santa has nothing yet)
   const gave = await ev(`(()=>{const b=[...document.querySelectorAll("#talkBtns button")].find(x=>x.textContent.includes("🎁"));b&&b.click();return b?b.textContent:[...document.querySelectorAll("#talkBtns button")].map(x=>x.textContent).join("|")})()`);
+  if (!String(gave).includes("🎁")) { console.log("NO GIFT (the Worker did not say canGift): take again", gave); p.kill(); process.exit(5); }
   const SP = `__dbg.santa.walker.root.position`;
   console.log("santa buttons", gave, "me", await scr(`__dbg.me.root.position.clone().setY(1)`), "santa", await scr(`${SP}.clone().setY(1)`), "hat", await scr(`${SP}.clone().setY(2.2)`), "of 390x693"); await rec(1.7);
   // 5. hang it: bag -> the ornament -> hang (all hidden); the camera lifts to the whole tree. The game sends me to the
@@ -287,6 +288,6 @@ fs.writeFileSync(`${OUT}/sound.json`, JSON.stringify({ t0, snd }));
 manual = false; await send("Emulation.setVirtualTimePolicy", { policy: "advance" });
 await send("Page.navigate", { url: new URL("/tools/sndrender.html", URL_).href }); await sleep(3000);
 const b64 = await ev(`(async()=>{for(let i=0;i<50&&!window.ready;i++)await new Promise(r=>setTimeout(r,100));return render(${JSON.stringify(snd)}, ${times.at(-1) - t0 + 1})})()`);
-if (b64) fs.writeFileSync(`${OUT}/sound.wav`, Buffer.from(b64, "base64"));
+if (typeof b64 === "string") fs.writeFileSync(`${OUT}/sound.wav`, Buffer.from(b64, "base64")); else console.log("no sound.wav (the cut renders its own from sound.json)");
 fs.writeFileSync(`${OUT}/err.txt`, errors.join("\n"));
 console.log("frames", n, "sound", !!b64, "errors", errors.length); p.kill(); process.exit(0);

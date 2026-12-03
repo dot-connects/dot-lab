@@ -624,7 +624,7 @@ function lighting(dt) {
     me.faceTree = left <= 60;   // the last minute: I turn to the tree, and the camera settles low behind me
     if (left <= 15) focus = { until: T + 0.5, far: true, wave: 0 };
     const show = left <= 10 && left > 0; bigNum.classList.toggle("on", show);
-    if (show && bigNum.textContent !== String(left)) { bigNum.textContent = left; sound.sfx("chime"); }
+    if (show && bigNum.textContent !== String(left)) { bigNum.textContent = left; sound.hush(); sound.sfx("chime"); }   // the carol stops with the first number
     banner.classList.toggle("on", left <= 3600 && left > 10); if (left <= 3600) banner.textContent = t("waiting", { n: S.live, hms: hms(Math.max(0, left)) });
     return;
   }
@@ -633,7 +633,7 @@ function lighting(dt) {
     bigNum.classList.remove("on"); banner.classList.remove("on");
     if (!NOW_OFF && net.store.get("mung.litSeen") === String(wall().getFullYear())) {   // a ?now preview always replays and never marks the real one seen
     lightT = 99; waveDone = true; showT = 99; }
-    else { lightT = 0; if (!NOW_OFF) net.store.set("mung.litSeen", String(wall().getFullYear())); pts0 = orn.points(); me.wake(); starMat.color.copy(STAR_OFF); W.halo.visible = false; sound.sfx("shimmer", 4); }   // a replay starts dark too
+    else { lightT = 0; if (!NOW_OFF) net.store.set("mung.litSeen", String(wall().getFullYear())); pts0 = orn.points(); me.wake(); starMat.color.copy(STAR_OFF); W.halo.visible = false; sound.hush(); sound.sfx("shimmer", 4); }   // a replay starts dark too
   }
   lightT += dt;
   const WAVE_S = 4, wave = waveDone ? 2 : lightT / WAVE_S, night = clock().night, th = W.tree.scale.y * 9.3;
