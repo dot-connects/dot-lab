@@ -69,7 +69,9 @@ await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 693, devi
 await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 2 });
 await send("Page.navigate", { url: URL_ }); await sleep(2500);
 await ev(`localStorage.setItem("mung.id", crypto.randomUUID().replace(/-/g,"")); localStorage.setItem("mung.intro","1")`);
-await send("Page.reload"); await sleep(10000);
+await send("Page.reload"); await sleep(1500);
+{ let up = false; for (let i = 0; i < 180 && !up; i++) { up = await ev("!!window.__dbg"); if (!up) await sleep(500); }   // a busy PC loads slowly: wait for the game itself, 90 s at most
+  if (!up) { console.log("NOT LOADED in 90 s", JSON.stringify(errors)); p.kill(); process.exit(3); } errors.length = 0; await sleep(4000); }
 await ev(`document.querySelector("#sheet .btn.wide")?.click()`);
 await send("Emulation.setVirtualTimePolicy", { policy: "pause" });
 await tap(...await center("#snd")); await skip(0.3);   // sound on, as a visitor would
