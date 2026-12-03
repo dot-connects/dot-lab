@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>멍빌리지 로고 시안</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;800&display=swap">
+<style>
+/* VOICE: 조용한 겨울밤, 고르는 사람이 비교만 하면 되게.
+   IDEA: 인스타 프로필 화면과 릴스 끝 화면에 실제로 붙은 모습.
+   PICTURE: 후보 그림 자체 — 큰 그림, 110px 원형, 끝 화면.
+   COLOUR and TYPE: 게임 밤하늘 #0f1830→#2a3560, 별 금색 #f4c64e; Noto Sans KR 800.
+   LAYOUT: 위에 4개 원형 한 줄 비교, 아래 후보별 카드 세로. */
+:root{color-scheme:dark;--bg:#0f1830;--bg2:#1b2547;--ink:#eef0f6;--dim:#a9b1c9;--gold:#f4c64e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:linear-gradient(#0f1830,#2a3560 60%,#0f1830);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+main{max-width:520px;margin:0 auto;padding:28px 16px 60px}
+h1{font-size:32px;line-height:1.1;margin:0 0 8px;font-weight:800}
+p{margin:0 0 14px;color:var(--dim)}
+.row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:18px 0 30px;text-align:center}
+.row img{width:100%;max-width:110px;aspect-ratio:1;border-radius:50%;display:block;margin:0 auto 6px}
+.row span{font-size:13px;color:var(--dim)}
+.card{background:rgba(255,255,255,.05);border-radius:18px;padding:16px;margin-bottom:22px}
+.card h2{font-size:20px;margin:0 0 4px}
+.card .big{width:100%;border-radius:12px;display:block;margin:10px 0 14px}
+.ig{display:flex;gap:14px;align-items:center;background:#000;border-radius:12px;padding:14px}
+.ig img{width:86px;height:86px;border-radius:50%;flex:none;outline:2px solid #333;outline-offset:2px}
+.ig b{display:block;font-size:15px;color:#fff}.ig small{font-size:13px;color:#aaa}
+.tiny{display:flex;gap:10px;align-items:center;margin-top:10px;font-size:13px;color:var(--dim)}
+.tiny img{width:32px;height:32px;border-radius:50%}
+.end{margin-top:12px;aspect-ratio:9/16;max-height:420px;margin-inline:auto;border-radius:12px;background:linear-gradient(#0f1830,#2a3560);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px}
+.end img{width:46%;border-radius:50%;box-shadow:0 0 40px rgba(244,198,78,.25)}
+.end .wm{font-weight:800;font-size:34px;color:#ffcd50;letter-spacing:-.5px}
+.end .sub{font-size:14px;color:var(--dim)}
+.label{font-size:13px;color:var(--dim);margin:14px 0 6px}
+</style></head><body><main>
+<h1>멍빌리지 로고 시안 4개</h1>
+<p>그림만 GPT 이미지로 만들었습니다. 글자 "멍빌리지"는 이미지 모델이 한글을 뭉개서, 우리 폰트로 따로 얹습니다. 프로필 사진은 그림만 씁니다.</p>
+<div class="row" id="row"></div>
+<div id="cards"></div>
+<p>마음에 드는 것과 고칠 점(예: 별의 표정을 얼굴처럼, 눈을 더 쌓기)을 알려 주시면 그 그림을 바탕으로 수정합니다.</p>
+</main>
+<script>{
+const C=[["face","1. 얼굴 클로즈업","눈 감고 조는 얼굴, 머리 위에 눈. 작게 줄여도 가장 잘 보입니다."],
+["star","2. 별 안기","커다란 금색 별을 품에 안았습니다. 크리스마스 느낌이 가장 강합니다."],
+["fire","3. 트리 앞 모닥불","트리 앞에 앉아 작은 불을 쬡니다. 게임 장면에 가장 가깝습니다."],
+["tree","4. 트리 뒷모습","뒤돌아 트리를 올려다봅니다. 작게 줄이면 덩어리가 겹쳐 보입니다."]];
+document.getElementById('row').innerHTML=C.map(c=>`<div><img src="${c[0]}.jpg" alt=""><span>${c[1].slice(3)}</span></div>`).join('');
+document.getElementById('cards').innerHTML=C.map(c=>`<section class="card"><h2>${c[1]}</h2><p>${c[2]}</p>
+<img class="big" src="${c[0]}.jpg" alt="${c[1]}">
+<div class="label">인스타그램 프로필에 붙였을 때</div>
+<div class="ig"><img src="${c[0]}.jpg" alt=""><div><b>멍빌리지</b><small>아무것도 안 하고 가만히</small></div></div>
+<div class="tiny"><img src="${c[0]}.jpg" alt=""> 댓글·피드에 작게 뜰 때</div>
+<div class="label">릴스 끝 화면</div>
+<div class="end"><img src="${c[0]}.jpg" alt=""><div class="wm">멍빌리지</div><div class="sub">지금 바로 해 보기</div></div>
+</section>`).join('');
+}</script></body></html>
