@@ -64,8 +64,51 @@ class _DatesScreenState extends State<DatesScreen> {
     widget.onMonth?.call(_m);
   }
 
-  Future<void> _pickYear() async {
+  /// The years to offer: back to the oldest photo on the phone (at least 16 years, operator 12-03: it stopped at 2011).
+  List<int> get _years {
     final now = DateTime.now().year;
+    final oldest = [for (final d in widget.photos.keys) d.year].fold(now - 15, math.min);
+    return [for (var y = now; y >= oldest; y--) y];
+  }
+
+  /// 월 works like 년: a sheet of the twelve months, those with photos marked (operator 12-03).
+  Future<void> _pickMonth() async {
+    final have = {for (final e in widget.photos.entries) if (e.value > 0 && e.key.year == _m.year) e.key.month};
+    final mo = await showSheet<int>(
+      context,
+      (c) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('${_m.year}년 몇 월이에요?', style: ui(17, w: FontWeight.w700)),
+        const SizedBox(height: 14),
+        GridView.count(
+          shrinkWrap: true,
+          crossAxisCount: 4,
+          mainAxisSpacing: 8,
+          crossAxisSpacing: 8,
+          childAspectRatio: 1.9,
+          children: [
+            for (var m = 1; m <= 12; m++)
+              GestureDetector(
+                onTap: () => Navigator.of(c).pop(m),
+                child: Container(
+                  alignment: Alignment.center,
+                  decoration: cardDeco(color: m == _m.month ? C.ink : C.card, r: 12),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Text('$m월', style: nm(14, w: FontWeight.w600, color: m == _m.month ? C.paper : C.ink)),
+                    if (have.contains(m)) ...[
+                      const SizedBox(width: 4),
+                      Container(width: 5, height: 5, decoration: const BoxDecoration(color: C.oak1, shape: BoxShape.circle)),
+                    ],
+                  ]),
+                ),
+              ),
+          ],
+        ),
+      ]),
+    );
+    if (mo != null) _show(DateTime(_m.year, mo));
+  }
+
+  Future<void> _pickYear() async {
     final y = await showSheet<int>(
       context,
       (c) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -78,7 +121,7 @@ class _DatesScreenState extends State<DatesScreen> {
           crossAxisSpacing: 8,
           childAspectRatio: 1.9,
           children: [
-            for (var y = now; y > now - 16; y--)
+            for (final y in _years)
               GestureDetector(
                 onTap: () => Navigator.of(c).pop(y),
                 child: Container(
@@ -138,8 +181,18 @@ class _DatesScreenState extends State<DatesScreen> {
               ]),
             ),
           ),
-          const SizedBox(width: 8),
-          Text('${_m.month}월', style: nm(15, w: FontWeight.w600)),
+          const SizedBox(width: 6),
+          GestureDetector(
+            onTap: _pickMonth,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(10, 5, 4, 5),
+              decoration: cardDeco(color: C.card, r: 999),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Text('${_m.month}월', style: nm(14, w: FontWeight.w600)),
+                const Icon(Icons.arrow_drop_down_rounded, size: 20, color: C.ink2),
+              ]),
+            ),
+          ),
           const Spacer(),
           for (final (g, dm, l) in [(Icons.chevron_left_rounded, -1, '이전 달'), (Icons.chevron_right_rounded, 1, '다음 달')])
             Semantics(
