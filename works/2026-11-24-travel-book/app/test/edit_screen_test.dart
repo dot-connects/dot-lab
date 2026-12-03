@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tripbook/core/book.dart';
+import 'package:tripbook/core/candidates.dart';
 import 'package:tripbook/core/edit.dart';
 import 'package:tripbook/core/models.dart';
 import 'package:tripbook/core/plan_check.dart';
@@ -22,7 +23,9 @@ Book _book() {
   final cs = [
     for (var i = 0; i < 8; i++)
       Candidate(Shot(id: 'p$i', utc: DateTime.utc(2026, 6, 12, 1, i), w: 4, h: 3),
-          sharp: 500, luma: 120, dhash: i, place: '협재', local: DateTime(2026, 6, 12, 10, i)),
+          sharp: 500, luma: 120, dhash: (i + 1) * 0x5E3779B97F4A7C15, place: '협재', local: DateTime(2026, 6, 12, 10, i)),
+    // the same day, another scene (the 바꾸기 tray's second group)
+    Candidate(Shot(id: 'p8', utc: DateTime.utc(2026, 6, 12, 6), w: 4, h: 3), sharp: 500, luma: 120, dhash: 0x0F0F0F0F, place: '우도', local: DateTime(2026, 6, 12, 15)),
   ];
   return Book(id: 'b', from: DateTime(2026, 6, 12), to: DateTime(2026, 6, 13), opts: BookOptions(), theme: 'b', pool: cs, title: '제주',
       picks: [for (final c in cs.take(4)) Pick(c.id, '', 90)],
@@ -53,7 +56,7 @@ void main() {
           seen?.add(a);
           return Center(child: Container(width: 180, height: 240, color: C.paper, child: Center(child: Text('${a.page}쪽 ${a.mode.name}'))));
         },
-        alternatives: (id) => [for (final c in e.b.pool) if (!e.b.pages.any((p) => p.ids.contains(c.id))) c],
+        candidates: (id) => candidatesFor(e.b, id),
         copyMedia: (_) async {},
         onSave: onSave ?? () async {},
         onClose: onClose ?? () {},
@@ -75,6 +78,50 @@ void main() {
       expect(t.takeException(), isNull);
     });
   }
+
+  testWidgets('글자 (r46): ten font cells in two rows that slide, 「테마 기본」 picked by default; one-weight faces grey the weight row', (t) async {
+    final e = BookEdit(_book(), _defs);
+    await pump(t, screen(e));
+    for (var i = 0; i < 2; i++) {
+      await t.tap(find.textContaining('다음 · '));
+      await t.pumpAndSettle();
+    }
+    bool selected(String key) => isSemantics(isSelected: true).matches(t.getSemantics(find.byKey(ValueKey(key))), {});
+    expect(find.text('여행 한 권', skipOffstage: false), findsNWidgets(bookFonts.length));
+    expect(e.b.font, isNull);
+    expect(selected('font-theme'), isTrue);
+    expect(find.text('기본'), findsOneWidget);
+    // two rows: 「테마 기본」 above 마루부리's row-mate, the first five on top
+    final top = t.getTopLeft(find.byKey(const ValueKey('font-theme'))), below = t.getTopLeft(find.byKey(ValueKey('font-${bookFonts[5].css}')));
+    expect(below.dx, top.dx);
+    expect(below.dy, greaterThan(top.dy + 40));
+    // the last column starts off screen and slides in
+    final last = find.byKey(ValueKey('font-${bookFonts.last.css}'));
+    expect(last, findsNothing); // not built yet: beyond the right edge
+    await t.drag(find.byKey(const ValueKey('font-grid')), const Offset(-300, 0));
+    await t.pumpAndSettle();
+    expect(t.getTopLeft(last).dx, lessThan(360 - 100));
+    await shot(t, 'edit-type-scrolled');
+    // 연성: one weight, so the row is greyed and says so; a weight tap does nothing
+    await t.tap(last);
+    await t.pump();
+    expect(e.b.font, 'Yeon Sung');
+    expect(selected('font-Yeon Sung'), isTrue);
+    expect(find.byKey(const ValueKey('weight-note')), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('weight-1')));
+    await t.pump();
+    expect(e.b.weight, 0);
+    await shot(t, 'edit-type-single');
+    // the picked cell again: back to the theme's own
+    await t.tap(last);
+    await t.pump();
+    expect(e.b.font, isNull);
+    expect(find.byKey(const ValueKey('weight-note')), findsNothing);
+    await t.tap(find.byKey(const ValueKey('weight--1')));
+    await t.pump();
+    expect(e.b.weight, -1);
+    expect(t.takeException(), isNull);
+  });
 
   testWidgets('표지: a picture per cover design; tapping one sets it', (t) async {
     final e = BookEdit(_book(), _defs);
@@ -127,11 +174,13 @@ void main() {
 
     await t.tap(find.textContaining('다음 · '));
     await t.pumpAndSettle();
-    // 3/6 글자: the font strip (the centred font applies at once) and the 3-stop size slider
-    await t.drag(find.byKey(const ValueKey('font-strip')), const Offset(-120, 0));
-    await t.pumpAndSettle();
-    expect(e.b.font, isNotNull);
+    // 3/6 글자: a font cell applies at once, then the weight row and the 3-stop size slider
+    await t.tap(find.byKey(const ValueKey('font-Pretendard')));
+    await t.pump();
     expect(e.b.font, bookFonts[1].css);
+    await t.tap(find.byKey(const ValueKey('weight-1')));
+    await t.pump();
+    expect(e.b.weight, 1);
     t.widget<Slider>(find.byKey(const ValueKey('size-slider'))).onChanged!(2);
     await t.pump();
     expect(e.b.textSize, 'l');
@@ -151,7 +200,7 @@ void main() {
     expect(find.text('저장하기'), findsOneWidget);
   });
 
-  testWidgets('photo step: pages without photos are skipped, swap shows the same day, remove can be undone', (t) async {
+  testWidgets('photo step: pages without photos are skipped, the tray shows the scene then the day, a swap can be undone', (t) async {
     final e = BookEdit(_book(), _defs);
     final seen = <EditPageArgs>[];
     await pump(t, screen(e, seen: seen), null, const Size(412, 915));
@@ -165,7 +214,11 @@ void main() {
     expect(seen.last.page, 1);
     await t.tap(find.text('다른 사진으로 바꾸기'));
     await t.pumpAndSettle();
-    expect(find.text('10:04'), findsOneWidget); // p4: the first photo on no page
+    await shot(t, 'edit-tray');
+    expect(find.text('같은 장면 4장'), findsOneWidget); // p4-p7: on no page, minutes from p1
+    expect(find.text('같은 날\n1장'), findsOneWidget); // p8, the afternoon
+    expect(find.text('비슷한 컷은 한 장만 보여요'), findsOneWidget);
+    expect(find.text('10:04'), findsOneWidget); // p4: the nearest in time
     await t.tap(find.text('10:04'));
     await t.pumpAndSettle();
     expect(e.b.pages[1].ids, ['p4']);

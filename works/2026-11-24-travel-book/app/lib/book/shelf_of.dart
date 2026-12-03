@@ -9,7 +9,9 @@ import 'exporter.dart' show coverShots;
 
 ShelfBook shelfOf(Book b, String booksDir, {String? busy}) {
   final pool = {for (final c in b.pool) c.id: c};
-  final picked = [for (final p in b.picks) pool[p.id]].nonNulls.toList()..sort((a, x) => a.local.compareTo(x.local));
+  // a written book counts what is on its pages: the editor's unplaced candidates are picks too (r46)
+  final ids = b.pages.isEmpty ? [for (final p in b.picks) p.id] : {for (final p in b.pages) ...p.ids}.toList();
+  final picked = [for (final id in ids) pool[id]].nonNulls.toList()..sort((a, x) => a.local.compareTo(x.local));
   final shot = b.pages.isEmpty ? null : coverShots('$booksDir/${b.id}').firstOrNull?.path;
   final cover = shot ?? (b.cover == null ? null : '$booksDir/${b.id}/img/${fileId(b.cover!)}.jpg');
   final km = travelKm(picked).round();

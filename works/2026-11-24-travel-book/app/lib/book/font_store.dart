@@ -9,19 +9,29 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import '../core/edit.dart' show retiredFonts;
+
 /// CSS family -> the woff2 files it needs (the same names as worker/public/fonts and book.js FONT_FILES).
 const downloadableFonts = <String, List<String>>{
+  // the pickable ones (operator 12-04); Yeon Sung is also the album's pen (fetched at start-up)
+  'Gaegu': ['Gaegu-Light.woff2', 'Gaegu-Regular.woff2', 'Gaegu-Bold.woff2'],
+  'Diphylleia': ['Diphylleia-Regular.woff2'],
+  'NanumSquare Neo': ['NanumSquareNeo-aLt.woff2', 'NanumSquareNeo-bRg.woff2', 'NanumSquareNeo-cBd.woff2', 'NanumSquareNeo-dEb.woff2'],
+  'LINE Seed KR': ['LINESeedKR-Th.woff2', 'LINESeedKR-Rg.woff2', 'LINESeedKR-Bd.woff2'],
+  'Sunflower': ['Sunflower-Light.woff2', 'Sunflower-Medium.woff2', 'Sunflower-Bold.woff2'],
+  'Orbit': ['Orbit-Regular.woff2'],
+  'Yeon Sung': ['YeonSung-Regular.woff2'],
+  // retired picks (core/edit.dart retiredFonts): only fetched when a book that uses one is shown, never prefetched
   'Gowun Batang': ['GowunBatang-Regular.woff2', 'GowunBatang-Bold.woff2'],
   'Gowun Dodum': ['GowunDodum-Regular.woff2'],
   'Do Hyeon': ['DoHyeon-Regular.woff2'],
   'IBM Plex Sans KR': ['IBMPlexSansKR-Regular.woff2', 'IBMPlexSansKR-SemiBold.woff2'],
   'Nanum Myeongjo': ['NanumMyeongjo-Regular.woff2', 'NanumMyeongjo-Bold.woff2'],
+  'Hahmlet': ['Hahmlet.woff2'],
   'Jua': ['Jua-Regular.woff2'],
   'Hi Melody': ['HiMelody-Regular.woff2'],
   'Poor Story': ['PoorStory-Regular.woff2'],
-  // the pen fonts of themes album and c: also pickable, but not bundled (APK size); fetched at start-up and with the theme
   'Nanum Pen Script': ['NanumPenScript-Regular.woff2'],
-  'Gaegu': ['Gaegu-Regular.woff2'],
 };
 
 /// Fetches [url]: the bytes, or null when it cannot be had (offline, a status other than 200, a timeout).
@@ -73,9 +83,16 @@ class FontStore {
     return c.future;
   }
 
-  /// Every font that is missing, in the background, sequentially. Safe to call again and again.
+  /// A book about to be drawn (bookJs): a downloaded font it uses that is not stored yet (a retired pick of an older or
+  /// gifted book) is fetched now; [changed] then draws it again.
+  void forBook(Map<String, Object?> js) {
+    final f = (js['style'] as Map?)?['font'];
+    if (f is String && !has(f)) unawaited(ensure(f));
+  }
+
+  /// Every pickable font that is missing, in the background, sequentially. Safe to call again and again.
   Future<void> prefetchAll() async {
-    for (final f in downloadableFonts.keys) {
+    for (final f in downloadableFonts.keys.where((f) => !retiredFonts.contains(f))) {
       if (!has(f) && !_bulk.contains(f) && !_first.contains(f)) _bulk.add(f);
     }
     await _run();

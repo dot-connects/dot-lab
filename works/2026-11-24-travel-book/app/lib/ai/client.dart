@@ -120,12 +120,14 @@ class AiClient {
           List<Map<String, Object>> scenes = const [],
           List<Map<String, String?>> notes = const [],
           Map<String, Object?> opts = const {},
+          List<String> mustInclude = const [],
           List<String>? fix,
           Map<String, dynamic>? prev}) =>
       _post('/layout', {
         'job': job,
         'images': images, 'shots': shots, 'notes': notes, 'opts': opts, 'theme': theme, 'catalog': catalog, 'rules': rules,
         if (scenes.isNotEmpty) 'scenes': scenes,
+        if (mustInclude.isNotEmpty) 'mustInclude': mustInclude,
         'fix': ?fix, 'prev': ?prev,
       });
 

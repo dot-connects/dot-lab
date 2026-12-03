@@ -117,7 +117,7 @@ void main() {
     pipe.picked.complete(PickResult(_book(), const [], AiState.failed));
     await t.pump(const Duration(milliseconds: 500));
     expect(app.picking, isNull);
-    expect(find.textContaining('이 8장으로'), findsOneWidget); // on to the review
+    expect(find.textContaining('후보 8장을'), findsOneWidget); // on to the review
     await t.pumpWidget(const SizedBox()); // stop the picking screen's clock
   });
 

@@ -145,14 +145,14 @@
 .t-a .seq-pick .cp{left:var(--M);right:var(--M);top:108.4cqw}
 
 /* ===== r34 type pass (2026-11-29): words set like a printed photo essay =====
-   Pairing: Pretendard 800 for the few big words (cover, day heading), Hahmlet (myeongjo, weight 450) for everything that is read:
+   Pairing: Pretendard 800 for the few big words (cover, day heading), MaruBuri (myeongjo, 400; Hahmlet until r46) for everything that is read:
    captions, the day line, short essays. Numerals (folio, period) in Inter Tight, tabular.
    --f2 / --fn are not touched by the font choice in 다듬기 (book.js sets --f only). */
-.t-a{--f2:"Hahmlet",var(--f);--fn:"Inter Tight",var(--f)}
+.t-a{--f2:"MaruBuri",var(--f);--fn:"Inter Tight",var(--f)}
 .t-a .pg{line-break:strict;hanging-punctuation:first allow-end}
 /* caption: myeongjo, a touch larger, lines balanced so a second line never runs out to the folio */
-.t-a .cp{font:450 3.2cqw/1.5 var(--f2);letter-spacing:-.04em;text-wrap:balance}
-.t-a .bd{font:450 3.6cqw/1.7 var(--f2);letter-spacing:-.045em;text-wrap:pretty}
+.t-a .cp{font:400 3.2cqw/1.5 var(--f2);letter-spacing:-.02em;text-wrap:balance}
+.t-a .bd{font:400 3.6cqw/1.7 var(--f2);letter-spacing:-.02em;text-wrap:pretty}
 .t-a .pg.fo::after{font:500 2.5cqw/1 var(--fn);letter-spacing:.06em;font-variant-numeric:tabular-nums}
 /* covers: the period in spaced tabular figures */
 .t-a .pg .sub{font-family:var(--fn);font-weight:500;line-height:1.5;letter-spacing:.045em;font-variant-numeric:tabular-nums}
@@ -175,7 +175,7 @@
 
 /* ---------- r38: book-like cover, strips, pair, contents ---------- */
 .t-a .c-band .ph{left:0;right:0;top:0;height:92cqw}
-.t-a .c-band .ttl{left:var(--M);top:99cqw;font:500 6.6cqw/1.3 var(--f2);letter-spacing:-.02em;white-space:nowrap}
+.t-a .c-band .ttl{left:var(--M);top:99cqw;font:600 6.6cqw/1.3 var(--f2);letter-spacing:-.02em;white-space:nowrap}
 .t-a .c-band .ttl span{display:block}
 .t-a .c-band .ttl span+span{margin-left:7cqw}
 .t-a .c-band .per{left:52cqw;top:100.4cqw;font:italic 400 2.6cqw/1 "Instrument Serif",var(--f2);color:var(--soft);white-space:nowrap;letter-spacing:.02em}
@@ -193,3 +193,27 @@
 .t-a .tc .tr b{font:400 3cqw/1.5 var(--fn);color:var(--soft);font-variant-numeric:tabular-nums}
 .t-a .tc .tr span{font:500 3.9cqw/1.35 var(--f2);letter-spacing:-.02em}
 .t-a .tc .tr i{display:block;font:400 2.7cqw/1.5 var(--f);font-style:normal;color:var(--soft);letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* r44 multi-photo pages. Same frame: every plate on the hang line or on a column edge, empty paper only at the foot. */
+/* step2: a tall plate on four columns, a wide one stepping out under it; the line sits in the two free columns */
+.t-a .step2 .p0{left:var(--M);top:var(--T);width:55.2cqw;height:73.6cqw}
+.t-a .step2 .p1{left:36.8cqw;right:var(--M);top:86cqw;height:36.8cqw}
+.t-a .step2 .cp{left:var(--M);width:26.4cqw;top:85.4cqw}
+/* mix4: tall + two wide beside it, one wide under all three */
+.t-a .mix4 .p0{left:var(--M);top:var(--T);width:40.8cqw;height:61.2cqw}
+.t-a .mix4 .p1,.t-a .mix4 .p2{left:51.2cqw;right:var(--M);height:29.4cqw}
+.t-a .mix4 .p1{top:var(--T)}.t-a .mix4 .p2{top:41.8cqw}
+.t-a .mix4 .p3{left:var(--M);right:var(--M);top:73.6cqw;height:42cqw}
+.t-a .mix4 .cp{left:var(--M);right:var(--M);top:118cqw}
+/* hero5: lead3 with four small frames instead of two */
+.t-a .hero5 .p0{left:var(--M);right:var(--M);top:var(--T);height:56cqw}
+.t-a .hero5 .s{top:68.4cqw;width:19.2cqw;height:25.6cqw}
+.t-a .hero5 .p1{left:var(--M)}.t-a .hero5 .p2{left:29.6cqw}.t-a .hero5 .p3{left:51.2cqw}.t-a .hero5 .p4{left:72.8cqw}
+.t-a .hero5 .cp{left:var(--M);right:var(--M);top:96.4cqw}
+/* hero6: one plate on four columns, two beside it, three under it */
+.t-a .hero6 .p0{left:var(--M);top:var(--T);width:55.2cqw;height:73.6cqw}
+.t-a .hero6 .p1,.t-a .hero6 .p2{left:65.6cqw;right:var(--M);height:35.6cqw}
+.t-a .hero6 .p1{top:var(--T)}.t-a .hero6 .p2{top:48cqw}
+.t-a .hero6 :is(.p3,.p4,.p5){top:86cqw;width:26.4cqw;height:26.4cqw}
+.t-a .hero6 .p3{left:var(--M)}.t-a .hero6 .p4{left:36.8cqw}.t-a .hero6 .p5{left:65.6cqw}
+.t-a .hero6 .cp{left:var(--M);right:var(--M);top:114.8cqw}

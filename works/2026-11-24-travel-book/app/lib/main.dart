@@ -48,7 +48,7 @@ Future<void> main() async {
   await cleanPreviewCache('${docs.path}/books');
   final store = BookStore(Directory('${docs.path}/books'));
   fontStore = FontStore(Directory('${docs.path}/fonts'), baseUrl: AiClient().url); // the picked fonts that are not bundled
-  unawaited(fontStore!.ensure('Nanum Pen Script')); // the pen fonts of themes album and c: small, wanted by the previews
+  unawaited(fontStore!.ensure('Yeon Sung')); // the pen fonts of themes album and c: small, wanted by the previews
   unawaited(fontStore!.ensure('Gaegu'));
   final src = PhoneSource();
   galleryThumbs = (id, long) => src.jpeg(id, long);

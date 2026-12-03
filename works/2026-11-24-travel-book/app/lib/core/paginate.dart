@@ -7,7 +7,8 @@ import 'dart:math' as math;
 import 'book_layout.dart';
 import 'models.dart';
 
-int recommendPages(int photos, int days) => 2 + days + (photos / 1.8).ceil();
+/// Pages of 1-4 photos, mostly airy (r46): 2.3 photos a page, a diary's 1.8 (its pages carry the words).
+int recommendPages(int photos, int days, {double perPage = 2.3}) => 2 + days + (photos / perPage).ceil();
 
 const _lengthFactor = {'short': 0.7, 'normal': 1.0, 'long': 1.4};
 const _dayNames = ['첫째', '둘째', '셋째', '넷째', '다섯째', '여섯째', '일곱째', '여덟째', '아홉째', '열째'];
@@ -79,7 +80,7 @@ double travelKm(List<Candidate> xs) {
   required String title,
   bool leftovers = false,
 }) {
-  final usable = defs.where((d) => d.formats.contains(o.format)).toList();
+  final usable = defs.where((d) => d.formats.contains(o.format) && !d.retired).toList();
   LayoutDef? kind(String k) => usable.where((d) => d.kind == k).firstOrNull;
   final photoDefs = usable.where((d) => d.kind == 'photo' && !isSeriesLayout(d)).toList(); // series pages need a /pick group
   final videoDef = o.extras.contains('video') ? kind('video') : null;
@@ -108,7 +109,8 @@ double travelKm(List<Candidate> xs) {
   final nDays = last.difference(first).inDays + 1;
   final nights = nDays == 1 ? '당일' : '${nDays - 1}박 $nDays일';
   final running = '$title $nights'.trim();
-  final target = (recommendPages(all.length, days) * (_lengthFactor[o.length] ?? 1.0)).round();
+  final diary = defs.any((d) => d.id.startsWith('diary/'));
+  final target = (recommendPages(all.length, days, perPage: diary ? 1.8 : 2.3) * (_lengthFactor[o.length] ?? 1.0)).round();
 
   final pages = <PageSpec>[];
   var folio = 0;

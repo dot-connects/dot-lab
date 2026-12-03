@@ -3,7 +3,7 @@
 //
 // book = { id, theme, format: "phone"|"a5"|"square", pages: [PageSpec], media: { <shotId>: { src, frames?: [src], video? } } }
 // PageSpec = { layout, ids, crop, text, free? }   (lib/core/models.dart; free = frames placed by hand, 자유 다듬기 r42)
-// book.style = { font?: family, size?: 0.9|1|1.15, cover?: "#rrggbb" }   (다듬기)
+// book.style = { font?: family, size?: 0.9|1|1.15, weight?: -1|0|1, cover?: "#rrggbb" }   (다듬기)
 (function () {
   const RATIO = { phone: 4 / 3, a5: 1.4142, square: 1 };
   const bridge = (name, data) => window.flutter_inappwebview?.callHandler(name, data);
@@ -600,19 +600,28 @@
 
   // ----- fonts that are downloaded, not bundled (app/lib/book/font_store.dart keeps them under /fonts/) -----
   const FONT_FILES = {
+    // the pickable ones (operator 12-04)
+    "Gaegu": [["Gaegu-Light.woff2", "100 300", "112%"], ["Gaegu-Regular.woff2", "400 500", "112%"], ["Gaegu-Bold.woff2", "600 900", "112%"]],
+    "Diphylleia": [["Diphylleia-Regular.woff2", "100 900"]],
+    "NanumSquare Neo": [["NanumSquareNeo-aLt.woff2", "100 300"], ["NanumSquareNeo-bRg.woff2", "400 500"], ["NanumSquareNeo-cBd.woff2", "600 700"], ["NanumSquareNeo-dEb.woff2", "800 900"]],
+    "LINE Seed KR": [["LINESeedKR-Th.woff2", "100 300"], ["LINESeedKR-Rg.woff2", "400 500"], ["LINESeedKR-Bd.woff2", "600 900"]],
+    "Sunflower": [["Sunflower-Light.woff2", "100 400"], ["Sunflower-Medium.woff2", "500 600"], ["Sunflower-Bold.woff2", "700 900"]],
+    "Orbit": [["Orbit-Regular.woff2", "100 900"]],
+    "Yeon Sung": [["YeonSung-Regular.woff2", "100 900", "108%"]],
+    // retired picks: hidden from 다듬기, kept so a book that chose one still draws in it
     "Gowun Batang": [["GowunBatang-Regular.woff2", "100 500"], ["GowunBatang-Bold.woff2", "600 900"]],
     "Gowun Dodum": [["GowunDodum-Regular.woff2", "100 900"]],
     "Do Hyeon": [["DoHyeon-Regular.woff2", "100 900"]],
     "IBM Plex Sans KR": [["IBMPlexSansKR-Regular.woff2", "100 500"], ["IBMPlexSansKR-SemiBold.woff2", "600 900"]],
     "Nanum Myeongjo": [["NanumMyeongjo-Regular.woff2", "100 500"], ["NanumMyeongjo-Bold.woff2", "600 900"]],
+    "Hahmlet": [["Hahmlet.woff2", "100 900"]],
     "Jua": [["Jua-Regular.woff2", "100 900"]],
     "Hi Melody": [["HiMelody-Regular.woff2", "100 900", "112%"]],
     "Poor Story": [["PoorStory-Regular.woff2", "100 900", "108%"]],
     "Nanum Pen Script": [["NanumPenScript-Regular.woff2", "100 900", "128%"]],
-    "Gaegu": [["Gaegu-Regular.woff2", "100 900", "112%"]],
   };
   // the pen font a theme writes its notes in (--f2): fetched with the theme, the stack falls back to the sans meanwhile
-  const THEME_FONT = { album: "Nanum Pen Script", c: "Gaegu" };
+  const THEME_FONT = { album: "Yeon Sung", c: "Gaegu" };
   const fontReady = new Set();
   /** True when [family] can be used now: a bundled one always; a downloaded one once its files are in the app's storage (then
    *  its @font-face is added once). False = not there (yet): the theme's own font stays, the app renders again when it arrives. */
@@ -641,6 +650,45 @@
     // follow the choice too; "테마 기본" gives each theme its own pairing back
     if (f) { for (const v of ["--f", "--f2", "--fn"]) b.setProperty(v, `"${f}","Pretendard",sans-serif`); b.fontSynthesis = "none"; }
     else { for (const v of ["--f", "--f2", "--fn"]) b.removeProperty(v); b.fontSynthesis = ""; }
+  }
+
+  // 가늘게 · 보통 · 굵게 (book.style.weight -1|0|1): each face's weights. [lo, hi] = a variable face, moved -100 / +150 inside
+  // its axis (never under 300); a list = the faces' weight ranges (as declared in @font-face), moved one face along it.
+  // Faces with one weight are not here: they stay as they are.
+  const BUNDLED_WEIGHTS = {
+    "Pretendard": [45, 920], "Inter Tight": [100, 900],
+    "MaruBuri": [[300, 300], [400, 400], [600, 600], [700, 900]],
+    "SUIT": [[400, 400], [500, 500], [700, 700], [800, 800]], "Spoqa Han Sans Neo": [[400, 400], [500, 500], [700, 700]],
+  };
+  function weightsOf(fam) {
+    if (BUNDLED_WEIGHTS[fam]) return BUNDLED_WEIGHTS[fam];
+    const files = FONT_FILES[fam];
+    return files && files.length > 1 ? files.map(([, r]) => r.split(" ").map(Number)) : null;
+  }
+  /** The weight [w] of a text in [fam] becomes one step [d] lighter or heavier; null = nothing to move. */
+  function stepWeight(fam, w, d) {
+    const W = weightsOf(fam);
+    if (!W || !d) return null;
+    if (typeof W[0] === "number") return Math.max(Math.max(W[0], 300), Math.min(W[1], w + (d < 0 ? -100 : 150)));
+    const dist = ([lo, hi]) => (w < lo ? lo - w : w > hi ? w - hi : 0);
+    let i = 0;
+    W.forEach((r, k) => { if (dist(r) < dist(W[i])) i = k; });
+    const [lo, hi] = W[Math.max(0, Math.min(W.length - 1, i + d))];
+    return Math.min(hi, Math.max(lo, 300)); // the face's own weight, not under 300 (a Light face declared from 100)
+  }
+  window.stepWeight = stepWeight; // tests
+  /** Every text one weight step lighter or heavier: like sizeText, read every weight first, then write them (one layout). */
+  function weightText(pgs, d) {
+    if (!d) return;
+    const jobs = [];
+    for (const pg of pgs) {
+      for (const el of pg.querySelectorAll("[data-text]")) {
+        if (!el.textContent) continue;
+        const cs = getComputedStyle(el), n = stepWeight(cs.fontFamily.split(",")[0].trim().replace(/["']/g, ""), +cs.fontWeight, d);
+        if (n != null) jobs.push([el, n]);
+      }
+    }
+    for (const [el, n] of jobs) el.style.fontWeight = String(n);
   }
 
   /** Every text on every page (titles, body, captions, place captions) times k, kept in cqw so a resize keeps the ratio.
@@ -808,6 +856,7 @@
     if (pgs[0]) coverColor(pgs[0], st.cover);
     if (st.page) pgs.slice(1).forEach(pg => { if (!pg.classList.contains("route")) coverColor(pg, st.page); }); // every inner page, ink follows
     for (const pg of pgs) applyFree(pg, book.pages[+pg.dataset.page]); // after the colours (the words keep their ink), before the size
+    weightText(pgs, st.weight); // before the size and the fits: a heavier face is wider
     sizeText(pgs, st.size); // before the fit: a larger size must still fit
     pgs.forEach(fitBig);
     if (st.size && st.size !== 1) fitOverflow(pgs);

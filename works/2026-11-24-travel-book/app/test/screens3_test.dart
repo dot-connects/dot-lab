@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:tripbook/book/theme_preview.dart' show ThemeRender;
+import 'package:tripbook/core/plan_check.dart' show pickableThemes;
 import 'package:tripbook/ui/making/choose_theme.dart';
 import 'package:tripbook/pipeline.dart' show WriteStage;
 import 'package:tripbook/ui/making/writing.dart';
@@ -76,7 +77,7 @@ void main() {
 
   testWidgets('choose theme: every theme shows its cover, name and a short plain caption; no photo of the person is used', (t) async {
     await pump(t, choose(NewBookDraft()), 'theme-picker');
-    for (final theme in themeNames.keys) {
+    for (final theme in pickableThemes) { // 'c' 여행 수첩 is no longer offered (operator 12-03)
       expect(themeCaption[theme]!.length, lessThanOrEqualTo(14));
       expect(find.text(themeCaption[theme]!), findsOneWidget);
     }
@@ -172,7 +173,7 @@ void main() {
     for (var k = 0; k < 10; k++) {
       await t.pump(const Duration(milliseconds: 20));
     }
-    expect(calls, ['mag', 'a', 'b', 'c', 'diary', 'album', 'photo']);
+    expect(calls, ['mag', 'photo', 'b', 'a', 'album', 'diary']); // the chosen first, then pickableThemes' order
     expect(most, 1);
     expect(find.byType(PagePreview), findsWidgets);
   });
@@ -217,7 +218,7 @@ void main() {
     expect(find.text('책을 만들고 있어요'), findsOneWidget);
     expect(find.text('협재 해변'), findsOneWidget); // the cover as it will be
     expect(find.text('바다를 따라 걷는 첫날'), findsOneWidget);
-    expect(find.text('고른 사진 38장을 책으로 옮길 준비 중'), findsOneWidget);
+    expect(find.text('후보 38장으로 책을 짤 준비 중'), findsOneWidget);
     stage.value = (WriteStage.previews, 12, 38);
     await t.pump();
     expect(find.text('AI 편집자에게 보낼 사진 정리 중 · 12 / 38'), findsOneWidget);

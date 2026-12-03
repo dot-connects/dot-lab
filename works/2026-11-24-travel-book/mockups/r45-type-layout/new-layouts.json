@@ -1,0 +1,374 @@
+[
+ {
+  "id": "a/hero5",
+  "kind": "photo",
+  "slots": [
+   "L",
+   "P",
+   "P",
+   "P",
+   "P"
+  ],
+  "texts": {
+   "cap": 40
+  },
+  "what": "가로 1 + 작은 4"
+ },
+ {
+  "id": "a/step2",
+  "kind": "photo",
+  "slots": [
+   "P",
+   "L"
+  ],
+  "texts": {
+   "cap": 30
+  },
+  "what": "세로 1 + 가로 1"
+ },
+ {
+  "id": "a/tall-side",
+  "kind": "photo",
+  "slots": [
+   "P",
+   "L",
+   "L"
+  ],
+  "texts": {
+   "cap": 24
+  },
+  "what": "세로 1 + 옆 가로 2"
+ },
+ {
+  "id": "a/mix4",
+  "kind": "photo",
+  "slots": [
+   "P",
+   "L",
+   "L",
+   "L"
+  ],
+  "texts": {
+   "cap": 40
+  },
+  "what": "세로 1 + 가로 3"
+ },
+ {
+  "id": "a/hero6",
+  "kind": "photo",
+  "slots": [
+   "A",
+   "P",
+   "P",
+   "S",
+   "S",
+   "S"
+  ],
+  "texts": {
+   "cap": 40
+  },
+  "what": "큰 1 + 옆 2 + 아래 3"
+ },
+ {
+  "id": "photo/op3",
+  "kind": "chapter",
+  "slots": [
+   "L",
+   "S",
+   "S"
+  ],
+  "texts": {
+   "day": 16
+  },
+  "what": "날 여는 쪽 3장"
+ },
+ {
+  "id": "photo/mix4",
+  "kind": "photo",
+  "slots": [
+   "L",
+   "P",
+   "L",
+   "L"
+  ],
+  "texts": {},
+  "what": "가로 1 + 세로 1 + 가로 2"
+ },
+ {
+  "id": "photo/five",
+  "kind": "photo",
+  "slots": [
+   "P",
+   "P",
+   "P",
+   "P",
+   "P"
+  ],
+  "texts": {},
+  "what": "세로 2 + 세로 3"
+ },
+ {
+  "id": "photo/hero6",
+  "kind": "photo",
+  "slots": [
+   "A",
+   "P",
+   "P",
+   "P",
+   "P",
+   "P"
+  ],
+  "texts": {},
+  "what": "큰 1 + 작은 5"
+ },
+ {
+  "id": "b/e-five",
+  "kind": "photo",
+  "slots": [
+   "L",
+   "S",
+   "S",
+   "S",
+   "S"
+  ],
+  "texts": {
+   "no": 2,
+   "place": 12,
+   "meta": 28,
+   "cap": 40
+  },
+  "what": "머리 + 가로 1 + 작은 4"
+ },
+ {
+  "id": "b/e-scene",
+  "kind": "photo",
+  "slots": [
+   "P",
+   "L",
+   "L"
+  ],
+  "texts": {
+   "no": 2,
+   "place": 10,
+   "meta": 28,
+   "memo": 64,
+   "cap": 30
+  },
+  "what": "세로 1 + 머리 + 가로 2"
+ },
+ {
+  "id": "b/e-list5",
+  "kind": "photo",
+  "slots": [
+   "S",
+   "S",
+   "S",
+   "S",
+   "S"
+  ],
+  "texts": {
+   "no": 2,
+   "place": 12,
+   "meta": 28,
+   "n0": 10,
+   "t0": 28,
+   "n1": 10,
+   "t1": 28,
+   "n2": 10,
+   "t2": 28,
+   "n3": 10,
+   "t3": 28,
+   "n4": 10,
+   "t4": 28
+  },
+  "what": "들른 곳 다섯 줄"
+ },
+ {
+  "id": "b/e-hero6",
+  "kind": "photo",
+  "slots": [
+   "A",
+   "P",
+   "P",
+   "S",
+   "S",
+   "S"
+  ],
+  "texts": {
+   "place": 10,
+   "cap": 30
+  },
+  "what": "큰 1 + 옆 2 + 아래 3"
+ },
+ {
+  "id": "mag/pinwheel",
+  "kind": "photo",
+  "slots": [
+   "L",
+   "P",
+   "P",
+   "L"
+  ],
+  "texts": {
+   "cap": 30,
+   "body": 110
+  },
+  "what": "엇갈린 4 + 짧은 기사"
+ },
+ {
+  "id": "mag/side-notes",
+  "kind": "photo",
+  "slots": [
+   "P",
+   "L",
+   "L"
+  ],
+  "texts": {
+   "cap1": 16,
+   "cap2": 16,
+   "deck": 48
+  },
+  "what": "세로 1 + 옆 단 가로 2"
+ },
+ {
+  "id": "mag/step2",
+  "kind": "photo",
+  "slots": [
+   "P",
+   "L"
+  ],
+  "texts": {
+   "cap": 36
+  },
+  "what": "세로 1 + 가로 1"
+ },
+ {
+  "id": "mag/hero5",
+  "kind": "photo",
+  "slots": [
+   "L",
+   "P",
+   "P",
+   "P",
+   "P"
+  ],
+  "texts": {
+   "cap": 40
+  },
+  "what": "가로 1 + 세로 4"
+ },
+ {
+  "id": "album/five",
+  "kind": "photo",
+  "slots": [
+   "P",
+   "S",
+   "S",
+   "L",
+   "L"
+  ],
+  "texts": {
+   "memo": 44
+  },
+  "what": "세로 1 + 정사각 2 + 가로 2"
+ },
+ {
+  "id": "album/tall-wide",
+  "kind": "photo",
+  "slots": [
+   "P",
+   "L"
+  ],
+  "texts": {
+   "memo": 24
+  },
+  "what": "세로 1 + 가로 1"
+ },
+ {
+  "id": "album/pocket6",
+  "kind": "photo",
+  "slots": [
+   "L",
+   "L",
+   "L",
+   "L",
+   "L",
+   "L"
+  ],
+  "texts": {
+   "memo": 60
+  },
+  "what": "가로 6"
+ },
+ {
+  "id": "diary/margin3",
+  "kind": "photo",
+  "slots": [
+   "S",
+   "S",
+   "S"
+  ],
+  "texts": {
+   "body": 220
+  },
+  "what": "일기 + 여백 사진 3"
+ },
+ {
+  "id": "diary/hero5",
+  "kind": "photo",
+  "slots": [
+   "L",
+   "S",
+   "S",
+   "S",
+   "S"
+  ],
+  "texts": {
+   "body": 110
+  },
+  "what": "가로 1 + 작은 4 + 일기"
+ },
+ {
+  "id": "diary/side2",
+  "kind": "photo",
+  "slots": [
+   "P",
+   "L"
+  ],
+  "texts": {
+   "cap": 40
+  },
+  "what": "세로 1 + 가로 1 + 메모"
+ },
+ {
+  "id": "diary/row4",
+  "kind": "photo",
+  "slots": [
+   "P",
+   "P",
+   "P",
+   "P"
+  ],
+  "texts": {
+   "body": 200
+  },
+  "what": "작은 세로 4 + 일기"
+ },
+ {
+  "id": "diary/sheet6",
+  "kind": "photo",
+  "slots": [
+   "A",
+   "A",
+   "A",
+   "A",
+   "A",
+   "A"
+  ],
+  "texts": {
+   "w1": 4,
+   "b1": 85
+  },
+  "what": "모음 6 + 짧은 일기"
+ }
+]

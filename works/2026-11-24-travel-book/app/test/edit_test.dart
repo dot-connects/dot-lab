@@ -78,6 +78,26 @@ void main() {
     expect(real.pages.length, 3);
   });
 
+  test('remove: a page never closes up into a retired design (r46: a/pair is kept only for old books)', () {
+    final pair = _d('a/pair'), row = _d('a/row');
+    expect((pair.retired, row.retired), (true, false));
+    final b = _book();
+    b.pages[1] = PageSpec('a/side3', ['p1', 'p2', 'p3'], text: {'cap': '협재'});
+    final e = BookEdit(b, [pair, ..._defs.where((d) => d != pair)]); // the retired one would be found first
+    expect(e.remove(1, 0, []), RemoveResult.closedUp);
+    expect(e.b.pages[1].layout, 'a/row');
+  });
+
+  test('swapping in a candidate the editor left out: the old photo becomes the unplaced one, no pick twice', () {
+    final e = BookEdit(_book()..spare = ['p5'], _defs);
+    e.swap(2, 0, 'p5'); // p5 is already a pick: p4 steps out and stays a candidate
+    expect(e.b.picks.where((p) => p.id == 'p5'), hasLength(1));
+    expect(e.b.picks.map((p) => p.id), contains('p4'));
+    expect(e.b.spare, ['p4']);
+    e.swap(1, 0, 'p8'); // a pool photo that was never a pick takes p1's pick
+    expect(e.b.picks.map((p) => p.id), allOf(contains('p8'), isNot(contains('p1'))));
+  });
+
   test('remove: closes up when a design has the other slots, else fills from the same day, else drops a lone page', () {
     final e = BookEdit(_book(), _defs);
     final strip = _d('a/strip3');
@@ -218,9 +238,9 @@ void main() {
     expect(e.hasWords(2), isFalse);
   });
 
-  test('the font list: theme default first, twelve faces; the downloadable ones have their files on the Worker and in book.js, the rest are bundled', () {
+  test('the font list (r46): theme default first, nine faces; downloadable ones on the Worker and in book.js, the rest bundled; every cell has its preview file', () {
     expect(bookFonts.first.css, isNull);
-    expect(bookFonts.length, 13);
+    expect(bookFonts.length, 10);
     final html = File('assets/book/index.html').readAsStringSync(), js = File('assets/book/book.js').readAsStringSync();
     for (final f in bookFonts.skip(1)) {
       final family = f.css!;
@@ -234,11 +254,45 @@ void main() {
       } else {
         expect(html.contains('font-family:"$family"'), isTrue, reason: '$family is bundled');
       }
-      expect(File('assets/fonts/preview/${f.preview}-Regular.ttf').existsSync() || f.preview == 'Pretendard' || f.preview == 'Hahmlet', isTrue, reason: f.preview);
     }
-    expect(knownFont('Jua'), 'Jua');
+    for (final f in [...bookFonts, for (final t in ['a', 'album', 'photo']) themeFont(t)]) {
+      for (final w in f.weights) {
+        expect(File('assets/fonts/preview/Pv${f.preview}-$w.ttf').existsSync(), isTrue, reason: 'Pv${f.preview}-$w');
+      }
+    }
+    // retired picks still draw (their files stay on the Worker), are not offered, and no longer ship in the APK
+    for (final f in retiredFonts) {
+      expect(knownFont(f), f);
+      expect(bookFonts.any((b) => b.css == f), isFalse);
+      for (final file in downloadableFonts[f]!) {
+        expect(File('../worker/public/fonts/$file').existsSync(), isTrue, reason: file);
+      }
+    }
+    expect(html.contains('Hahmlet'), isTrue); // only in the comment
+    expect(html.contains('font-family:"Hahmlet"'), isFalse);
+    expect(File('assets/book/fonts/Hahmlet.woff2').existsSync(), isFalse);
     expect(knownFont('Some Future Font'), isNull); // a book from a newer app still renders in the theme's own font
     expect(textScale['s']! < 1 && textScale['l']! > 1, isTrue);
+  });
+
+  test('weight steps: one preview weight lighter or heavier inside the face; one-weight faces are single', () {
+    final maru = bookFonts.firstWhere((f) => f.css == 'MaruBuri'), sun = bookFonts.firstWhere((f) => f.css == 'Sunflower');
+    expect([for (final d in [-1, 0, 1]) previewWeight(maru, d)], [300, 400, 600]);
+    expect([for (final d in [-1, 0, 1]) previewWeight(sun, d)], [300, 500, 700]);
+    expect([for (final f in bookFonts.where((f) => f.single)) f.css], ['Diphylleia', 'Orbit', 'Yeon Sung']);
+  });
+
+  test('weight: kept in the working copy and the book JSON, counted as a 글자 change, put back by 원본', () {
+    final real = _book(), e = BookEdit(real, _defs);
+    expect(e.changed(EditStep.type), isFalse);
+    e.b.weight = 1;
+    expect(e.changed(EditStep.type), isTrue);
+    expect(Book.fromJson(jsonDecode(jsonEncode(e.b.toJson())) as Map<String, dynamic>).weight, 1);
+    e.applyTo(real);
+    expect(real.weight, 1);
+    e.reset(EditStep.type);
+    expect(e.b.weight, 0);
+    expect(Book.fromJson(jsonDecode(jsonEncode(e.b.toJson())) as Map<String, dynamic>).weight, 0); // an old book has no key
   });
 
   test('the page colour is kept in the working copy, in the book JSON, and reaches the book on applyTo; 원본 puts it back', () {

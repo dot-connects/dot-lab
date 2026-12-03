@@ -155,8 +155,10 @@ class LayoutDef {
   final Map<String, int> limits; // text key -> max characters (designer layouts, r11)
   final String when; // when the editor should use it (read by the model)
   final List<String> formats;
+  /// Kept so books made with it still render (r46), never chosen for a new book or a page closing up.
+  final bool retired;
   const LayoutDef(this.id, this.kind, this.slots,
-      {this.texts = const [], this.limits = const {}, this.when = '', this.formats = const ['phone', 'a5', 'square']});
+      {this.texts = const [], this.limits = const {}, this.when = '', this.formats = const ['phone', 'a5', 'square'], this.retired = false});
   factory LayoutDef.fromJson(Map<String, dynamic> j) {
     final t = j['texts'];
     final limits = t is Map ? {for (final e in t.entries) e.key as String: (e.value as num).toInt()} : <String, int>{};
@@ -168,6 +170,7 @@ class LayoutDef {
       limits: limits,
       when: j['when'] as String? ?? '',
       formats: (j['formats'] as List? ?? const ['phone', 'a5', 'square']).cast<String>(),
+      retired: j['retired'] == true,
     );
   }
 }

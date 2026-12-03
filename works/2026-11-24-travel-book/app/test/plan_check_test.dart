@@ -69,15 +69,15 @@ void main() {
       expect(p.picks.firstWhere((x) => x.id == 'p7').score, 50);
     });
 
-    test('never more than 44 photos and 4 videos reach /write; must-includes survive the cut', () {
-      final many = [for (var i = 0; i < 60; i++) c('x$i')] + [for (var i = 0; i < 6; i++) c('v$i', video: true, durMs: 5000)];
+    test('never more than 66 photos and 4 videos reach /layout; must-includes survive the cut', () {
+      final many = [for (var i = 0; i < 80; i++) c('x$i')] + [for (var i = 0; i < 6; i++) c('v$i', video: true, durMs: 5000)];
       final ai = {
-        'picks': [for (var i = 0; i < 60; i++) {'id': 'x$i', 'score': i}] + [for (var i = 0; i < 6; i++) {'id': 'v$i', 'score': 90}],
+        'picks': [for (var i = 0; i < 80; i++) {'id': 'x$i', 'score': i}] + [for (var i = 0; i < 6; i++) {'id': 'v$i', 'score': 90}],
         'ask': [], 'clips': [], 'chapters': [], 'theme': 'a',
       };
       final p = checkPick(ai, many, o, must: {'x0'}); // x0 has the lowest score
       final ids = p.picks.map((x) => x.id).toSet();
-      expect(ids.where((i) => i.startsWith('x')).length, 44);
+      expect(ids.where((i) => i.startsWith('x')).length, 66);
       expect(ids.where((i) => i.startsWith('v')).length, 4);
       expect(ids.contains('x0'), isTrue);
       expect(p.picks.length, lessThanOrEqualTo(maxBookImages));

@@ -11,8 +11,9 @@ const themes = ['a', 'b', 'c', 'diary', 'mag', 'album', 'photo'];
 /// choice; books already made in it still open).
 const pickableThemes = ['photo', 'b', 'mag', 'a', 'album', 'diary'];
 
-/// Photos and videos one book may carry into /write (its 48-image cap).
-const maxPickPhotos = 44, maxPickVideos = 4, maxBookImages = 48;
+/// Candidates one book may carry into /layout (the Worker takes 72 images); the editor places as many as make a good
+/// book, the rest stay as 다듬기 candidates (r46, operator 12-04: no fixed count).
+const maxPickPhotos = 66, maxPickVideos = 4, maxBookImages = 70;
 
 String recommendTheme(List<Chapter> ch, {required bool hasDiaryNotes}) {
   if (hasDiaryNotes) return 'diary';

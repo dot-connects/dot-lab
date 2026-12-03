@@ -38,7 +38,7 @@ const samplePages = <String, List<SamplePage>>{
     ('photo/c1', 1, {'title': '', 'period': _p2}, '표지'),
     ('photo/op', 1, {'day': '둘째 날, 6월 13일'}, '하루를 여는 쪽'),
     ('photo/top2', 3, {}, '석 장을 맞붙여'),
-    ('photo/side', 3, {}, '큰 장면과 작은 것들'),
+    ('photo/seq3', 3, {}, '같은 장면 석 장'),
     ('photo/n2', 2, {}, '밤은 검은 쪽'),
   ],
   'album': [
@@ -53,7 +53,7 @@ const samplePages = <String, List<SamplePage>>{
     ('b/op-times', 1, {'dayline': '둘째 날', 'day': '6월 13일 토요일', 'times': '08:30  항구\n09:10  섬 선착장\n11:00  모래 해변\n13:20  등대 언덕\n16:40  항구 앞 식당'}, '하루를 여는 쪽'),
     ('b/e-wide', 1, {'no': '01', 'place': '모래 해변', 'meta': '6월 12일 금 · 14:20 · 바닷가 마을', 'memo': '물이 빠져 앞의 작은 섬까지 걸어갈 수 있을 것 같았다.'}, '장소 한 곳'),
     ('b/e-two', 2, {'no': '05', 'place': '항구 앞 식당', 'meta': '6월 13일 토 · 16:40 · 항구 마을', 'memo': '생선구이와 죽. 주인 아주머니가 옆에서 그물을 손질했다.'}, '장소 한 곳, 두 장'),
-    ('b/e-essay', 1, {'no': '05', 'place': '항구 앞 식당', 'meta': '6월 13일 토 · 16:40 · 항구 마을', 'memo': '주인 아주머니가 가게 앞에서 그물을 손질하고 있었다. 오늘은 고기가 잘 잡혔다고 먼저 웃으며 말해 주셨다. 우리는 죽 두 그릇과 생선구이 한 접시를 시켰다. 창밖으로 바다가 보였고, 사흘 중 가장 오래 앉아 있던 식탁이었다.'}, '이야기가 있는 곳'),
+    ('b/e-pair', 2, {'no': '06', 'place': '등대 언덕', 'meta': '6월 13일 토 · 13:20 · 섬 북쪽', 'memo': '언덕 끝 등대까지 걸어 올라갔다. 바람이 세서 모자를 손에 들고 걸었다.'}, '장소 한 곳, 세로 두 장'),
   ],
   'c': [
     ('c/cover-kraft', 0, {'title': '', 'period': _p2}, '표지'),
@@ -73,7 +73,7 @@ const samplePages = <String, List<SamplePage>>{
     ('mag/c-mast', 1, {'mast': 'TRAVEL', 'period': '2026 여름\n6. 12 – 6. 14', 'title': '', 'lines': '섬으로 가는 첫 배\n항구의 점심\n밭 사잇길'}, '표지'),
     ('mag/op-spread', 1, {'kicker': 'The First Ferry', 'title': '섬으로 첫 배', 'deck': '여섯 시에 일어난 사람만 볼 수 있는 바다가 있다', 'credit': '6월 13일 토요일 · 항구에서'}, '꼭지를 여는 쪽'),
     ('mag/wide-text', 1, {'cap': '항구 앞 식당, 그물을 손질하던 오후', 'body': '주인 아주머니가 가게 앞에서 그물을 손질하고 있었다. 오늘은 고기가 잘 잡혔다고, 묻지도 않았는데 먼저 웃으며 말해 주셨다. 우리는 죽 두 그릇과 생선구이 한 접시를 시켰다.\n바다에서 막 올라온 것들은 양념이 필요 없었다. 창밖으로는 바다가 보였고, 바람이 불 때마다 처마 끝의 풍경이 흔들렸다. 사흘 중 가장 오래 앉아 있던 식탁이었다.'}, '기사 본문'),
-    ('mag/quote', 1, {'quote': '물이 빠지면 앞의 섬까지 걸어갈 수 있을 것 같았다', 'who': '6월 12일, 바닷가에서'}, '뽑아 쓴 한 문장'),
+    ('mag/pair-text', 2, {'cap': '섬의 돌담길과 밭', 'body': '섬에서 나와 바닷길을 따라 천천히 걸었다. 지도에는 십오 분이라고 나왔는데 한 시간이 걸렸다. 돌담마다 서서 사진을 찍었기 때문이다.\n밭에서 일하던 할머니가 어디서 왔느냐고 물으셨다. 서울이라고 하니 멀리서 왔다며 당근 두 개를 쥐여 주셨다.'}, '짝 두 장과 본문'),
     ('mag/grid4', 4, {'head': '사흘의 작은 것들', 'cap1': '시장의 귤', 'cap2': '바닷가 조개', 'cap3': '해변 커피', 'cap4': '창이 좋은 카페'}, '번호 붙인 안내 지면'),
   ],
 };
@@ -116,7 +116,7 @@ ThemeRender themeRenderer(String booksDir) => (theme, photos, title) async {
       final ids = [...samplePhotoIds.skip(shift), ...samplePhotoIds.take(shift)];
       // the theme's CSS is in the key: an app update that restyles the theme does not show the old render
       final css = await rootBundle.loadString('assets/book/themes/$theme/theme.css').catchError((_) => '');
-      final n = samplePages[theme]!.length, id = 'preview-$theme-${_key('$title|${ids.join('|')}|$css|samples1|${fontStore?.has('Nanum Pen Script')}|${fontStore?.has('Gaegu')}')}';
+      final n = samplePages[theme]!.length, id = 'preview-$theme-${_key('$title|${ids.join('|')}|$css|samples2|${fontStore?.has('Yeon Sung')}|${fontStore?.has('Gaegu')}')}';
       final out = '${(await getTemporaryDirectory()).path}/preview/$id';
       final cached = [for (var k = 1; k <= n; k++) '$out/p$k.jpg'];
       if (cached.every((p) => File(p).existsSync())) return cached;

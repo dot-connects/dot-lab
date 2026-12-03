@@ -107,6 +107,7 @@ class _BookWebViewState extends State<BookWebView> with WidgetsBindingObserver, 
 
   Future<void> _render() async {
     if (_c == null || !_loaded) return;
+    fontStore?.forBook(widget.book);
     await _c!.evaluateJavascript(source: 'window.renderBook(${jsonEncode(widget.book)}, {spread: ${widget.spread}, reader: true})');
   }
 

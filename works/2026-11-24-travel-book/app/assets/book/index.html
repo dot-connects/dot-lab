@@ -16,11 +16,14 @@
 @font-face{font-family:"Spoqa Han Sans Neo";font-weight:400;src:url(fonts/SpoqaHanSansNeo-Regular.woff2)}
 @font-face{font-family:"Spoqa Han Sans Neo";font-weight:500;src:url(fonts/SpoqaHanSansNeo-Medium.woff2)}
 @font-face{font-family:"Spoqa Han Sans Neo";font-weight:700;src:url(fonts/SpoqaHanSansNeo-Bold.woff2)}
-/* every font here is cut to KS X 1001 hangul + Latin (tools: scratch shrinkfonts.py); a rarer syllable falls back to the system font
-   다듬기 fonts: the handwriting ones run small, size-adjust brings them to the others' size.
-   The fonts the person can pick that are not a theme's own (Gowun, Do Hyeon, Plex, Myeongjo, Jua, Hi Melody, Poor Story, and the pen fonts Nanum Pen Script / Gaegu of themes album and c) are NOT
-   here: the app downloads them on first use into its storage and book.js adds them (FONT_FILES, served at /fonts/). */
-@font-face{font-family:"Hahmlet";font-weight:100 900;src:url(fonts/Hahmlet.woff2)}
+/* every font here is cut to KS X 1001 hangul + Latin (tools/make_fonts.py for MaruBuri); a rarer syllable falls back to the system font.
+   The fonts the person can pick that are not a theme's own (Gaegu, Diphylleia, NanumSquare Neo, LINE Seed KR, Sunflower, Orbit,
+   Yeon Sung = the album's pen, and the retired picks incl. Hahmlet) are NOT here: the app downloads them into its storage and
+   book.js adds them (FONT_FILES, served at /fonts/). */
+@font-face{font-family:"MaruBuri";font-weight:300;src:url(fonts/MaruBuri-Light.woff2)}
+@font-face{font-family:"MaruBuri";font-weight:400;src:url(fonts/MaruBuri-Regular.woff2)}
+@font-face{font-family:"MaruBuri";font-weight:600;src:url(fonts/MaruBuri-SemiBold.woff2)}
+@font-face{font-family:"MaruBuri";font-weight:700 900;src:url(fonts/MaruBuri-Bold.woff2)}
 html,body{margin:0;height:100%;background:#1b1b1b;overscroll-behavior:none}
 /* the book: one page per screen width, horizontal snap */
 #book{display:flex;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}

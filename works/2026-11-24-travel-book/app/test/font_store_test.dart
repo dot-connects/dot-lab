@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tripbook/book/font_store.dart';
+import 'package:tripbook/core/edit.dart' show retiredFonts;
 
 void main() {
   late Directory tmp;
@@ -59,14 +60,20 @@ void main() {
     expect(s.has('Jua'), isFalse);
   });
 
-  test('prefetch: every missing font, sequentially, skipping what is cached; offline it stops after the first miss', () async {
+  test('prefetch: every missing pickable font, sequentially, skipping what is cached; retired ones only on demand; offline it stops after the first miss', () async {
     final s = store();
-    await s.ensure('Do Hyeon');
+    await s.ensure('Orbit');
     asked.clear();
     await s.prefetchAll();
-    expect(asked.contains('DoHyeon-Regular.woff2'), isFalse);
-    expect(downloadableFonts.keys.every(s.has), isTrue);
-    expect(asked.length, downloadableFonts.values.expand((f) => f).length - 1);
+    final pickable = downloadableFonts.keys.where((f) => !retiredFonts.contains(f));
+    expect(asked.contains('Orbit-Regular.woff2'), isFalse);
+    expect(pickable.every(s.has), isTrue);
+    expect(asked.length, pickable.expand((f) => downloadableFonts[f]!).length - 1);
+    expect(retiredFonts.any(s.has), isFalse); // an older book's pick is fetched when that book is shown (forBook)
+    s.forBook({'style': {'font': 'Jua'}});
+    expect(asked.last, 'Jua-Regular.woff2'); // asked at once
+    await s.ensure('Jua'); // joins the download in flight
+    expect(s.has('Jua'), isTrue);
     final t = store();
     Directory('${tmp.path}/fonts').listSync().forEach((e) => e.deleteSync());
     online = false;
@@ -82,7 +89,7 @@ void main() {
     await s.ensure('Poor Story');
     expect(s.has('Poor Story'), isTrue);
     final tapped = asked.indexOf('PoorStory-Regular.woff2');
-    expect(tapped, lessThanOrEqualTo(2), reason: 'asked: $asked'); // after the family in flight, before the rest
+    expect(tapped, lessThanOrEqualTo(downloadableFonts.values.first.length), reason: 'asked: $asked'); // after the family in flight, before the rest
     await all;
     expect(asked.length, greaterThan(tapped + 1)); // the prefetch went on afterwards
   });

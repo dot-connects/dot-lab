@@ -2,12 +2,13 @@
 // [이대로 책 만들기] goes on to 어떤 책으로 만들까요? (choose_theme.dart), where theme and length are picked.
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/plan_check.dart' show maxBookImages;
 import '../new_book/draft.dart';
 import '../tokens.dart';
 import '../widgets.dart';
 import 'video_sheet.dart';
 
-const maxInBook = 48; // photos + videos, so /write never gets more
+const maxInBook = maxBookImages; // photos + videos, so /layout never gets more
 
 class PicksReviewScreen extends StatelessWidget {
   final List<(DateTime, List<PhotoRef>)> days;
@@ -46,7 +47,7 @@ class PicksReviewScreen extends StatelessWidget {
       if (full) {
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
-          ..showSnackBar(const SnackBar(content: Text('한 권에 48장까지')));
+          ..showSnackBar(const SnackBar(content: Text('후보는 $maxInBook장까지')));
       } else {
         onAdd(d);
       }
@@ -55,8 +56,8 @@ class PicksReviewScreen extends StatelessWidget {
     return NbScaffold(
       onBack: onBack,
       right: topLabel(videos > 0 ? '사진 $n · 영상 $videos' : '사진 $n'),
-      title: '이 $n장으로 만들어요',
-      lead: '${fmtInt(from)}장에서 골랐어요. 사진을 누르면 빼거나 바꿀 수 있어요.',
+      title: '후보 $n장을 골랐어요',
+      lead: '${fmtInt(from)}장에서 골랐어요. 책에는 AI가 이 중에서 고른 만큼 들어가요. 사진을 누르면 빼거나 바꿀 수 있어요.',
       fade: true,
       body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (notice != null)

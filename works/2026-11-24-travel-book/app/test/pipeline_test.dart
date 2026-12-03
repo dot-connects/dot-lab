@@ -160,6 +160,8 @@ class FakeAi implements AiClient {
     return jobs[job] ?? const AiFailed('none', terminal: true);
   }
 
+  List<Map<String, Object>> lastCatalog = const [];
+
   @override
   Future<AiResult> layout(List<AiImage> images, List<AiShot> shots,
       {required String job,
@@ -169,8 +171,10 @@ class FakeAi implements AiClient {
       List<Map<String, Object>> scenes = const [],
       List<Map<String, String?>> notes = const [],
       Map<String, Object?> opts = const {},
+      List<String> mustInclude = const [],
       List<String>? fix,
       Map<String, dynamic>? prev}) async {
+    lastCatalog = catalog;
     laidOut.add({'theme': theme, 'fix': fix, 'opts': opts, 'n': images.length, 'job': job, 'scenes': scenes});
     if (onLayout != null) return onLayout!(images);
     jobs[job] = _plan(images, catalog);
@@ -289,20 +293,20 @@ void main() {
     expect(saved!.stage, 'picked');
   });
 
-  test('pick: the final look carries ~2.6x the book photos (normal: 32 -> 83) plus 4 scenes per video', () async {
+  test('pick: the final look carries ~2.6x the candidates up to its image cap (normal: 56 -> 128 - 8 video scenes) plus 4 scenes per video', () async {
     final shots = [
-      for (var i = 0; i < 90; i++) _shot('p$i', 12 + i % 3, i % 60),
+      for (var i = 0; i < 150; i++) _shot('p$i', 12 + i % 3, i % 60),
       _shot('v1', 12, 1, video: true),
       _shot('v2', 13, 1, video: true),
     ];
     await pipe(FakeSource()).pick(
-        from: DateTime(2026, 6, 12), to: DateTime(2026, 6, 14), shots: shots, inRange: 92, albums: 1, opts: BookOptions(), must: {'p5'});
+        from: DateTime(2026, 6, 12), to: DateTime(2026, 6, 14), shots: shots, inRange: 152, albums: 1, opts: BookOptions(), must: {'p5'});
     final imgs = ai.picked.single;
-    expect(imgs.where((i) => i.atMs == null).length, 83);
+    expect(imgs.where((i) => i.atMs == null).length, 120);
     expect(imgs.where((i) => i.atMs != null).length, 8);
     expect(imgs.length, lessThanOrEqualTo(maxAiImages));
     expect(imgs.map((i) => i.id), contains('p5'));
-    expect(ai.scouted.expand((b) => b).length, 92); // the first look saw every photo and both clips of this small trip
+    expect(ai.scouted.expand((b) => b).length, 152); // the first look saw every photo and both clips of this small trip
   });
 
   test('a video is decoded once per run, however many steps look at it', () async {
@@ -666,6 +670,28 @@ void main() {
     expect(await p.write(r.book), AiState.ok);
     expect(ai.polled.first, 'gone-1');
     expect(ai.laidOut.first['job'], 'gone-1');
+  });
+
+  test('the editor leaves candidates out: they stay spare (not copied), only a must photo is added back', () async {
+    final p = pipe(src());
+    final r = await p.pick(from: DateTime(2026, 6, 12), to: DateTime(2026, 6, 14), shots: trip(), inRange: 25, albums: 1, opts: BookOptions());
+    final photos = [for (final x in r.book.picks) if (!x.id.startsWith('v')) x.id];
+    r.book.mustInclude = {photos.last};
+    ai.onLayout = (images) {
+      final full = ai._plan(images, ai.lastCatalog) as AiOk;
+      final pages = (full.body['pages'] as List).take(3).toList(); // cover + the first two: the rest left out
+      return AiOk({...full.body, 'pages': pages});
+    };
+    expect(await p.write(r.book), AiState.ok);
+    // the retry asks for the must photo only (and a book this short), never for the candidates left out
+    final fix = (ai.laidOut.last['fix'] as List).join(' | ');
+    expect(fix, contains('꼭 넣을 사진이 빠졌다: ${photos.last}'));
+    expect(fix, isNot(contains(photos[5])));
+    final placed = {for (final pg in r.book.pages) ...pg.ids};
+    expect(placed, contains(photos.last));
+    expect(r.book.spare, isNotEmpty);
+    expect(r.book.spare.toSet().intersection(placed), isEmpty);
+    expect({...placed, ...r.book.spare}, containsAll(r.book.picks.map((x) => x.id)));
   });
 
   test('resumed layout fix answer places missing ids without a third paid job', () async {

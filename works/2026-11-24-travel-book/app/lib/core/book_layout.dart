@@ -7,25 +7,28 @@ import 'models.dart';
 import 'paginate.dart';
 
 class LayoutRules {
-  final int lo, hi, minDistinct;
+  final int hi, minDistinct;
   final double proseePerDay, memoRatio;
   final int textPages; // pages of a 'text' layout (words only) at most: a book of them reads half empty
-  const LayoutRules(this.lo, this.hi, this.minDistinct, {this.proseePerDay = 0, this.memoRatio = 0, this.textPages = 2});
-  Map<String, Object> toJson(int shots) => {'pages': pageRange(shots), 'min_distinct': minDistinct};
+  final double perShot; // pages a candidate at most (all placed, airy pages): diary pages hold fewer photos
+  const LayoutRules(this.hi, this.minDistinct, {this.proseePerDay = 0, this.memoRatio = 0, this.textPages = 2, this.perShot = .6});
+  // choose: the Worker tells the editor the photos are candidates (older apps placed every one)
+  Map<String, Object> toJson(int shots) => {'pages': pageRange(shots), 'min_distinct': minDistinct, 'choose': true};
 
-  /// Long trips get more pages: 40+ photos -> 0.4..0.75 pages a photo.
-  List<int> pageRange(int shots) => shots <= 40 ? [lo, hi] : [math.max(lo, (shots * 0.4).round()), math.max(hi, (shots * 0.75).round())];
+  /// [shots] = the candidates sent; the editor places as many as make a good book (operator 12-04: no fixed count),
+  /// so the range is wide: a quarter of them as pages (a few placed) up to [perShot] (all of them, pages of 1-3).
+  List<int> pageRange(int shots) => [math.max(8, (shots * .25).round()), math.max(hi, (shots * perShot).round())];
 }
 
 // mockups/r11/engine/themes2/<theme>.json
 const layoutRules = {
-  'a': LayoutRules(16, 26, 5, proseePerDay: 1, textPages: 1),
-  'photo': LayoutRules(16, 26, 6),
-  'album': LayoutRules(14, 22, 6, memoRatio: 0.45),
-  'b': LayoutRules(16, 26, 7, memoRatio: 0.6),
-  'c': LayoutRules(16, 26, 7, memoRatio: 0.7),
-  'diary': LayoutRules(16, 26, 7, textPages: 6),
-  'mag': LayoutRules(16, 26, 7, textPages: 4),
+  'a': LayoutRules(26, 5, proseePerDay: 1, textPages: 1),
+  'photo': LayoutRules(26, 6),
+  'album': LayoutRules(22, 6, memoRatio: 0.45),
+  'b': LayoutRules(26, 7, memoRatio: 0.6),
+  'c': LayoutRules(26, 7, memoRatio: 0.7),
+  'diary': LayoutRules(26, 7, textPages: 6, perShot: .7),
+  'mag': LayoutRules(26, 7, textPages: 4),
 };
 
 bool isIndexLayout(LayoutDef d) => d.id.contains('/ix');
@@ -33,10 +36,10 @@ bool isIndexLayout(LayoutDef d) => d.id.contains('/ix');
 /// Pose-series pages (`<t>/seq-*`): only for a /pick 연속 group, never a home for other photos.
 bool isSeriesLayout(LayoutDef d) => d.id.contains('/seq-');
 
-/// What the model chooses from (index pages are appended by code, never chosen).
+/// What the model chooses from (index pages are appended by code, never chosen; retired ones only render old books).
 List<Map<String, Object>> layoutCatalog(List<LayoutDef> defs) => [
       for (final d in defs)
-        if (!isIndexLayout(d) && d.kind != 'toc') {'id': d.id, 'kind': d.kind, 'slots': d.slots, 'texts': d.limits, 'when': d.when},
+        if (!isIndexLayout(d) && !d.retired && d.kind != 'toc') {'id': d.id, 'kind': d.kind, 'slots': d.slots, 'texts': d.limits, 'when': d.when},
     ];
 
 String orientOf(Shot s) {
@@ -73,8 +76,9 @@ int _pastAnd(String s) {
 
 /// Problems worth one more call. Empty = good as is.
 /// [order] = photo id -> scene position (core/scenes.dart); [kinds] = photo id -> /pick kind (음식 pages may gather a day).
+/// [pool] = the candidates: the editor places as many as make a good book, only the [must] ones have to be in it.
 List<String> checkLayout(Map<String, dynamic> body, List<LayoutDef> defs, Map<String, Candidate> pool, LayoutRules rules,
-    {Map<String, int> order = const {}, Map<String, String> kinds = const {}}) {
+    {Map<String, int> order = const {}, Map<String, String> kinds = const {}, Set<String> must = const {}}) {
   final errs = <String>[];
   final by = {for (final d in defs) d.id: d};
   final pages = _pages(body);
@@ -84,7 +88,7 @@ List<String> checkLayout(Map<String, dynamic> body, List<LayoutDef> defs, Map<St
   for (final (i, p) in pages.indexed) {
     final n = i + 1;
     final d = by[_s(p['layout'])];
-    if (d == null || isIndexLayout(d)) {
+    if (d == null || isIndexLayout(d) || d.retired) {
       errs.add('$n쪽: 없는 틀 ${p['layout']}');
       continue;
     }
@@ -129,8 +133,8 @@ List<String> checkLayout(Map<String, dynamic> body, List<LayoutDef> defs, Map<St
   used.forEach((k, v) {
     if (v > 1 && !(v == 2 && cover.contains(k))) errs.add('$k: $v번 썼다 (표지 사진만 본문에 한 번 더)');
   });
-  final missing = pool.keys.where((id) => !used.containsKey(id)).toList();
-  if (missing.isNotEmpty) errs.add('누락된 사진/영상: ${missing.take(20).join(', ')}');
+  final missing = must.where((id) => pool.containsKey(id) && !used.containsKey(id)).toList();
+  if (missing.isNotEmpty) errs.add('꼭 넣을 사진이 빠졌다: ${missing.take(20).join(', ')}');
   if (pages.length > 1 && _list(pages[1]['photos']).any((x) => cover.contains(_s(x['id'])))) {
     errs.add('2쪽: 표지 사진을 바로 다음 쪽에 다시 썼다 — 다른 사진으로');
   }
@@ -242,7 +246,7 @@ const _months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 
   final usedBody = <String>{};
   for (final p in _pages(body)) {
     var d = by[_s(p['layout'])];
-    if (d == null || isIndexLayout(d)) continue;
+    if (d == null || isIndexLayout(d) || d.retired) continue;
     // a title is never cut (operator 12-03: 이탈리아 came out as 이탈): a cover whose title room is too small for it
     // gives way to a cover design with the same photo slots and room for the whole title
     if (d.kind == 'cover') {
@@ -293,7 +297,7 @@ const _months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 
     if (pic != null) pages.insert(0, PageSpec(coverDef.id, [pic], text: {'title': title}));
   }
   _stamps(pages, by, pool);
-  final ix = defs.where(isIndexLayout).toList()..sort((a, b) => a.slots.length.compareTo(b.slots.length));
+  final ix = defs.where((d) => isIndexLayout(d) && !d.retired).toList()..sort((a, b) => a.slots.length.compareTo(b.slots.length));
   if (ix.isNotEmpty) {
     final order = [for (final p in pages.skip(1)) ...p.ids].where((id) => !(pool[id]?.shot.isVideo ?? true)).toSet().toList();
     // the largest index the book can fill; evenly sampled when it has more photos (an empty cell would show a hole)

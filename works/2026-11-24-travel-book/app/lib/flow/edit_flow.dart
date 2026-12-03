@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../book/edit_view.dart';
 import '../book/exporter.dart';
 import '../core/book.dart';
+import '../core/candidates.dart';
 import '../core/edit.dart';
 import '../core/models.dart' show PageSpec;
 import '../pipeline.dart' show bookJs;
@@ -69,7 +70,7 @@ class _EditFlowState extends State<EditFlow> {
       edit: e,
       page: (args, events) => EditWebView(book: () => bookJs(e.b), booksDir: app.booksDir, args: args, events: events, pauseVideos: _previewing),
       onVideoPreview: (on) => _previewing.value = on,
-      alternatives: (id) => app.pipe.alternatives(e.b, id).where((c) => !e.b.pages.any((p) => p.ids.contains(c.id))).toList(),
+      candidates: (id) => candidatesFor(e.b, id), // the working copy: photos already on its pages are left out
       copyMedia: (ids) => app.pipe.copyMedia(e.b, ids),
       scenes: (id) => app.pipe.framesOf(e.b, id),
       videoFile: (id) => app.pipe.videoFileOf(e.b, id),

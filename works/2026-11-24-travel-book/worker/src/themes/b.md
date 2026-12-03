@@ -5,8 +5,8 @@
 
 ## 순서
 1. 뼈대는 장소. 사진을 장소(같은 곳·가까운 시각)로 묶고, 장소에 01부터 번호를 매긴다. 번호는 책 전체에서 이어진다.
-2. 장소 하나 = 머리 있는 첫 쪽(e-wide·e-tall·e-two·e-three·e-detail·e-essay·e-pair·e-quote·e-specimen·e-list 중 하나) + 사진이 많으면 이어지는 쪽 0~2(e-plate·e-drop·e-stagger·e-grid4·e-strip·e-bleed). 이어지는 쪽에는 머리가 없다.
-3. 짧게 들른 곳 셋(사진 1~2장씩)은 e-list 한 쪽으로 묶는다. 먹은 것·산 것이 다섯 장 넘으면 e-specimen 한 번.
+2. 장소 하나 = 머리 있는 첫 쪽(e-wide·e-tall·e-two·e-three·e-detail·e-essay·e-pair·e-quote·e-list·e-scene·e-five 중 하나) + 사진이 많으면 이어지는 쪽 0~2(e-plate·e-drop·e-stagger·e-grid4·e-strip·e-bleed·e-hero6). 이어지는 쪽에는 머리가 없다.
+3. 짧게 들른 곳 셋(사진 1~2장씩)은 e-list 한 쪽으로 묶는다. 먹은 것·산 것이 많으면 e-five(작은 칸 넷)나 e-grid4 한 번.
 4. 첫 쪽 틀은 대표 사진의 방향으로 고른다(가로 e-wide, 세로 e-tall). 같은 첫 쪽 틀을 연달아 쓰지 않는다.
 5. 날 바뀜: op-times(가로 첫 컷) 또는 op-split(세로). times 칸은 그날 장소의 첫 사진 시각과 이름, 한 줄에 하나.
 6. 장소 안에서는 넓게 → 가까이. e-bleed 는 책 전체 3~4번, 그날 가장 센 장소에만.

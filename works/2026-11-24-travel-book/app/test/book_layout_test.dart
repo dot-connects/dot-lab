@@ -169,6 +169,44 @@ void main() {
     final many = {for (final id in ids) id: _c(id, 12, 1)};
     final pages = [_pg(pc.id, ['x0']), for (final id in ids.skip(1)) _pg(one.id, [id])];
     final o2 = repairLayout({'pages': pages}, photo, many, fallbackTitle: 't');
-    expect(o2.pages.last.layout, contains('/ix'));
+    expect(o2.pages.last.layout, isNot(contains('/ix'))); // the index pages are retired (r46): the book ends on its last photo
+  });
+
+  // r46: a retired layout stays in layouts.json (old and gifted books still render it) but a new book never gets it
+  test('retired layouts: parsed, never offered, sent back and dropped when the model still names one', () {
+    final grid6 = defs.firstWhere((d) => d.id == 'a/grid6');
+    expect(grid6.retired, isTrue);
+    expect(defs.firstWhere((d) => d.id == 'a/plate').retired, isFalse);
+    expect(layoutCatalog(defs).map((m) => m['id']), isNot(contains('a/grid6')));
+    final many = {for (var i = 0; i < 7; i++) 'x$i': _c('x$i', 12, 8 + i)};
+    final body = {
+      'pages': [
+        _pg('a/c-paper', ['x0'], {'title': '제주'}),
+        _pg('a/grid6', ['x1', 'x2', 'x3', 'x4', 'x5', 'x6']),
+      ],
+    };
+    expect(checkLayout(body, defs, many, layoutRules['a']!).join(' | '), contains('없는 틀 a/grid6'));
+    expect([for (final p in repairLayout(body, defs, many, fallbackTitle: 't').pages) p.layout], ['a/c-paper']);
+  });
+
+  test('every layout a theme ever had, retired too, still has its template (old books render)', () {
+    for (final t in ['a', 'photo', 'album', 'b', 'c', 'diary', 'mag']) {
+      final html = File('assets/book/themes/$t/layouts.html').readAsStringSync();
+      final ids = [for (final j in jsonDecode(File('assets/book/themes/$t/layouts.json').readAsStringSync()) as List) (j as Map)['id'] as String];
+      for (final id in ids) {
+        expect(html, contains('<template id="$id">'), reason: id);
+      }
+    }
+  });
+
+  test('the editor may leave photos out: the book is its choice, unplaced ones stay spare', () {
+    final body = {
+      'pages': [
+        _pg('a/c-paper', ['l1'], {'title': '제주'}),
+        _pg('a/drop', ['l2']),
+      ],
+    };
+    expect(checkLayout(body, defs, pool, layoutRules['a']!).join(' | '), isNot(contains('빠졌다')));
+    expect(checkLayout(body, defs, pool, layoutRules['a']!, must: {'p1'}).join(' | '), contains('꼭 넣을 사진이 빠졌다: p1'));
   });
 }

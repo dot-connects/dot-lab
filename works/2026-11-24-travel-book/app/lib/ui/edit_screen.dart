@@ -74,7 +74,8 @@ Color _color(String hex) => Color(0xFF000000 | int.parse(hex.substring(1), radix
 class EditScreen extends StatefulWidget {
   final BookEdit edit;
   final Widget Function(EditPageArgs args, EditEvents events) page;
-  final List<Candidate> Function(String id) alternatives; // same day, best first
+  /// What can take photo id's place (core/candidates.dart candidatesFor): the same scene, then the same day.
+  final ({List<Candidate> sameScene, List<Candidate> sameDay}) Function(String id) candidates;
   final Future<void> Function(Set<String> ids) copyMedia;
   final Future<void> Function() onSave;
   final VoidCallback onClose;
@@ -90,7 +91,7 @@ class EditScreen extends StatefulWidget {
       this.coverShots,
       required this.edit,
       required this.page,
-      required this.alternatives,
+      required this.candidates,
       required this.copyMedia,
       required this.onSave,
       required this.onClose});
@@ -119,7 +120,6 @@ class _EditScreenState extends State<EditScreen> {
   TextCmd? _cmd;
   final _tf = TextEditingController();
   final _tfFocus = FocusNode();
-  PageController? _fontPc;
   String? _coversKey; // what the cover pictures were drawn from: redrawn when the cover's words, colour or font change
   Future<List<Uint8List>>? _covers;
 
@@ -140,7 +140,6 @@ class _EditScreenState extends State<EditScreen> {
     _snackOff?.cancel();
     _tf.dispose();
     _tfFocus.dispose();
-    _fontPc?.dispose();
     super.dispose();
   }
 
@@ -182,8 +181,6 @@ class _EditScreenState extends State<EditScreen> {
         _pending = 0;
         _frameKey = null;
         _zoom = 1;
-        _fontPc?.dispose();
-        _fontPc = null;
       });
 
   void _turn(int d, {int pending = 0}) {
@@ -291,7 +288,7 @@ class _EditScreenState extends State<EditScreen> {
     final page = _page, p = e.b.pages[page];
     if (_slot >= p.ids.length) return;
     final old = p.ids[_slot];
-    final alts = [for (final c in widget.alternatives(old)) c.id];
+    final cs = widget.candidates(old), alts = [for (final c in [...cs.sameScene, ...cs.sameDay]) c.id];
     final before = p.ids.toSet();
     final r = e.remove(page, _slot, alts);
     if (r == RemoveResult.kept) {
@@ -824,56 +821,122 @@ class _EditScreenState extends State<EditScreen> {
     ]);
   }
 
-  /// 글자 (v3 B): the page stays big; the fonts are one strip whose centred font applies at once; the size is a 3-stop slider.
-  /// A font whose file is not stored yet still applies as the theme's own and swaps when it arrives (font_store.dart).
+  /// 글자 (r46): the fonts are two rows that slide sideways, each cell 「여행 한 권」 in its face (names only for a screen reader);
+  /// the first is the theme's own, picked while book.font is null. Under them 가늘게 · 보통 · 굵게 for the whole book (greyed for a
+  /// face with one weight), then the 3-stop size. A font whose file is not stored yet still applies as the theme's own and swaps
+  /// when it arrives (font_store.dart); its cell draws from the tiny 「여행 한 권」 file in the APK.
   List<Widget> _typeCard() {
-    final fonts = fontsOf(e.b.theme), cur = knownFont(e.b.font), at = math.max(0, fonts.indexWhere((f) => f.css == cur));
-    final pc = _fontPc ??= PageController(initialPage: at, viewportFraction: .36);
-    // 원본으로 (or anything else) moved the font under the strip: follow it
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (pc.hasClients && !pc.position.isScrollingNotifier.value && (pc.page ?? at).round() != at) pc.jumpToPage(at);
-    });
+    final fonts = fontsOf(e.b.theme), cur = knownFont(e.b.font);
+    final picked = fonts.firstWhere((f) => f.css == cur, orElse: () => fonts.first);
+    final shown = picked.css == null ? themeFont(e.b.theme) : picked; // what the weight cells draw in
     final missing = cur != null && fontStore != null && !fontStore!.has(cur);
     final sizeAt = const ['s', 'm', 'l'].indexOf(e.b.textSize);
-    return [
-      OptLabel('글꼴', top: 0, note: '${at + 1} / ${fonts.length}'),
-      SizedBox(
-        height: 48,
-        child: PageView.builder(
-          key: const ValueKey('font-strip'),
-          controller: pc,
-          itemCount: fonts.length,
-          onPageChanged: (i) {
-            final f = fonts[i];
-            if (f.css == knownFont(e.b.font)) return;
-            _redraw(() => e.b.font = f.css);
-            if (f.css != null) fontStore?.ensure(f.css!); // quiet: the page keeps the theme's font until the file is stored
+    final cols = (fonts.length / 2).ceil();
+    const cellW = 112.0, cellH = 46.0, gap = 8.0;
+    FontWeight fw(BookFont f, int d) => FontWeight.values[previewWeight(f, d) ~/ 100 - 1];
+    Widget cell(BookFont f) {
+      final on = f == picked, face = f.css == null ? themeFont(e.b.theme) : f;
+      return Semantics(
+        button: true,
+        selected: on,
+        label: f.css == null ? '글꼴 테마 기본' : '글꼴 ${f.label}',
+        excludeSemantics: true,
+        child: GestureDetector(
+          key: ValueKey('font-${f.css ?? 'theme'}'),
+          onTap: () {
+            final to = on ? null : f.css; // the picked cell again: back to the theme's own
+            if (to == cur) return;
+            _redraw(() => e.b.font = to);
+            if (to != null) fontStore?.ensure(to); // quiet: the page keeps the theme's font until the file is stored
           },
-          itemBuilder: (_, i) {
-            final f = fonts[i], on = i == at;
-            return Semantics(
-              button: true,
-              selected: on,
-              label: f.css == null ? '테마 기본' : f.label,
-              child: GestureDetector(
-                key: ValueKey('font-${f.css ?? 'theme'}'),
-                onTap: () => pc.animateToPage(i, duration: const Duration(milliseconds: 220), curve: Curves.easeOut),
-                child: Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 4),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(color: on ? C.ink : C.card, borderRadius: BorderRadius.circular(24)),
-                  child: Text(f.css == null ? '테마 기본' : f.label,
-                      maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: f.css == null ? null : f.preview, fontSize: 16, color: on ? C.paper : C.ink)),
+          child: Container(
+            width: cellW,
+            height: cellH,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: on ? C.ink : C.card, borderRadius: BorderRadius.circular(12), border: Border.all(color: on ? C.ink : C.cardEdge)),
+            child: Stack(fit: StackFit.expand, alignment: Alignment.center, children: [
+              Padding(padding: EdgeInsets.only(top: f.css == null ? 12 : 0), child: Center(child: Text('여행 한 권', maxLines: 1, style: TextStyle(fontFamily: 'Pv${face.preview}', fontSize: 16.5, fontWeight: fw(face, e.b.weight), color: on ? C.paper : C.ink)))), // below the 「기본」 tag
+              if (f.css == null)
+                Positioned(
+                  top: 3,
+                  right: 5,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                    decoration: BoxDecoration(color: on ? C.oak1 : C.tint, borderRadius: BorderRadius.circular(6)),
+                    child: Text('기본', style: ui(9.5, w: FontWeight.w700)),
+                  ),
                 ),
-              ),
-            );
-          },
+            ]),
+          ),
+        ),
+      );
+    }
+
+    Widget weight(int d) {
+      final on = e.b.weight == d, off = shown.single;
+      final ink = off ? C.ink2.withValues(alpha: .45) : on ? C.paper : C.ink;
+      return Expanded(
+        child: Semantics(
+          button: true,
+          selected: on,
+          enabled: !off,
+          label: '굵기 ${weightNames[d]}',
+          excludeSemantics: true,
+          child: GestureDetector(
+            key: ValueKey('weight-$d'),
+            onTap: off || on ? null : () => _redraw(() => e.b.weight = d),
+            child: Container(
+              height: 36,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: on && !off ? C.ink : Colors.transparent, borderRadius: BorderRadius.circular(10)),
+              child: Text.rich(TextSpan(children: [
+                TextSpan(text: '가', style: TextStyle(fontFamily: 'Pv${shown.preview}', fontSize: 16, fontWeight: fw(shown, d), color: ink)),
+                TextSpan(text: ' ${weightNames[d]}', style: ui(12, w: FontWeight.w600, color: ink)),
+              ])),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return [
+      OptLabel('글꼴', top: 0, note: picked.css == null ? '테마 기본' : null),
+      SizedBox(
+        height: cellH * 2 + gap,
+        child: ListView.separated(
+          key: const ValueKey('font-grid'),
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.only(right: 6),
+          itemCount: cols,
+          separatorBuilder: (_, _) => const SizedBox(width: gap),
+          itemBuilder: (_, col) => Column(mainAxisSize: MainAxisSize.min, children: [
+            cell(fonts[col]),
+            if (cols + col < fonts.length) ...[const SizedBox(height: gap), cell(fonts[cols + col])],
+          ]),
         ),
       ),
       if (missing)
         Padding(
           padding: const EdgeInsets.only(top: 6),
           child: Text(fontStore!.failed(cur) ? '인터넷 연결 후 받을 수 있어요' : '이 글꼴을 받는 중이에요 · 받으면 바로 바뀌어요', key: const ValueKey('font-wait'), style: ui(12, color: C.ink2)),
+        ),
+      Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: Row(children: [
+          SizedBox(width: 40, child: Text('굵기', style: ui(12.5, w: FontWeight.w700, color: shown.single ? C.ink2 : C.ink))),
+          Expanded(
+            child: Container(
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(color: C.tint.withValues(alpha: shown.single ? .5 : 1), borderRadius: BorderRadius.circular(12)),
+              child: Row(children: [for (final d in const [-1, 0, 1]) weight(d)]),
+            ),
+          ),
+        ]),
+      ),
+      if (shown.single)
+        Padding(
+          padding: const EdgeInsets.only(top: 5, left: 40),
+          child: Text('이 글꼴은 굵기가 하나예요', key: const ValueKey('weight-note'), style: ui(11.5, color: C.ink2)),
         ),
       OptLabel('글자 크기', note: textSizeNames[e.b.textSize]),
       Row(children: [
@@ -1012,7 +1075,7 @@ class _EditScreenState extends State<EditScreen> {
 
   List<Widget> _photoCard() {
     final p = e.b.pages[_page], id = _slot < p.ids.length ? p.ids[_slot] : null;
-    final alts = id == null || !_swapMode ? const <Candidate>[] : widget.alternatives(id).take(8).toList();
+    final alts = id == null || !_swapMode ? (sameScene: const <Candidate>[], sameDay: const <Candidate>[]) : widget.candidates(id);
     final gifted = e.gifted;
     Widget act(IconData i, String label, VoidCallback? onTap, {bool on = false, Color color = C.ink, int flex = 1}) => Expanded(
           flex: flex,
@@ -1082,33 +1145,56 @@ class _EditScreenState extends State<EditScreen> {
             onPreview: widget.onVideoPreview,
           ),
         ),
-      if (_swapMode)
-        alts.isEmpty
-            ? Padding(padding: const EdgeInsets.only(top: 10), child: Text('같은 날 다른 사진이 없어요.', style: ui(12.5, color: C.ink2)))
-            : SizedBox(
-                height: 118,
-                child: ListView.separated(
-                  padding: const EdgeInsets.only(top: 10),
-                  scrollDirection: Axis.horizontal,
-                  itemCount: alts.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 8),
-                  itemBuilder: (_, i) {
-                    final a = alts[i];
-                    return GestureDetector(
-                      onTap: () => _swapTo(a.id),
-                      child: SizedBox(
-                        width: 70,
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Photo('gallery:${a.id}', w: 70, h: 70, r: 10),
-                          const SizedBox(height: 3),
-                          Text('${two(a.local.hour)}:${two(a.local.minute)}', style: nm(11.5)),
-                          Text(a.place ?? '같은 날', maxLines: 1, overflow: TextOverflow.ellipsis, style: ui(10.5, color: C.ink2)),
-                        ]),
-                      ),
-                    );
-                  },
-                ),
-              ),
+      if (_swapMode) ..._tray(alts.sameScene, alts.sameDay),
+    ];
+  }
+
+  /// 바꾸기 tray (mockup r42 f10): the same scene, a divider, the same day; a tap swaps the selected slot.
+  List<Widget> _tray(List<Candidate> scene, List<Candidate> day) {
+    if (scene.isEmpty && day.isEmpty) {
+      return [Padding(padding: const EdgeInsets.only(top: 10), child: Text('같은 날 다른 사진이 없어요.', style: ui(12.5, color: C.ink2)))];
+    }
+    Widget thumb(Candidate a) => GestureDetector(
+          key: ValueKey('alt-${a.id}'),
+          onTap: () => _swapTo(a.id),
+          child: SizedBox(
+            width: 70,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Photo('gallery:${a.id}', w: 70, h: 70, r: 10),
+              const SizedBox(height: 3),
+              Text('${two(a.local.hour)}:${two(a.local.minute)}', style: nm(11.5)),
+            ]),
+          ),
+        );
+    final items = <Widget>[
+      ...scene.map(thumb),
+      if (scene.isNotEmpty && day.isNotEmpty)
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          Container(width: 1, height: 70, margin: const EdgeInsets.only(bottom: 18), color: C.line),
+          const SizedBox(width: 10),
+          Padding(padding: const EdgeInsets.only(bottom: 30), child: Text('같은 날\n${day.length}장', style: ui(12, w: FontWeight.w600, color: C.ink2, h: 1.3))),
+        ]),
+      ...day.map(thumb),
+    ];
+    return [
+      Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: Row(children: [
+          Text(scene.isNotEmpty ? '같은 장면 ${scene.length}장' : '같은 날 ${day.length}장', style: ui(13, w: FontWeight.w700)),
+          const Spacer(),
+          Text('비슷한 컷은 한 장만 보여요', style: ui(11.5, color: C.ink2)),
+        ]),
+      ),
+      SizedBox(
+        height: 100,
+        child: ListView.separated(
+          padding: const EdgeInsets.only(top: 8),
+          scrollDirection: Axis.horizontal,
+          itemCount: items.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 8),
+          itemBuilder: (_, i) => items[i],
+        ),
+      ),
     ];
   }
 
@@ -1119,8 +1205,9 @@ class _EditScreenState extends State<EditScreen> {
       if (e.changed(EditStep.cover)) (EditStep.cover, '표지 모양', null),
       if (b.coverColor != null && b.coverColor != s0.coverColor) (EditStep.color, '표지 ${_swatchName(b.coverColor, coverSwatches)}', _color(b.coverColor!)),
       if (b.pageColor != null && b.pageColor != s0.pageColor) (EditStep.color, '속지 ${_swatchName(b.pageColor, pageSwatches)}', _color(b.pageColor!)),
-      if (b.font != s0.font) (EditStep.type, '글꼴 ${b.font ?? '테마 기본'}', null),
+      if (b.font != s0.font) (EditStep.type, '글꼴 ${bookFonts.where((f) => f.css == b.font).firstOrNull?.label ?? '테마 기본'}', null),
       if (b.textSize != s0.textSize) (EditStep.type, '글자 ${textSizeNames[b.textSize] ?? ''}', null),
+      if (b.weight != s0.weight) (EditStep.type, '굵기 ${weightNames[b.weight] ?? ''}', null),
       if (e.changed(EditStep.words)) (EditStep.words, '문구 ${e.typedPages.isEmpty ? '제목' : '${e.typedPages.length}곳'}', null),
       if (e.moved + e.swapped + e.removed + e.trimmed.length > 0) (EditStep.photos, '사진 ${e.moved + e.swapped + e.removed + e.trimmed.length}곳', null),
       if (e.framesChanged > 0) (EditStep.photos, '틀 ${e.framesChanged}곳', null),

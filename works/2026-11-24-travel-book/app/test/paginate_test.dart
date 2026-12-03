@@ -125,6 +125,8 @@ void main() {
       final placed = {for (final p in r.pages.skip(1)) ...p.ids};
       expect({...placed, ...r.pages.first.ids}, containsAll(plan.picks.map((p) => p.id)));
       expect(r.spare, isEmpty);
+      final retired = {for (final d in ds) if (d.retired) d.id};
+      expect(r.pages.map((p) => p.layout).where(retired.contains), isEmpty); // r46: kept only for old books
       for (final pg in r.pages) {
         for (var i = 0; i < pg.ids.length; i++) {
           final s = slots[pg.layout]![i], x = byId[pg.ids[i]]!;
@@ -158,7 +160,7 @@ void main() {
       {'layout': 'cover', 'photos': [{'id': 'a'}]},
       {'layout': 'photo', 'photos': [{'id': 'a'}]},
     ]};
-    expect(checkLayout(body, ds, {for (final x in picked) x.id: x}, const LayoutRules(1, 10, 1)).any((e) => e.contains('b') && e.contains('v')), isTrue);
+    expect(checkLayout(body, ds, {for (final x in picked) x.id: x}, const LayoutRules(10, 1), must: {'b', 'v'}).any((e) => e.contains('b') && e.contains('v')), isTrue);
     final repaired = repairLayout(body, ds, {for (final x in picked) x.id: x}, fallbackTitle: 'Trip');
     final pages = placeMissing(repaired.pages, picked, plan, BookOptions(), ds, title: repaired.title);
     expect({for (final page in pages) ...page.ids}, containsAll(['a', 'b', 'v']));

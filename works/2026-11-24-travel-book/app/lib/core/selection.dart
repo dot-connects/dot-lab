@@ -173,8 +173,9 @@ double highlightShare(int marked, int tagged) => marked == 0 || tagged == 0 ? 0 
 
 const scoutKinds = {'풍경', '같이', '한명', '음식', '명소', '활동', '동물', '신기', '디테일', '이동', '실내', '기타'};
 
-/// Photos a book of each length aims for (videos come on top, up to 4).
-const lengthTarget = {'short': 20, 'normal': 32, 'long': 44};
+/// Candidates /pick chooses for a book of each length (videos come on top, up to 4): generous, the AI editor places
+/// as many as make a good book and keeps the rest for 다듬기 (r46).
+const lengthTarget = {'short': 40, 'normal': 56, 'long': 66};
 
 /// The finalists for /pick: about [count] photos from the tagged shortlist [xs] (time order), in this order:
 /// must ids, the best of each moment, the recipe's minimum per kind, the two best pose series (up to 4 frames each),

@@ -15,9 +15,9 @@ Future<void> loadFonts() async {
   final f = {
     fUi: ['assets/book/fonts/PretendardVariable.ttf'],
     fNum: ['assets/book/fonts/InterTightwght.ttf'],
-    'SUIT': ['assets/fonts/preview/SUIT-Bold.ttf'],
-    for (final f in ['GowunBatang', 'Gaegu', 'NanumPenScript', 'GowunDodum', 'Hahmlet', 'DoHyeon', 'IBMPlexSansKR', 'NanumMyeongjo', 'Jua', 'HiMelody', 'PoorStory'])
-      f: ['assets/fonts/preview/${f == 'Hahmlet' ? f : '$f-Regular'}.ttf'],
+    // the 다듬기 글자 cells (pubspec Pv*): every weight file of each face
+    for (final f in Directory('assets/fonts/preview').listSync().map((e) => e.uri.pathSegments.last).where((n) => n.startsWith('Pv')).map((n) => n.split('-').first).toSet())
+      f: [for (final e in Directory('assets/fonts/preview').listSync()) if (e.uri.pathSegments.last.startsWith('$f-')) e.path],
     'MaterialIcons': ['${Platform.environment['FLUTTER_ROOT'] ?? 'C:/DC/tools/flutter'}/bin/cache/artifacts/material_fonts/materialicons-regular.otf'],
   };
   for (final e in f.entries) {

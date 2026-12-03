@@ -81,7 +81,7 @@ class _WritingScreenState extends State<WritingScreen> with SingleTickerProvider
   String _status((WriteStage, int, int)? s) {
     final e = _elapsed, mmss = '${e.inMinutes}:${two(e.inSeconds % 60)}';
     return switch (s) {
-      null => '고른 사진 ${fmtInt(widget.picked)}장을 책으로 옮길 준비 중',
+      null => '후보 ${fmtInt(widget.picked)}장으로 책을 짤 준비 중',
       (WriteStage.previews, final d, final t) => 'AI 편집자에게 보낼 사진 정리 중 · $d / $t',
       (WriteStage.editor, _, _) when e.inSeconds > 180 => '조금 더 걸리고 있어요 · $mmss · 나가 있어도 돼요',
       (WriteStage.editor, _, _) => '${widget.words ? 'AI 편집자가 쪽을 짜고 글을 쓰는 중' : 'AI 편집자가 쪽을 짜는 중'} · $mmss',

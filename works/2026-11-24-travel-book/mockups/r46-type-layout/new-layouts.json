@@ -1,0 +1,190 @@
+[
+ {
+  "id": "a/hero5",
+  "kind": "photo",
+  "slots": [
+   "L",
+   "P",
+   "P",
+   "P",
+   "P"
+  ],
+  "texts": {
+   "cap": 40
+  },
+  "what": "가로 1 + 작은 4"
+ },
+ {
+  "id": "a/step2",
+  "kind": "photo",
+  "slots": [
+   "P",
+   "L"
+  ],
+  "texts": {
+   "cap": 30
+  },
+  "what": "세로 1 + 가로 1"
+ },
+ {
+  "id": "a/mix4",
+  "kind": "photo",
+  "slots": [
+   "P",
+   "L",
+   "L",
+   "L"
+  ],
+  "texts": {
+   "cap": 40
+  },
+  "what": "세로 1 + 가로 3"
+ },
+ {
+  "id": "a/hero6",
+  "kind": "photo",
+  "slots": [
+   "A",
+   "P",
+   "P",
+   "S",
+   "S",
+   "S"
+  ],
+  "texts": {
+   "cap": 40
+  },
+  "what": "큰 1 + 옆 2 + 아래 3"
+ },
+ {
+  "id": "photo/op3",
+  "kind": "chapter",
+  "slots": [
+   "L",
+   "S",
+   "S"
+  ],
+  "texts": {
+   "day": 16
+  },
+  "what": "날 여는 쪽 3장"
+ },
+ {
+  "id": "photo/mix4",
+  "kind": "photo",
+  "slots": [
+   "L",
+   "P",
+   "L",
+   "L"
+  ],
+  "texts": {},
+  "what": "가로 1 + 세로 1 + 가로 2"
+ },
+ {
+  "id": "b/e-five",
+  "kind": "photo",
+  "slots": [
+   "L",
+   "S",
+   "S",
+   "S",
+   "S"
+  ],
+  "texts": {
+   "no": 2,
+   "place": 12,
+   "meta": 28,
+   "cap": 40
+  },
+  "what": "머리 + 가로 1 + 작은 4"
+ },
+ {
+  "id": "b/e-scene",
+  "kind": "photo",
+  "slots": [
+   "P",
+   "L",
+   "L"
+  ],
+  "texts": {
+   "no": 2,
+   "place": 10,
+   "meta": 28,
+   "memo": 64,
+   "cap": 30
+  },
+  "what": "세로 1 + 머리 + 가로 2"
+ },
+ {
+  "id": "b/e-hero6",
+  "kind": "photo",
+  "slots": [
+   "A",
+   "P",
+   "P",
+   "S",
+   "S",
+   "S"
+  ],
+  "texts": {
+   "place": 10,
+   "cap": 30
+  },
+  "what": "큰 1 + 옆 2 + 아래 3"
+ },
+ {
+  "id": "mag/pinwheel",
+  "kind": "photo",
+  "slots": [
+   "L",
+   "P",
+   "P",
+   "L"
+  ],
+  "texts": {
+   "cap": 30,
+   "body": 110
+  },
+  "what": "엇갈린 4 + 짧은 기사"
+ },
+ {
+  "id": "mag/step2",
+  "kind": "photo",
+  "slots": [
+   "P",
+   "L"
+  ],
+  "texts": {
+   "cap": 36
+  },
+  "what": "세로 1 + 가로 1"
+ },
+ {
+  "id": "album/five",
+  "kind": "photo",
+  "slots": [
+   "P",
+   "S",
+   "S",
+   "L",
+   "L"
+  ],
+  "texts": {
+   "memo": 44
+  },
+  "what": "세로 1 + 정사각 2 + 가로 2"
+ },
+ {
+  "id": "album/tall-wide",
+  "kind": "photo",
+  "slots": [
+   "P",
+   "L"
+  ],
+  "texts": {
+   "memo": 24
+  },
+  "what": "세로 1 + 가로 1"
+ }
+]

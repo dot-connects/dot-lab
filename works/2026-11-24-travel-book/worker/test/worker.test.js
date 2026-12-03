@@ -223,6 +223,27 @@ test("/layout prompt: theme guide, catalog line, concept line, labelled images, 
   assert.equal(c.max_output_tokens, 40000);
 });
 
+test("/layout: app r46+ (rules.choose) sends candidates: the editor picks how many, the app's wide range, must photos listed", async () => {
+  const n = 50;
+  const shots = Array.from({ length: n }, (_, i) => ({ id: `p${i}`, local: "2026-06-12T13:20", place: "협재", w: 3000, h: 4000 }));
+  await call(layoutBody({ images: imgs(n), shots, rules: { pages: [13, 30], min_distinct: 5, choose: true }, mustInclude: ["p3"] }), { path: "/layout" });
+  await runJob(env, counts, "jAAAABBBBCCCCDDDDEEEEFF1");
+  const t = allText(calls[0]);
+  assert.ok(t.includes("쪽 수 13~30"));                 // no 0.4n..0.75n stretch: the app's range as sent
+  assert.ok(t.includes("받은 사진과 영상은 후보다") && !t.includes("모두 정확히 한 번씩"));
+  assert.ok(t.includes("꼭 넣을 사진: p3"));
+  assert.ok(t.includes("많아도 6장"));                   // _common.md: airy pages
+});
+
+test("/layout: an older app (no choose) still places every photo, 0.4n..0.75n pages past 40", async () => {
+  const n = 50;
+  const shots = Array.from({ length: n }, (_, i) => ({ id: `p${i}`, local: "2026-06-12T13:20", place: "협재", w: 3000, h: 4000 }));
+  await call(layoutBody({ images: imgs(n), shots }), { path: "/layout" });
+  await runJob(env, counts, "jAAAABBBBCCCCDDDDEEEEFF1");
+  const t = allText(calls[0]);
+  assert.ok(t.includes("쪽 수 20~38") && t.includes("받은 사진과 영상을 모두 정확히 한 번씩 쓴다"));
+});
+
 test("/layout: concept defaults to 없음, retry block carries fix list and the previous answer", async () => {
   await call(layoutBody({ opts: {}, fix: ["2쪽: 없는 틀 x"], prev: { title: "제주", pages: [] } }), { path: "/layout" });
   await runJob(env, counts, "jAAAABBBBCCCCDDDDEEEEFF1");

@@ -7,48 +7,56 @@ import 'book.dart';
 import 'book_layout.dart';
 import 'models.dart';
 
-/// A book font: [css] is the runtime's family (null = the theme's own), [preview] the app's cut-down copy for the card.
+/// A book font: [css] is the runtime's family (null = the theme's own), [preview] the app's cut-down copy for the cell
+/// (`assets/fonts/preview/Pv<preview>-<w>.ttf`: 「여행 한 권」 + 「가」 only), [weights] its preview files' weights. [label] is
+/// only read out by a screen reader: the cells show 「여행 한 권」 in the face itself.
 class BookFont {
   final String label;
   final String? css;
   final String preview;
-  const BookFont(this.label, this.css, this.preview);
+  final List<int> weights;
+  const BookFont(this.label, this.css, this.preview, [this.weights = const [400]]);
+  /// One weight only: 가늘게 · 굵게 do nothing to it.
+  bool get single => weights.length == 1;
 }
 
-const _batang = BookFont('고운바탕', 'Gowun Batang', 'GowunBatang');
-const _gaegu = BookFont('개구', 'Gaegu', 'Gaegu');
-const _pen = BookFont('나눔펜', 'Nanum Pen Script', 'NanumPenScript');
-const _dodum = BookFont('고운돋움', 'Gowun Dodum', 'GowunDodum');
-const _hahmlet = BookFont('함렛', 'Hahmlet', 'Hahmlet');
-const _dohyeon = BookFont('도현', 'Do Hyeon', 'DoHyeon');
-
-const _plex = BookFont('플렉스 산스', 'IBM Plex Sans KR', 'IBMPlexSansKR');
-const _myeongjo = BookFont('나눔명조', 'Nanum Myeongjo', 'NanumMyeongjo');
-const _jua = BookFont('주아', 'Jua', 'Jua');
-const _melody = BookFont('하이멜로디', 'Hi Melody', 'HiMelody');
-const _story = BookFont('푸어스토리', 'Poor Story', 'PoorStory');
-
-/// Every font a book can use (operator 12-02), clean to handwriting; one choice applies to all text. All are OFL, cut to
-/// KS X 1001 hangul + Latin. The first entry keeps each theme's own pairing; [fontsOf] keeps the old per-theme call.
+/// The pickable fonts (operator 12-04): 「테마 기본」 then nine faces, all OFL. One choice applies to every text.
 const bookFonts = <BookFont>[
-  BookFont('테마 기본', null, 'Pretendard'),
-  BookFont('프리텐다드', 'Pretendard', 'Pretendard'),
-  _plex,
-  _dodum,
-  _batang,
-  _myeongjo,
-  _hahmlet,
-  _jua,
-  _dohyeon,
-  _pen,
-  _gaegu,
-  _melody,
-  _story,
+  BookFont('테마 기본', null, 'Pretendard', [300, 400, 700]),
+  BookFont('프리텐다드', 'Pretendard', 'Pretendard', [300, 400, 700]),
+  BookFont('마루부리', 'MaruBuri', 'MaruBuri', [300, 400, 600, 700]),
+  BookFont('개구', 'Gaegu', 'Gaegu', [300, 400, 700]),
+  BookFont('디필레이아', 'Diphylleia', 'Diphylleia'),
+  BookFont('나눔스퀘어 네오', 'NanumSquare Neo', 'NanumSquareNeo', [300, 400, 700, 800]),
+  BookFont('라인 시드', 'LINE Seed KR', 'LINESeedKR', [300, 400, 700]),
+  BookFont('해바라기', 'Sunflower', 'Sunflower', [300, 500, 700]),
+  BookFont('오르빗', 'Orbit', 'Orbit'),
+  BookFont('연성', 'Yeon Sung', 'YeonSung'),
 ];
+
+/// Fonts older books may have picked (r40-r45): no longer offered, still drawn (their files stay on the Worker).
+const retiredFonts = ['Gowun Batang', 'Gowun Dodum', 'Do Hyeon', 'IBM Plex Sans KR', 'Nanum Myeongjo', 'Hahmlet', 'Jua', 'Hi Melody', 'Poor Story', 'Nanum Pen Script'];
+
+/// What the 「테마 기본」 cell is drawn in: the face most of the theme's words are read in.
+const themeFontPreview = {'a': 'MaruBuri', 'mag': 'MaruBuri', 'diary': 'MaruBuri', 'album': 'SUIT'};
+BookFont themeFont(String theme) => switch (themeFontPreview[theme]) {
+      'MaruBuri' => bookFonts[2],
+      'SUIT' => const BookFont('테마 기본', null, 'SUIT', [400, 700]),
+      _ => bookFonts[1],
+    };
+
 List<BookFont> fontsOf(String theme) => bookFonts;
-/// The font to show for [css] (a stored family): unknown ones (an older book, a gifted book from a newer app) fall back to
-/// the theme's own, so a missing face never breaks a page.
-String? knownFont(String? css) => bookFonts.any((f) => f.css == css) ? css : null;
+/// The font to show for [css] (a stored family): unknown ones (a gifted book from a newer app) fall back to the theme's own,
+/// so a missing face never breaks a page. A retired one still draws.
+String? knownFont(String? css) => bookFonts.any((f) => f.css == css) || retiredFonts.contains(css) ? css : null;
+
+/// 가늘게 · 보통 · 굵게 (book.style.weight): the preview weight for step [d] of [f] (the book itself moves each text along
+/// its own face's weights, book.js weightText).
+int previewWeight(BookFont f, int d) {
+  final i = f.weights.indexWhere((w) => w >= 400);
+  return f.weights[(i + d).clamp(0, f.weights.length - 1)];
+}
+const weightNames = {-1: '가늘게', 0: '보통', 1: '굵게'};
 
 /// Global text size: every text role is multiplied by this (titles stay bigger than body: the factor is the same).
 const textScale = {'s': 0.88, 'm': 1.0, 'l': 1.14};
@@ -111,6 +119,14 @@ const minClipMs = 1000, maxClipMs = 6000;
 }
 
 const stepNames = ['표지', '색', '글자', '문구', '사진', '확인'];
+
+/// Photo [old] left a page for [newId]. A candidate the editor left out (already a pick, r46) swaps places with it:
+/// [old] becomes the unplaced candidate. Any other photo takes [old]'s pick.
+void swapPick(Book b, String old, String newId) {
+  final had = b.picks.any((x) => x.id == newId);
+  if (!had) b.picks = [for (final x in b.picks) x.id == old ? Pick(newId, '', x.score) : x];
+  b.spare = [for (final s in b.spare) if (s != newId) s, if (had && b.picks.any((x) => x.id == old)) old];
+}
 
 /// What [BookEdit.remove] did to the page.
 enum RemoveResult { closedUp, filled, pageDropped, kept }
@@ -246,7 +262,7 @@ class BookEdit {
     // a page closing up turns into a pose-series page only if it was one (those are only for a 연속 group)
     final fit = rest.isEmpty
         ? null
-        : defs.where((x) => x.kind == d!.kind && x.id != d.id && (!isSeriesLayout(x) || isSeriesLayout(d)) && _same(x.slots, rest)).firstOrNull;
+        : defs.where((x) => x.kind == d!.kind && x.id != d.id && !x.retired && (!isSeriesLayout(x) || isSeriesLayout(d)) && _same(x.slots, rest)).firstOrNull;
     final old = p.ids[slot];
     if (fit != null) {
       _remember();
@@ -295,6 +311,7 @@ class BookEdit {
       case EditStep.type:
         b.font = start.font;
         b.textSize = start.textSize;
+        b.weight = start.weight;
       case EditStep.words:
         b.title = start.title;
         for (final (i, o) in origin.indexed) {
@@ -331,7 +348,7 @@ class BookEdit {
   bool changed(EditStep s) => switch (s) {
         EditStep.cover => b.pages.first.layout != start.pages.first.layout,
         EditStep.color => b.coverColor != start.coverColor || b.pageColor != start.pageColor,
-        EditStep.type => b.font != start.font || b.textSize != start.textSize,
+        EditStep.type => b.font != start.font || b.textSize != start.textSize || b.weight != start.weight,
         EditStep.words => b.title != start.title || typedPages.isNotEmpty,
         EditStep.photos => moved + swapped + removed > 0 || trimmed.isNotEmpty || framesChanged > 0,
         EditStep.check => false,
@@ -346,6 +363,7 @@ class BookEdit {
       ..coverColor = c.coverColor
       ..font = c.font
       ..textSize = c.textSize
+      ..weight = c.weight
       ..pageColor = c.pageColor
       ..pages = c.pages
       ..picks = c.picks
@@ -367,9 +385,8 @@ class BookEdit {
     if (slot == 0) p.text.remove('where'); // the place line described the old photo
     p.ids[slot] = newId;
     p.crop[slot] = '50% 50%';
-    b.picks = [for (final x in b.picks) x.id == old ? Pick(newId, '', x.score) : x];
+    swapPick(b, old, newId);
     if (b.cover == old) b.cover = newId;
-    b.spare = [for (final s in b.spare) if (s != newId) s];
   }
 
   void _drop(String id) {
@@ -433,6 +450,7 @@ class _ResetSnap implements _Undo {
   final _Snap pagesPart;
   final String? coverColor, pageColor, font, title;
   final String textSize;
+  final int weight;
   final List<Clip> clips;
   final Set<int> typedPages;
   final Set<String> trimmed;
@@ -443,6 +461,7 @@ class _ResetSnap implements _Undo {
         font = e.b.font,
         title = e.b.title,
         textSize = e.b.textSize,
+        weight = e.b.weight,
         clips = [...e.b.clips],
         typedPages = {...e.typedPages},
         trimmed = {...e.trimmed};
@@ -455,6 +474,7 @@ class _ResetSnap implements _Undo {
       ..font = font
       ..title = title!
       ..textSize = textSize
+      ..weight = weight
       ..clips = clips;
     e.typedPages
       ..clear()

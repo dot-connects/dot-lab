@@ -130,7 +130,7 @@ class _MakingFlowState extends State<MakingFlow> {
         );
         // away = left for the shelf (and not back), or out of the app; closing with ✕ does not ask to be told
         if (run.left || WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
-          final line = r.ai == AiState.ok ? '${r.book.picks.length}장을 골랐어요. 눌러서 확인해요' : 'AI 대신 폰이 ${r.book.picks.length}장을 골랐어요. 눌러서 확인해요';
+          final line = r.ai == AiState.ok ? '후보 ${r.book.picks.length}장을 골랐어요. 눌러서 확인해요' : 'AI 대신 폰이 후보 ${r.book.picks.length}장을 골랐어요. 눌러서 확인해요';
           unawaited(makingDone(tag, line, r.book.id, head: '사진을 다 골랐어요'));
         } else {
           unawaited(makingStop(tag));

@@ -14,10 +14,11 @@ import 'ai/client.dart';
 import 'book/store.dart';
 import 'core/book.dart';
 import 'core/book_layout.dart';
+import 'core/candidates.dart';
 import 'core/chapters.dart';
 import 'core/place_caption.dart';
 import 'core/toc.dart';
-import 'core/edit.dart' show knownFont, textScale;
+import 'core/edit.dart' show knownFont, swapPick, textScale;
 import 'core/models.dart';
 import 'core/paginate.dart';
 import 'core/plan_check.dart';
@@ -722,22 +723,10 @@ class Pipeline {
     return [for (final d in days) (DateTime.parse(d), out[d]!..sort((a, x) => a.local.compareTo(x.local)))];
   }
 
-  /// Unpicked photos of the same day, nearest in time first (same place before others).
+  /// What can take photo [id]'s place: the same scene, then the same day (core/candidates.dart candidatesFor).
   List<Candidate> alternatives(Book b, String id) {
-    final pool = _pool(b), c = pool[id];
-    if (c == null) return [];
-    final picked = {for (final p in b.picks) p.id};
-    final day = tripDay(c.local);
-    // a photo is swapped for a photo, a video for a video
-    final xs = b.pool
-        .where((x) => !picked.contains(x.id) && x.shot.isVideo == c.shot.isVideo && !isBad(x) && !isScreenshot(x.shot) && tripDay(x.local) == day)
-        .toList();
-    int rank(Candidate x) => (x.place != null && x.place == c.place) ? 0 : 1;
-    xs.sort((a, x) {
-      final r = rank(a) - rank(x);
-      return r != 0 ? r : a.local.difference(c.local).abs().compareTo(x.local.difference(c.local).abs());
-    });
-    return xs;
+    final r = candidatesFor(b, id);
+    return [...r.sameScene, ...r.sameDay];
   }
 
   Future<void> swap(Book b, String oldId, String newId) async {
@@ -946,7 +935,7 @@ class Pipeline {
         b,
         (job) async => ai.layout(await previews(), shots,
             job: job, theme: theme, catalog: layoutCatalog(defs), rules: rules.toJson(picked.length), scenes: outlineJson(scenes), notes: _notes(notes),
-            opts: b.opts.toJson(), fix: fix, prev: prev));
+            opts: b.opts.toJson(), mustInclude: [for (final id in b.mustInclude) if (byId.containsKey(id)) id], fix: fix, prev: prev));
     await previews();
     final readable = {for (final image in images!) image.id};
     byId.removeWhere((id, _) => !readable.contains(id));
@@ -962,7 +951,8 @@ class Pipeline {
       return r is AiOff ? AiState.off : AiState.failed;
     }
     var body = r.body;
-    final errs = checkLayout(body, defs, byId, rules, order: order, kinds: kinds);
+    final must = b.mustInclude.intersection(byId.keys.toSet());
+    final errs = checkLayout(body, defs, byId, rules, order: order, kinds: kinds, must: must);
     if (errs.isNotEmpty && !resumedFix) {
       b.job = null; // the retry is a new job
       b.jobFix = true;
@@ -975,10 +965,14 @@ class Pipeline {
         await _save(b);
         return AiState.failed;
       }
-      if (r2 is AiOk && checkLayout(r2.body, defs, byId, rules, order: order, kinds: kinds).length < errs.length) body = r2.body;
+      if (r2 is AiOk && checkLayout(r2.body, defs, byId, rules, order: order, kinds: kinds, must: must).length < errs.length) body = r2.body;
     }
     final out = repairLayout(body, defs, byId, fallbackTitle: _defaultTitle(b), coverPhoto: b.cover);
-    final plan = BookPlan(titles: const [], theme: b.theme, picks: b.picks, clips: b.clips);
+    // the editor chose how many candidates the book takes (operator 12-04); only the person's must photos are added
+    // when it left them out. The rest stay in b.spare as 다듬기 candidates. An answer with no page at all places every
+    // candidate, as before (always a book).
+    final placeAll = out.pages.length < 2;
+    final plan = BookPlan(titles: const [], theme: b.theme, picks: [for (final p in b.picks) if (placeAll || must.contains(p.id)) p], clips: b.clips);
     final pages = placeMissing(out.pages, byId.values.toList(), plan, b.opts, defs, title: out.title);
     if (pages.length < 2) {
       b.job = null; // the same failed job would be polled forever
@@ -1283,8 +1277,7 @@ class Pipeline {
     if (spec.ids.isEmpty) return;
     final old = spec.ids.first;
     b.pages[page] = PageSpec(spec.layout, [newId, ...spec.ids.skip(1)], crop: spec.crop, text: {...spec.text, 'caption0': ''});
-    b.picks = [for (final p in b.picks) p.id == old ? Pick(newId, '', p.score) : p];
-    b.spare = [for (final s in b.spare) if (s != newId) s];
+    swapPick(b, old, newId);
     b.texts.removeWhere((k, _) => k != shapeOf(b.theme));
     await _copyMedia(b, {newId});
     await store.save(b);
@@ -1420,7 +1413,7 @@ Map<String, Object?> bookJs(Book b, {String base = '/books'}) {
     'toneMatch': b.opts.toneMatch,
     'pages': [for (final (i, p) in b.pages.indexed) i < previewPages || !locked ? p.toJson() : PageSpec(p.layout, const []).toJson()],
     if (locked) 'lockedFrom': previewPages,
-    'style': {'font': knownFont(b.font), 'size': textScale[b.textSize] ?? 1.0, 'cover': b.coverColor, 'page': b.pageColor},
+    'style': {'font': knownFont(b.font), 'size': textScale[b.textSize] ?? 1.0, 'weight': b.weight, 'cover': b.coverColor, 'page': b.pageColor},
     if (b.map?['base'] != null && b.pages.any((p) => p.layout.contains('/route'))) 'route': {...b.map!, 'pins': _pins(b, pool, ids)},
     'media': {
       for (final id in ids)

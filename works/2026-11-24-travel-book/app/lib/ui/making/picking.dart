@@ -184,8 +184,9 @@ class _PickingScreenState extends State<PickingScreen> with SingleTickerProvider
       _Phase.looking when w.measured == 0 => '고른 앨범 ${w.albums}개 · ${fmtInt(w.albumPhotos)}장을 처음부터 살펴볼게요',
       _Phase.looking => '흔들리거나 어두운 사진, 비슷한 사진을 폰에서 먼저 빼는 중',
       _Phase.scouting => '남은 사진을 AI가 훑어보며 후보를 추리는 중\n흔들림·어두움 ${fmtInt(f.blurDark)} · 비슷한 사진 ${fmtInt(f.similar)} 뺐어요',
-      _Phase.choosing => '후보 ${fmtInt(w.sent.length)}장에서 책에 넣을 ${fmtInt(w.target)}장쯤만 남기는 중',
-      _Phase.done => '${fmtInt(w.picked!.length)}장 골랐어요${w.must > 0 ? ' · 꼭 넣을 사진 ${w.must}장 포함' : ''}',
+      _Phase.choosing => '${fmtInt(w.sent.length)}장에서 좋은 후보 ${fmtInt(w.target)}장쯤을 고르는 중',
+      _Phase.done => '후보 ${fmtInt(w.picked!.length)}장을 골랐어요${w.must > 0 ? ' · 꼭 넣을 사진 ${w.must}장 포함' : ''}'
+          '\n책에는 AI가 고른 만큼 들어가요',
     };
   }
 
@@ -195,8 +196,8 @@ class _PickingScreenState extends State<PickingScreen> with SingleTickerProvider
     final stages = [
       ('전체', fmtInt(w.albumPhotos)),
       ('폰이 추림', w.scoutTotal > 0 ? fmtInt(w.scoutTotal) : '–'),
-      ('AI 후보', w.sent.isNotEmpty ? fmtInt(w.sent.length) : '–'),
-      ('책에', w.picked != null ? fmtInt(w.picked!.length) : '~${fmtInt(w.target)}'),
+      ('AI가 봄', w.sent.isNotEmpty ? fmtInt(w.sent.length) : '–'),
+      ('후보', w.picked != null ? fmtInt(w.picked!.length) : '~${fmtInt(w.target)}'),
     ];
     return LayoutBuilder(builder: (_, box) {
       final width = box.maxWidth;

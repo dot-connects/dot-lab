@@ -62,13 +62,13 @@ void main() {
     await pump(t, picking(measured: 180, sent: true));
     await t.pump(const Duration(seconds: 1));
     expect(find.text('6'), findsOneWidget);
-    expect(find.text('후보 6장에서 책에 넣을 32장쯤만 남기는 중'), findsOneWidget);
-    expect(find.text('~32\n책에'), findsOneWidget);
+    expect(find.text('6장에서 좋은 후보 32장쯤을 고르는 중'), findsOneWidget);
+    expect(find.text('~32\n후보'), findsOneWidget);
     await shot(t, 'd4-1-picking-ai');
     await pump(t, picking(measured: 180, sent: true, picked: 4));
     await t.pumpAndSettle();
     expect(find.text('4'), findsOneWidget);
-    expect(find.text('4장 골랐어요 · 꼭 넣을 사진 3장 포함'), findsOneWidget);
+    expect(find.text('후보 4장을 골랐어요 · 꼭 넣을 사진 3장 포함\n책에는 AI가 고른 만큼 들어가요'), findsOneWidget);
     await shot(t, 'd4-1-picking');
   });
 
@@ -154,7 +154,7 @@ void main() {
   testWidgets('picks review: badges, counts, add', (t) async {
     DateTime? added;
     await pump(t, review(onAdd: (d) => added = d), 'd4-3-review');
-    expect(find.text('이 38장으로 만들어요'), findsOneWidget);
+    expect(find.text('후보 38장을 골랐어요'), findsOneWidget);
     expect(find.text('사진 38 · 영상 2'), findsOneWidget);
     expect(find.text('꼭'), findsNWidgets(3));
     expect(find.text('표지'), findsOneWidget);
@@ -164,13 +164,13 @@ void main() {
     expect(added, DateTime(2026, 6, 12));
   });
 
-  testWidgets('picks review: [+] locks at 48 (photos + videos)', (t) async {
+  testWidgets('picks review: [+] locks at 70 candidates (photos + videos)', (t) async {
     var adds = 0;
-    await pump(t, review(extra: 8, onAdd: (_) => adds++)); // 46 photos + 2 videos
+    await pump(t, review(extra: 30, onAdd: (_) => adds++)); // 68 photos + 2 videos
     await t.tap(find.text('+').first);
     await t.pump();
     expect(adds, 0);
-    expect(find.text('한 권에 48장까지'), findsOneWidget);
+    expect(find.text('후보는 70장까지'), findsOneWidget);
   });
 
   testWidgets('swap sheet', (t) async {

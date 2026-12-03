@@ -151,15 +151,15 @@
 .t-diary .seq-pick .bd{top:103cqw}
 
 /* ===== r34 type pass (2026-11-29): a prose book is set in myeongjo =====
-   --f = Hahmlet (body, date heading, cover title; the font choice in 다듬기 replaces it as before),
+   --f = MaruBuri (Hahmlet until r46; body, date heading, cover title; the font choice in 다듬기 replaces it as before),
    --f2 = Spoqa Han Sans Neo for the small print (place, captions, folio, colophon). The map page keeps the sans. */
-.t-diary{--f:"Hahmlet","Spoqa Han Sans Neo",serif;--f2:"Spoqa Han Sans Neo",sans-serif}
+.t-diary{--f:"MaruBuri","Spoqa Han Sans Neo",serif;--f2:"Spoqa Han Sans Neo",sans-serif}
 .t-diary .pg{line-break:strict;hanging-punctuation:first allow-end}
 .t-diary .pg.route{--f:"Spoqa Han Sans Neo",sans-serif}
-.t-diary .bd{font:450 3.5cqw/1.86 var(--f);letter-spacing:-.035em}
+.t-diary .bd{font:400 3.5cqw/1.86 var(--f);letter-spacing:-.02em}
 .t-diary .cp{font:400 2.9cqw/1.65 var(--f2);letter-spacing:-.005em;text-wrap:pretty}
 /* the date is the chapter title: bold myeongjo under a short thick rule; the place a spaced sans line */
-.t-diary .hd{font:700 6cqw/1.2 var(--f);letter-spacing:-.055em}
+.t-diary .hd{font:700 6cqw/1.2 var(--f);letter-spacing:-.04em}
 .t-diary .hd::before{content:"";position:absolute;left:.06em;top:-3.6cqw;width:6.4cqw;border-top:.5cqw solid currentColor}
 .t-diary .pl{font:500 2.9cqw/1.4 var(--f2);letter-spacing:.03em;top:21cqw}
 .t-diary .lw{font:700 3.5cqw/1.86 var(--f);letter-spacing:0;white-space:nowrap}
@@ -169,10 +169,10 @@
    Shows only if the app puts the title on data-title (book.js fill: pg.dataset.title = cover title); without it nothing prints. */
 .t-diary :is(.text,.text-photo).fo::before{content:attr(data-title);position:absolute;left:var(--M);top:5.6cqw;font:500 2.5cqw/1 var(--f2);letter-spacing:.08em;color:var(--soft)}
 /* covers */
-.t-diary .pg .ttl{font-weight:700;letter-spacing:-.065em}
+.t-diary .pg .ttl{font-weight:700;letter-spacing:-.05em}
 .t-diary .pg .sub{font-family:var(--f2);font-weight:500;letter-spacing:.03em;font-variant-numeric:tabular-nums}
-.t-diary .quote .ln{font:500 4.5cqw/1.55 var(--f);letter-spacing:-.05em;text-wrap:balance}
-.t-diary .sl{font:450 3.5cqw/1.86 var(--f);letter-spacing:-.035em}
+.t-diary .quote .ln{font:600 4.5cqw/1.55 var(--f);letter-spacing:-.03em;text-wrap:balance}
+.t-diary .sl{font:400 3.5cqw/1.86 var(--f);letter-spacing:-.02em}
 .t-diary .colt{font:700 2.8cqw/1.4 var(--f2);letter-spacing:.06em}
 .t-diary .sn{font-family:var(--f2)}
 

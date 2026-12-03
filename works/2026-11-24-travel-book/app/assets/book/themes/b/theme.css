@@ -208,10 +208,32 @@
 .t-b .trio .p0{left:9cqw}.t-b .trio .p1{left:38cqw}.t-b .trio .p2{left:67cqw}
 .t-b .trio .tn{position:absolute;top:39cqw;font:400 2.6cqw/1 var(--fn);color:var(--acc);letter-spacing:.06em}
 .t-b .trio .n0{left:9cqw}.t-b .trio .n1{left:38cqw}.t-b .trio .n2{left:67cqw}
-.t-b .trio .sl{left:var(--M);right:var(--M);top:91cqw;font:300 3.6cqw/1.5 "Hahmlet","Instrument Serif",serif;letter-spacing:-.01em;text-align:right}
+.t-b .trio .sl{left:var(--M);right:var(--M);top:91cqw;font:300 3.6cqw/1.5 "MaruBuri","Instrument Serif",serif;letter-spacing:-.01em;text-align:right}
 .t-b .toc .nm{left:var(--M);top:12cqw}
 .t-b .toc .tc{position:absolute;left:var(--M);right:var(--M);top:26cqw;bottom:10cqw;overflow:hidden}
 .t-b .tc .tr{display:grid;grid-template-columns:20cqw 1fr;column-gap:4cqw;padding:1.7cqw 0;border-top:.15cqw solid var(--ink)}
 .t-b .tc .tr b{font:700 3cqw/1.5 var(--fn);color:var(--acc);letter-spacing:.04em}
 .t-b .tc .tr span{font:700 3.9cqw/1.35 var(--f);letter-spacing:-.03em}
 .t-b .tc .tr i{display:block;font:400 2.7cqw/1.5 var(--f);font-style:normal;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* r44 multi-photo entries */
+/* e-five: e-wide with four detail frames butted under the plate */
+.t-b .e-five .col{left:var(--M);right:var(--M);top:9cqw}
+.t-b .e-five .p0{left:0;right:0;top:36cqw;height:56cqw}
+.t-b .e-five .s{top:93.2cqw;width:24.1cqw;height:24.1cqw}
+.t-b .e-five .p1{left:0}.t-b .e-five .p2{left:25.3cqw}.t-b .e-five .p3{left:50.6cqw}.t-b .e-five .p4{right:0}
+.t-b .e-five .cp{left:var(--M);width:72cqw;top:120.6cqw}
+/* e-scene: e-tall with two wide frames butted under the tall one */
+.t-b .e-scene .p0{left:0;top:0;width:58cqw;height:87cqw}
+.t-b .e-scene .col{left:63.2cqw;right:var(--M);top:10cqw}
+.t-b .e-scene .mm{left:63.2cqw;right:var(--M);bottom:47.4cqw}
+.t-b .e-scene .p1,.t-b .e-scene .p2{top:88.2cqw;width:49.4cqw;height:33cqw}
+.t-b .e-scene .p1{left:0}.t-b .e-scene .p2{right:0}
+.t-b .e-scene .cp{left:var(--M);width:72cqw;top:124cqw}
+/* e-hero6: e-grid4 grammar, one plate + two beside + three under */
+.t-b .e-hero6 .p0{left:0;top:0;width:66.3cqw;height:80cqw}
+.t-b .e-hero6 .p1,.t-b .e-hero6 .p2{right:0;width:32.5cqw;height:39.4cqw}
+.t-b .e-hero6 .p1{top:0}.t-b .e-hero6 .p2{top:40.6cqw}
+.t-b .e-hero6 :is(.p3,.p4,.p5){top:81.2cqw;width:32.5cqw;height:30cqw}
+.t-b .e-hero6 .p3{left:0}.t-b .e-hero6 .p4{left:33.75cqw}.t-b .e-hero6 .p5{right:0}
+.t-b .e-hero6 .cp{left:var(--M);width:72cqw;top:115.4cqw}

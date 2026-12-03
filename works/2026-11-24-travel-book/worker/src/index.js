@@ -85,7 +85,7 @@ export function bookContent(body, pick = true) {
   const o = body.opts || {};
   const must = (body.mustInclude || []).filter(x => typeof x === "string").slice(0, 10);
   if (pick && must.length) content.push(txt(`꼭 넣을 사진: ${must.map(x => clean(x, 64)).join(", ")}`));
-  if (pick && Number.isInteger(body.target) && body.target > 0) content.push(txt(`책에 넣을 사진 수: 약 ${Math.min(body.target, 60)}장 (영상 포함)`));
+  if (pick && Number.isInteger(body.target) && body.target > 0) content.push(txt(`책에 넣을 사진 수: 약 ${Math.min(body.target, 70)}장 (영상 포함)`));
   // the first look's "main scenes": what it saw (a phrase per batch, with how many) and the share the phone allows
   const hl = body.highlights;
   if (pick && hl && Array.isArray(hl.lines) && hl.lines.length && Number.isInteger(hl.n) && Number.isInteger(hl.m) &&
@@ -137,6 +137,8 @@ export function layoutContent(body) {
   }
   const flow = outline(body.scenes, shots);
   if (flow) content.push(txt(flow));
+  const must = (body.mustInclude || []).filter(x => typeof x === "string").slice(0, 10);
+  if (must.length) content.push(txt(`꼭 넣을 사진: ${must.map(x => clean(x, 64)).join(", ")}`));
   const o = body.opts || {};
   const notes = (body.notes || []).map(n => `${clean(n.day, 10) || "날짜 없음"}: ${clean(n.text, 12000)}`).join("\n\n");
   let tail = `여행한 사람이 적은 여행 성격: 누구랑=${clean(o.who, 40) || "없음"}, ${clean(o.about, 200) || "없음"}\n\n` +

@@ -72,3 +72,8 @@
 .t-photo .c1 .sub::before{display:none}
 .t-photo .day{font-weight:500;font-size:3.5cqw;letter-spacing:-.005em;font-variant-numeric:tabular-nums}
 .t-photo .day::before{content:"";display:inline-block;width:5cqw;margin-right:2.2cqw;border-top:.22cqw solid currentColor;vertical-align:.32em}
+
+/* r44 multi-photo pages: the same butted grid, no words */
+.t-photo .op3 .g{inset:0 0 auto 0;height:106cqw;grid-template:3fr 2fr/1fr 1fr}.t-photo .op3 .g>div:first-child{grid-column:1/3}
+.t-photo .op3 .day{left:8cqw;top:114cqw}
+.t-photo .mix4 .g{grid-template:5fr 4fr 4fr/1fr 1fr}.t-photo .mix4 .g>div:first-child{grid-column:1/3}.t-photo .mix4 .g>div:nth-child(2){grid-row:2/4}

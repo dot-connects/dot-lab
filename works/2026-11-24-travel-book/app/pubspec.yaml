@@ -92,21 +92,17 @@ flutter:
     - family: InterTight
       fonts:
         - asset: assets/book/fonts/InterTightwght.ttf
-    # 다듬기 font cards: the book fonts cut down to the few letters a card shows (the book itself uses the woff2s)
-    - family: SUIT
-      fonts:
-        - asset: assets/fonts/preview/SUIT-Bold.ttf
-    - {family: GowunBatang, fonts: [{asset: assets/fonts/preview/GowunBatang-Regular.ttf}]}
-    - {family: Gaegu, fonts: [{asset: assets/fonts/preview/Gaegu-Regular.ttf}]}
-    - {family: NanumPenScript, fonts: [{asset: assets/fonts/preview/NanumPenScript-Regular.ttf}]}
-    - {family: GowunDodum, fonts: [{asset: assets/fonts/preview/GowunDodum-Regular.ttf}]}
-    - {family: Hahmlet, fonts: [{asset: assets/fonts/preview/Hahmlet.ttf}]}
-    - {family: DoHyeon, fonts: [{asset: assets/fonts/preview/DoHyeon-Regular.ttf}]}
-    - {family: IBMPlexSansKR, fonts: [{asset: assets/fonts/preview/IBMPlexSansKR-Regular.ttf}]}
-    - {family: NanumMyeongjo, fonts: [{asset: assets/fonts/preview/NanumMyeongjo-Regular.ttf}]}
-    - {family: Jua, fonts: [{asset: assets/fonts/preview/Jua-Regular.ttf}]}
-    - {family: HiMelody, fonts: [{asset: assets/fonts/preview/HiMelody-Regular.ttf}]}
-    - {family: PoorStory, fonts: [{asset: assets/fonts/preview/PoorStory-Regular.ttf}]}
+    # 다듬기 글자 cells (r46): each book font cut to 「여행 한 권」 + 「가」 (tools/make_fonts.py), a few KB; the book uses the woff2s
+    - {family: PvPretendard, fonts: [{asset: assets/fonts/preview/PvPretendard-300.ttf, weight: 300}, {asset: assets/fonts/preview/PvPretendard-400.ttf, weight: 400}, {asset: assets/fonts/preview/PvPretendard-700.ttf, weight: 700}]}
+    - {family: PvSUIT, fonts: [{asset: assets/fonts/preview/PvSUIT-400.ttf, weight: 400}, {asset: assets/fonts/preview/PvSUIT-700.ttf, weight: 700}]}
+    - {family: PvMaruBuri, fonts: [{asset: assets/fonts/preview/PvMaruBuri-300.ttf, weight: 300}, {asset: assets/fonts/preview/PvMaruBuri-400.ttf, weight: 400}, {asset: assets/fonts/preview/PvMaruBuri-600.ttf, weight: 600}, {asset: assets/fonts/preview/PvMaruBuri-700.ttf, weight: 700}]}
+    - {family: PvGaegu, fonts: [{asset: assets/fonts/preview/PvGaegu-300.ttf, weight: 300}, {asset: assets/fonts/preview/PvGaegu-400.ttf, weight: 400}, {asset: assets/fonts/preview/PvGaegu-700.ttf, weight: 700}]}
+    - {family: PvDiphylleia, fonts: [{asset: assets/fonts/preview/PvDiphylleia-400.ttf, weight: 400}]}
+    - {family: PvNanumSquareNeo, fonts: [{asset: assets/fonts/preview/PvNanumSquareNeo-300.ttf, weight: 300}, {asset: assets/fonts/preview/PvNanumSquareNeo-400.ttf, weight: 400}, {asset: assets/fonts/preview/PvNanumSquareNeo-700.ttf, weight: 700}, {asset: assets/fonts/preview/PvNanumSquareNeo-800.ttf, weight: 800}]}
+    - {family: PvLINESeedKR, fonts: [{asset: assets/fonts/preview/PvLINESeedKR-300.ttf, weight: 300}, {asset: assets/fonts/preview/PvLINESeedKR-400.ttf, weight: 400}, {asset: assets/fonts/preview/PvLINESeedKR-700.ttf, weight: 700}]}
+    - {family: PvSunflower, fonts: [{asset: assets/fonts/preview/PvSunflower-300.ttf, weight: 300}, {asset: assets/fonts/preview/PvSunflower-500.ttf, weight: 500}, {asset: assets/fonts/preview/PvSunflower-700.ttf, weight: 700}]}
+    - {family: PvOrbit, fonts: [{asset: assets/fonts/preview/PvOrbit-400.ttf, weight: 400}]}
+    - {family: PvYeonSung, fonts: [{asset: assets/fonts/preview/PvYeonSung-400.ttf, weight: 400}]}
 
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in
