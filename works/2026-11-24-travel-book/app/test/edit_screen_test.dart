@@ -1,6 +1,7 @@
 // 다듬기 screen (mockup edit-ui): the five cards at three phone sizes, and the moves between them.
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -42,8 +43,11 @@ void main() {
   tearDown(() => galleryThumbs = null);
 
   EditEvents? ev;
-  Widget screen(BookEdit e, {List<EditPageArgs>? seen, VoidCallback? onClose, Future<void> Function()? onSave}) => EditScreen(
+  Widget screen(BookEdit e,
+          {List<EditPageArgs>? seen, VoidCallback? onClose, Future<void> Function()? onSave, Future<List<Uint8List>> Function(List<PageSpec>)? covers}) =>
+      EditScreen(
         edit: e,
+        coverShots: covers,
         page: (a, events) {
           ev = events;
           seen?.add(a);
@@ -71,6 +75,22 @@ void main() {
       expect(t.takeException(), isNull);
     });
   }
+
+  testWidgets('표지: a picture per cover design; tapping one sets it', (t) async {
+    final e = BookEdit(_book(), _defs);
+    final imgs = [for (final n in ['a', 'b', 'mag']) File('assets/covers/$n.jpg').readAsBytesSync()];
+    final asked = <List<String>>[];
+    await pump(t, screen(e, covers: (cs) async {
+      asked.add([for (final c in cs) c.layout]);
+      return imgs.take(cs.length).toList();
+    }), 'edit-cover-minis', const Size(412, 915));
+    expect(asked.single, ['b/c-window', 'b/c-bleed', 'b/c-index']);
+    expect(find.byType(Image), findsNWidgets(3));
+    await t.tap(find.byKey(const ValueKey('cover-b/c-bleed')));
+    await t.pumpAndSettle();
+    expect(e.b.pages.first.layout, 'b/c-bleed');
+    expect(asked, hasLength(1)); // the same words and colours: not drawn again
+  });
 
   testWidgets('choices change the book; 원본 puts the step back; the last step is only the question and the buttons', (t) async {
     final e = BookEdit(_book(), _defs);

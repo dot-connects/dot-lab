@@ -137,13 +137,20 @@ class BookEdit {
   // ----- 표지 -----
   List<LayoutDef> get coverLayouts => [for (final d in defs) if (d.kind == 'cover') d];
 
-  void setCoverLayout(String id) {
+  /// The cover as design [id] would make it (same photo and words), without changing the book.
+  PageSpec? coverAs(String id) {
     final d = _def[id], p = b.pages.firstOrNull;
-    if (d == null || p == null) return;
+    if (d == null || p == null) return null;
     final photo = p.ids.firstOrNull ?? b.cover ?? start.pages.first.ids.firstOrNull;
     final ids = [if (d.slots.isNotEmpty && photo != null) photo];
+    return PageSpec(id, ids, crop: [for (final _ in ids) p.crop.firstOrNull ?? '50% 50%'], text: {...p.text});
+  }
+
+  void setCoverLayout(String id) {
+    final c = coverAs(id);
+    if (c == null) return;
     _undo = null;
-    b.pages[0] = PageSpec(id, ids, crop: [for (final _ in ids) p.crop.firstOrNull ?? '50% 50%'], text: {...p.text});
+    b.pages[0] = c;
   }
 
   // ----- 제목·한 줄 -----

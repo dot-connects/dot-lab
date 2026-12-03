@@ -67,11 +67,13 @@ class EditScreen extends StatefulWidget {
   final Future<List<Uint8List>> Function(String id)? scenes; // a video's scene frames (the trim strip)
   final Future<String?> Function(String id)? videoFile; // a video's own file (the trim preview)
   final ValueChanged<bool>? onVideoPreview; // the trim preview opened / closed (the page's own clips pause meanwhile)
+  final Future<List<Uint8List>> Function(List<PageSpec> covers)? coverShots; // 표지: each design as an image
   const EditScreen(
       {super.key,
       this.scenes,
       this.videoFile,
       this.onVideoPreview,
+      this.coverShots,
       required this.edit,
       required this.page,
       required this.alternatives,
@@ -99,6 +101,8 @@ class _EditScreenState extends State<EditScreen> {
   final _tf = TextEditingController();
   final _tfFocus = FocusNode();
   PageController? _fontPc;
+  String? _coversKey; // what the cover pictures were drawn from: redrawn when the cover's words, colour or font change
+  Future<List<Uint8List>>? _covers;
 
   void _send(String? key, [String? value]) => _cmd = TextCmd(++_cmdSeq, key, value);
 
@@ -518,13 +522,67 @@ class _EditScreenState extends State<EditScreen> {
         },
       ];
 
+  /// 표지: a small picture of every cover design (mockup e3-1), drawn with this book's photo, title, colour and font.
   List<Widget> _coverCard() {
     final covers = e.coverLayouts, now = e.b.pages.first.layout;
+    void pick(String id) {
+      e.setCoverLayout(id);
+      _withMedia(e.b.pages.first.ids.toSet(), () {});
+    }
+
+    final shots = widget.coverShots;
+    if (shots == null || covers.isEmpty) {
+      return [
+        const OptLabel('표지 모양', top: 0),
+        Sg([for (final (i, d) in covers.indexed) SgItem(d.id, '표지 ${i + 1}')], now, pick),
+      ];
+    }
+    final p0 = e.b.pages.first;
+    final key = [e.b.font, e.b.textSize, e.b.coverColor, p0.ids.firstOrNull, p0.crop.firstOrNull, ...p0.text.entries.map((x) => '${x.key}=${x.value}')].join('|');
+    if (key != _coversKey) {
+      _coversKey = key;
+      _covers = shots([for (final d in covers) e.coverAs(d.id)!]);
+    }
     return [
       const OptLabel('표지 모양', top: 0),
-      Sg([for (final (i, d) in covers.indexed) SgItem(d.id, '표지 ${i + 1}')], now, (id) {
-        e.setCoverLayout(id);
-        _withMedia(e.b.pages.first.ids.toSet(), () {});
+      LayoutBuilder(builder: (_, box) {
+        const gap = 12.0;
+        final n = covers.length, w = math.min(104.0, (box.maxWidth - gap * (n - 1)) / n), h = w * (const {'a5': 1.4142, 'square': 1.0}[e.b.opts.format] ?? 4 / 3);
+        return FutureBuilder<List<Uint8List>>(
+          future: _covers,
+          builder: (_, snap) {
+            final imgs = snap.data;
+            return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              for (final (i, d) in covers.indexed) ...[
+                if (i > 0) const SizedBox(width: gap),
+                Semantics(
+                  button: true,
+                  selected: d.id == now,
+                  label: '표지 ${i + 1}',
+                  child: GestureDetector(
+                    key: ValueKey('cover-${d.id}'),
+                    onTap: () => pick(d.id),
+                    child: Container(
+                      width: w + 8,
+                      height: h + 8,
+                      padding: const EdgeInsets.all(2),
+                      decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(8), border: Border.all(color: d.id == now ? C.ink : Colors.transparent, width: 2.5)),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(3),
+                        child: imgs != null && i < imgs.length
+                            ? Image.memory(imgs[i], fit: BoxFit.cover, gaplessPlayback: true)
+                            : snap.hasError
+                                ? Container(color: C.card, alignment: Alignment.center, child: Text('표지 ${i + 1}', style: ui(12, color: C.ink2)))
+                                : Container(color: C.line.withValues(alpha: .5)),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ]);
+          },
+        );
       }),
     ];
   }

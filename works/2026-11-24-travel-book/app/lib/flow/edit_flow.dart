@@ -1,9 +1,14 @@
 // [다듬기] host: loads the theme's designs, edits a copy of the book, and only on save writes it back (pops true).
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../book/edit_view.dart';
+import '../book/exporter.dart';
 import '../core/book.dart';
 import '../core/edit.dart';
+import '../core/models.dart' show PageSpec;
 import '../pipeline.dart' show bookJs;
 import '../ui/edit_screen.dart';
 import 'app.dart';
@@ -47,6 +52,14 @@ class _EditFlowState extends State<EditFlow> {
     }
   }
 
+  /// 표지 step: every cover design drawn by the book runtime with this book's photo, words, colour and font.
+  Future<List<Uint8List>> _coverShots(List<PageSpec> covers) async {
+    final e = _edit!;
+    final js = {...bookJs(e.b), 'pages': [for (final c in covers) c.toJson()]}..remove('lockedFrom');
+    final paths = [await for (final (_, p) in BookExporter(widget.app.booksDir).render('covers-${e.b.id}', js, covers.length, dir: 'preview')) p];
+    return [for (final p in paths) File(p).readAsBytesSync()];
+  }
+
   @override
   Widget build(BuildContext context) {
     final e = _edit;
@@ -60,6 +73,7 @@ class _EditFlowState extends State<EditFlow> {
       copyMedia: (ids) => app.pipe.copyMedia(e.b, ids),
       scenes: (id) => app.pipe.framesOf(e.b, id),
       videoFile: (id) => app.pipe.videoFileOf(e.b, id),
+      coverShots: _coverShots,
       onSave: _save,
       onClose: () => Navigator.of(context).pop(false),
     );
