@@ -2,6 +2,7 @@
 // Static pieces are merged per material at the end so a phone draws ~30 meshes for the whole village.
 // Round 3 (Fable design review): one painted ground map, a six-tier snowy tree, lamps, snowmen, a sky and horizon.
 import * as THREE from "three";
+import { makeStar } from "./star.js";
 import { mergeGeometries } from "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/BufferGeometryUtils.js";
 import { canvasTex } from "./tteok3d.js";
 import { t } from "./i18n.js";
@@ -176,9 +177,7 @@ export function buildWorld(scene, quality) {
   }
   };
   dress();
-  const starShape = new THREE.Shape();
-  for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2, r = k % 2 ? 0.3 : 0.7; starShape[k ? "lineTo" : "moveTo"](Math.sin(a) * r, Math.cos(a) * r); }
-  const star = add(new THREE.ExtrudeGeometry(starShape, { depth: 0.16, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.05, bevelSegments: 2 }).translate(0, 0, -0.08), "#f4c64e", [0, 8.9, 0], { parent: tree, glow: true });
+  const star = makeStar(quality.star); star.position.y = 8.9; tree.add(star);   // lit by main.js through star.userData.lit
   const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: "#ffe9a8", transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.8 }));
   halo.scale.set(2.4, 2.4, 1); halo.position.y = 8.9; tree.add(halo);
   // presents under the tree: a group main.js widens with the tree, so they stay just outside the hem

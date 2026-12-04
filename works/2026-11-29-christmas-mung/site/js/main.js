@@ -34,8 +34,9 @@ setTimeout(() => { document.getElementById("hint").textContent = t("why"); }, 50
   st.addEventListener("touchstart", nudge, { passive: true });
 }
 // ---------- quality (review 13-15): start cheap, step up once if the phone is clearly fast ----------
-const quality = { hq: false, shadows: false, furN: 4, strangers: 18, shells: 8 };   // 18 villagers (operator 2026-11-29: more of them)
+const quality = { hq: false, shadows: false, furN: 4, strangers: 18, shells: 8, star: "now" };   // 18 villagers (operator 2026-11-29: more of them)
 const DEV = /^(127\.0\.0\.1|localhost)$/.test(location.hostname);   // local-only shot controls: &treem=6.5 &cam=dist,height,lookY[,angle]
+if (DEV && /^[abc]$/.test(Q.get("star") || "")) quality.star = Q.get("star");   // star mockups (design/star)
 const DBG = { treeM: DEV ? +Q.get("treem") || 0 : 0, n: 0, cam: DEV && Q.get("cam") ? Q.get("cam").split(",").map(Number) : null };
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
@@ -615,14 +616,14 @@ function openBooth() {
 }
 
 // ---------- 12-24 countdown and the 12-25 00:00 lighting (operator 2026-11-30, design/lighting.html, D44) ----------
-const starMat = W.star.material = W.star.material.clone(), STAR_ON = new THREE.Color("#f4c64e"), STAR_OFF = new THREE.Color("#6d6343");
+let starOn = 0; const starLit = k => { starOn = k; W.star.userData.lit(k); };   // the lighting owns the star (star.js)
 const bigNum = $("bignum"), banner = $("banner");
 let lightT = -1, waveDone = false, gathered = false, carolSet = false, soonTold = false, sparkled = 0, pts0 = null;
 function lighting(dt) {
   const left = toLight(), lit = isLit();
   // before: bulbs twinkle as always, only the star is dark
   if (!lit && lightT < 0) {
-    starMat.color.copy(STAR_OFF); W.halo.visible = false; orn.glow(0, 0);
+    starLit(0); W.halo.visible = false; orn.glow(0, 0);
     if (left <= 600 && !soonTold) { soonTold = true; toast(t("lightSoon"), 5000); }
     if (left <= 600 && !gathered) { gathered = true; strangers.list.forEach((s, i) => { if (s.talk) return; const a = i / strangers.list.length * 6.283; s.target = new THREE.Vector3(Math.sin(a) * (LIMITS.treeR + 1.6), 0, Math.cos(a) * (LIMITS.treeR + 1.6)); s.path = null; s.toFire = null; }); }
     me.faceTree = left <= 60;   // the last minute: I turn to the tree, and the camera settles low behind me
@@ -638,7 +639,7 @@ function lighting(dt) {
     bigNum.classList.remove("on"); banner.classList.remove("on");
     if (!NOW_OFF && net.store.get("mung.litSeen") === String(wall().getFullYear())) {   // a ?now preview always replays and never marks the real one seen
     lightT = 99; waveDone = true; showT = 99; }
-    else { lightT = 0; if (!NOW_OFF) net.store.set("mung.litSeen", String(wall().getFullYear())); pts0 = orn.points(); me.wake(); starMat.color.copy(STAR_OFF); W.halo.visible = false; sound.hush(); sound.sfx("shimmer", 4); }   // a replay starts dark too
+    else { lightT = 0; if (!NOW_OFF) net.store.set("mung.litSeen", String(wall().getFullYear())); pts0 = orn.points(); me.wake(); starLit(0); W.halo.visible = false; sound.hush(); sound.sfx("shimmer", 4); }   // a replay starts dark too
   }
   lightT += dt;
   const WAVE_S = 4, wave = waveDone ? 2 : lightT / WAVE_S, night = clock().night, th = W.tree.scale.y * 9.3;
@@ -653,7 +654,7 @@ function lighting(dt) {
     if (lightT >= WAVE_S - FL && !SCRIPT.length) { frameFest(); SCRIPT = festival(); cue = 0; }
     if (showT < 0 && SCRIPT.length) runShow(lightT - WAVE_S);
     if (lightT >= WAVE_S && showT < 0) {   // the star: flash, rays, a ring of light along the snow
-      starMat.color.copy(STAR_ON); W.halo.visible = true; treePulse = T; const sp = W.star.getWorldPosition(new THREE.Vector3());
+      starLit(1); W.halo.visible = true; treePulse = T; const sp = W.star.getWorldPosition(new THREE.Vector3());
       show.SHELL.peony(sp, ["#ffd66b", "#fff6d0"]); show.SHELL.glitter(sp); sound.sfx("boom"); sound.sfx("jingle");
       sound.jingle(0);
       $("flash").classList.add("on"); setTimeout(() => $("flash").classList.remove("on"), 120);
@@ -661,7 +662,7 @@ function lighting(dt) {
     }
     if (lightT >= WAVE_S + 1.4 && !banner.dataset.done) { banner.dataset.done = 1; banner.textContent = t("litBanner", { n: S.live }); banner.classList.add("on", "big"); setTimeout(() => banner.classList.remove("on", "big"), 7000); }
     if (lightT >= WAVE_S + 34) { waveDone = true; me.faceTree = false; }
-  } else { starMat.color.copy(STAR_ON); W.halo.visible = true; W.treeMats.forEach(m => m.emissive?.set(night ? "#1c4a2c" : "#000000")); }
+  } else { starLit(1); W.halo.visible = true; W.treeMats.forEach(m => m.emissive?.set(night ? "#1c4a2c" : "#000000")); }
   orn.glow(wave, waveDone ? (night ? 0.6 : 0.2) : 1.1, W.halo.visible ? 1 : 0, T);
   sparkleA(dt, W.halo.visible && (night || !waveDone));
   rays.visible = W.halo.visible; if (rays.visible) { rays.position.copy(W.star.getWorldPosition(tmp2)); rays.material.rotation = T * 0.15; rays.material.opacity = (night ? 0.7 : 0.35) + 0.15 * Math.sin(T * 2); rays.scale.setScalar(W.tree.scale.y * 5.5); }
@@ -885,7 +886,7 @@ function frame(now) {
   W.flames.forEach((f, i) => { const s = 1 + 0.12 * Math.sin(T * (9 + i % 3 * 3) + i); f.scale.set(1 / Math.sqrt(s), s, 1 / Math.sqrt(s)); f.rotation.set(Math.sin(T * 5 + i) * 0.08, 0, Math.cos(T * 4.3 + i) * 0.08); });
   crackle(dt);
   W.fireLights.forEach((l, i) => { const f = 1 + 0.15 * Math.sin(T * 11 + i); if (l.isLight) l.intensity = (c.night ? 5 : 2.5) * f; else { l.material.opacity = (c.night ? 0.85 : 0.3) * f; } });
-  if (lightT >= 0 && starMat.color.equals(STAR_ON)) { const on = Math.floor(T * 8) % 4; W.twinkles.forEach((g, i) => g.visible = i % 4 !== on); }   // lit: sparkle A, bulbs flash in quick turns
+  if (lightT >= 0 && starOn) { const on = Math.floor(T * 8) % 4; W.twinkles.forEach((g, i) => g.visible = i % 4 !== on); }   // lit: sparkle A, bulbs flash in quick turns
   else if (c.night || c.xmas) { const on = Math.floor(T * 1.3) % 2; W.twinkles.forEach((g, i) => g.visible = (i % 2) === on); }
   fireworks.visible = T < FW_LIVE.until;
   if (fireworks.visible) {
@@ -955,7 +956,7 @@ function upgrade() {
   quality.hq = quality.shadows = true;
   const lit = W.windows[0]?.material.color.getHex();
   scene.remove(W.village); W = buildWorld(scene, quality); mode = null;
-  W.star.material = starMat;   // the lighting owns the star colour
+  starLit(starOn);   // the lighting owns the star
   renderer.shadowMap.enabled = true; sun.castShadow = true; renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   W.village.traverse(o => { if (o.material) o.material.needsUpdate = true; });
 }
