@@ -49,7 +49,8 @@ export async function handlePurchase(req, env, path, hashDevice) {
   const row = await env.DB.prepare("SELECT * FROM purchases WHERE token = ?1").bind(b.token).first();
   if (path === "/purchase/confirm") {   // [결제 확정]: the book is kept, so it can no longer be refunded
     if (!row || row.book !== b.book || row.dev !== dev || row.state !== "paid") return json({ error: "used" }, 409);
-    await env.DB.prepare("UPDATE purchases SET confirmed = 1 WHERE token = ?1").bind(b.token).run();
+    const c = await env.DB.prepare("UPDATE purchases SET confirmed = 1 WHERE token = ?1 AND state = 'paid'").bind(b.token).run();
+    if (!c.meta?.changes) return json({ error: "used" }, 409);   // a refund claimed it first
     return json({ ok: true });
   }
   if (path === "/purchase/refund") {
@@ -58,7 +59,8 @@ export async function handlePurchase(req, env, path, hashDevice) {
     if (row.confirmed) return json({ error: "confirmed" }, 409);
     const month = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 7);
     if (b.reason === "user") {
-      // refund_flow records the refund in `refunds` (/refund) first, so this one is already counted: allow up to the limit
+      // counted here, not trusted to the app: this refund is recorded (idempotent per book, the same row /refund writes), then the month counted
+      await env.DB.prepare("INSERT OR IGNORE INTO refunds (month, dev, book, ts) VALUES (?1, ?2, ?3, ?4)").bind(month, dev, b.book, Date.now()).run();
       const n = (await env.DB.prepare("SELECT COUNT(*) AS n FROM refunds WHERE month = ?1 AND dev = ?2").bind(month, dev).first()).n;
       if (n > Number(env.REFUND_MONTH ?? 3)) return json({ error: "limit" }, 429);
     } else {
@@ -67,12 +69,18 @@ export async function handlePurchase(req, env, path, hashDevice) {
         .bind(dev, kstMonthStart()).first()).n;
       if (n >= Number(env.AUTO_MONTH ?? AUTO_MONTH)) return json({ error: "limit" }, 429);
     }
+    // claim the row before asking Google, so two refunds at once (or a confirm racing a refund) can't both go through
+    const claim = await env.DB.prepare("UPDATE purchases SET state = 'refunding' WHERE token = ?1 AND state = 'paid' AND confirmed = 0").bind(b.token).run();
+    if (!claim.meta?.changes) return json({ error: "busy" }, 409);
     try {
       const r = await google(env, `orders/${encodeURIComponent(row.order_id)}:refund?revoke=false`, { method: "POST" });
       if (!r.ok) throw new Error("refund");
-      await env.DB.prepare("UPDATE purchases SET state = 'refunded', reason = ?2 WHERE token = ?1 AND state = 'paid'").bind(b.token, b.reason).run();
+      await env.DB.prepare("UPDATE purchases SET state = 'refunded', reason = ?2 WHERE token = ?1 AND state = 'refunding'").bind(b.token, b.reason).run();
       return json({ ok: true });
-    } catch { return json({ error: "verify" }, 503); }
+    } catch {
+      await env.DB.prepare("UPDATE purchases SET state = 'paid' WHERE token = ?1 AND state = 'refunding'").bind(b.token).run();
+      return json({ error: "verify" }, 503);
+    }
   }
   if (row && row.dev !== dev) return json({ error: "used" }, 409);
   // this phone's own token, already spent on another book or refunded: the app consumes it so it never blocks a new buy

@@ -13,7 +13,7 @@ function fakeD1() {
   db = new DatabaseSync(":memory:");
   db.exec(readFileSync(new URL("../schema.sql", import.meta.url), "utf8"));
   return { prepare(sql) { const st = db.prepare(sql); return { bind(...a) {
-    return { first: async () => st.get(...a) ?? null, run: async () => st.run(...a), all: async () => ({ results: st.all(...a) }) }; } }; } };
+    return { first: async () => st.get(...a) ?? null, run: async () => { const r = st.run(...a); return { meta: { changes: Number(r.changes) } }; }, all: async () => ({ results: st.all(...a) }) }; } }; } };
 }
 
 // KV and Queue stand-ins
@@ -814,4 +814,16 @@ test("purchase routes are rate limited per phone (hashed device), not per IP", a
   assert.match(keys[0], /^[0-9a-f]{64}$/);
   assert.notEqual(keys[0], "a1b2c3d4e5f60718");
   delete env.PURCHASE_LIMIT;
+});
+
+test("purchase refunds: a user refund is counted by the server even without /refund; two refunds at once refund once", async () => {
+  env.GOOGLE_SA_JSON = JSON.stringify((await googleKey()).sa); env.PACKAGE = "kr.dot.tripbook"; env.REFUND_MONTH = "1";
+  const g = fakeGoogle(), d = "0a1b2c3d4e5f6071";
+  for (const t of ["s1", "s2", "s3"]) assert.equal((await buy(d, "b" + t, t)).status, 200);
+  assert.equal((await giveBack(d, "bs1", "s1", "user")).status, 200);   // no /refund call first
+  assert.deepEqual(await giveBack(d, "bs2", "s2", "user").then(r => [r.status, r.body]), [429, { error: "limit" }]);
+  const both = await Promise.all([giveBack(d, "bs3", "s3", "auto"), giveBack(d, "bs3", "s3", "auto")]);
+  assert.ok(both.some(r => r.status === 200) && both.every(r => r.status === 200 || r.status === 409));   // the late one is either "already refunded" or "busy"
+  assert.equal(g.refunds, 2);
+  delete env.REFUND_MONTH;
 });
