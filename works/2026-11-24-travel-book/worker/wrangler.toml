@@ -50,6 +50,23 @@ name = "SCOUT_LIMIT"
 namespace_id = "2614"
 simple = { limit = 30, period = 60 }
 
+# 선물 코드: find / file 20 a minute per IP (where codes would be guessed)
+[[ratelimits]]
+name = "GIFT_LIMIT"
+namespace_id = "2615"
+simple = { limit = 20, period = 60 }
+
+# 선물 코드: every find / file together, 300 a minute (no sweep from many addresses)
+[[ratelimits]]
+name = "GIFT_ALL"
+namespace_id = "2616"
+simple = { limit = 300, period = 60 }
+
+# 선물 코드: packed .tbook files, key g/<id>, deleted by the cron 7 days after finish
+[[r2_buckets]]
+binding = "GIFTS"
+bucket_name = "dot-lab-travel-book-gifts"
+
 # theme guides for /layout (src/themes/*.md) are imported as strings
 [[rules]]
 type = "Text"

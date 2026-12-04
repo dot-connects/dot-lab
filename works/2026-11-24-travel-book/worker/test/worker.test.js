@@ -544,3 +544,131 @@ test("queued upstream 4xx stores bounded type and code without retry", async () 
   assert.deepEqual((await result()).body, { error: "upstream", reason: "http_400:invalid_request_error:bad_format" });
   assert.ok(!logs.some(line => line.includes("private input")));
 });
+
+// ---- 선물 코드 (gift.js): R2 multipart over an in-memory map
+function fakeR2() {
+  const objs = new Map(), ups = new Map();
+  let seq = 0;
+  return {
+    objs,
+    createMultipartUpload: async k => { const uploadId = `up${++seq}`; ups.set(uploadId, { k, parts: new Map() }); return { key: k, uploadId }; },
+    resumeMultipartUpload: (k, uploadId) => ({
+      uploadPart: async (n, data) => {
+        const u = ups.get(uploadId); if (!u || u.k !== k) throw new Error("no upload");
+        u.parts.set(n, new Uint8Array(data)); return { partNumber: n, etag: `e${n}` };
+      },
+      complete: async parts => {
+        const u = ups.get(uploadId); if (!u) throw new Error("no upload");
+        const bufs = parts.map(p => { const b = u.parts.get(p.partNumber); if (!b || p.etag !== `e${p.partNumber}`) throw new Error("part"); return b; });
+        const all = new Uint8Array(bufs.reduce((s, b) => s + b.length, 0));
+        let o = 0; for (const b of bufs) { all.set(b, o); o += b.length; }
+        objs.set(k, all); ups.delete(uploadId); return { key: k, size: all.length };
+      },
+      abort: async () => { ups.delete(uploadId); },
+    }),
+    get: async k => (objs.has(k) ? { body: new Response(objs.get(k)).body, size: objs.get(k).length } : null),
+    delete: async k => { for (const x of [k].flat()) objs.delete(x); },
+  };
+}
+async function gift(path, { body, method = "POST", token = "tok", raw = false } = {}) {
+  const init = { method, headers: { "x-app-token": token } };
+  if (body !== undefined) init.body = body instanceof Uint8Array ? body : JSON.stringify(body);
+  const r = await handle(new Request("https://w/gift/" + path, init), env, {}, counts);
+  return { status: r.status, headers: r.headers, body: raw ? new Uint8Array(await r.arrayBuffer()) : await r.json() };
+}
+async function upload(bytes, title = "제주 3박", giver = "민지") {
+  const s = await gift("start", { body: { size: bytes.length, title, giver } });
+  assert.equal(s.status, 200);
+  const p = await gift(`part?id=${s.body.id}&upload=${s.body.upload}&n=1`, { method: "PUT", body: bytes });
+  assert.equal(p.status, 200);
+  return { ...s.body, etag: p.body.etag };
+}
+const bytesOf = n => Uint8Array.from({ length: n }, (_, i) => (i * 7) & 255);
+
+test("gift: start -> part -> finish -> find -> file round trip", async () => {
+  env.GIFTS = fakeR2();
+  const data = bytesOf(5000);
+  const u = await upload(data);
+  assert.match(u.id, /^[0-9a-f]{32}$/);
+  const f = await gift("finish", { body: { id: u.id, upload: u.upload, parts: [{ n: 1, etag: u.etag }] } });
+  assert.equal(f.status, 200);
+  assert.match(f.body.code, /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/);
+  assert.ok(Date.parse(f.body.expires) - Date.now() > 6.9 * 86400_000);
+  const found = await gift("find", { body: { code: f.body.code } });
+  assert.deepEqual(found.body, { title: "제주 3박", giver: "민지", size: 5000, expires: f.body.expires });
+  const file = await gift(`file?code=${f.body.code}`, { method: "GET", raw: true });
+  assert.equal(file.status, 200);
+  assert.equal(file.headers.get("content-length"), "5000");
+  assert.equal(file.headers.get("content-type"), "application/octet-stream");
+  assert.deepEqual(file.body, data);
+});
+
+test("gift: code is found in any case, with a dash or spaces", async () => {
+  env.GIFTS = fakeR2();
+  const u = await upload(bytesOf(10));
+  const { code } = (await gift("finish", { body: { id: u.id, upload: u.upload, parts: [{ n: 1, etag: u.etag }] } })).body;
+  for (const typed of [code.toLowerCase(), `${code.slice(0, 3)}-${code.slice(3)}`, ` ${code.slice(0, 3)} - ${code.slice(3).toLowerCase()} `]) {
+    assert.equal((await gift("find", { body: { code: typed } })).status, 200, typed);
+  }
+});
+
+test("gift: bad token 401, wrong code 404, wrong method 404", async () => {
+  env.GIFTS = fakeR2();
+  assert.equal((await gift("start", { body: { size: 10, title: "t", giver: "" }, token: "nope" })).status, 401);
+  assert.equal((await gift("file?code=AAAAAA", { method: "GET", token: "nope" })).status, 401);
+  assert.deepEqual(await gift("find", { body: { code: "ZZZZZZ" } }).then(r => [r.status, r.body]), [404, { error: "code" }]);
+  assert.equal((await gift("find", { body: { code: "O0I1AA" } })).status, 404);   // letters outside the set
+  assert.equal((await gift("file?code=ZZZZZZ", { method: "GET" })).status, 404);
+  assert.equal((await gift("start", { method: "GET" })).status, 404);
+});
+
+test("gift: expired is 410 for find and file", async () => {
+  env.GIFTS = fakeR2();
+  const u = await upload(bytesOf(10));
+  const { code } = (await gift("finish", { body: { id: u.id, upload: u.upload, parts: [{ n: 1, etag: u.etag }] } })).body;
+  db.prepare("UPDATE gifts SET expires = ?1").run(Date.now() - 1);
+  assert.deepEqual(await gift("find", { body: { code } }).then(r => [r.status, r.body]), [410, { error: "expired" }]);
+  assert.equal((await gift(`file?code=${code}`, { method: "GET" })).status, 410);
+});
+
+test("gift: size cap at start, part cap, wrong size at finish, bad inputs", async () => {
+  env.GIFTS = fakeR2();
+  assert.equal((await gift("start", { body: { size: 600 * 1024 * 1024 + 1, title: "t", giver: "" } })).status, 413);
+  assert.equal((await gift("start", { body: { size: 10, title: "x".repeat(41), giver: "" } })).status, 400);
+  assert.equal((await gift("start", { body: { size: 10, title: "t", giver: "x".repeat(21) } })).status, 400);
+  assert.equal((await gift("start", { body: { size: 0, title: "t", giver: "" } })).status, 400);
+  const s = (await gift("start", { body: { size: 10, title: "t", giver: "" } })).body;
+  assert.equal((await gift(`part?id=${s.id}&upload=${s.upload}&n=0`, { method: "PUT", body: bytesOf(10) })).status, 400);
+  assert.equal((await gift(`part?id=${s.id}&upload=${s.upload}&n=10001`, { method: "PUT", body: bytesOf(10) })).status, 400);
+  assert.equal((await gift(`part?id=XYZ&upload=${s.upload}&n=1`, { method: "PUT", body: bytesOf(10) })).status, 400);
+  assert.equal((await gift(`part?id=${s.id}&upload=other&n=1`, { method: "PUT", body: bytesOf(10) })).status, 404);
+  assert.equal((await gift(`part?id=${s.id}&upload=${s.upload}&n=1`, { method: "PUT", body: new Uint8Array(16 * 1024 * 1024 + 1) })).status, 413);
+  // 12 bytes uploaded where 10 were promised: refused and nothing is kept
+  const p = (await gift(`part?id=${s.id}&upload=${s.upload}&n=1`, { method: "PUT", body: bytesOf(12) })).body;
+  const f = await gift("finish", { body: { id: s.id, upload: s.upload, parts: [{ n: 1, etag: p.etag }] } });
+  assert.deepEqual([f.status, f.body], [400, { error: "size" }]);
+  assert.equal(env.GIFTS.objs.size, 0);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM gifts").get().n, 0);
+});
+
+test("gift: abort drops the upload and the row", async () => {
+  env.GIFTS = fakeR2();
+  const u = await upload(bytesOf(10));
+  assert.deepEqual((await gift("abort", { body: { id: u.id, upload: u.upload } })).body, { ok: true });
+  assert.equal((await gift("finish", { body: { id: u.id, upload: u.upload, parts: [{ n: 1, etag: u.etag }] } })).status, 404);
+});
+
+test("cron: deletes expired gift objects (row kept as gone, 410), drops rows 60 days past expiry and stale uploads", async () => {
+  env.GIFTS = fakeR2();
+  const u = await upload(bytesOf(10));
+  const { code } = (await gift("finish", { body: { id: u.id, upload: u.upload, parts: [{ n: 1, etag: u.etag }] } })).body;
+  const v = await upload(bytesOf(10));   // never finished
+  const now = Date.now() + 8 * 86400_000;
+  await cron(env, counts, now);
+  assert.equal(env.GIFTS.objs.size, 0);
+  assert.equal(db.prepare("SELECT status FROM gifts WHERE id = ?1").get(u.id).status, "gone");
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM gifts WHERE id = ?1").get(v.id).n, 0);
+  assert.equal((await gift("find", { body: { code } })).status, 410);
+  await cron(env, counts, now + 61 * 86400_000);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM gifts").get().n, 0);
+});

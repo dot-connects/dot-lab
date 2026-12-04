@@ -7,6 +7,7 @@
 // Money unit = mills (1/10 cent, integers). Reserve the worst case before the call, settle the real cost after.
 import { MemoryCounts, D1Counts } from "./counts.js";
 import { handleMap } from "./map.js";
+import { handleGift, giftCron } from "./gift.js";
 import { SYSTEM_PICK, SYSTEM_SCOUT, SCOUT_SCHEMA, systemWrite, systemRewrite, PICK_SCHEMA, WRITE_SCHEMA, REWRITE_SCHEMA,
   THEMES, systemLayout, LAYOUT_SCHEMA } from "./prompt.js";
 
@@ -256,8 +257,9 @@ export async function runJob(env, counts, job) {
   await env.LAYOUT_IN.delete(job);
 }
 
-/** Cron: drop rows older than a day, time out jobs stuck over 30 min (reservation kept). */
+/** Cron: expired gifts (gift.js), drop rows older than a day, time out jobs stuck over 30 min (reservation kept). */
 export async function cron(env, counts, now = Date.now()) {
+  await giftCron(env, now);
   await env.DB.prepare("DELETE FROM jobs WHERE created < ?1").bind(now - JOB_KEEP_MS).run();
   const expired = await env.DB.prepare("UPDATE jobs SET status = 'failed', body = ?2 WHERE status IN ('queued', 'running') AND created < ?1 RETURNING job, created")
     .bind(now - JOB_MAX_MS, JSON.stringify({ error: "timeout", reason: "job_expired" })).all();
@@ -328,8 +330,10 @@ export async function handle(req, env, ctx, counts) {
   }
   const route = ROUTES[url.pathname], result = url.pathname === "/result", made = url.pathname === "/made", map = url.pathname === "/map", names = url.pathname === "/names";
   const refunds = url.pathname === "/refunds", refund = url.pathname === "/refund";
-  if (req.method !== "POST" || !(route || result || made || map || names || refunds || refund)) return json({ error: "not found" }, 404);
+  const gift = url.pathname.startsWith("/gift/");   // 선물 코드 (gift.js): GET and PUT too, so before the POST-only check
+  if (!gift && (req.method !== "POST" || !(route || result || made || map || names || refunds || refund))) return json({ error: "not found" }, 404);
   if (!env.APP_TOKEN || req.headers.get("x-app-token") !== env.APP_TOKEN) return json({ error: "token" }, 401);
+  if (gift) return handleGift(req, env, url);
   if (map) {   // 다닌 길: OpenStreetMap shapes for a box, no model, no money (map.js); 1-4 calls a book
     if (env.SCOUT_LIMIT && !(await env.SCOUT_LIMIT.limit({ key: req.headers.get("cf-connecting-ip") || "?" })).success) return json({ error: "slow" }, 429);
     let b;
