@@ -12,3 +12,6 @@ CREATE TABLE IF NOT EXISTS feedback (id INTEGER PRIMARY KEY AUTOINCREMENT, book 
 -- (object deleted 7 days after finish; the row stays 60 days so find can say "expired"). title/giver as the giver typed them.
 CREATE TABLE IF NOT EXISTS gifts (id TEXT PRIMARY KEY, upload TEXT, code TEXT UNIQUE, size INTEGER, title TEXT, giver TEXT,
   status TEXT NOT NULL, created INTEGER, expires INTEGER);
+CREATE TABLE IF NOT EXISTS purchases (token TEXT PRIMARY KEY, order_id TEXT NOT NULL, dev TEXT NOT NULL,
+  book TEXT NOT NULL, state TEXT NOT NULL CHECK (state IN ('paid', 'refunded')), ts INTEGER NOT NULL,
+  reason TEXT, confirmed INTEGER NOT NULL DEFAULT 0);

@@ -16,6 +16,7 @@ class ShelfBook {
   final bool gifted; // received as a gift: never counted toward the free books
   final String? giftFrom;
   final bool pending;
+  final bool paid; // charged at the start (not a free book)
   final bool coverIsPage; // [cover] is the rendered cover page (title on it), not a bare photo
   final String? busy; // still being made: "사진 고르는 중" / "만드는 중" on the cover; no long-press menu
   const ShelfBook({
@@ -34,6 +35,7 @@ class ShelfBook {
     this.gifted = false,
     this.giftFrom,
     this.pending = false,
+    this.paid = false,
     this.coverIsPage = false,
     this.busy,
   });
@@ -61,12 +63,16 @@ List<(int, List<ShelfBook>)> groupByYear(List<ShelfBook> books) {
       days: books.fold(0, (s, b) => s + b.days),
     );
 
-const freeBooks = 2;
+// ponytail: the default 2 is the tester build; the release scripts must pass FREE_BOOKS explicitly (0 for production)
+const freeBooks = int.fromEnvironment('FREE_BOOKS', defaultValue: 2);
 
 bool canStartPreview(List<ShelfBook> books) => books.where((b) => b.stage == 'written' && !b.unlocked).length < 2;
 
-/// Only unlocked, AI-complete books use a free slot. The server count survives deletion and reinstall.
+/// Unlocked, AI-complete books use a free slot (the server count survives deletion and reinstall); so does an unconfirmed
+/// book started free (picked or written, not yet confirmed), until it is confirmed or deleted.
 int freeLeft(List<ShelfBook> books, {int made = 0}) {
-  final w = books.where((b) => b.stage == 'written' && b.unlocked && !b.gifted && !b.pending).length, used = w > made ? w : made;
+  final w = books.where((b) => b.stage == 'written' && b.unlocked && !b.gifted && !b.pending).length;
+  final started = books.where((b) => !b.unlocked && !b.gifted && !b.paid).length;
+  final used = (w > made ? w : made) + started;
   return used >= freeBooks ? 0 : freeBooks - used;
 }

@@ -31,6 +31,7 @@ ShelfBook shelfOf(Book b, String booksDir, {String? busy}) {
     gifted: b.gifted,
     giftFrom: b.giftFrom,
     pending: b.aiPickPending || b.aiLayoutPending || b.aiPicksReady != null || b.aiPagesReady != null,
+    paid: b.paid,
     coverIsPage: shot != null,
     busy: busy,
   );

@@ -84,7 +84,7 @@ Map<String, dynamic> giftJson(Book b, {String? giver}) {
     if (l != null) shot['dur'] = l;
   }
   j['clips'] = [for (final e in len.entries) {'id': e.key, 'startMs': 0, 'endMs': e.value, 'file': null}];
-  for (final k in ['job', 'pickJob', 'aiError', 'aiPicksReady', 'aiPagesReady', 'nextPendingAt']) {
+  for (final k in ['job', 'pickJob', 'aiError', 'aiPicksReady', 'aiPagesReady', 'nextPendingAt', 'purchaseToken']) {
     j.remove(k);
   }
   j

@@ -1,6 +1,7 @@
-// D5 가격 시트 (third book on). Payment is not built: the sheet says so and the main button just makes the book.
+// D5 price sheet.
 import 'package:material_ui/material_ui.dart';
 
+import '../core/library.dart';
 import 'tokens.dart';
 import 'widgets.dart';
 
@@ -14,10 +15,10 @@ class PriceSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        Text('세 번째 책부터는\n1권에 $bookPrice이에요', style: ui(16, w: FontWeight.w700, h: 1.35)),
+        Text(freeBooks == 0 ? '1권에 $bookPrice이에요' : '${freeBooks + 1}번째 책부터는\n1권에 $bookPrice이에요', style: ui(16, w: FontWeight.w700, h: 1.35)),
         Padding(
           padding: const EdgeInsets.only(top: 6, bottom: 12),
-          child: Text(kw('무료 2권을 다 썼어요. 만든 책은 계속 볼 수 있어요.'), style: ui(12, color: C.body, h: 1.5)),
+          child: Text(kw(freeBooks == 0 ? '만든 책은 계속 볼 수 있어요.' : '무료 $freeBooks권을 다 썼어요. 만든 책은 계속 볼 수 있어요.'), style: ui(12, color: C.body, h: 1.5)),
         ),
         for (final s in const ['사진 고르기와 글 쓰기', '다듬기·내보내기는 몇 번이든', '사진이 많아도, 쪽이 늘어도 같은 값'])
           Padding(
@@ -33,16 +34,15 @@ class PriceSheet extends StatelessWidget {
             Text(bookPrice, style: nm(20, w: FontWeight.w700)),
           ]),
         ),
-        const Warn('결제는 아직 준비 중이에요.', '지금은 개인용 빌드라 돈이 나가지 않고 책은 그대로 만들어져요.'),
         const SizedBox(height: 14),
         Row(children: [
           Expanded(flex: 10, child: SizedBox(height: 46, child: Btn('다음에', ghost: true, onTap: onLater))),
           const SizedBox(width: 8),
-          Expanded(flex: 16, child: SizedBox(height: 46, child: Btn('이번엔 그냥 만들기', onTap: onMake))),
+          Expanded(flex: 16, child: SizedBox(height: 46, child: Btn('결제하고 만들기', onTap: onMake))),
         ]),
         Padding(
           padding: const EdgeInsets.only(top: 10),
-          child: Text('책이 만들어지지 않으면 값을 받지 않아요.', textAlign: TextAlign.center, style: ui(11, color: C.ink2, h: 1.45)),
+          child: Text('책이 만들어지지 않으면 환불해 드려요.', textAlign: TextAlign.center, style: ui(11, color: C.ink2, h: 1.45)),
         ),
       ]);
 }

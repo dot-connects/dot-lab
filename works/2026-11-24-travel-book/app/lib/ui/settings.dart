@@ -16,6 +16,7 @@ class SettingsScreen extends StatelessWidget {
   final ValueChanged<String> onQuality;
   final VoidCallback onBack, onAccess;
   final VoidCallback? onTerms; // opens the privacy policy page
+  final VoidCallback? onReport; // 문제 신고: an email about a wrong or harmful written line
   final VoidCallback? onLab; // test builds only: share the last pick's previews and numbers
   const SettingsScreen({
     super.key,
@@ -30,6 +31,7 @@ class SettingsScreen extends StatelessWidget {
     required this.onBack,
     required this.onAccess,
     this.onTerms,
+    this.onReport,
     this.onLab,
   });
 
@@ -70,12 +72,13 @@ class SettingsScreen extends StatelessWidget {
         Sg(const [SgItem('reduced', '조금 낮추기'), SgItem('original', '원본 그대로')], quality, onQuality),
         const OptLabel('내 책', top: 22),
         group([
-          row('만든 책', freeLeft == 0 ? '무료 $freeBooks권 중 $used권 씀 · 다음 책부터 1권 1,500원' : '무료 $freeBooks권 중 $used권 씀', '$books권', first: true),
+          row('만든 책', freeBooks == 0 ? '1권 1,500원' : freeLeft == 0 ? '무료 $freeBooks권 중 $used권 씀 · 다음 책부터 1권 1,500원' : '무료 $freeBooks권 중 $used권 씀', '$books권', first: true),
           row('사진 접근', access, null, onTap: onAccess),
         ]),
         const OptLabel('정보', top: 22),
         group([
           row('개인정보처리방침', '원본은 폰에만. 작은 미리보기만 AI로 보내고 작업이 끝나면 지워요', null, onTap: onTerms, first: true),
+          if (onReport != null) row('문제 신고', '책에 쓰인 글이 이상하거나 불편하면 알려 주세요', null, onTap: onReport),
           if (onLab != null) row('실험용 기록 보내기', '마지막 사진 고르기의 미리보기·숫자 (시험판에만)', null, onTap: onLab),
           row('버전', '', version),
         ]),

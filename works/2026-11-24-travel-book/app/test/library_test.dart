@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tripbook/core/library.dart';
 
-ShelfBook b(String id, DateTime s, DateTime e, {int places = 0, int photos = 0, String stage = 'written', bool unlocked = true}) =>
-    ShelfBook(id: id, title: id, start: s, end: e, pages: 20, places: places, photos: photos, stage: stage, unlocked: unlocked);
+ShelfBook b(String id, DateTime s, DateTime e, {int places = 0, int photos = 0, String stage = 'written', bool unlocked = true, bool paid = false}) =>
+    ShelfBook(id: id, title: id, start: s, end: e, pages: 20, places: places, photos: photos, stage: stage, unlocked: unlocked, paid: paid);
 
 void main() {
   test('groupByYear: newest year first, newest trip first, year-boundary trip counts in its start year', () {
@@ -43,8 +43,15 @@ void main() {
     expect(freeLeft([], made: 2), 0);
     expect(freeLeft([b('a', d, d)], made: 0), 1);
     expect(freeLeft([b('a', d, d), b('b', d, d)], made: 1), 0);
-    expect(freeLeft([b('pending', d, d, stage: 'picked', unlocked: false), b('preview', d, d, unlocked: false)]), 2);
-    expect(freeLeft([b('preview', d, d, unlocked: false), b('received', d, d)]), 1);
+  });
+
+  test('freeLeft: an unconfirmed book started free holds its slot; a paid one does not', () {
+    final d = DateTime(2026, 1, 1);
+    expect(freeLeft([b('picking', d, d, stage: 'picked', unlocked: false)]), 1);
+    expect(freeLeft([b('pending', d, d, stage: 'picked', unlocked: false), b('preview', d, d, unlocked: false)]), 0);
+    expect(freeLeft([b('preview', d, d, unlocked: false), b('received', d, d)]), 0);
+    expect(freeLeft([b('preview', d, d, unlocked: false)], made: 1), 0);
+    expect(freeLeft([b('p1', d, d, unlocked: false, paid: true), b('p2', d, d, stage: 'picked', unlocked: false, paid: true)]), 2);
   });
 
   test('a third locked finished preview cannot start until one is received or deleted', () {

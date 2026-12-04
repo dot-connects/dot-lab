@@ -311,6 +311,8 @@ class _ExtrasState extends State<_Extras> {
     ));
   }
 
+  bool _starting = false;
+
   Future<void> _make() async {
     final paid = widget.freeLeft == 0;
     // 어떤 책으로 만들까요? comes before the picking (operator 11-27): the length sets how many photos are picked
@@ -327,13 +329,18 @@ class _ExtrasState extends State<_Extras> {
     );
     final rec = stats.notes ? 'diary' : 'a';
     Future<void> start() async {
+      if (_starting) return; // a second tap while the payment runs: never two purchases
+      _starting = true;
       // the payment hook: charged here, where the AI work begins (a free book passes); no charge, no picking
-      if (!await app.chargeForBook(free: !paid)) {
-        if (mounted) toast(context, '결제하지 못했어요');
-        return;
-      }
+      final bookId = app.pipe.newId();
+      try {
+        if (!await app.chargeForBook(free: !paid, book: bookId)) {
+          if (mounted) toast(context, app.paymentMessage ?? '결제하지 못했어요');
+          return;
+        }
+      } finally { _starting = false; }
       d.opts.theme ??= rec;
-      nav.pushReplacement(MaterialPageRoute<void>(builder: (_) => _making(paid)));
+      nav.pushReplacement(MaterialPageRoute<void>(builder: (_) => _making(paid, bookId)));
     }
 
     nav.push(MaterialPageRoute<void>(
@@ -371,7 +378,7 @@ class _ExtrasState extends State<_Extras> {
     ));
   }
 
-  Widget _making(bool paid) {
+  Widget _making(bool paid, String bookId) {
     final chosen = widget.shots.length;
     return MakingFlow(
         app: app,
@@ -381,6 +388,8 @@ class _ExtrasState extends State<_Extras> {
         albumPhotos: chosen,
         timeline: _timeline,
         paid: paid,
+        bookId: bookId,
+        purchaseToken: app.chargedToken(bookId),
         freeLeftBefore: widget.freeLeft,
       );
   }

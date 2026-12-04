@@ -2,6 +2,7 @@
 // notes.dart (NoteItem.bad) and "일부만 허용" in dates.dart (DatesScreen.partial).
 import 'package:material_ui/material_ui.dart';
 
+import '../core/library.dart' show freeBooks;
 import 'book_view.dart';
 import 'tokens.dart';
 import 'widgets.dart';
@@ -64,7 +65,7 @@ class FewPhotosScreen extends StatelessWidget {
 /// The month's AI budget ran out: the book was made without text and does not use a free book.
 BookBanner quotaBanner({required VoidCallback onRetry, required VoidCallback onClose}) => BookBanner(
       '글 없이 만들었어요',
-      '이번 달 AI 사용량이 다 찼어요. 다음 달 1일부터 [다시 시도]를 누르면 이 책에 글이 들어가요. 이 책은 무료 2권에 넣지 않았어요.',
+      '이번 달 AI 사용량이 다 찼어요. 다음 달 1일부터 [다시 시도]를 누르면 이 책에 글이 들어가요.${freeBooks > 0 ? ' 이 책은 무료 $freeBooks권에 넣지 않았어요.' : ''}',
       primary: '다시 시도',
       secondary: '닫기',
       onPrimary: onRetry,

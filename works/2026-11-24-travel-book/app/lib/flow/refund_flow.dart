@@ -45,7 +45,18 @@ Future<void> refundBook(BuildContext context, App app, Book b) async {
       await app.pipe.ai.refund(id, b.id, fb.chips, fb.text);
     } catch (_) {}
   }
-  await app.refundPayment(b);
+  // the money first, the book after: a refused refund keeps the book (it was paid for)
+  final status = await app.refundByUser(b);
+  if (status == 429 || status == 409) {
+    if (context.mounted) toast(context, status == 429 ? '이번 달 환불을 다 썼어요. 책은 그대로 있어요' : '환불하지 못했어요. 책은 그대로 있어요');
+    return;
+  }
+  if (status != 200) {
+    // queued: the book stays (locked) until the refund goes through, then it is deleted
+    app.shelfChanged.value++;
+    if (context.mounted) toast(context, '인터넷에 연결되면 환불돼요. 그때 이 책은 지워져요');
+    return;
+  }
   await app.store.delete(b.id);
   app.shelfChanged.value++;
   if (!context.mounted) return;

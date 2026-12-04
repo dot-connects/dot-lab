@@ -59,6 +59,9 @@ void main() {
   });
 
   test('the message is the mockup m1 text, word for word', () {
+    expect(objectParticle('여행 한 권'), '을');
+    expect(objectParticle('캐나다'), '를');
+    expect(objectParticle('Paris 2026'), '를');
     expect(giftMessage(title: '캐나다', code: 'K7Q4MX', expires: DateTime.utc(2026, 12, 11, 5)), msg);
   });
 }

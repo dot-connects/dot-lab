@@ -1,0 +1,103 @@
+const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+const DEVICE = /^[0-9a-f]{8,32}$/;
+const BOOK = /^[A-Za-z0-9_-]{1,64}$/;
+const TOKEN = /^[A-Za-z0-9._:-]{1,2048}$/;
+let cached;
+
+const base64url = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+
+export async function serviceJwt(sa, now = Math.floor(Date.now() / 1000)) {
+  const payload = { iss: sa.client_email, scope: "https://www.googleapis.com/auth/androidpublisher",
+    aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600 };
+  const part = value => base64url(new TextEncoder().encode(JSON.stringify(value)));
+  const unsigned = `${part({ alg: "RS256", typ: "JWT" })}.${part(payload)}`;
+  const key = await crypto.subtle.importKey("pkcs8", Uint8Array.from(atob(sa.private_key.replace(/-----[^-]+-----|\s/g, "")), c => c.charCodeAt(0)),
+    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
+  return `${unsigned}.${base64url(new Uint8Array(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(unsigned))))}`;
+}
+
+async function accessToken(env) {
+  if (cached?.key === env.GOOGLE_SA_JSON && cached.expires > Date.now() + 60_000) return cached.token;
+  const sa = JSON.parse(env.GOOGLE_SA_JSON);
+  const r = await (env.fetchGoogle || fetch)("https://oauth2.googleapis.com/token", {
+    method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: await serviceJwt(sa) }),
+  });
+  if (!r.ok) throw new Error("oauth");
+  const data = await r.json();
+  if (typeof data.access_token !== "string") throw new Error("oauth");
+  cached = { key: env.GOOGLE_SA_JSON, token: data.access_token, expires: Date.now() + (data.expires_in || 3600) * 1000 };
+  return cached.token;
+}
+
+const AUTO_MONTH = 10;   // default for env.AUTO_MONTH: refunds the app makes on its own (pick failure, AI ceiling, unsaved book) a KST month per phone
+const kstMonthStart = () => Date.parse(new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 7) + "-01T00:00:00Z") - 9 * 3600_000;
+const google = (env, path, init = {}) => accessToken(env).then(auth => (env.fetchGoogle || fetch)(
+  `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${encodeURIComponent(env.PACKAGE)}/${path}`,
+  { ...init, headers: { authorization: `Bearer ${auth}` } }));
+
+export async function handlePurchase(req, env, path, hashDevice) {
+  if (req.method !== "POST") return json({ error: "not found" }, 404);
+  let b;
+  try { b = await req.json(); } catch { return json({ error: "body" }, 400); }
+  if (!DEVICE.test(b?.device) || !BOOK.test(b?.book) || !TOKEN.test(b?.token)) return json({ error: "body" }, 400);
+  if (path === "/purchase/refund" && b.reason !== "user" && b.reason !== "auto") return json({ error: "body" }, 400);
+  const dev = await hashDevice(b.device);
+  // per phone, not per IP (a carrier NAT shares one IP among many phones)
+  if (env.PURCHASE_LIMIT && !(await env.PURCHASE_LIMIT.limit({ key: dev })).success) return json({ error: "slow" }, 429);
+  if (path === "/purchase" && b.product !== "book_1") return json({ error: "unpaid" }, 402);
+  const row = await env.DB.prepare("SELECT * FROM purchases WHERE token = ?1").bind(b.token).first();
+  if (path === "/purchase/confirm") {   // [결제 확정]: the book is kept, so it can no longer be refunded
+    if (!row || row.book !== b.book || row.dev !== dev || row.state !== "paid") return json({ error: "used" }, 409);
+    await env.DB.prepare("UPDATE purchases SET confirmed = 1 WHERE token = ?1").bind(b.token).run();
+    return json({ ok: true });
+  }
+  if (path === "/purchase/refund") {
+    if (!row || row.book !== b.book || row.dev !== dev) return json({ error: "used" }, 409);
+    if (row.state === "refunded") return json({ ok: true });
+    if (row.confirmed) return json({ error: "confirmed" }, 409);
+    const month = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 7);
+    if (b.reason === "user") {
+      // refund_flow records the refund in `refunds` (/refund) first, so this one is already counted: allow up to the limit
+      const n = (await env.DB.prepare("SELECT COUNT(*) AS n FROM refunds WHERE month = ?1 AND dev = ?2").bind(month, dev).first()).n;
+      if (n > Number(env.REFUND_MONTH ?? 3)) return json({ error: "limit" }, 429);
+    } else {
+      // ponytail: counted by purchase time (no refunded_at column), add one if the month edge ever matters
+      const n = (await env.DB.prepare("SELECT COUNT(*) AS n FROM purchases WHERE dev = ?1 AND state = 'refunded' AND reason = 'auto' AND ts >= ?2")
+        .bind(dev, kstMonthStart()).first()).n;
+      if (n >= Number(env.AUTO_MONTH ?? AUTO_MONTH)) return json({ error: "limit" }, 429);
+    }
+    try {
+      const r = await google(env, `orders/${encodeURIComponent(row.order_id)}:refund?revoke=false`, { method: "POST" });
+      if (!r.ok) throw new Error("refund");
+      await env.DB.prepare("UPDATE purchases SET state = 'refunded', reason = ?2 WHERE token = ?1 AND state = 'paid'").bind(b.token, b.reason).run();
+      return json({ ok: true });
+    } catch { return json({ error: "verify" }, 503); }
+  }
+  if (row && row.dev !== dev) return json({ error: "used" }, 409);
+  // this phone's own token, already spent on another book or refunded: the app consumes it so it never blocks a new buy
+  // book + refundable: a 200 lost on its way back left the token on a book the app never made; the app refunds that one
+  if (row && (row.book !== b.book && row.book !== "credit" || row.state !== "paid")) {
+    return json({ error: "used", known: true, book: row.book, refundable: row.state === "paid" && !row.confirmed }, 409);
+  }
+  try {
+    const r = await google(env, `purchases/products/book_1/tokens/${encodeURIComponent(b.token)}`);
+    if (r.status === 404 || r.status === 400) return json({ error: "unpaid" }, 402);
+    if (!r.ok) throw new Error("verify");
+    const data = await r.json();
+    if (data.purchaseState !== 0 || !data.orderId) return json({ error: "unpaid" }, 402);
+    if (row?.book === "credit" && b.book !== "credit") {
+      await env.DB.prepare("UPDATE purchases SET book = ?2 WHERE token = ?1 AND book = 'credit' AND dev = ?3 AND state = 'paid'").bind(b.token, b.book, dev).run();
+    } else if (!row) {
+      await env.DB.prepare("INSERT OR IGNORE INTO purchases (token, order_id, dev, book, state, ts) VALUES (?1, ?2, ?3, ?4, 'paid', ?5)")
+        .bind(b.token, data.orderId, dev, b.book, Date.now()).run();
+    }
+    const saved = await env.DB.prepare("SELECT * FROM purchases WHERE token = ?1").bind(b.token).first();
+    if (saved.dev !== dev || saved.book !== b.book || saved.state !== "paid") return json({ error: "used" }, 409);
+    // an unacknowledged purchase is refunded by Google after 3 days; the app's consume acknowledges too, this covers a lost consume
+    if (data.acknowledgementState === 0) {
+      try { await google(env, `purchases/products/book_1/tokens/${encodeURIComponent(b.token)}:acknowledge`, { method: "POST" }); } catch {}
+    }
+    return json({ ok: true, order: saved.order_id });
+  } catch { return json({ error: "verify" }, 503); }
+}

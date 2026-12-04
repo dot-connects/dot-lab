@@ -8,6 +8,7 @@
 import { MemoryCounts, D1Counts } from "./counts.js";
 import { handleMap } from "./map.js";
 import { handleGift, giftCron } from "./gift.js";
+import { handlePurchase } from "./purchase.js";
 import { SYSTEM_PICK, SYSTEM_SCOUT, SCOUT_SCHEMA, systemWrite, systemRewrite, PICK_SCHEMA, WRITE_SCHEMA, REWRITE_SCHEMA,
   THEMES, systemLayout, LAYOUT_SCHEMA } from "./prompt.js";
 
@@ -331,9 +332,11 @@ export async function handle(req, env, ctx, counts) {
   const route = ROUTES[url.pathname], result = url.pathname === "/result", made = url.pathname === "/made", map = url.pathname === "/map", names = url.pathname === "/names";
   const refunds = url.pathname === "/refunds", refund = url.pathname === "/refund";
   const gift = url.pathname.startsWith("/gift/");   // 선물 코드 (gift.js): GET and PUT too, so before the POST-only check
-  if (!gift && (req.method !== "POST" || !(route || result || made || map || names || refunds || refund))) return json({ error: "not found" }, 404);
+  const purchase = ["/purchase", "/purchase/refund", "/purchase/confirm"].includes(url.pathname);
+  if (!gift && (req.method !== "POST" || !(route || result || made || map || names || refunds || refund || purchase))) return json({ error: "not found" }, 404);
   if (!env.APP_TOKEN || req.headers.get("x-app-token") !== env.APP_TOKEN) return json({ error: "token" }, 401);
   if (gift) return handleGift(req, env, url);
+  if (purchase) return handlePurchase(req, env, url.pathname, hashDevice);
   if (map) {   // 다닌 길: OpenStreetMap shapes for a box, no model, no money (map.js); 1-4 calls a book
     if (env.SCOUT_LIMIT && !(await env.SCOUT_LIMIT.limit({ key: req.headers.get("cf-connecting-ip") || "?" })).success) return json({ error: "slow" }, 429);
     let b;

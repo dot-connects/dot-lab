@@ -309,6 +309,14 @@ void main() {
     expect(ai.scouted.expand((b) => b).length, 152); // the first look saw every photo and both clips of this small trip
   });
 
+  test('M1: a book charged at the start is created paid with its id and token (leaving the picking keeps it)', () async {
+    final r = await pipe(src()).pick(bookId: 'bk-paid', purchaseToken: 'play.token',
+        from: DateTime(2026, 6, 12), to: DateTime(2026, 6, 14), shots: trip(), inRange: 25, albums: 1, opts: BookOptions());
+    expect((r.book.id, r.book.paid, r.book.purchaseToken), ('bk-paid', true, 'play.token'));
+    final free = await pipe(src()).pick(from: DateTime(2026, 6, 12), to: DateTime(2026, 6, 14), shots: trip(), inRange: 25, albums: 1, opts: BookOptions());
+    expect((free.book.paid, free.book.purchaseToken), (false, null));
+  });
+
   test('a video is decoded once per run, however many steps look at it', () async {
     final fs = src();
     final p = pipe(fs);
@@ -439,7 +447,7 @@ void main() {
     expect(media['v1'], anyOf(isNull, containsPair('video', '/books/b1/vid/v1.mp4')));
     final shelf = shelfOf((await store.load('b1'))!, store.root.path);
     expect(shelf.stage, 'written');
-    expect(freeLeft([shelf]), 2); // a finished preview uses no free slot until it is received
+    expect(freeLeft([shelf]), 1); // a free preview holds its slot until it is received or deleted (M4)
     expect((js['lockedFrom'] as int), previewPages);
     expect((js['pages'] as List).skip(previewPages).every((p) => (p as Map)['ids'].isEmpty), isTrue);
   });
@@ -491,7 +499,7 @@ void main() {
     final r = await p.pick(from: DateTime(2026, 6, 12), to: DateTime(2026, 6, 14), shots: trip(), inRange: 25, albums: 1, opts: BookOptions());
     expect(await unlockBookInStore(r.book, store), isFalse);
     expect(await p.write(r.book), AiState.ok);
-    expect(freeLeft([shelfOf(r.book, store.root.path)]), 2);
+    expect(freeLeft([shelfOf(r.book, store.root.path)]), 1); // a free preview holds its slot (M4)
     expect(await unlockBookInStore(r.book, store), isTrue);
     expect(await unlockBookInStore(r.book, store), isTrue);
     expect(freeLeft([shelfOf(r.book, store.root.path)]), 1);

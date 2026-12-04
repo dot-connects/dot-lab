@@ -40,6 +40,7 @@ class MakingFlow extends StatefulWidget {
   final int inRange, albumPhotos;
   final Timeline? timeline;
   final bool paid;
+  final String? bookId, purchaseToken;
   final int freeLeftBefore;
   const MakingFlow({
     super.key,
@@ -51,6 +52,8 @@ class MakingFlow extends StatefulWidget {
     this.albumPhotos = 0,
     this.timeline,
     this.paid = false,
+    this.bookId,
+    this.purchaseToken,
     this.freeLeftBefore = freeBooks,
   });
   @override
@@ -116,6 +119,8 @@ class _MakingFlowState extends State<MakingFlow> {
     run.result = () async {
       try {
         final r = await app.pipe.pick(
+          bookId: widget.bookId,
+          purchaseToken: widget.purchaseToken,
           from: d.start!,
           to: d.end!,
           shots: widget.shots,
@@ -128,6 +133,7 @@ class _MakingFlowState extends State<MakingFlow> {
           onProgress: (p) => run.progress.value = p,
           lab: kLab ? await labDir(await getTemporaryDirectory()) : null,
         );
+        if (widget.bookId != null) app.clearCharge(widget.bookId!);
         // away = left for the shelf (and not back), or out of the app; closing with ✕ does not ask to be told
         if (run.left || WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
           final line = r.ai == AiState.ok ? '후보 ${r.book.picks.length}장을 골랐어요. 눌러서 확인해요' : 'AI 대신 폰이 후보 ${r.book.picks.length}장을 골랐어요. 눌러서 확인해요';
@@ -137,6 +143,10 @@ class _MakingFlowState extends State<MakingFlow> {
         }
         return r;
       } catch (_) {
+        if (widget.bookId != null && widget.purchaseToken != null) {
+          if (await app.store.load(widget.bookId!) == null) await app.refundCharge(widget.bookId!, widget.purchaseToken!);
+          app.clearCharge(widget.bookId!);
+        }
         // told "다 고르면 알려 드릴게요" and gone: say it stopped (on the screen, the screen says so)
         unawaited(run.left ? makingDone(tag, '다시 한 번 해 주세요', null, head: '사진 고르기가 멈췄어요') : makingStop(tag));
         rethrow;

@@ -47,6 +47,10 @@ class _BookScreenState extends State<BookScreen> {
   void initState() {
     super.initState();
     app.shelfChanged.addListener(_refresh);
+    if (app.prefs.refundLimited.remove(widget.book.id)) {
+      app.prefs.save();
+      WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) toast(context, '이번 달 환불을 다 썼어요. 환불되지 않았고 책은 그대로 있어요'); });
+    }
   }
 
   Future<void> _refresh() async {
@@ -172,7 +176,8 @@ class _BookScreenState extends State<BookScreen> {
   @override
   Widget build(BuildContext context) {
     final locked = !b.unlocked && b.written;
-    final canUnlock = locked && !b.aiLayoutPending;
+    final refunding = app.refundPending(b.id);
+    final canUnlock = locked && !b.aiLayoutPending && !refunding;
     final exportLocked = b.aiLayoutPending || b.aiPickPending || b.aiPicksReady != null || b.aiPagesReady != null || b.written && !b.unlocked;
     return BookView(
       title: b.title,
@@ -186,7 +191,7 @@ class _BookScreenState extends State<BookScreen> {
       onEdit: _edit,
       onExport: () { if (!exportLocked) Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ExportFlow(app: app, book: b))); },
       exportLocked: exportLocked,
-      statusLine: b.gifted ? (b.giftFrom == null ? '선물받은 책' : '선물받은 책 · from ${b.giftFrom}')
+      statusLine: refunding ? '환불을 기다리는 중이에요. 인터넷에 연결되면 환불되고 이 책은 지워져요.' : b.gifted ? (b.giftFrom == null ? '선물받은 책' : '선물받은 책 · from ${b.giftFrom}')
           : b.aiLayoutPending ? 'AI가 책을 마무리하는 중이에요. 끝나면 알려 드릴게요.'
           : b.aiPickPending ? 'AI가 사진을 계속 고르고 있어요. 끝나면 알려 드릴게요.'
           : b.aiPagesReady != null ? 'AI가 만든 책으로 바꿀까요?' : b.aiPicksReady != null ? 'AI가 다시 고른 사진을 적용할 수 있어요.' : null,

@@ -67,6 +67,7 @@ Future<void> main() async {
     ),
   );
   runApp(TripbookApp(app: app));
+  unawaited(app.startBilling().catchError((Object e) { debugPrint('billing restore failed: $e'); }));
 }
 
 class TripbookApp extends StatelessWidget {
@@ -91,7 +92,7 @@ class _RootState extends State<_Root> with WidgetsBindingObserver {
   App get app => widget.app;
   // 'timeline' = the year view's name before 11-28
   ShelfView get _view => app.prefs.shelfView == 'timeline' ? ShelfView.year : ShelfView.values.asNameMap()[app.prefs.shelfView] ?? ShelfView.display;
-  int get _free => kDevFree ? freeBooks : freeLeft([for (final b in _books) shelfOf(b, app.booksDir)], made: app.prefs.made);
+  int get _free => kDevFree ? (freeBooks > 0 ? freeBooks : 1) : freeLeft([for (final b in _books) shelfOf(b, app.booksDir)], made: app.prefs.made);
 
   @override
   void didChangeDependencies() {
@@ -379,6 +380,7 @@ class _RootState extends State<_Root> with WidgetsBindingObserver {
           onBack: Navigator.of(c).pop,
           onAccess: g.openSettings,
           onTerms: () => openUrl(privacyUrl),
+          onReport: () => openUrl(reportUrl),
           onLab: kLab ? _shareLab : null,
         ),
       ));

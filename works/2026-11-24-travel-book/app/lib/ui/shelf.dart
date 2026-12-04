@@ -415,7 +415,7 @@ class _ShelfState extends State<Shelf> {
       );
 
   static Widget _hint({TextAlign align = TextAlign.start}) =>
-      Text('최근 여행 날짜를 골라 보세요.\n처음 2권은 무료예요.', textAlign: align, style: ui(13.5, color: C.body, h: 1.6));
+      Text(freeBooks > 0 ? '최근 여행 날짜를 골라 보세요.\n처음 $freeBooks권은 무료예요.' : '최근 여행 날짜를 골라 보세요.', textAlign: align, style: ui(13.5, color: C.body, h: 1.6));
 
   Widget _empty() => LayoutBuilder(builder: (context, c) {
         final w = _nicheBook(c.maxWidth);
@@ -497,7 +497,7 @@ class _ShelfState extends State<Shelf> {
         ]),
         Padding(
           padding: const EdgeInsets.fromLTRB(22, 26, 22, 0),
-          child: Text('다녀온 순서대로 해마다 쌓여요.\n처음 2권은 무료예요.', style: ui(13.5, color: C.body, h: 1.6)),
+          child: Text(freeBooks > 0 ? '다녀온 순서대로 해마다 쌓여요.\n처음 $freeBooks권은 무료예요.' : '다녀온 순서대로 해마다 쌓여요.', style: ui(13.5, color: C.body, h: 1.6)),
         ),
       ]);
 

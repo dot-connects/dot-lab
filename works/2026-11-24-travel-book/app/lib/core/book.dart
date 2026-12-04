@@ -33,6 +33,7 @@ class Book {
   bool aiLayoutPending;
   bool unlocked; // missing in older books: they remain unlocked
   bool paid; // charged at the start of the picking (a free book is not): the refund wording and the unlock follow it
+  String? purchaseToken;
   bool editOnce; // confirmed in the new flow: the one full 다듬기 is still to come (opening it makes the book limited)
   bool editLocked; // the one full 다듬기 after confirming has been opened: from now on the limited mode
   bool gifted; // a book received as a gift (.tbook): unlocked, not counted, no theme change / photo swap
@@ -81,6 +82,7 @@ class Book {
     this.aiLayoutPending = false,
     this.unlocked = false,
     this.paid = false,
+    this.purchaseToken,
     this.editOnce = false,
     this.editLocked = false,
     this.gifted = false,
@@ -111,7 +113,7 @@ class Book {
         'texts': {for (final e in texts.entries) e.key: e.value.toJson()}, 'rewrites': rewrites, 'cover': cover,
           'coverColor': coverColor, 'pageColor': pageColor, 'font': font, 'size': textSize, if (weight != 0) 'weight': weight, 'pages': [for (final p in pages) p.toJson()],
         'original': [for (final p in original) p.toJson()], 'spare': spare, 'job': job, 'jobFix': jobFix, 'aiError': aiError,
-        'aiPickPending': aiPickPending, 'aiLayoutPending': aiLayoutPending, 'unlocked': unlocked, if (paid) 'paid': true, if (editOnce) 'editOnce': true, if (editLocked) 'editLocked': true, if (gifted) 'gifted': true, if (giftFrom != null) 'giftFrom': giftFrom, if (giftBookId != null) 'giftBookId': giftBookId,
+        'aiPickPending': aiPickPending, 'aiLayoutPending': aiLayoutPending, 'unlocked': unlocked, if (paid) 'paid': true, if (purchaseToken != null) 'purchaseToken': purchaseToken, if (editOnce) 'editOnce': true, if (editLocked) 'editLocked': true, if (gifted) 'gifted': true, if (giftFrom != null) 'giftFrom': giftFrom, if (giftBookId != null) 'giftBookId': giftBookId,
         'provisionalEdited': provisionalEdited, 'pickJob': pickJob, 'pickSentIds': pickSentIds,
         if (aiPicksReady != null) 'aiPicksReady': [for (final p in aiPicksReady!) p.toJson()],
         if (aiPagesReady != null) 'aiPagesReady': [for (final p in aiPagesReady!) p.toJson()],
@@ -153,6 +155,7 @@ class Book {
         aiLayoutPending: j['aiLayoutPending'] as bool? ?? false,
         unlocked: j['unlocked'] as bool? ?? true,
         paid: j['paid'] as bool? ?? false,
+        purchaseToken: j['purchaseToken'] as String?,
         editOnce: j['editOnce'] as bool? ?? false,
         editLocked: j['editLocked'] as bool? ?? false,
         gifted: j['gifted'] as bool? ?? false,

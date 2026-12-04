@@ -232,6 +232,8 @@ class Pipeline {
 
   /// Measure, filter and send. [shots] = the chosen albums' trip shots; [inRange] = every album's count.
   Future<PickResult> pick({
+    String? bookId,
+    String? purchaseToken,
     required DateTime from,
     required DateTime to,
     required List<Shot> shots,
@@ -578,7 +580,9 @@ class Pipeline {
     final want = opts.theme ?? plan.theme;
     final theme = await _hasTheme(want) ? want : 'a';
     final book = Book(
-      id: newId(),
+      id: bookId ?? newId(),
+      purchaseToken: purchaseToken,
+      paid: purchaseToken != null,
       from: from,
       to: to,
       opts: opts,

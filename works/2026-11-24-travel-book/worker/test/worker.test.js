@@ -1,8 +1,9 @@
-import { test, beforeEach } from "node:test";
+import { test, beforeEach } from "vitest";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 import { handle, cron, runJob, MemoryCounts, D1Counts, reserveMills, realMills } from "../src/index.js";
+import { serviceJwt } from "../src/purchase.js";
 
 const B64 = "/9j/" + "A".repeat(300);
 let counts, env, calls, logs, waits, db;
@@ -671,4 +672,146 @@ test("cron: deletes expired gift objects (row kept as gone, 410), drops rows 60 
   assert.equal((await gift("find", { body: { code } })).status, 410);
   await cron(env, counts, now + 61 * 86400_000);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM gifts").get().n, 0);
+});
+
+async function googleKey() {
+  const pair = await crypto.subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" }, true, ["sign", "verify"]);
+  const bytes = new Uint8Array(await crypto.subtle.exportKey("pkcs8", pair.privateKey));
+  const pem = Buffer.from(bytes).toString("base64").match(/.{1,64}/g).join("\n");
+  return { pair, sa: { client_email: "test@example.com", private_key: `-----BEGIN PRIVATE KEY-----\n${pem}\n-----END PRIVATE KEY-----` } };
+}
+
+test("purchase JWT is valid RS256 with the Android Publisher scope", async () => {
+  const { pair, sa } = await googleKey();
+  const jwt = await serviceJwt(sa, 1000);
+  const [head, body, signature] = jwt.split(".");
+  const decode = s => JSON.parse(Buffer.from(s, "base64url").toString());
+  assert.deepEqual(decode(head), { alg: "RS256", typ: "JWT" });
+  assert.equal(decode(body).scope, "https://www.googleapis.com/auth/androidpublisher");
+  assert.equal(decode(body).exp, 4600);
+  assert.equal(await crypto.subtle.verify("RSASSA-PKCS1-v1_5", pair.publicKey, Buffer.from(signature, "base64url"), new TextEncoder().encode(`${head}.${body}`)), true);
+});
+
+test("purchase verification, credit transfer, replay, ownership and refunds", async () => {
+  const { sa } = await googleKey();
+  env.GOOGLE_SA_JSON = JSON.stringify(sa);
+  env.PACKAGE = "kr.dot.tripbook";
+  let state = 0, down = false, refundCalls = 0;
+  env.fetchGoogle = async (url, init) => {
+    if (down) throw new Error("network");
+    if (url === "https://oauth2.googleapis.com/token") return Response.json({ access_token: "access", expires_in: 3600 });
+    assert.equal(init.headers.authorization, "Bearer access");
+    if (url.includes(":refund")) { refundCalls++; assert.ok(url.endsWith("?revoke=false")); return new Response(null, { status: 204 }); }
+    assert.ok(url.includes("/applications/kr.dot.tripbook/purchases/products/book_1/tokens/"));
+    return Response.json({ purchaseState: state, orderId: "order-1" });
+  };
+  const d1 = "a1b2c3d4e5f60718", d2 = "ffffffffffff0000";
+  const purchase = (device, book, token = "play.token") => call({ device, book, token, product: "book_1" }, { path: "/purchase" });
+  const refund = (device, book, token = "play.token") => call({ device, book, token, reason: "auto" }, { path: "/purchase/refund" });
+  assert.deepEqual(await call({ device: d1, book: "bookA", token: "wrong.product", product: "other" }, { path: "/purchase" }).then(r => [r.status, r.body]), [402, { error: "unpaid" }]);
+  assert.deepEqual(await purchase(d1, "credit").then(r => [r.status, r.body]), [200, { ok: true, order: "order-1" }]);
+  assert.equal((await purchase(d1, "credit")).status, 200);
+  assert.equal((await purchase(d2, "bookA")).status, 409);
+  assert.equal((await purchase(d1, "bookA")).status, 200);
+  assert.equal((await purchase(d1, "bookB")).status, 409);
+  assert.equal(db.prepare("SELECT book FROM purchases WHERE token = 'play.token'").get().book, "bookA");
+  assert.equal((await refund(d2, "bookA")).status, 409);
+  assert.equal((await refund(d1, "bookB")).status, 409);
+  assert.equal((await refund(d1, "bookA")).status, 200);
+  assert.equal((await refund(d1, "bookA")).status, 200);
+  assert.equal(refundCalls, 1);
+  assert.equal(db.prepare("SELECT state FROM purchases WHERE token = 'play.token'").get().state, "refunded");
+  assert.equal((await purchase(d1, "bookA")).status, 409);
+  state = 1;
+  assert.deepEqual(await purchase(d1, "bookC", "unpaid.token").then(r => [r.status, r.body]), [402, { error: "unpaid" }]);
+  state = 0; down = true;
+  assert.deepEqual(await purchase(d1, "bookC", "down.token").then(r => [r.status, r.body]), [503, { error: "verify" }]);
+});
+
+// one fake Google for the purchase tests below: tokens verify as purchased unless listed in `unpaid`
+function fakeGoogle({ ackState = 1 } = {}) {
+  const g = { refunds: 0, acks: [] };
+  env.fetchGoogle = async (url, init) => {
+    if (url === "https://oauth2.googleapis.com/token") return Response.json({ access_token: "access", expires_in: 3600 });
+    if (url.includes(":refund")) { g.refunds++; return new Response(null, { status: 204 }); }
+    if (url.endsWith(":acknowledge")) { g.acks.push(url); return new Response("{}", { status: 400 }); }   // "already acknowledged"
+    return Response.json({ purchaseState: 0, orderId: "o-" + url.split("/").pop(), acknowledgementState: ackState });
+  };
+  return g;
+}
+const buy = (device, book, token) => call({ device, book, token, product: "book_1" }, { path: "/purchase" });
+const giveBack = (device, book, token, reason) => call({ device, book, token, reason }, { path: "/purchase/refund" });
+
+test("purchase refunds: user refunds follow the refunds table (REFUND_MONTH), automatic ones a cap of 3, reason is required", async () => {
+  env.GOOGLE_SA_JSON = JSON.stringify((await googleKey()).sa); env.PACKAGE = "kr.dot.tripbook"; env.REFUND_MONTH = "2"; env.AUTO_MONTH = "3";
+  const g = fakeGoogle(), d = "a1b2c3d4e5f60718";
+  for (const t of ["u1", "u2", "u3", "a1", "a2", "a3", "a4"]) assert.equal((await buy(d, "b" + t, t)).status, 200);
+  assert.equal((await giveBack(d, "bu1", "u1")).status, 400);
+  assert.equal((await giveBack(d, "bu1", "u1", "other")).status, 400);
+  // user: /refund records first, then /purchase/refund; allowed while the month's count <= REFUND_MONTH
+  for (const t of ["u1", "u2"]) {
+    await call({ device: d, book: "b" + t }, { path: "/refund" });
+    assert.equal((await giveBack(d, "b" + t, t, "user")).status, 200);
+  }
+  await call({ device: d, book: "bu3" }, { path: "/refund" });
+  assert.deepEqual(await giveBack(d, "bu3", "u3", "user").then(r => [r.status, r.body]), [429, { error: "limit" }]);
+  // automatic refunds have their own cap, untouched by the user's
+  for (const t of ["a1", "a2", "a3"]) assert.equal((await giveBack(d, "b" + t, t, "auto")).status, 200);
+  assert.deepEqual(await giveBack(d, "ba4", "a4", "auto").then(r => [r.status, r.body]), [429, { error: "limit" }]);
+  assert.equal(g.refunds, 5);
+  assert.deepEqual(db.prepare("SELECT reason, COUNT(*) AS n FROM purchases WHERE state = 'refunded' GROUP BY reason ORDER BY reason").all().map(r => [r.reason, r.n]),
+    [["auto", 3], ["user", 2]]);
+  delete env.REFUND_MONTH; delete env.AUTO_MONTH;
+});
+
+test("purchase: a spent token of the same phone is 409 known (consume it); another phone's is plain 409", async () => {
+  env.GOOGLE_SA_JSON = JSON.stringify((await googleKey()).sa); env.PACKAGE = "kr.dot.tripbook";
+  fakeGoogle();
+  const d = "a1b2c3d4e5f60718";
+  assert.equal((await buy(d, "bookA", "t1")).status, 200);
+  // restore of a token spent on bookA: the bound book comes back, refundable while paid and unconfirmed
+  assert.deepEqual((await buy(d, "credit", "t1")).body, { error: "used", known: true, book: "bookA", refundable: true });
+  assert.deepEqual((await buy(d, "bookB", "t1")).body, { error: "used", known: true, book: "bookA", refundable: true });
+  assert.deepEqual((await buy("ffffffffffff0000", "bookA", "t1")).body, { error: "used" });
+  assert.equal((await giveBack(d, "bookA", "t1", "auto")).status, 200);
+  assert.deepEqual(await buy(d, "bookA", "t1").then(r => [r.status, r.body]), [409, { error: "used", known: true, book: "bookA", refundable: false }]);
+  assert.equal((await buy(d, "bookC", "t2")).status, 200);
+  assert.equal((await call({ device: d, book: "bookC", token: "t2" }, { path: "/purchase/confirm" })).status, 200);
+  assert.deepEqual((await buy(d, "credit", "t2")).body, { error: "used", known: true, book: "bookC", refundable: false });   // confirmed
+});
+
+test("purchase: unacknowledged purchases are acknowledged (an error there does not fail the verify)", async () => {
+  env.GOOGLE_SA_JSON = JSON.stringify((await googleKey()).sa); env.PACKAGE = "kr.dot.tripbook";
+  const g = fakeGoogle({ ackState: 0 });
+  assert.deepEqual((await buy("a1b2c3d4e5f60718", "bookA", "t1")).body, { ok: true, order: "o-t1" });
+  assert.deepEqual(g.acks, ["https://androidpublisher.googleapis.com/androidpublisher/v3/applications/kr.dot.tripbook/purchases/products/book_1/tokens/t1:acknowledge"]);
+  const g2 = fakeGoogle({ ackState: 1 });
+  assert.equal((await buy("a1b2c3d4e5f60718", "bookB", "t2")).status, 200);
+  assert.equal(g2.acks.length, 0);
+});
+
+test("purchase/confirm: own book only; a confirmed purchase cannot be refunded", async () => {
+  env.GOOGLE_SA_JSON = JSON.stringify((await googleKey()).sa); env.PACKAGE = "kr.dot.tripbook";
+  const g = fakeGoogle(), d = "a1b2c3d4e5f60718";
+  const confirm = (device, book, token) => call({ device, book, token }, { path: "/purchase/confirm" });
+  assert.equal((await confirm(d, "bookA", "t1")).status, 409);   // unknown token
+  assert.equal((await buy(d, "bookA", "t1")).status, 200);
+  assert.equal((await confirm("ffffffffffff0000", "bookA", "t1")).status, 409);
+  assert.equal((await confirm(d, "bookB", "t1")).status, 409);
+  assert.deepEqual((await confirm(d, "bookA", "t1")).body, { ok: true });
+  assert.deepEqual(await giveBack(d, "bookA", "t1", "user").then(r => [r.status, r.body]), [409, { error: "confirmed" }]);
+  assert.equal(g.refunds, 0);
+  assert.equal((await buy(d, "bookA", "t1")).status, 200);   // replay of a confirmed book stays ok
+});
+
+test("purchase routes are rate limited per phone (hashed device), not per IP", async () => {
+  const keys = [];
+  env.PURCHASE_LIMIT = { limit: async ({ key }) => { keys.push(key); return { success: keys.length < 2 }; } };
+  await call({ device: "a1b2c3d4e5f60718", book: "bookA", token: "t1", product: "other" }, { path: "/purchase" });
+  const r = await call({ device: "a1b2c3d4e5f60718", book: "bookA", token: "t1" }, { path: "/purchase/confirm" });
+  assert.deepEqual([r.status, r.body], [429, { error: "slow" }]);
+  assert.equal(keys[0], keys[1]);
+  assert.match(keys[0], /^[0-9a-f]{64}$/);
+  assert.notEqual(keys[0], "a1b2c3d4e5f60718");
+  delete env.PURCHASE_LIMIT;
 });

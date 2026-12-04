@@ -17,12 +17,16 @@ import 'package:tripbook/pipeline.dart';
 import 'package:tripbook/ui/new_book/draft.dart';
 import 'package:tripbook/ui/tokens.dart';
 
+import 'billing_test.dart' show FakeApi, FakeBilling;
 import 'harness.dart';
 import 'pipeline_test.dart' show FakeAi, FakeSource;
 
 class _Store extends BookStore {
   final saved = <String>[];
+  Book? kept; // what load() finds (nothing is written to disk here)
   _Store() : super(Directory('unused'));
+  @override
+  Future<Book?> load(String id) async => kept?.id == id ? kept : null;
   @override
   Future<void> save(Book b) async => saved.add('${b.theme}/${b.opts.length}');
 }
@@ -38,6 +42,8 @@ class _Pipe extends Pipeline {
   var writes = 0, picks = 0;
   @override
   Future<PickResult> pick({
+    String? bookId,
+    String? purchaseToken,
     required DateTime from,
     required DateTime to,
     required List<Shot> shots,
@@ -119,6 +125,32 @@ void main() {
     expect(app.picking, isNull);
     expect(find.textContaining('후보 8장을'), findsOneWidget); // on to the review
     await t.pumpWidget(const SizedBox()); // stop the picking screen's clock
+  });
+
+  testWidgets('M5: a failed pick refunds its payment only when its book was never saved', (t) async {
+    for (final saved in [false, true]) {
+      final tmp = Directory.systemTemp.createTempSync('mf-');
+      addTearDown(() => tmp.deleteSync(recursive: true));
+      final store = _Store()..kept = saved ? _book() : null, pipe = _Pipe(store), api = FakeApi();
+      final app = App(prefs: Prefs(File('${tmp.path}/prefs.json')), store: store, pipe: pipe, src: _Src(),
+          billing: FakeBilling(), purchases: api, billingDeviceId: () async => 'a1b2c3d4e5f60718');
+      app.prefs.pendingCharges['b1'] = 'play.token';
+      final d = NewBookDraft()
+        ..start = DateTime(2026, 6, 12)
+        ..end = DateTime(2026, 6, 13)
+        ..albums = {'a'};
+      final nav = GlobalKey<NavigatorState>();
+      await t.pumpWidget(MaterialApp(navigatorKey: nav, theme: appTheme(), home: const Scaffold(body: Text('책장'))));
+      unawaited(nav.currentState!.push(MaterialPageRoute<void>(
+          builder: (_) => MakingFlow(app: app, draft: d, paid: true, bookId: 'b1', purchaseToken: 'play.token'))));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 500));
+      pipe.picked.completeError(StateError('pick'));
+      await t.pump(const Duration(milliseconds: 500));
+      expect(api.refunded.map((r) => (r.$2, r.$3, r.$4)), saved ? isEmpty : [('b1', 'play.token', 'auto')]);
+      expect(app.prefs.pendingCharges, isEmpty);
+      await t.pumpWidget(const SizedBox());
+    }
   });
 
   testWidgets('leaving the making screen keeps the write; reopening waits for the same one', (t) async {
