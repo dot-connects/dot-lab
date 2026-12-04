@@ -2,15 +2,16 @@
   "kind": "work",
   "slug": "2026-11-29-christmas-mung",
   "title": "5번째 그냥 시켜본 것: 전 세계 사람들이 멍때리면 같이 자라는 크리스마스 트리",
-  "link": "https://mung.dotconnects.kr",
+  "link": "https://dot-connects.github.io/dot-lab/works/2026-11-29-christmas-mung/",
   "status": "ready",
-  "caption": "5번째 그냥 시켜본 것: 멍빌리지\n\n눈 내리는 마을에서 가만히 있으면 내 캐릭터가 모닥불 앞에 앉아 멍때려요.\n세계 어디서 들어온 사람이든 멍한 시간이 전부 모여 마을 한가운데 트리가 자라요.\n산타한테 말을 걸면 장식을 주고, 손가락으로 그린 모양이 유리 장식이 돼서 트리에 걸려요.\n12월 25일 0시에는 다 같이 트리에 불을 켜요.\n\n설치 없이 폰 브라우저에서 바로 돼요 → 프로필 링크\n\n#크리스마스 #크리스마스트리 #멍때리기 #폰게임",
-  "caption_threads": "5번째 그냥 시켜본 것: 멍빌리지\n\n눈 내리는 마을에서 가만히 있으면 내 캐릭터가 모닥불 앞에 앉아 멍때려요.\n세계 어디서 들어온 사람이든 멍한 시간이 전부 모여 마을 한가운데 트리가 자라요.\n산타한테 말을 걸면 장식을 주고, 손가락으로 그린 모양이 유리 장식이 돼서 트리에 걸려요.\n12월 25일 0시에는 다 같이 트리에 불을 켜요.\n\n설치 없이 폰 브라우저에서 바로 돼요.\nhttps://mung.dotconnects.kr",
-  "notes": "Operator 2026-12-04 OKed the captions and the reel v11 (out/framed-v1.mp4, series frame #5, from out/reel.mp4). Ready.",
+  "caption": "5번째 그냥 시켜본 것: 멍빌리지\n\n눈 내리는 마을에서 가만히 있으면 내 캐릭터가 모닥불 앞에 앉아 멍때려요.\n세계 어디서 들어온 사람이든 멍한 시간이 전부 모여 마을 한가운데 트리가 자라요.\n산타한테 말을 걸면 장식을 주고, 손가락으로 그린 모양이 유리 장식이 돼서 트리에 걸려요.\n12월 25일 0시에는 다 같이 트리에 불을 켜요.\n\n설치 없이 폰 브라우저에서 바로 돼요 → 프로필 링크 '멍빌리지'\n\n#크리스마스 #크리스마스트리 #멍때리기 #폰게임",
+  "caption_threads": "5번째 그냥 시켜본 것: 멍빌리지\n\n눈 내리는 마을에서 가만히 있으면 내 캐릭터가 모닥불 앞에 앉아 멍때려요.\n세계 어디서 들어온 사람이든 멍한 시간이 전부 모여 마을 한가운데 트리가 자라요.\n산타한테 말을 걸면 장식을 주고, 손가락으로 그린 모양이 유리 장식이 돼서 트리에 걸려요.\n12월 25일 0시에는 다 같이 트리에 불을 켜요.\n\n설치 없이 폰 브라우저에서 바로 돼요. 프로필 링크 '멍빌리지'로도 들어올 수 있어요.\nhttps://mung.dotconnects.kr",
+  "notes": "Operator 2026-12-04 OKed the captions and the reel v11 (out/framed-v1.mp4, series frame #5, from out/reel.mp4). link = Pages redirect (index.html) to https://mung.dotconnects.kr because content-system only takes github.io links; captions and the reel end card name the profile link '멍빌리지'. The list tile goes in on the morning of 12-05 so the approval message comes then.",
   "shots": [],
   "media": {
     "reel_src": "out/reel.mp4",
-    "reel": "out/framed-v1.mp4"
+    "reel": "out/framed-v1.mp4",
+    "mixed": true
   },
   "series": {
     "n": 5,
@@ -37,8 +38,8 @@
       205,
       80
     ],
-    "cta": "지금 바로 해 보기",
-    "cta_sub": "설치 없이 폰 브라우저에서"
+    "cta": "프로필 링크 → 멍빌리지",
+    "cta_sub": "설치 없이 폰 브라우저에서 바로"
   },
   "blog_html": "<p><b>5번째 그냥 시켜본 것.</b> 눈 내리는 마을에서 가만히 있으면 내 캐릭터가 모닥불 앞에 앉아 멍때립니다.</p>\n<p>세계 어디서 들어온 사람이든 멍한 시간이 전부 모여 마을 한가운데 트리가 자랍니다. 산타한테 말을 걸면 장식을 주고, 손가락으로 그린 모양이 유리 장식이 돼서 트리에 걸립니다. 12월 25일 0시에는 다 같이 트리에 불을 켭니다.</p>\n<p>설치 없이 폰 브라우저에서 바로 됩니다: <a href=\"https://mung.dotconnects.kr\">https://mung.dotconnects.kr</a></p>"
 }
