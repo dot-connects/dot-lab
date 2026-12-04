@@ -52,12 +52,10 @@ void main() {
     expect(tapped, 2);
   });
 
-  testWidgets('settings: 선물 받기 · 받은 코드를 넣어요 at the top', (t) async {
-    var tapped = 0;
+  testWidgets('settings: no 선물 받기 row (operator 12-04: the shelf pill is the one way in)', (t) async {
     await pump(t, SettingsScreen(view: ShelfView.display, quality: 'reduced', books: 2, freeLeft: 1, access: '모두 허용', version: '0.1.0',
-        onView: (_) {}, onQuality: (_) {}, onBack: no, onAccess: no, onGiftIn: () => tapped++));
-    await t.tap(find.text('선물 받기'));
-    expect(tapped, 1);
+        onView: (_) {}, onQuality: (_) {}, onBack: no, onAccess: no));
+    expect(find.text('선물 받기'), findsNothing);
   });
 
   testWidgets('gift dialog (s1): 이렇게 가요 in three steps, the 7-day note, 코드 만들기; a big book still offers 작게', (t) async {

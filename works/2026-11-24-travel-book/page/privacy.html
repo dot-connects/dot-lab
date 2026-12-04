@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>여행 한 권 개인정보 처리방침</title>
+<meta name="description" content="여행 한 권 앱이 읽는 정보와 폰 밖으로 보내는 정보. Trip Book (여행 한 권) privacy policy.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap">
+<style>
+:root{--bg:#fafbfc;--ink:#17202a;--muted:#4a5562;--blue:#2f6fe4;--line:#e3e8ee;--sans:"IBM Plex Sans KR","Malgun Gothic",sans-serif;color-scheme:light}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);word-break:keep-all;line-height:1.65}
+main{max-width:640px;margin:0 auto;padding:28px max(16px,env(safe-area-inset-right)) 48px max(16px,env(safe-area-inset-left));box-sizing:border-box}
+h1{font-size:26px;line-height:1.25;margin:0 0 4px}
+.date{color:var(--muted);font-size:14px;margin:0 0 24px}
+h2{font-size:18px;margin:28px 0 8px;padding-top:16px;border-top:1px solid var(--line)}
+p,li{font-size:15.5px}
+ul{padding-left:20px}
+.lang{font-size:14px;margin:0 0 20px}
+a{color:var(--blue)}
+</style>
+</head>
+<body>
+<main>
+<p class="lang"><a href="#en">English below</a></p>
+
+<h1>여행 한 권 개인정보 처리방침</h1>
+<p class="date">D:OT · 시행 2026년 12월 4일</p>
+
+<p>여행 한 권은 여행 날짜를 고르면 폰에 있는 사진과 영상에서 잘 나온 것을 골라 넘겨 보는 책으로 만드는 안드로이드 앱입니다.
+가입이 없고, 광고와 사용 분석 도구를 쓰지 않습니다. 아래는 앱이 다루는 정보 전부입니다.</p>
+
+<h2>1. 폰 안에서만 읽는 것</h2>
+<ul>
+  <li><b>원본 사진과 영상 (사진 접근을 허용했을 때)</b>: 고른 날짜에 찍은 사진과 영상을 찾고, 흐린 사진·비슷한 사진·스크린샷을 거르는 일은
+    폰 안에서 합니다. 원본 파일은 폰 밖으로 보내지 않습니다. 단, 책을 선물할 때는 책에 든 사진과 영상이 올라갑니다(2번의 "책 선물").</li>
+  <li><b>사진에 든 촬영 위치</b>: 장소별로 장을 나누고 지도 쪽을 그리려고 읽습니다. 좌표를 장소 이름으로 바꿀 때는 안드로이드 기본 기능
+    (기기의 지오코더, 구글 제공)을 씁니다. 앱은 폰의 현재 위치(GPS)를 읽지 않습니다.</li>
+  <li><b>구글 타임라인 파일 (직접 넣었을 때)</b>: 다닌 길을 그리려고 폰 안에서만 읽습니다. 파일은 보내지 않습니다.</li>
+  <li><b>클립보드</b>: 복사해 둔 선물 코드가 있는지 보려고, 클립보드가 바뀌었을 때 앱을 열면 한 번 읽습니다. 읽은 글은 저장하거나 보내지 않습니다.</li>
+  <li><b>만든 책과 설정</b>: 앱 저장 공간에 둡니다. 앱을 지우면 함께 지워집니다.</li>
+</ul>
+
+<h2>2. 폰 밖으로 보내는 것</h2>
+<ul>
+  <li><b>책을 만들 때 — 작은 미리보기와 글</b>: 사진을 고르고 쪽을 짜고 글을 쓰려고, 긴 변 512픽셀로 줄인 사진 미리보기(영상은 장면 몇 장),
+    촬영 시각, 장소 이름, 직접 넣은 글(일기·메모, 손글씨 사진, "누구랑·어떤 여행")을 우리 서버(Cloudflare)를 거쳐 AI 서비스
+    <a href="https://openai.com/policies/privacy-policy/">OpenAI</a>로 보냅니다.
+    우리 서버는 이 요청을 작업이 끝날 때까지만 두고 지웁니다(길어도 2시간). AI가 돌려준 책 구성 글은 앱이 받아 갈 수 있게 24시간까지 두고 지웁니다.
+    OpenAI에는 저장하지 않도록 요청해 보내며, OpenAI는 악용을 막으려고 자체 정책에 따라 한동안 보관할 수 있습니다.</li>
+  <li><b>지도 쪽</b>: 다닌 곳을 감싸는 네모 범위(약 1km 단위로 넓힌 것)만 우리 서버를 거쳐 공개 지도 서비스
+    <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>(Overpass)에 보내 해안선·길 모양을 받습니다.
+    지도에 적을 지명(공개된 도시·섬 이름)을 한국어로 바꾸려고 그 이름만 OpenAI로 보냅니다. 사진과 다닌 길 자체는 보내지 않습니다.</li>
+  <li><b>기기 번호</b>: 무료 책 수와 환불 횟수를 세려고 기기 번호(ANDROID_ID)와 책 번호를 우리 서버에 보냅니다. 서버는 기기 번호를
+    알아볼 수 없게 바꾼 값(해시)만 보관합니다. 앱을 다시 깔아도 무료 책 수가 이어지게 하려는 것이라 따로 지우는 기한을 두지 않습니다.</li>
+  <li><b>책 선물 (선물하기를 눌렀을 때만)</b>: 그 책과 책에 든 사진·영상, 책 제목, 적었다면 보내는 사람 이름을 우리 서버(Cloudflare R2)에 올립니다.
+    선물 코드를 아는 사람은 누구나 그 책을 받을 수 있습니다. 올린 책은 7일 뒤에 지웁니다. 제목과 보내는 사람 이름은 "기간이 지난 코드"라고
+    알려 주려고 그 뒤 60일까지 두고 지웁니다.</li>
+  <li><b>취소할 때 적은 의견 (적었을 때만)</b>: 책을 취소하면서 고른 이유와 적은 글을 책 번호와 함께 보냅니다. 기기 번호와 묶어 두지 않습니다.</li>
+  <li><b>접속 기록</b>: 요청이 너무 몰리지 않게 막으려고 서버가 IP 주소를 잠깐 봅니다. 서버 기록에는 처리 결과와 숫자만 남기고, 사진이나 글은 남기지 않습니다.</li>
+</ul>
+<p>그 밖에는 아무것도 보내지 않습니다. 광고, 사용 분석, 계정이 없습니다. 보내는 정보는 모두 암호화된 연결(HTTPS)로 갑니다.</p>
+
+<h2>3. 결제</h2>
+<p>지금 앱에는 결제가 없습니다. 결제가 생기면 Google Play가 처리하며, 앱은 카드 번호 같은 결제 정보를 받지 않습니다.</p>
+
+<h2>4. 지우고 싶을 때</h2>
+<ul>
+  <li>폰 안의 책과 설정: 앱에서 책을 지우거나 앱을 지우면 없어집니다.</li>
+  <li>선물로 올린 책: 7일 뒤 저절로 지워집니다. 더 빨리 지우거나 서버에 남은 다른 기록을 지우고 싶으면 아래 문의로 알려 주세요.</li>
+</ul>
+
+<h2>5. 아이</h2>
+<p>여행 한 권은 만 13세 미만 아이를 대상으로 하지 않습니다.</p>
+
+<h2>6. 바뀔 때</h2>
+<p>내용이 바뀌면 이 페이지에 날짜와 함께 올립니다.</p>
+
+<h2>7. 문의</h2>
+<p>문의: 프로필의 연락처</p>
+
+<h1 id="en" style="margin-top:48px">여행 한 권 (Trip Book) privacy policy</h1>
+<p class="date">D:OT · effective 4 December 2026</p>
+
+<p>여행 한 권 is an Android app that turns the photos and videos from a trip's dates into a book you can flip through.
+There is no sign-up, no ads and no analytics. This is everything the app handles.</p>
+
+<h2>1. Read on the phone only</h2>
+<ul>
+  <li><b>Original photos and videos (if you allow photo access)</b>: finding the photos and videos taken on the dates you pick, and
+    filtering out blurry shots, near-duplicates and screenshots, happens on the phone. Original files are not sent off the phone,
+    except that gifting a book uploads the photos and videos in that book (see "Gifting a book" in section 2).</li>
+  <li><b>Location stored in photos</b>: read to split chapters by place and draw the map page. Turning coordinates into place names
+    uses Android's built-in geocoder (provided by Google). The app does not read your phone's current location (GPS).</li>
+  <li><b>Google Timeline file (if you add one)</b>: read on the phone to draw your route. The file is not sent.</li>
+  <li><b>Clipboard</b>: when the clipboard has changed and you open the app, it is read once to look for a copied gift code.
+    The text is never stored or sent.</li>
+  <li><b>Your books and settings</b>: kept in the app's storage and removed with the app.</li>
+</ul>
+
+<h2>2. Sent off the phone</h2>
+<ul>
+  <li><b>Making a book — small previews and text</b>: to pick photos, lay out pages and write captions, the app sends previews
+    reduced to 512 pixels on the long side (a few frames for videos), capture times, place names and the text you added (diary or
+    notes, a photo of handwriting, "who with / what kind of trip") through our server (Cloudflare) to the AI service
+    <a href="https://openai.com/policies/privacy-policy/">OpenAI</a>. Our server keeps the request only until the job ends, then
+    deletes it (2 hours at most). The book plan the AI returns is kept for up to 24 hours so the app can fetch it, then deleted.
+    Requests ask OpenAI not to store them; OpenAI may retain data for a period under its own policy to prevent abuse.</li>
+  <li><b>Map page</b>: only a bounding box around the places you visited (widened to about 1 km) is sent through our server to the
+    public map service <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> (Overpass) to get coastlines and roads.
+    Public place names for the map (cities, islands) are sent to OpenAI to be written in Korean. Photos and the route itself are not sent.</li>
+  <li><b>Device ID</b>: to count free books and refunds, the device ID (ANDROID_ID) and book IDs are sent to our server. The server
+    keeps only a hash of the device ID. Because the count must survive a reinstall, there is no fixed deletion period.</li>
+  <li><b>Gifting a book (only when you choose to gift)</b>: that book with its photos and videos, its title and, if you typed one,
+    the sender name are uploaded to our server (Cloudflare R2). Anyone who knows the gift code can download the book. The uploaded
+    book is deleted after 7 days. The title and sender name are kept for 60 more days, so an old code can be answered as "expired",
+    then deleted.</li>
+  <li><b>Feedback when cancelling (only if you give it)</b>: the reasons you tap and the note you write are sent with the book ID.
+    They are not linked to the device ID.</li>
+  <li><b>Access records</b>: the server looks at IP addresses briefly to limit bursts of requests. Server logs hold statuses and
+    counts only, never photos or text.</li>
+</ul>
+<p>Nothing else is sent. No ads, no analytics, no account. Everything is sent over an encrypted connection (HTTPS).</p>
+
+<h2>3. Payments</h2>
+<p>The app currently has no payments. If payments are added, Google Play handles them; the app never receives card details.</p>
+
+<h2>4. Deleting your data</h2>
+<ul>
+  <li>Books and settings on the phone: delete a book in the app, or remove the app.</li>
+  <li>Gifted books: deleted automatically after 7 days. To have one deleted sooner, or to have other server records removed,
+    use the contact below.</li>
+</ul>
+
+<h2>5. Children</h2>
+<p>여행 한 권 is not directed at children under 13.</p>
+
+<h2>6. Changes</h2>
+<p>Changes are posted on this page with a new date.</p>
+
+<h2>7. Contact</h2>
+<p>문의: 프로필의 연락처 (Contact: see the developer profile)</p>
+</main>
+</body>
+</html>

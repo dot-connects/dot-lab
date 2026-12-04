@@ -378,7 +378,6 @@ class _RootState extends State<_Root> with WidgetsBindingObserver {
             ..save()),
           onBack: Navigator.of(c).pop,
           onAccess: g.openSettings,
-          onGiftIn: _receiveGift,
           onLab: kLab ? _shareLab : null,
         ),
       ));
