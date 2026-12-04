@@ -7,7 +7,13 @@ const CODE = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/, ID = /^[0-9a-f]{32}$/;
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json" } });
 const key = id => `g/${id}`;
 // an IPv6 user holds a whole /64: limit by that, or a guesser walks fresh addresses
-const ip = req => { const a = req.headers.get("cf-connecting-ip") || "?"; return a.includes(":") ? a.split(":").slice(0, 4).join(":") : a; };
+export function ip(req) {
+  const a = req.headers.get("cf-connecting-ip") || "?";
+  if (!a.includes(":")) return a;
+  const [head, tail = ""] = a.toLowerCase().split("::"), h = head ? head.split(":") : [], t = tail ? tail.split(":") : [];
+  const all = a.includes("::") ? [...h, ...Array(Math.max(0, 8 - h.length - t.length)).fill("0"), ...t] : h;   // "::" written out
+  return all.slice(0, 4).map(g => g.replace(/^0+(?=.)/, "")).join(":");
+}
 const goodUpload = u => typeof u === "string" && u.length > 0 && u.length <= 1024;
 
 export function newCode() {
@@ -45,7 +51,10 @@ export async function handleGift(req, env, url, now = Date.now()) {
     const p = url.searchParams, id = p.get("id"), upload = p.get("upload"), n = +p.get("n");
     if (!ID.test(id || "") || !goodUpload(upload) || !Number.isInteger(n) || n < 1 || n > 10000) return json({ error: "body" }, 400);
     if (+(req.headers.get("content-length") || 0) > MAX_PART) return json({ error: "size" }, 413);
-    if (!(await upRow(env, id, upload))) return json({ error: "upload" }, 404);
+    const row = await upRow(env, id, upload);
+    if (!row) return json({ error: "upload" }, 404);
+    // every part but the last is >= 5 MiB, so the size said at start caps how many parts there can be (no 160 GB of parts)
+    if (n > Math.ceil(row.size / (5 * 1024 * 1024))) return json({ error: "size" }, 413);
     const bytes = await req.arrayBuffer();   // ≤ 16 MB: read whole so the length is known and capped
     if (!bytes.byteLength || bytes.byteLength > MAX_PART) return json({ error: "size" }, 413);
     const part = await env.GIFTS.resumeMultipartUpload(key(id), upload).uploadPart(n, bytes);
