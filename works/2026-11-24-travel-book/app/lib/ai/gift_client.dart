@@ -22,12 +22,14 @@ class GiftClient {
   final http.Client _http;
   final String url, token;
   final int partBytes; // exactly 8 MiB: R2 wants equal parts (all but the last), each at most 16 MB
-  GiftClient({http.Client? client, required this.url, required this.token, this.partBytes = 8 * 1024 * 1024}) : _http = client ?? http.Client();
+  final int chunkBytes; // a part goes out in chunks of this size so progress moves inside a part too
+  GiftClient({http.Client? client, required this.url, required this.token, this.partBytes = 8 * 1024 * 1024, this.chunkBytes = 64 * 1024})
+      : _http = client ?? http.Client();
 
   Map<String, String> get _json => {'content-type': 'application/json', 'x-app-token': token};
 
   /// Uploads [file] in [partBytes] parts and returns the code and when it stops working. [onProgress] gets the bytes sent
-  /// after each part; [cancelled] is asked between parts. Any failure aborts the upload on the server.
+  /// as each [chunkBytes] chunk goes out (never going back on a retried part); [cancelled] is asked between parts. Any failure aborts the upload on the server.
   Future<({String code, DateTime expires})> upload(File file,
       {required String title, required String giver, void Function(int sent, int total)? onProgress, bool Function()? cancelled}) async {
     final size = await file.length();
@@ -36,6 +38,12 @@ class GiftClient {
     final raf = await file.open();
     try {
       final parts = <Map<String, Object>>[];
+      var shown = 0;
+      void sent(int n) {
+        if (n <= shown) return;
+        shown = n;
+        onProgress?.call(n, size);
+      }
       for (var n = 1, at = 0; at < size; n++) {
         if (cancelled?.call() ?? false) throw const GiftError('cancel');
         // R2 needs every part but the last the same size: read until the part is full (read may return less)
@@ -46,9 +54,10 @@ class GiftClient {
           if (got.isEmpty) throw const GiftError('server'); // the file shrank under us
           bytes.add(got);
         }
-        parts.add({'n': n, 'etag': await _part(id, up, n, bytes.takeBytes())});
+        final from = at;
+        parts.add({'n': n, 'etag': await _part(id, up, n, bytes.takeBytes(), (k) => sent(from + k))});
         at += want;
-        onProgress?.call(at, size);
+        sent(at);
       }
       if (cancelled?.call() ?? false) throw const GiftError('cancel');
       final f = await _post('/gift/finish', {'id': id, 'upload': up, 'parts': parts});
@@ -63,11 +72,14 @@ class GiftClient {
   }
 
   /// One part, tried up to 3 times (a phone's upload drops now and then).
-  Future<String> _part(String id, String up, int n, List<int> bytes) async {
+  Future<String> _part(String id, String up, int n, Uint8List bytes, void Function(int sent) onSent) async {
     for (var tries = 1;; tries++) {
       try {
-        final r = await _send(() => _http.put(Uri.parse('$url/gift/part?id=${Uri.encodeQueryComponent(id)}&upload=${Uri.encodeQueryComponent(up)}&n=$n'),
-            headers: {'x-app-token': token, 'content-type': 'application/octet-stream'}, body: bytes), const Duration(minutes: 3));
+        final r = await _send(() async {
+          final q = _ChunkedPut(Uri.parse('$url/gift/part?id=${Uri.encodeQueryComponent(id)}&upload=${Uri.encodeQueryComponent(up)}&n=$n'), bytes, chunkBytes, onSent)
+            ..headers.addAll({'x-app-token': token, 'content-type': 'application/octet-stream'});
+          return http.Response.fromStream(await _http.send(q));
+        }, const Duration(minutes: 3));
         return _body(r)['etag'] as String;
       } on GiftError catch (e) {
         if (tries >= 3 || e.kind != 'net' && e.kind != 'server') rethrow;
@@ -154,5 +166,29 @@ class GiftClient {
       out.write(c);
     }
     return out.toString();
+  }
+}
+
+/// A PUT whose body is pulled chunk by chunk: [onSent] hears each chunk as the connection takes it.
+class _ChunkedPut extends http.BaseRequest {
+  final Uint8List bytes;
+  final int chunk;
+  final void Function(int sent) onSent;
+  _ChunkedPut(Uri url, this.bytes, this.chunk, this.onSent) : super('PUT', url) {
+    contentLength = bytes.length;
+  }
+
+  @override
+  http.ByteStream finalize() {
+    super.finalize();
+    return http.ByteStream(_chunks());
+  }
+
+  Stream<List<int>> _chunks() async* {
+    for (var at = 0; at < bytes.length; at += chunk) {
+      final end = at + chunk < bytes.length ? at + chunk : bytes.length;
+      yield Uint8List.sublistView(bytes, at, end);
+      onSent(end);
+    }
   }
 }

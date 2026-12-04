@@ -67,6 +67,25 @@ void main() {
     expect(seen, [10, 20, 25]);
   });
 
+  test('upload: progress moves chunk by chunk inside a part and never goes back when a part is retried', () async {
+    var failed = false;
+    final c = GiftClient(url: 'https://w', token: 't', partBytes: 10, chunkBytes: 4, client: MockClient((r) async {
+      return switch (r.url.path) {
+        '/gift/start' => _j({'id': 'g', 'upload': 'u'}),
+        '/gift/part' when r.url.queryParameters['n'] == '2' && !failed => () {
+            failed = true;
+            return _j({}, 500);
+          }(),
+        '/gift/part' => _j({'etag': 'e'}),
+        '/gift/finish' => _j({'code': 'AAAAAA', 'expires': '2026-12-11T05:00:00Z'}),
+        _ => _j({'ok': true}),
+      };
+    }));
+    final seen = <int>[];
+    await c.upload(file(25), title: 't', giver: '', onProgress: (s, _) => seen.add(s));
+    expect(seen, [4, 8, 10, 14, 18, 20, 24, 25]);
+  });
+
   test('upload: the default part is exactly 8 MiB (R2 wants equal parts)', () {
     expect(GiftClient(url: 'u', token: 't').partBytes, 8 * 1024 * 1024);
   });

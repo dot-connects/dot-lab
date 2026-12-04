@@ -88,32 +88,62 @@ class _GiftUploadDialogState<R> extends State<GiftUploadDialog<R>> {
         child: AlertDialog(
           backgroundColor: C.paper,
           title: Text('책을 올리는 중이에요', style: ui(17, w: FontWeight.w800)),
-          content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              GiftCoverPlain(cover: widget.cover, title: widget.title, titleOnCover: widget.titleOnCover, w: 54, h: 72),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('${widget.title} · ${widget.pages}쪽', maxLines: 1, overflow: TextOverflow.ellipsis, style: ui(15, w: FontWeight.w800)),
-                  const SizedBox(height: 12),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(2),
-                    child: LinearProgressIndicator(key: const ValueKey('gift-upload'), value: _total == 0 ? null : _sent / _total, minHeight: 4, color: C.ink, backgroundColor: C.line),
-                  ),
-                  const SizedBox(height: 8),
-                  Text.rich(TextSpan(children: [
-                    TextSpan(text: _mb(_sent), style: ui(14, w: FontWeight.w800)),
-                    TextSpan(text: ' / ${_mb(_total, up: true)}MB', style: ui(14, color: C.ink2)),
-                  ])),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            // r49 B: the grey cover takes its colour from the bottom up as the book goes out; the gliding hides the chunk steps
+            TweenAnimationBuilder<double>(
+              tween: Tween(end: _total == 0 ? 0 : _sent / _total),
+              duration: const Duration(milliseconds: 400),
+              builder: (_, f, _) => _CoverFill(cover: widget.cover, title: widget.title, titleOnCover: widget.titleOnCover, fill: f),
+            ),
+            const SizedBox(height: 14),
+            Text.rich(TextSpan(children: [
+              TextSpan(text: '${_total == 0 ? 0 : (_sent * 100 ~/ _total)}', style: ui(40, w: FontWeight.w800, h: 1)),
+              TextSpan(text: '%', style: ui(20, w: FontWeight.w700)),
+            ])),
+            const SizedBox(height: 6),
+            Text.rich(
+                TextSpan(children: [
+                  TextSpan(text: '${widget.title} · ${widget.pages}쪽 · ', style: ui(14, color: C.ink2)),
+                  TextSpan(text: _mb(_sent), style: ui(14, w: FontWeight.w800)),
+                  TextSpan(text: ' / ${_mb(_total, up: true)}MB', style: ui(14, color: C.ink2)),
                 ]),
-              ),
-            ]),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis),
             const SizedBox(height: 16),
             Text(kw('다 올라가면 선물 코드가 나와요. 이 화면에서 잠시만 기다려 주세요.'), style: ui(13, color: C.body, h: 1.5)),
           ]),
           actions: [TextButton(onPressed: _cancel, child: const Text('취소'))],
         ),
       );
+}
+
+/// The upload cover: grey and faint, with the coloured cover showing from the bottom up to [fill] and a thin line at the edge.
+class _CoverFill extends StatelessWidget {
+  final String? cover;
+  final String title;
+  final bool titleOnCover;
+  final double fill;
+  const _CoverFill({this.cover, required this.title, required this.titleOnCover, required this.fill});
+  static const _w = 120.0, _h = 160.0;
+  static const _grey = ColorFilter.matrix([
+    0.2126, 0.7152, 0.0722, 0, 0, //
+    0.2126, 0.7152, 0.0722, 0, 0,
+    0.2126, 0.7152, 0.0722, 0, 0,
+    0, 0, 0, 0.4, 0,
+  ]);
+  @override
+  Widget build(BuildContext context) {
+    final c = GiftCoverPlain(cover: cover, title: title, titleOnCover: titleOnCover, w: _w, h: _h);
+    return SizedBox(
+      width: _w + 20,
+      height: _h,
+      child: Stack(clipBehavior: Clip.none, alignment: Alignment.bottomCenter, children: [
+        ColorFiltered(colorFilter: _grey, child: c),
+        ClipRect(child: Align(alignment: Alignment.bottomCenter, heightFactor: fill.clamp(0.0, 1.0), child: c)),
+        if (fill > 0 && fill < 1) Positioned(left: 0, right: 0, bottom: _h * fill, child: Container(height: 1.5, color: C.oak2)),
+      ]),
+    );
+  }
 }
 
 /// A small cover without the tab (the upload card).

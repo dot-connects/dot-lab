@@ -72,22 +72,24 @@ void main() {
     expect(find.text('그대로 보내기'), findsOneWidget);
   });
 
-  testWidgets('upload card (s2): progress in MB; 취소 closes at once with the cancel value and the run is told', (t) async {
+  testWidgets('upload card (r49 B): percent and MB under the filling cover; 취소 closes at once with the cancel value and the run is told', (t) async {
     final done = Completer<String>();
     late void Function(int, int) progress;
     late bool Function() cancelled;
     Object? closed = 'open';
     await pump(t, Builder(builder: (c) => Scaffold(body: Center(child: TextButton(
         onPressed: () async => closed = await showDialog<Object?>(context: c, builder: (_) => GiftUploadDialog<String>(
-            title: '캐나다', pages: 32, cancelled: 'cancel', run: (p, k) { progress = p; cancelled = k; return done.future; })),
+            title: '캐나다', pages: 32, cover: 'assets/samples/s07.jpg', cancelled: 'cancel', run: (p, k) { progress = p; cancelled = k; return done.future; })),
         child: const Text('go'))))));
     await t.tap(find.text('go'));
     await t.pump();
     progress(18 * 1048576, 45 * 1048576);
     await t.pump(const Duration(milliseconds: 400)); // the dialog's entrance
-    await shot(t, 'r48-s2', settle: false);
+    await t.pump(const Duration(milliseconds: 450)); // the cover glides up to 40%
+    await shot(t, 'r49-ub', settle: false);
     expect(find.text('책을 올리는 중이에요'), findsOneWidget);
-    expect(find.text('18 / 45MB', findRichText: true), findsOneWidget);
+    expect(find.textContaining('18 / 45MB', findRichText: true), findsOneWidget);
+    expect(find.text('40%', findRichText: true), findsOneWidget);
     await t.tap(find.text('취소'));
     await t.pumpAndSettle();
     expect(closed, 'cancel');
