@@ -27,8 +27,6 @@ const tbookMime = 'application/x-tbook';
 const tbookWarnBytes = 200 * 1024 * 1024;
 const smallLong = 1000;
 
-/// Where a person without the app gets it (the share text carries it; the receiver needs the app to open a .tbook).
-const playInstallLink = 'https://play.google.com/store/apps/details?id=kr.dot.tripbook';
 
 // what the importer accepts (a friendly error beyond these)
 const tbookMaxFile = 600 * 1024 * 1024, _maxJson = 2 * 1024 * 1024, _maxEntries = 700, _maxEntry = 80 * 1024 * 1024, _maxTotal = 900 * 1024 * 1024, _maxPages = 300;

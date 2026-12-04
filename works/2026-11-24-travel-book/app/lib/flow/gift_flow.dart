@@ -13,18 +13,11 @@ import '../book/font_store.dart';
 import '../book/shelf_of.dart';
 import '../core/book.dart';
 import '../core/tbook.dart';
-import '../device/gift_channel.dart';
 import '../ui/gift_arrival.dart';
 import '../ui/tokens.dart';
 import 'app.dart';
 
 enum _Send { cancel, asIs, small }
-
-/// The message sent with the card and the file.
-const giftShareText = '파일을 다운로드한 뒤 열어 주세요.';
-
-/// Sent on its own after the file when 「앱 설치 링크도 같이 보내기」 is on: a chat app drops the words that ride with files.
-const giftLinkText = '여행 한 권 앱이 없다면 여기서 받아 주세요.\n$playInstallLink';
 
 const _cardW = 360.0, _cardH = 450.0; // 4:5; rendered at 3x = 1080x1350
 
@@ -133,8 +126,8 @@ Future<void> giftBook(BuildContext context, App app, Book b) async {
   final big = bytes > tbookWarnBytes, mb = (bytes / 1048576).ceil();
   final shelf = shelfOf(b, app.booksDir);
   final cover = shelf.cover == null || shelf.cover!.startsWith('gallery:') ? null : (path: shelf.cover!, coverIsPage: shelf.coverIsPage);
-  final answer = await showDialog<(_Send, String, bool)>(context: context, builder: (c) => GiftDialog(name: app.prefs.giverName, mb: mb, big: big, title: b.title, pages: b.pages.length, cover: cover?.path, titleOnCover: cover != null && !cover.coverIsPage));
-  final choice = answer?.$1, giver = answer?.$2.trim() ?? '', withLink = answer?.$3 ?? false;
+  final answer = await showDialog<(_Send, String)>(context: context, builder: (c) => GiftDialog(name: app.prefs.giverName, mb: mb, big: big, title: b.title, pages: b.pages.length, cover: cover?.path, titleOnCover: cover != null && !cover.coverIsPage));
+  final choice = answer?.$1, giver = answer?.$2.trim() ?? '';
   if (choice == null || choice == _Send.cancel || !context.mounted) return;
   app.prefs
     ..giverName = giver
@@ -150,13 +143,9 @@ Future<void> giftBook(BuildContext context, App app, Book b) async {
     if (!context.mounted) return;
     final card = await renderGiftCard(context,
         giver: giver, title: b.title, pages: b.pages.length, cover: cover?.path, titleOnCover: cover != null && !cover.coverIsPage, out: File('${dir.path}/${safe.isEmpty ? '여행 한 권' : safe}.png'));
-    final sent = await SharePlus.instance.share(ShareParams(
-        files: [if (card != null) XFile(card.path, mimeType: 'image/png'), XFile(file.path, mimeType: tbookMime)],
-        title: '${b.title} · 여행 한 권',
-        text: giftShareText));
-    // the link goes second, straight after, so it lands under the file in the chat (operator 12-04: no question between)
-    if (!withLink || sent.status == ShareResultStatus.dismissed || !context.mounted) return;
-    await sendTextTo(sent.raw.contains('/') ? sent.raw : null, giftLinkText);
+    // the card and the file only (operator 12-04): a chat app drops words sent with files anyway
+    await SharePlus.instance.share(ShareParams(
+        files: [if (card != null) XFile(card.path, mimeType: 'image/png'), XFile(file.path, mimeType: tbookMime)], title: '${b.title} · 여행 한 권'));
   } on TbookError catch (e) {
     if (context.mounted) toast(context, e.message);
   } catch (_) {
@@ -343,7 +332,6 @@ class GiftDialog extends StatefulWidget {
 
 class _GiftDialogState extends State<GiftDialog> {
   late final _name = TextEditingController(text: widget.name);
-  bool _link = true;
 
   @override
   void dispose() {
@@ -396,23 +384,13 @@ class _GiftDialogState extends State<GiftDialog> {
             decoration: const InputDecoration(labelText: '보내는 사람 이름 (선택)', counterText: ''),
           ),
           _preview(),
-          CheckboxListTile(
-            key: const ValueKey('gift-link'),
-            value: _link,
-            onChanged: (v) => setState(() => _link = v ?? false),
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-            controlAffinity: ListTileControlAffinity.leading,
-            title: Text('앱 설치 링크도 같이 보내기', style: ui(13.5, color: C.body)),
-            subtitle: Text('안내 글 끝에 붙여요', style: ui(11.5, color: C.ink2)),
-          ),
           if (widget.big)
             Padding(padding: const EdgeInsets.only(top: 6), child: Text('200MB가 넘어서 메신저로 보내기 어려울 수 있어요. 사진을 작게 줄여 보낼 수 있어요.', style: ui(12.5, color: const Color(0xFFA3261B), h: 1.4))),
         ])),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop((_Send.cancel, _name.text, _link)), child: const Text('취소')),
-          if (widget.big) TextButton(onPressed: () => Navigator.of(context).pop((_Send.small, _name.text, _link)), child: const Text('작게 만들어 보내기')),
-          TextButton(onPressed: () => Navigator.of(context).pop((_Send.asIs, _name.text, _link)), child: Text(widget.big ? '그대로 보내기' : '보내기')),
+          TextButton(onPressed: () => Navigator.of(context).pop((_Send.cancel, _name.text)), child: const Text('취소')),
+          if (widget.big) TextButton(onPressed: () => Navigator.of(context).pop((_Send.small, _name.text)), child: const Text('작게 만들어 보내기')),
+          TextButton(onPressed: () => Navigator.of(context).pop((_Send.asIs, _name.text)), child: Text(widget.big ? '그대로 보내기' : '보내기')),
         ],
       );
 }

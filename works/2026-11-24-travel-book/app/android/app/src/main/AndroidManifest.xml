@@ -57,6 +57,18 @@
                 <data android:pathPattern=".*\\..*\\..*\\.tbook"/>
                 <data android:pathPattern=".*\\..*\\..*\\..*\\.tbook"/>
             </intent-filter>
+            <!-- Samsung My Files sends a file it does not know as content://0@media/external/file/<id> with an empty
+                 type: no name to match, and only */* takes an empty type. Kept to that one shape of address, so a
+                 photo from the gallery, an APK install or a chat attachment never lists this app. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:scheme="content"/>
+                <data android:host="media"/>
+                <data android:pathPrefix="/external/file/"/>
+                <data android:pathPrefix="/external_primary/file/"/>
+                <data android:mimeType="*/*"/>
+            </intent-filter>
             <!-- the same without a type: a file manager or chat app that does not know .tbook sends none, and a filter
                  with a type never matches an intent without one -->
             <intent-filter>
