@@ -177,7 +177,7 @@ export function buildWorld(scene, quality) {
   }
   };
   dress();
-  const star = makeStar(quality.star); star.position.y = 8.9; tree.add(star);   // lit by main.js through star.userData.lit
+  const star = makeStar(quality.star); star.position.y = 8.9 - (star.userData.sink || 0); tree.add(star);   // lit by main.js through star.userData.lit
   const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: "#ffe9a8", transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.8 }));
   halo.scale.set(2.4, 2.4, 1); halo.position.y = 8.9; tree.add(halo);
   // presents under the tree: a group main.js widens with the tree, so they stay just outside the hem

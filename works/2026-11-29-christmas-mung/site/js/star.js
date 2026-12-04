@@ -124,6 +124,28 @@ export function makeStar(kind = "now") {
     mesh(new THREE.ConeGeometry(0.05, 0.4, 10).rotateX(Math.PI), cap, [0, -0.93, 0]);
     lits.push(k => { glass.opacity = 0.42 + 0.08 * k; glass.color.set("#bcd4ff").lerp(new THREE.Color("#fff2cf"), k); glass.emissiveIntensity = 0.04 + 0.3 * k; });
   }
+  if (kind === "b2" || kind === "b3") {   // B made to belong to the tree (operator 12-04): softer gold that is never a dark hole,
+    // a little thickness at the rim, snow lying on the upper edges like the tree's own caps, and either a red felt bow
+    // tied where it meets the tree (b2) or the star sitting down into the top tier, a size smaller (b3)
+    const gold = std({ flatShading: true }, "#7a6a42", "#f6c552", "#ffae30", 0.5);
+    mesh(thickStar(0.72, 0.31, 0.34, 0.07, false), gold);
+    // snow, lit a little from within so it stays white like the tree's caps: a cap on the top point and a drift lying
+    // on the upper edge of each side arm, half sunk into the gold (strips standing off the edge read as sticks)
+    const snow = new THREE.MeshLambertMaterial({ color: "#fbf8f1", emissive: "#dfe6f5", emissiveIntensity: 0.35 }), p = outline(0.72, 0.31);
+    const cap = mesh(new THREE.SphereGeometry(1, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.62), snow, [0, 0.56, 0]); cap.scale.set(0.085, 0.2, 0.13); cap.castShadow = false;
+    for (const i of [1, 8]) {
+      const a = p[i], b = p[(i + 1) % 10], ex = b.x - a.x, ey = b.y - a.y, L = Math.hypot(ex, ey);
+      const m = mesh(new THREE.CapsuleGeometry(0.05, L * 0.55, 4, 10), snow, [(a.x + b.x) / 2, (a.y + b.y) / 2 + 0.012, 0]);
+      m.rotation.z = Math.atan2(ey, ex) - Math.PI / 2; m.scale.set(0.9, 1, 2.3); m.castShadow = false;
+    }
+    lits.push(k => { snow.emissiveIntensity = 0.35 + 0.15 * k; });
+    if (kind === "b2") {
+      const red = std({}, "#5a2622", "#d24a3e", "#ff5a3a", 0.25);
+      for (const sx of [-1, 1]) { const loop = mesh(new THREE.TorusGeometry(0.1, 0.04, 8, 18), red, [sx * 0.12, -0.56, 0.02]); loop.scale.set(1.2, 0.75, 0.7); loop.rotation.z = sx * 0.35;
+        const tail = mesh(new THREE.BoxGeometry(0.07, 0.2, 0.03), red, [sx * 0.07, -0.72, 0.03]); tail.rotation.z = sx * 0.4; }
+      mesh(new THREE.SphereGeometry(0.06, 12, 8), red, [0, -0.56, 0.04]);
+    } else { g.scale.setScalar(0.88); g.userData.sink = 0.25; }
+  }
   // dark still reads at night: a little of the warm emissive stays on (OFF), the lit glow keeps the facets' shading
   const OFF = 0.06;
   g.userData.lit = k => { for (const [m, off, on, em, s] of parts) { m.color.copy(off).lerp(on, k); if (em) { m.emissive.copy(em); m.emissiveIntensity = OFF + (s - OFF) * k; } } lits.forEach(f => f(k)); };
