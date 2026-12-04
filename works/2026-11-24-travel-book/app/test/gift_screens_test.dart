@@ -65,7 +65,7 @@ void main() {
     expect(giftNextStep('책 파일이 너무 커요 (600MB까지)'), contains('작게'));
     expect(giftNextStep('여행 한 권 책 파일이 아니에요'), contains('다시'));
     expect(giftNextStep('더 새로운 앱으로 만든 책이에요. 앱을 업데이트한 뒤 다시 열어 주세요'), isEmpty);
-    expect(giftShareText(withLink: true), contains('https://play.google.com/store/apps/details?id=kr.dot.tripbook'));
-    expect(giftShareText(withLink: false), isNot(contains('https')));
+    expect(giftLinkText, contains('https://play.google.com/store/apps/details?id=kr.dot.tripbook'));
+    expect(giftShareText, isNot(contains('https')));
   });
 }

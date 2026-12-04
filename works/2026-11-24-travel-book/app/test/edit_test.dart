@@ -120,16 +120,20 @@ void main() {
     expect(e.removed, 2);
   });
 
-  test('undo takes back the last photo change only', () {
+  test('undo takes photo changes back one at a time', () {
     final e = BookEdit(_book(), _defs);
     e.swap(3, 0, 'p8');
     e.setCrop(3, 0, '10% 10%');
-    e.undo();
+    e.undo(EditStep.photos);
     expect(e.b.pages[3].ids, ['p8']);
     expect(e.b.pages[3].crop[0], '50% 50%');
     expect(e.moved, 0);
     expect(e.swapped, 1);
-    expect(e.canUndo, isFalse);
+    expect(e.canUndo(EditStep.photos), isTrue);
+    e.undo(EditStep.photos);
+    expect(e.b.pages[3].ids, ['p5']);
+    expect(e.swapped, 0);
+    expect(e.canUndo(EditStep.photos), isFalse);
   });
 
   test('swapping the cover photo moves the book cover and the pick', () {
@@ -182,8 +186,8 @@ void main() {
     final pages = e.b.pages.map((p) => [...p.ids]).toList();
     for (final s in [EditStep.photos, EditStep.words, EditStep.type]) {
       e.reset(s);
-      expect(e.canUndo, isTrue);
-      e.undo();
+      expect(e.canUndo(s), isTrue);
+      e.undo(s);
     }
     expect(e.b.font, 'Gowun Batang');
     expect(e.b.title, '섬');
@@ -191,8 +195,11 @@ void main() {
     expect(e.b.pages.map((p) => p.ids), pages);
     expect(e.removed, 1);
     e.reset(EditStep.words);
-    e.setText(0, 'title', 'x'); // a later edit forgets the undo
-    expect(e.canUndo, isFalse);
+    e.setText(0, 'title', 'x');
+    e.undo(EditStep.words); // the typing, then the reset
+    expect(e.b.title, '제주');
+    e.undo(EditStep.words);
+    expect(e.b.title, '섬');
   });
 
   test('words 원본 after a dropped page maps each page to where it came from', () {
@@ -203,15 +210,27 @@ void main() {
     expect(e.b.pages[2].text['cap'], '바다');
   });
 
-  test('undo is only for the last photo change: typing words or another step forgets it', () {
+  test('each step keeps its own history: undoing one step leaves the others; one run of typing is one undo', () {
     final e = BookEdit(_book(), _defs);
     e.setCrop(1, 0, '10% 50%');
     e.setText(3, 'cap', '파도');
-    expect(e.canUndo, isFalse);
+    e.setText(3, 'cap', '파도야');
     e.swap(3, 0, 'p8');
-    e.setCoverLayout('a/c-paper');
-    expect(e.canUndo, isFalse);
     expect(e.b.pages[3].text['cap'], ''); // the old photo's caption left with it
+    e.setCoverLayout('a/c-paper');
+    e.undo(EditStep.cover);
+    expect(e.b.pages[0].layout, 'a/c-bleed');
+    expect(e.b.pages[3].ids, ['p8']);
+    e.undo(EditStep.photos); // the swap: the photo and its caption come back
+    expect(e.b.pages[3].ids, ['p5']);
+    expect(e.b.pages[3].text['cap'], '파도야');
+    expect(e.b.pages[1].crop[0], '10% 50%');
+    e.undo(EditStep.words);
+    expect(e.b.pages[3].text['cap'], '바다');
+    expect(e.canUndo(EditStep.words), isFalse);
+    e.undo(EditStep.photos);
+    expect(e.b.pages[1].crop[0], '50% 50%');
+    expect(e.canUndo(EditStep.photos), isFalse);
   });
 
   test("closing up moves the later photos' numbered words with them", () {

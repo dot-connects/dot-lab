@@ -49,6 +49,8 @@
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="content"/>
                 <data android:scheme="file"/>
+                <!-- a host makes Android check the path: without one this filter took every file (operator 12-04) -->
+                <data android:host="*"/>
                 <data android:mimeType="*/*"/>
                 <data android:pathPattern=".*\\.tbook"/>
                 <data android:pathPattern=".*\\..*\\.tbook"/>

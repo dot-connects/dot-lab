@@ -51,7 +51,7 @@ class EditEvents {
   final void Function(int page, String key, String value, List<String> keys) onEdit; // a word was tapped
   final void Function(int page, List<String> keys) onFields; // the words the shown page lets you edit
   final void Function(int page, Map<String, FreeFrame> frames)? onFrames; // 틀: frames placed by hand (one undo)
-  final void Function(int page, String key, bool text)? onFrameSel; // 틀: the frame touched
+  final void Function(int page, String? key, bool text)? onFrameSel; // 틀: the frame touched (null: none, a tap beside the frames)
   final ValueChanged<double>? onZoom; // the page's zoom inside the preview (1 = fits)
   const EditEvents(this.onText, this.onSlot, this.onCrop, this.onCoverPaper, this.onEdit, this.onFields, {this.onFrames, this.onFrameSel, this.onZoom});
 }
@@ -112,7 +112,6 @@ class _EditScreenState extends State<EditScreen> {
   PageAct? _act;
   bool _colorOnPage = false; // 색: the page colour row was touched last: the preview shows an inner page, else the cover
   String? _snack;
-  bool _undoable = false; // the snack's change is the one undo() takes back
   Timer? _snackOff;
   // typing (문구): the word being edited, the words of the shown page, and what to pick when the page it turned to reports its words
   ({int page, String key, List<String> keys})? _edit;
@@ -126,9 +125,8 @@ class _EditScreenState extends State<EditScreen> {
   void _send(String? key, [String? value]) => _cmd = TextCmd(++_cmdSeq, key, value);
 
   /// A short note over the bottom of the page (never pushing the page smaller); it goes by itself.
-  void _note(String text, {bool undoable = false}) {
+  void _note(String text) {
     _snack = text;
-    _undoable = undoable;
     _snackOff?.cancel();
     _snackOff = Timer(const Duration(seconds: 4), () {
       if (mounted) setState(() => _snack = null);
@@ -172,7 +170,6 @@ class _EditScreenState extends State<EditScreen> {
       });
 
   void _go(EditStep s) => setState(() {
-        e.forgetUndo();
         _step = s;
         _slot = 0;
         _swapMode = false;
@@ -262,11 +259,6 @@ class _EditScreenState extends State<EditScreen> {
   }
 
   // ----- photo step actions -----
-  String _place(String id) {
-    final c = e.b.pool.where((x) => x.id == id).firstOrNull;
-    return c?.place ?? '사진';
-  }
-
   /// Copies files in, then redraws whatever happened (a failed copy still leaves page and data in step).
   Future<void> _withMedia(Set<String> ids, VoidCallback after) async {
     try {
@@ -280,13 +272,12 @@ class _EditScreenState extends State<EditScreen> {
     final page = _page, slot = _slot; // the person may turn the page while the file copies
     await _withMedia({id}, () {
       e.swap(page, slot, id);
-      _note('사진을 바꿨어요', undoable: true);
     });
   }
 
   Future<void> _remove() async {
     final page = _page, p = e.b.pages[page];
-    if (_slot >= p.ids.length) return;
+    if (_slot < 0 || _slot >= p.ids.length) return;
     final old = p.ids[_slot];
     final cs = widget.candidates(old), alts = [for (final c in [...cs.sameScene, ...cs.sameDay]) c.id];
     final before = p.ids.toSet();
@@ -299,13 +290,6 @@ class _EditScreenState extends State<EditScreen> {
     await _withMedia(added, () {
       _slot = 0;
       _swapMode = false;
-      _note(
-          switch (r) {
-            RemoveResult.closedUp => '「${_place(old)}」 뺐어요 · ${p.ids.length}장 → ${p.ids.length - 1}장',
-            RemoveResult.filled => '빼고 같은 날 사진으로 채웠어요',
-            _ => '「${_place(old)}」 쪽을 뺐어요',
-          },
-          undoable: true);
     });
   }
 
@@ -340,10 +324,7 @@ class _EditScreenState extends State<EditScreen> {
           setState(() => _send(key));
         }
       },
-      onFrames: (page, frames) => setState(() {
-        e.setFrames(page, frames);
-        _note('틀을 옮겼어요', undoable: true);
-      }),
+      onFrames: (page, frames) => setState(() => e.setFrames(page, frames)),
       onFrameSel: (page, key, text) {
         if (page == _page && mounted) {
           setState(() {
@@ -391,8 +372,11 @@ class _EditScreenState extends State<EditScreen> {
                   ],
                   if (_step == EditStep.photos && !typing) Positioned(top: 8, left: 0, right: 0, child: Center(child: _modeToggle())),
                   if (_zoom > 1.01 && !typing) Positioned(left: 10, bottom: 5, child: _fitPill()),
-                  if (_snack != null) Positioned(left: 0, right: 0, bottom: 34, child: _snackBar()),
-                  if (!typing && _edit == null && _step != EditStep.check && e.changed(_step)) Positioned(right: 10, bottom: 5, child: _reset()),
+                  if (_snack != null) Positioned(left: 0, right: 0, bottom: 34, child: Center(child: _snackBar())),
+                  if (!typing && _edit == null && _step != EditStep.check) ...[
+                    if (e.changed(_step)) Positioned(right: 10, bottom: 40, child: _pill('reset', Icons.restart_alt_rounded, '처음으로', () => _back(() => e.reset(_step)))),
+                    if (e.canUndo(_step)) Positioned(right: 10, bottom: 5, child: _pill('undo', Icons.undo_rounded, '되돌리기', () => _back(() => e.undo(_step)))),
+                  ],
                 ]),
               ),
             ),
@@ -500,24 +484,10 @@ class _EditScreenState extends State<EditScreen> {
       );
 
   Widget _snackBar() => Container(
-        margin: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-        padding: const EdgeInsets.fromLTRB(14, 4, 4, 4),
-        decoration: BoxDecoration(color: C.ink, borderRadius: BorderRadius.circular(12)),
-        child: Row(children: [
-          Expanded(child: Text(_snack!, style: ui(13, color: C.paper))),
-          if (_undoable && e.canUndo)
-            TextButton(
-              onPressed: () => _redraw(() {
-                e.undo();
-                _snack = null;
-                _undoable = false;
-                _slot = 0;
-              }),
-              child: Text('취소', style: ui(13, w: FontWeight.w700, color: C.oak1)),
-            )
-          else
-            const SizedBox(height: 40),
-        ]),
+        margin: const EdgeInsets.symmetric(horizontal: 24),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(color: C.ink.withValues(alpha: .82), borderRadius: BorderRadius.circular(14)),
+        child: Text(_snack!, textAlign: TextAlign.center, style: ui(12, color: C.paper)),
       );
 
   Widget _buttons(bool last) {
@@ -539,28 +509,32 @@ class _EditScreenState extends State<EditScreen> {
     return Row(children: [...prev, Expanded(child: next)]);
   }
 
-  /// 되돌리기: a floating pill at the bottom-right of the preview (only when this step changed something); it takes
-  /// no layout room, so the page never shrinks when it appears (r39-B).
-  Widget _reset() => Semantics(
+  /// 되돌리기 (this step's last change) and 처음으로 (this step as 다듬기 found it): floating pills at the bottom-right of the
+  /// preview; they take no layout room, so the page never shrinks when they appear (r39-B, operator 12-04).
+  void _back(VoidCallback f) {
+    f();
+    _withMedia(e.b.pages.expand((p) => p.ids).toSet(), () {
+      _slot = 0;
+      _swapMode = false;
+      _snack = null;
+    });
+  }
+
+  Widget _pill(String key, IconData icon, String label, VoidCallback onTap) => Semantics(
         button: true,
-        label: '되돌리기',
+        label: label,
+        excludeSemantics: true,
         child: GestureDetector(
-          key: const ValueKey('reset'),
-          onTap: () {
-            e.reset(_step);
-            _withMedia(e.b.pages.first.ids.toSet(), () {
-              _slot = 0;
-              _note('처음대로 되돌렸어요', undoable: true);
-            });
-          },
+          key: ValueKey(key),
+          onTap: onTap,
           child: Container(
             height: 30,
             padding: const EdgeInsets.symmetric(horizontal: 11),
             decoration: BoxDecoration(color: C.ink.withValues(alpha: .72), borderRadius: BorderRadius.circular(15)),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              const Icon(Icons.undo_rounded, size: 15, color: C.paper),
+              Icon(icon, size: 15, color: C.paper),
               const SizedBox(width: 4),
-              Text('되돌리기', style: ui(12.5, w: FontWeight.w600, color: C.paper)),
+              Text(label, style: ui(12.5, w: FontWeight.w600, color: C.paper)),
             ]),
           ),
         ),
@@ -744,7 +718,7 @@ class _EditScreenState extends State<EditScreen> {
         for (final (hex, name) in pageSwatches)
           (d) => _dot(hex, name, on: page == hex, d: d, label: '쪽 바탕색 $name', onTap: () => _redraw(() {
                 _colorOnPage = true;
-                e.b.pageColor = hex;
+                e.setPageColor(hex);
               })),
       ]),
       Padding(
@@ -758,7 +732,7 @@ class _EditScreenState extends State<EditScreen> {
         _custom = false;
         _colorOnPage = false;
         _at.remove(EditStep.color);
-        e.b.coverColor = hex;
+        e.setCoverColor(hex);
       }));
 
   Widget _dot(String? hex, String name, {required bool on, required String label, required VoidCallback onTap, double d = 44}) => Semantics(
@@ -808,7 +782,7 @@ class _EditScreenState extends State<EditScreen> {
   // hue around the wheel; light colours at the left end of the second slider, deep ones at the right
   double _hue = 210, _depth = .6;
   Widget _hueSlider() {
-    void set() => _redraw(() => e.b.coverColor = _hex(HSLColor.fromAHSL(1, _hue, .45, .88 - _depth * .7).toColor()));
+    void set() => _redraw(() => e.setCoverColor(_hex(HSLColor.fromAHSL(1, _hue, .45, .88 - _depth * .7).toColor())));
     return Column(children: [
       Row(children: [
         SizedBox(width: 40, child: Text('색', style: ui(12, color: C.ink2))),
@@ -846,7 +820,7 @@ class _EditScreenState extends State<EditScreen> {
           onTap: () {
             final to = on ? null : f.css; // the picked cell again: back to the theme's own
             if (to == cur) return;
-            _redraw(() => e.b.font = to);
+            _redraw(() => e.setFont(to));
             if (to != null) fontStore?.ensure(to); // quiet: the page keeps the theme's font until the file is stored
           },
           child: Container(
@@ -884,7 +858,7 @@ class _EditScreenState extends State<EditScreen> {
           excludeSemantics: true,
           child: GestureDetector(
             key: ValueKey('weight-$d'),
-            onTap: off || on ? null : () => _redraw(() => e.b.weight = d),
+            onTap: off || on ? null : () => _redraw(() => e.setWeight(d)),
             child: Container(
               height: 36,
               alignment: Alignment.center,
@@ -951,7 +925,7 @@ class _EditScreenState extends State<EditScreen> {
             inactiveColor: C.line,
             onChanged: (v) {
               final k = const ['s', 'm', 'l'][v.round()];
-              if (k != e.b.textSize) _redraw(() => e.b.textSize = k);
+              if (k != e.b.textSize) _redraw(() => e.setTextSize(k));
             },
           ),
         ),
@@ -1074,7 +1048,7 @@ class _EditScreenState extends State<EditScreen> {
   }
 
   List<Widget> _photoCard() {
-    final p = e.b.pages[_page], id = _slot < p.ids.length ? p.ids[_slot] : null;
+    final p = e.b.pages[_page], id = _slot >= 0 && _slot < p.ids.length ? p.ids[_slot] : null;
     final alts = id == null || !_swapMode ? (sameScene: const <Candidate>[], sameDay: const <Candidate>[]) : widget.candidates(id);
     final gifted = e.gifted;
     Widget act(IconData i, String label, VoidCallback? onTap, {bool on = false, Color color = C.ink, int flex = 1}) => Expanded(
@@ -1112,7 +1086,6 @@ class _EditScreenState extends State<EditScreen> {
         Row(children: [
           act(Icons.undo_rounded, '처음 자리로', placed ? () => _redraw(() {
                 e.clearFrame(_page, key);
-                _note('처음 자리로 돌렸어요', undoable: true);
               }) : null, flex: 3),
           const SizedBox(width: 8),
           act(Icons.flip_to_back_outlined, '뒤로 보내기', key != null ? () => setState(() => _pageAct(PageActName.back)) : null, flex: 2),
@@ -1124,11 +1097,11 @@ class _EditScreenState extends State<EditScreen> {
     // operator 11-27: moving is what a finger on the photo always does (one finger moves, two zoom), so no 옮기기 button
     return [
       Row(children: [
-        act(Icons.swap_horiz, _swapMode ? '바꿀 사진 고르는 중' : '다른 사진으로 바꾸기', gifted ? null : () => setState(() => _swapMode = !_swapMode), on: _swapMode, flex: 3),
+        act(Icons.swap_horiz, _swapMode ? '바꿀 사진 고르는 중' : '다른 사진으로 바꾸기', gifted || id == null ? null : () => setState(() => _swapMode = !_swapMode), on: _swapMode, flex: 3),
         const SizedBox(width: 8),
-        act(Icons.delete_outline, '이 사진 빼기', gifted ? null : _remove, color: const Color(0xFFA3261B), flex: 2),
+        act(Icons.delete_outline, '이 사진 빼기', gifted || id == null ? null : _remove, color: const Color(0xFFA3261B), flex: 2),
       ]),
-      if (!_swapMode) hint('끌면 사진이 움직여요 · 두 손가락으로 키우고 돌려요 · 빈 곳에서 벌리면 책이 커져요'),
+      if (!_swapMode) hint(id == null ? '사진을 눌러 골라 주세요' : '끌면 사진이 움직여요 · 두 손가락으로 키우고 돌려요 · 빈 곳에서 벌리면 책이 커져요'),
       ?giftNote,
       if (id != null && widget.scenes != null && (e.b.pool.where((x) => x.id == id).firstOrNull?.shot.isVideo ?? false) && e.clipOf(id) != null)
         Padding(

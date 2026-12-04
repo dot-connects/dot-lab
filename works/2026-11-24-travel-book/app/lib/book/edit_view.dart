@@ -135,7 +135,7 @@ class _EditWebViewState extends State<EditWebView> with WidgetsBindingObserver, 
           });
           c.addJavaScriptHandler(handlerName: 'frameSel', callback: (a) {
             final m = _arg(a);
-            widget.events.onFrameSel?.call(m['page'] as int, m['key'] as String, m['text'] == true);
+            widget.events.onFrameSel?.call(m['page'] as int, m['key'] as String?, m['text'] == true);
           });
           c.addJavaScriptHandler(handlerName: 'zoom', callback: (a) => widget.events.onZoom?.call((_arg(a)['k'] as num? ?? 1).toDouble()));
           c.addJavaScriptHandler(handlerName: 'haptic', callback: (_) => HapticFeedback.lightImpact());

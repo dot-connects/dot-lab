@@ -61,14 +61,17 @@ void main() {
     expect(e.framesChanged, 1);
     e.setFrame(1, 't:cap', _t);
     expect(e.framesChanged, 2);
-    e.undo();
+    e.undo(EditStep.photos);
     expect(e.b.pages[1].free.keys, ['s1']);
-    e.setFrame(1, 's1', _f); // the same frame again: nothing to undo, nothing new
-    expect(e.canUndo, isFalse);
+    e.setFrame(1, 's1', _f); // the same frame again: nothing new to undo
+    e.undo(EditStep.photos);
+    expect(e.b.pages[1].free, isEmpty);
+    expect(e.canUndo(EditStep.photos), isFalse);
+    e.setFrame(1, 's1', _f);
     e.clearFrame(1, 's1');
     expect(e.b.pages[1].free, isEmpty);
     expect(e.changed(EditStep.photos), isFalse);
-    e.undo();
+    e.undo(EditStep.photos);
     expect(e.b.pages[1].free['s1'], _f);
   });
 
@@ -80,7 +83,7 @@ void main() {
     e.reset(EditStep.photos);
     expect([for (final p in e.b.pages) p.free.length], [0, 0, 0]);
     expect(e.changed(EditStep.photos), isFalse);
-    e.undo();
+    e.undo(EditStep.photos);
     expect(e.b.pages[0].free['s0'], _f);
     expect(e.b.pages[2].free['t:cap'], _t);
     expect(book.pages.every((p) => p.free.isEmpty), isTrue);

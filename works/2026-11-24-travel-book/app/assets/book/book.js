@@ -1019,6 +1019,7 @@
   let selKey = null, selPage = null; // 틀: the selected frame and its page
   let lastTap = null;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const SLOP = 12; // px a single finger travels before a touch on a photo or frame moves it: a tap only selects (operator 12-04)
   const mid = ps => ({ x: ps.reduce((t, p) => t + p.x, 0) / ps.length, y: ps.reduce((t, p) => t + p.y, 0) / ps.length });
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) || 1;
   const angle = ps => Math.atan2(ps[1].y - ps[0].y, ps[1].x - ps[0].x) * 180 / Math.PI;
@@ -1065,6 +1066,7 @@
   }
   function cropMove() {
     const now = [...pts.values()], a = g.start, m0 = mid(a), m1 = mid(now), two = now.length > 1 && a.length > 1;
+    if (!g.moved && !two && Math.hypot(m1.x - m0.x, m1.y - m0.y) < SLOP) return;
     const s = two ? clamp(g.s * dist(now[0], now[1]) / dist(a[0], a[1]), 1, 4) : g.s;
     const r = two && g.turns ? snapped(g, F.norm(g.r + F.norm(angle(now) - angle(a)))) : g.r;
     const k = 160 / s; // a zoomed photo moves less per finger pixel
@@ -1171,7 +1173,7 @@
     const pg = fg.pg, now = [...pts.values()], a = fg.start, H = pageH(pg), cq = pg.getBoundingClientRect().width / 100;
     if (now.length !== a.length) return;
     const m0 = mid(a), m1 = mid(now), dx = (m1.x - m0.x) / cq, dy = (m1.y - m0.y) / cq;
-    if (!fg.moved && Math.hypot(m1.x - m0.x, m1.y - m0.y) < 4 && now.length < 2) return;
+    if (!fg.moved && Math.hypot(m1.x - m0.x, m1.y - m0.y) < SLOP && now.length < 2) return;
     if (!fg.moved) {
       // first move: the frame leaves the theme's flow and comes on top
       fg.moved = true;
@@ -1316,7 +1318,20 @@
     pts.set(e.pointerId, p);
     zg = null;
     zoomStart();
+    zg.tap = true; // one finger beside the photos / frames: on lifting without a move, the selection goes
   });
+  /** A tap beside everything: nothing stays selected (the photo's ring, the frame's box and handles). */
+  function unselect() {
+    if (edit.mode === "photo" && edit.slot >= 0) {
+      edit.slot = -1;
+      for (const el of document.querySelectorAll(".selslot")) el.classList.remove("selslot");
+      bridge("slot", { page: edit.n, slot: -1 });
+    } else if (edit.mode === "frame" && selKey) {
+      selKey = null;
+      for (const el of edit.pg.querySelectorAll(".fsel")) el.remove();
+      bridge("frameSel", { page: edit.n, key: null, text: false });
+    }
+  }
   // the fingers' moves are taken once per frame: two fingers moving together count as one step (no half-updated twist)
   let raf = 0;
   const step = () => { raf = 0; if (g) cropMove(); else if (fg) frameMove(); else if (zg) zoomMove(); };
@@ -1336,6 +1351,7 @@
     } else if (fg) frameEnd();
     else if (zg) {
       if (zg.moved) bridge("zoom", { k: bz ? Math.round(bz.k * 10) / 10 : 1 });
+      else if (zg.tap && edit) unselect();
       zg = null;
     }
   }

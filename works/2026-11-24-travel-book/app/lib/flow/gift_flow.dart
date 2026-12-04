@@ -19,9 +19,11 @@ import 'app.dart';
 
 enum _Send { cancel, asIs, small }
 
-/// The message sent with the card and the file; the install-link line only when the giver leaves 「앱 설치 링크도 같이 보내기」 on.
-String giftShareText({required bool withLink}) =>
-    withLink ? '파일을 다운로드한 뒤 열어 주세요.\n여행 한 권 앱이 없다면 여기서 받아 주세요. $playInstallLink' : '파일을 다운로드한 뒤 열어 주세요.';
+/// The message sent with the card and the file.
+const giftShareText = '파일을 다운로드한 뒤 열어 주세요.';
+
+/// Sent on its own after the file when 「앱 설치 링크도 같이 보내기」 is on: a chat app drops the words that ride with files.
+const giftLinkText = '여행 한 권 앱이 없다면 여기서 받아 주세요.\n$playInstallLink';
 
 const _cardW = 360.0, _cardH = 450.0; // 4:5; rendered at 3x = 1080x1350
 
@@ -147,10 +149,23 @@ Future<void> giftBook(BuildContext context, App app, Book b) async {
     if (!context.mounted) return;
     final card = await renderGiftCard(context,
         giver: giver, title: b.title, pages: b.pages.length, cover: cover?.path, titleOnCover: cover != null && !cover.coverIsPage, out: File('${dir.path}/${safe.isEmpty ? '여행 한 권' : safe}.png'));
-    await SharePlus.instance.share(ShareParams(
+    final sent = await SharePlus.instance.share(ShareParams(
         files: [if (card != null) XFile(card.path, mimeType: 'image/png'), XFile(file.path, mimeType: tbookMime)],
         title: '${b.title} · 여행 한 권',
-        text: giftShareText(withLink: withLink)));
+        text: giftShareText));
+    // the link goes second, so it lands under the file in the chat; the person picks the same chat again
+    if (!withLink || sent.status == ShareResultStatus.dismissed || !context.mounted) return;
+    final go = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+              title: const Text('설치 링크도 보낼게요'),
+              content: const Text('방금 보낸 대화방을 한 번 더 골라 주세요.'),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('안 보내기')),
+                TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('링크 보내기')),
+              ],
+            ));
+    if (go == true) await SharePlus.instance.share(ShareParams(text: giftLinkText));
   } on TbookError catch (e) {
     if (context.mounted) toast(context, e.message);
   } catch (_) {

@@ -157,8 +157,7 @@ void main() {
     await t.pump();
     expect(e.b.coverColor, isNull);
     expect(find.byKey(const ValueKey('reset')), findsNothing); // nothing to put back: the pill goes
-    expect(find.text('처음대로 되돌렸어요'), findsOneWidget);
-    await t.tap(find.text('취소')); // the reset itself can be taken back
+    await t.tap(find.byKey(const ValueKey('undo'))); // the reset itself can be taken back
     await t.pump();
     expect(e.b.coverColor, '#1F3A6E');
     await t.tap(find.byKey(const ValueKey('reset')));
@@ -223,7 +222,7 @@ void main() {
     await t.pumpAndSettle();
     expect(e.b.pages[1].ids, ['p4']);
     expect(e.swapped, 1);
-    await t.tap(find.text('취소'));
+    await t.tap(find.byKey(const ValueKey('undo')));
     await t.pumpAndSettle();
     expect(e.b.pages[1].ids, ['p1']);
   });
@@ -246,8 +245,7 @@ void main() {
     ev!.onFrames!(0, {'s0': const FreeFrame(x: 10, y: 20, w: 50, h: 40, r: -8, z: 1)});
     await t.pump();
     expect(e.b.pages[0].free['s0']?.r, -8);
-    expect(find.text('틀을 옮겼어요'), findsOneWidget);
-    await t.tap(find.text('취소'));
+    await t.tap(find.byKey(const ValueKey('undo')));
     await t.pumpAndSettle();
     expect(e.b.pages[0].free, isEmpty);
     // again, then 처음 자리로 for the touched frame
