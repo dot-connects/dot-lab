@@ -1,4 +1,9 @@
-"""Cut the Mung Village reel v8 (design/plan-v6.md, DECISIONS D53-D58; v4 = plan-v4.md A "the dark star") from reelcap.mjs takes.
+"""Cut the Mung Village reel v9 (design/plan-v6.md, DECISIONS D53-D58; v4 = plan-v4.md A "the dark star") from reelcap.mjs takes.
+
+v9 (operator 12-04): after the snowball fight a short walk among the fluffs (its own shot, dissolved in and out), the
+lines "눈싸움도 하다가," / "산책도 하다 보면,". The carol is no longer cut at the 3: it plays from the sound-on tap and its last
+note (27.82 s in: 0.1 s + 66 beats of 0.42 s, site/js/sound.js) lands on the 1, as the game does at midnight (D59). The
+walk's tail is trimmed so the 1 lands there.
 
 v7: no camera swings. Every shot of the play take is still or drifts; the take jumps the camera off record and the cut
 dissolves (12 frames) across each jump: star -> seat -> Santa -> the tree -> the snowball fight seen from far out.
@@ -62,6 +67,7 @@ def main(scratch: Path, out: Path, pn: str, kn: str, past: int = 0) -> None:
     play, count = scratch / pn, scratch / kn
     load = lambda d, f: json.loads((d / f).read_text())
     pm, km = dict(load(play, "marks.json")), dict(load(count, "marks.json"))
+    pm["walk"] += int(os.environ.get("WALK_SKIP", "0"))   # v9 P9: the first 1.4 s of the walk pass a lamp post and a villager close to the camera
     ptimes, ktimes, grow = load(play, "times.json"), load(count, "times.json"), load(play, "grow.json")
     psnd, ksnd = load(play, "sound.json")["snd"], load(count, "sound.json")["snd"]
     # v8: the snowball shot is cropped a little (1.2x, from the top left: the star, both throwers and I stay in), because
@@ -69,7 +75,7 @@ def main(scratch: Path, out: Path, pn: str, kn: str, past: int = 0) -> None:
     ZOOM = 1.2
     def pframe(i: int) -> Image.Image:
         im = Image.open(play / "f" / f"{i:05d}.jpg").convert("RGB")
-        if i >= pm["snow"]:
+        if pm["snow"] <= i < pm["walk"]:
             im = im.crop((0, 0, round(im.width / ZOOM), round(im.height / ZOOM)))
         return im.resize((W, H), Image.LANCZOS)
     kframe = lambda i: Image.open(count / "f" / f"{i:05d}.jpg").convert("RGB").resize((W, H))
@@ -78,20 +84,30 @@ def main(scratch: Path, out: Path, pn: str, kn: str, past: int = 0) -> None:
     # frame of a shot): the last J frames of a shot dissolve into the first J of the next. It ends still after the last
     # ball and dissolves (D frames) into the count take, which then sits for 15 frames before its 3 (and the 3's chime)
     D, J, BLACK, TITLE, LOGO = 20, 12, 18, 90, 24
-    LESS = {"seat": 0, "santa": 0, "tree": 0, "snow": 0}   # frames taken off the end of the shot before that join (the reel stays under 35 s)
-    a0, end, k0 = pm["star"], pm["end"] - 1, km["three"] - 15
+    LESS = {"seat": 0, "santa": 0, "tree": 0, "snow": 0, "walk": 0}   # frames taken off the end of the shot before that join (the reel stays under 35 s)
+    a0, k0 = pm["star"], km["three"] - 15
     assert k0 - D >= 1, "the count take starts too late for the dissolve"
     k_end = km["lit"] - 2 + past   # the last frame before the star lights: the mark is the frame after the first lit one (+ past: an alternative ending)
-    src, nj, at = [], {}, a0
-    for name in LESS:
-        c, a = pm[name], pm[name] - J - LESS[name]
-        src += [("p", i) for i in range(at, a)]
-        nj[name] = len(src)   # the reel frame where this dissolve starts
-        src += [("y", a + k, c + k, (k + 1) / (J + 1)) for k in range(J)]
-        at = c + J
-    src += [("p", i) for i in range(at, end - D)]
-    src += [("x", end - D + k, k0 - D + k, (k + 1) / (D + 1)) for k in range(D)]
+    N_K0 = round(27.82 * FPS) - 15 - 60 - 1   # the 1 (60 frames after the 3) chimes at (n + 1) / FPS: the carol's last note
+
+    def play_part(end: int) -> tuple[list, dict]:
+        src, nj, at = [], {}, a0
+        for name in LESS:
+            c, a = pm[name], pm[name] - J - LESS[name]
+            src += [("p", i) for i in range(at, a)]
+            nj[name] = len(src)   # the reel frame where this dissolve starts
+            src += [("y", a + k, c + k, (k + 1) / (J + 1)) for k in range(J)]
+            at = c + J
+        src += [("p", i) for i in range(at, end - D)]
+        src += [("x", end - D + k, k0 - D + k, (k + 1) / (D + 1)) for k in range(D)]
+        return src, nj
+    end = pm["end"] - 1
+    tail = len(play_part(end)[0]) - N_K0
+    assert tail >= 0 and end - tail - D > pm["walk"] + J, f"the walk is {-tail} frames too short for the carol"
+    end -= tail
+    src, nj = play_part(end)
     n_k0 = len(src)   # the first frame that is the count take alone
+    print("walk trimmed by", tail, "frames")
     src += [("k", i) for i in range(k0, k_end + 1)]
     n_black = len(src)
     src += [("b",)] * BLACK + [("t", k) for k in range(TITLE)]
@@ -113,7 +129,8 @@ def main(scratch: Path, out: Path, pn: str, kn: str, past: int = 0) -> None:
         (m("grow"), nj["santa"] - 18, one("트리가 자라요.", GOLD)),
         (nj["santa"] - 9, nj["tree"] + 3, one("산타한테 장식도 받아서")),
         (nj["tree"] + 8, nj["snow"] + 2, one("트리를 꾸밀 수도 있고요.")),   # on the tree, not on Santa's back
-        (nj["snow"] + 8, n_k0 + 10, one("눈싸움도 하면서 시간을 보내면,")),   # across the dissolve: the comma is the time that passes
+        (nj["snow"] + 8, nj["walk"] + 2, one("눈싸움도 하다가,")),
+        (nj["walk"] + 8, n_k0 + 10, one("산책도 하다 보면,")),   # across the dissolve: the comma is the time that passes
     ]
     # the time-lapse counter: everyone's hours as the take set them, the tree's height as the game drew it
     c0, c1, cf = m("grow"), n_k0 + 10, font(54, 600)   # it stays through the dissolve: 50 h over the grown tree
@@ -179,13 +196,13 @@ def main(scratch: Path, out: Path, pn: str, kn: str, past: int = 0) -> None:
         out = []
         for e in snd:
             f = bisect.bisect_left(times, e[0]) + 1
-            if e[1] not in ("toggle", "hush") and (e[1] != "fire" or where.get(f, 0) < n_k0 + 15) and f in where and f <= len(times):
+            if e[1] not in ("toggle", "hush", "finale") and (e[1] != "fire" or where.get(f, 0) < n_k0 + 15) and f in where and f <= len(times):
                 out.append([max(0.0, (where[f] + 1) / FPS - (times[f - 1] - e[0]))] + e[1:])
         return out
-    # v8: when the 3 appears the carol stops (the game's hush, 0.15 s) and the fire drops to its floor: from there only the
-    # chimes, the rockets and the wave are heard. The takes' own hush calls (the game hushes at its 10) are dropped
+    # v8: when the 3 appears the fire drops to its floor. v9: the carol runs on from the toggle and ends on the 1 by itself
+    # (the takes' own finale and hush calls are dropped)
     t3 = (n_k0 + 15) / FPS
-    events = [[0.0, "toggle"]] + sorted(onto(psnd, ptimes, pw) + onto(ksnd, ktimes, kw) + [[t3, "hush"], [t3, "fire", 0]], key=lambda e: e[0])
+    events = [[0.0, "toggle"]] + sorted(onto(psnd, ptimes, pw) + onto(ksnd, ktimes, kw) + [[t3, "fire", 0]], key=lambda e: e[0])
     (scratch / "cut-events.json").write_text(json.dumps(events))
     subprocess.run(["node", str(HERE / "sndmix.mjs"), str(scratch / "cut-events.json"), str(tb + 0.5), str(scratch / "cut.wav")] + ([os.environ["REEL_ORIGIN"]] if "REEL_ORIGIN" in os.environ else []), check=True)
     tz = kw[km["zero"]] / FPS   # the wave starts: 2.5 dB down from here, so it is never louder than the 3-2-1 chimes (loudnorm lifts it when the play take is quiet)

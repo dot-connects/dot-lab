@@ -2,7 +2,7 @@
 // (Franz Gruber, 1818, public domain) synthesised on the spot. No audio files.
 // reel capture (tools/reelcap.mjs) records what the page asked of the sound, to re-render it offline in step with the frames
 const rec = (...a) => window.__snd?.push([performance.now() / 1000, ...a]);
-let ctx = null, master = null, tuneOut = null, crackleGain = null, on = false, timer = 0, hushed = false, play = null, finaleAt = 0;
+let ctx = null, master = null, tuneOut = null, crackleGain = null, on = false, timer = 0, hushed = false, play = null, finaleAt = -1e9;
 const SILENT_NIGHT = [["G4", 1.5], ["A4", .5], ["G4", 1], ["E4", 3], ["G4", 1.5], ["A4", .5], ["G4", 1], ["E4", 3], ["D5", 2], ["D5", 1], ["B4", 3],
   ["C5", 2], ["C5", 1], ["G4", 3], ["A4", 2], ["A4", 1], ["C5", 1.5], ["B4", .5], ["A4", 1], ["G4", 1.5], ["A4", .5], ["G4", 1], ["E4", 3],
   ["A4", 2], ["A4", 1], ["C5", 1.5], ["B4", .5], ["A4", 1], ["G4", 1.5], ["A4", .5], ["G4", 1], ["E4", 3], ["D5", 2], ["D5", 1], ["F5", 1.5], ["D5", .5], ["B4", 1],

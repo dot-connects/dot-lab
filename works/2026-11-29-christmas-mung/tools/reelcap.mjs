@@ -278,7 +278,17 @@ if (SCENE === "count") {
   console.log("snow taps", JSON.stringify(shots), "thrown back", await ev(`__back`)); await ev(`__dbg.setSnow(false)`);
   // v6: no star. Still for 0.8 s after the last ball has landed, then 0.7 s more for the cut's dissolve into the count take
   for (let i = 0; i < 45 && (await ev(`__ballsUp()`)); i++) await frame();   // a ball thrown back after the mode went off
-  await rec(1.5); mark("end");
+  await rec(0.6);
+  // v9 (operator 12-04): then a short walk among the fluffs ("산책도 하다 보면,"). Off record I stand at 140 deg on my
+  // way to PB, the fluffs and the four villagers are set round the walk again (they wander in 20 s), and the camera is
+  // the WALK rig: from the tree side, over me, out at the fluff field I walk into
+  await ev(`(()=>{const me=__dbg.me;me.root.position.set(${AT(140, 11)[0]},0,${AT(140, 11)[1]});me.target=null;__rig.path=[];
+    const spots=[[11.0,-6.4],[12.6,-3.6],[10.2,-2.4],[13.2,-6.8],[9.4,-7.4]];window.__fl.slice(0,spots.length).forEach((o,i)=>o.position.set(spots[i][0],o.position.y,spots[i][1]));
+    const L=__dbg.strangers.list,G=${JSON.stringify([[10.2, -7.6], [11.9, -6.6], [11.6, -9.0], [9.6, -8.8]])};
+    G.forEach((g,i)=>{const s=L[2+i];s.root.position.set(g[0],0,g[1]);s.target=null;s.path=null;s.toFire=null;s.talk=false;s.wait=30;s.pose="stand";});})()`);
+  await snap(WALK); await skip(0.3);
+  mark("walk"); await walkTo(PB, PC); to({ side: WALK.side - 0.6 }, 4.5); await rec(4.5);
+  mark("end");
 }
 fs.writeFileSync(`${OUT}/pos.json`, JSON.stringify(pos)); fs.writeFileSync(`${OUT}/grow.json`, JSON.stringify(grow));
 fs.writeFileSync(`${OUT}/marks.json`, JSON.stringify(marks)); fs.writeFileSync(`${OUT}/times.json`, JSON.stringify(times));
