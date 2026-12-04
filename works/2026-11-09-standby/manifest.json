@@ -1,42 +1,43 @@
 {
   "kind": "work",
   "slug": "2026-11-09-standby",
-  "title": "7번째 그냥 시켜본 것: 갤럭시가 충전할 때 탁상시계가 됐어요",
-  "link": "https://dot-connects.github.io/dot-lab/",
-  "status": "draft",
-  "caption": "7번째 그냥 시켜본 것: 스탠드 스크린\n\n갤럭시도 충전할 때 탁상시계가 되면 좋겠다 싶었어요. 아이폰엔 있는데 갤럭시엔 없거든요. 그래서 그냥 시켜 봤어요.\n\n충전기에 꽂아 두면 폰이 시계가 돼요.\n시계 모양, 색, 글씨를 마음대로 바꾸고, 날씨·일정·음악도 한 화면에 둘 수 있어요.\n어두운 방에선 눈부시지 않게 빨간 밤 화면으로 바뀌어요.\n\n지금은 테스트 중인 앱이에요.\n안드로이드면 테스터로 먼저 써 볼 수 있어요 → 프로필 링크\n같이 써 주는 분이 많으면 진짜 출시도 해 볼게요.\n\n#스탠드스크린 #갤럭시 #탁상시계 #충전 #폰꾸미기",
-  "caption_threads": "7번째 그냥 시켜본 것: 스탠드 스크린\n\n갤럭시도 충전할 때 탁상시계가 되면 좋겠다 싶었어요. 아이폰엔 있는데 갤럭시엔 없거든요. 그래서 그냥 시켜 봤어요.\n\n충전기에 꽂아 두면 폰이 시계가 돼요.\n시계 모양, 색, 글씨를 마음대로 바꾸고, 날씨·일정·음악도 한 화면에 둘 수 있어요.\n어두운 방에선 눈부시지 않게 빨간 밤 화면으로 바뀌어요.\n\n지금은 테스트 중인 앱이에요.\n안드로이드면 테스터로 먼저 써 볼 수 있어요.\n같이 써 주는 분이 많으면 진짜 출시도 해 볼게요.\nhttps://dot-connects.github.io/dot-lab/",
-  "blog_html": "<p><b>7번째 그냥 시켜본 것.</b> 갤럭시도 충전할 때 탁상시계가 되면 좋겠다 싶었어요. 아이폰엔 있는데 갤럭시엔 없거든요. 그래서 그냥 시켜 봤어요.</p>\n<p>충전기에 꽂아 두면 폰이 탁상시계가 됩니다. 시계 모양과 색, 글씨를 마음대로 바꾸고, 날씨·일정·음악 카드를 한 화면에 둘 수 있습니다. 어두운 방에서는 눈부시지 않게 빨간 밤 화면으로 바뀝니다.</p>\n<p>지금은 테스트 중인 앱입니다. 안드로이드라면 테스터로 먼저 써 볼 수 있고, 같이 써 주시는 분이 많으면 진짜 출시도 해 보겠습니다.</p>",
-  "notes": "Operator 2026-11-20: posted as work #5 with the series frame (out/framed-v1.mp4, built from out/reel.mp4). Status stays draft until the Play closed-test opt-in link and a landing page exist (link is the works list for now) and the screen-on/off fix (plan-r16-screen) ships. Renumbered #5 -> #6 on 2026-12-02 (operator: 눈마을 goes out as #5 first); re-render the framed reel (scripts/series_frame.py) before posting. Renumbered #6 -> #7 on 2026-12-02 evening (operator: 리얼뽑기 #5, 눈마을 #6).",
+  "title": "6번째 그냥 시켜본 것: 갤럭시가 충전할 때 탁상시계가 됐어요",
+  "link": "https://dot-connects.github.io/dot-lab/testers/",
+  "status": "ready",
+  "caption": "6번째 그냥 시켜본 것: 스탠드 스크린\n\n갤럭시도 충전할 때 탁상시계가 되면 좋겠다 싶었어요. 아이폰엔 있는데 갤럭시엔 없거든요. 그래서 그냥 시켜 봤어요.\n\n충전기에 꽂아 두면 폰이 시계가 돼요.\n시계는 28가지. 내 사진 위에 유리 숫자를 올릴 수도 있어요.\n옆에는 날씨·일정·음악을 골라 두고, 불을 끄면 화면도 같이 어두워져요.\n\n지금은 테스트 중인 앱이에요.\n안드로이드 14 이상이면 테스터로 먼저 써 볼 수 있어요 → 프로필 링크\n같이 써 주는 분이 많으면 진짜 출시도 해 볼게요.\n\n#스탠드스크린 #갤럭시 #탁상시계 #충전 #폰꾸미기",
+  "caption_threads": "6번째 그냥 시켜본 것: 스탠드 스크린\n\n갤럭시도 충전할 때 탁상시계가 되면 좋겠다 싶었어요. 아이폰엔 있는데 갤럭시엔 없거든요. 그래서 그냥 시켜 봤어요.\n\n충전기에 꽂아 두면 폰이 시계가 돼요.\n시계는 28가지. 내 사진 위에 유리 숫자를 올릴 수도 있어요.\n옆에는 날씨·일정·음악을 골라 두고, 불을 끄면 화면도 같이 어두워져요.\n\n지금은 테스트 중인 앱이에요.\n안드로이드 14 이상이면 테스터로 먼저 써 볼 수 있어요.\n같이 써 주는 분이 많으면 진짜 출시도 해 볼게요.\nhttps://dot-connects.github.io/dot-lab/testers/",
+  "blog_html": "<p><b>6번째 그냥 시켜본 것.</b> 갤럭시도 충전할 때 탁상시계가 되면 좋겠다 싶었어요. 아이폰엔 있는데 갤럭시엔 없거든요. 그래서 그냥 시켜 봤어요.</p>\n<p>충전기에 꽂아 두면 폰이 탁상시계가 됩니다. 시계는 28가지이고, 내 사진 위에 유리 숫자를 올리거나 달력·날씨·시계를 한 장에 담을 수도 있습니다. 옆 칸에는 날씨·일정·음악 카드를 골라 두고, 방이 어두워지면 화면도 같이 어두워집니다.</p>\n<p>지금은 테스트 중인 앱입니다. 안드로이드 14 이상이라면 테스터로 먼저 써 볼 수 있고, 같이 써 주시는 분이 많으면 진짜 출시도 해 보겠습니다.</p>\n<p>테스터 신청: <a href=\"https://dot-connects.github.io/dot-lab/testers/\">https://dot-connects.github.io/dot-lab/testers/</a></p>",
+  "notes": "Operator 2026-11-20: posted as work #5 with the series frame (out/framed-v1.mp4, built from out/reel.mp4). Status stays draft until the Play closed-test opt-in link and a landing page exist (link is the works list for now) and the screen-on/off fix (plan-r16-screen) ships. Renumbered #5 -> #6 on 2026-12-02 (operator: 눈마을 goes out as #5 first); re-render the framed reel (scripts/series_frame.py) before posting. Renumbered #6 -> #7 on 2026-12-02 evening (operator: 리얼뽑기 #5, 눈마을 #6). 2026-12-03: captions rewritten for the 12-02 design (28 faces, no night colour named; tester link = https://dot-connects.github.io/dot-lab/testers/), series colours = cream / navy / coral; back to #5 (operator). New reel + cover drafts: mockups/promo-2026-12/v2/ (media paths not switched yet). 2026-12-04: media -> out/framed-v2.mp4 (v3 final reel, series frame #6) + out/cover-v2.png (cover B); sources in mockups/promo-2026-12/v3/final/. Status left draft for the operator's check.",
   "shots": [],
   "media": {
-    "reel": "out/framed-v1.mp4",
-    "cover": "out/cover.png",
-    "mixed": true
+    "reel": "out/framed-v2.mp4",
+    "cover": "out/cover-v2.png",
+    "mixed": true,
+    "reel_src": "out/reel-v2.mp4"
   },
   "series": {
-    "n": 7,
-    "name": "Stand Screen",
+    "n": 6,
+    "name": "스탠드 스크린",
     "desc": "충전하는 동안 시계가 되는 앱",
     "bg": [
-      243,
+      244,
       238,
-      230
+      227
     ],
     "ink": [
-      28,
-      24,
-      20
+      27,
+      34,
+      56
     ],
     "sub": [
-      110,
-      100,
-      90
+      107,
+      111,
+      128
     ],
     "accent": [
-      222,
-      110,
-      40
+      255,
+      111,
+      89
     ]
   }
 }
