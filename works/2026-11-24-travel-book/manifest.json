@@ -1,0 +1,44 @@
+{
+ "kind": "work",
+ "slug": "2026-11-24-travel-book",
+ "title": "7번째 그냥 시켜본 것: 날짜만 고르면 여행 사진이 책 한 권",
+ "link": "https://dot-connects.github.io/dot-lab/testers/",
+ "status": "draft",
+ "caption": "7번째 그냥 시켜본 것: 여행 한 권\n\n여행 다녀오면 사진이 수천 장인데, 고르기가 귀찮아서 그대로 쌓여만 있었어요.\n그래서 날짜만 고르면 알아서 책으로 만들어 달라고 시켜 봤어요.\n\n다녀온 날짜를 누르면 그날 사진과 영상 중에 잘 나온 것만 자동으로 골라요.\n책 모양 6가지 중에 하나를 고르면 표지부터 한 장씩 넘겨 보는 책 한 권이 돼요.\n마음에 안 드는 곳은 사진, 문구, 틀, 글꼴까지 직접 다듬을 수 있고, 다 된 책은 코드로 선물할 수 있어요.\n\n지금은 테스트 중인 앱이에요.\n프로필 링크에서 테스터로 먼저 써 볼 수 있어요. 많이 써 주시면 진짜 출시해요.\n\n#여행사진 #포토북 #사진정리 #여행기록 #여행한권",
+ "caption_threads": "7번째 그냥 시켜본 것: 여행 한 권\n\n여행 다녀오면 사진이 수천 장인데, 고르기가 귀찮아서 그대로 쌓여만 있었어요.\n그래서 날짜만 고르면 알아서 책으로 만들어 달라고 시켜 봤어요.\n\n다녀온 날짜를 누르면 그날 사진과 영상 중에 잘 나온 것만 자동으로 골라요.\n책 모양 6가지 중에 하나를 고르면 표지부터 한 장씩 넘겨 보는 책 한 권이 돼요.\n마음에 안 드는 곳은 사진, 문구, 틀, 글꼴까지 직접 다듬을 수 있고, 다 된 책은 코드로 선물할 수 있어요.\n\n지금은 테스트 중인 앱이에요.\n테스터로 먼저 써 볼 수 있어요. 많이 써 주시면 진짜 출시해요.\nhttps://dot-connects.github.io/dot-lab/testers/",
+ "notes": "2026-12-05: promo prep (promo/README.md). Reel A = promo/reel-a.mp4 (series frame #7 from promo/reel/reel-a.mp4 via scripts/series_frame.py); reel C (엄마) = promo/reel-c.mp4, outside the series. Status draft until the operator checks.",
+ "shots": [],
+ "media": {
+  "reel": "promo/reel-a.mp4",
+  "reel_src": "promo/reel/reel-a.mp4",
+  "mixed": true
+ },
+ "series": {
+  "n": 7,
+  "layout": "big",
+  "name": "여행 한 권",
+  "desc": "여행 사진으로 만드는 책",
+  "bg": [
+   244,
+   239,
+   231
+  ],
+  "ink": [
+   43,
+   38,
+   33
+  ],
+  "sub": [
+   101,
+   92,
+   81
+  ],
+  "accent": [
+   154,
+   111,
+   69
+  ],
+  "cta": "프로필 링크에서 테스터로 먼저 써 봐요",
+  "cta_sub": "많이 써 주시면 진짜 출시해요"
+ }
+}

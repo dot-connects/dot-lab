@@ -25,7 +25,7 @@ a{color:var(--blue)}
 <p class="lang"><a href="#en">English below</a></p>
 
 <h1>여행 한 권 개인정보 처리방침</h1>
-<p class="date">D:OT · 시행 2026년 12월 4일</p>
+<p class="date">D:OT · 시행 2026년 12월 5일</p>
 
 <p>여행 한 권은 여행 날짜를 고르면 폰에 있는 사진과 영상에서 잘 나온 것을 골라 넘겨 보는 책으로 만드는 안드로이드 앱입니다.
 가입이 없고, 광고와 사용 분석 도구를 쓰지 않습니다. 아래는 앱이 다루는 정보 전부입니다.</p>
@@ -51,8 +51,11 @@ a{color:var(--blue)}
   <li><b>지도 쪽</b>: 다닌 곳을 감싸는 네모 범위(약 1km 단위로 넓힌 것)만 우리 서버를 거쳐 공개 지도 서비스
     <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>(Overpass)에 보내 해안선·길 모양을 받습니다.
     지도에 적을 지명(공개된 도시·섬 이름)을 한국어로 바꾸려고 그 이름만 OpenAI로 보냅니다. 사진과 다닌 길 자체는 보내지 않습니다.</li>
-  <li><b>기기 번호</b>: 무료 책 수와 환불 횟수를 세려고 기기 번호(ANDROID_ID)와 책 번호를 우리 서버에 보냅니다. 서버는 기기 번호를
-    알아볼 수 없게 바꾼 값(해시)만 보관합니다. 앱을 다시 깔아도 무료 책 수가 이어지게 하려는 것이라 따로 지우는 기한을 두지 않습니다.</li>
+  <li><b>기기 번호</b>: 구매와 환불 횟수를 세고 같은 구매가 두 번 처리되지 않게 하려고 기기 번호(ANDROID_ID)와 책 번호를 우리 서버에 보냅니다. 서버는 기기 번호를
+    알아볼 수 없게 바꾼 값(해시)만 보관합니다. 앱을 다시 깔아도 횟수가 이어지게 하려는 것이라 따로 지우는 기한을 두지 않습니다.</li>
+  <li><b>구매 기록 (책을 살 때)</b>: 구매 토큰, Google 주문 번호, 해시한 기기 번호, 책 번호, 상태(결제됨/환불됨), 시각을 우리 서버(Cloudflare D1)에 저장합니다.
+    구매가 맞는지 확인하고 환불을 처리하려고 우리 서버가 Google Play Developer API에 이 구매 정보를 보냅니다.
+    환불과 거래 기록에 필요한 동안 보관하며, 「전자상거래 등에서의 소비자보호에 관한 법률」에 따라 대금결제 및 재화 공급 기록은 5년간 보관합니다.</li>
   <li><b>책 선물 (선물하기를 눌렀을 때만)</b>: 그 책과 책에 든 사진·영상, 책 제목, 적었다면 보내는 사람 이름을 우리 서버(Cloudflare R2)에 올립니다.
     선물 코드를 아는 사람은 누구나 그 책을 받을 수 있습니다. 올린 책은 7일 뒤에 지웁니다. 제목과 보내는 사람 이름은 "기간이 지난 코드"라고
     알려 주려고 그 뒤 60일까지 두고 지웁니다.</li>
@@ -62,12 +65,14 @@ a{color:var(--blue)}
 <p>그 밖에는 아무것도 보내지 않습니다. 광고, 사용 분석, 계정이 없습니다. 보내는 정보는 모두 암호화된 연결(HTTPS)로 갑니다.</p>
 
 <h2>3. 결제</h2>
-<p>지금 앱에는 결제가 없습니다. 결제가 생기면 Google Play가 처리하며, 앱은 카드 번호 같은 결제 정보를 받지 않습니다.</p>
+<p>책 한 권은 1,500원이며 결제는 Google Play가 처리합니다. 카드 번호 같은 결제 정보는 우리 앱과 서버에 전달되지 않습니다.
+우리는 2번의 "구매 기록"만 받습니다. 환불은 앱에서 요청하며 한 달에 3번까지입니다.</p>
 
 <h2>4. 지우고 싶을 때</h2>
 <ul>
   <li>폰 안의 책과 설정: 앱에서 책을 지우거나 앱을 지우면 없어집니다.</li>
   <li>선물로 올린 책: 7일 뒤 저절로 지워집니다. 더 빨리 지우거나 서버에 남은 다른 기록을 지우고 싶으면 아래 문의로 알려 주세요.</li>
+  <li>구매 기록: 요청하시면 지웁니다. 다만 법으로 보관해야 하는 기간(5년) 동안의 대금결제 기록은 지울 수 없고, 그 기간이 지나면 지웁니다.</li>
 </ul>
 
 <h2>5. 아이</h2>
@@ -78,9 +83,10 @@ a{color:var(--blue)}
 
 <h2>7. 문의</h2>
 <p>문의: 프로필의 연락처</p>
+<p>운영자: 디오트 · 사업자등록번호 182-04-03796 · 통신판매업 신고번호 제2026-용인수지-3844호</p>
 
 <h1 id="en" style="margin-top:48px">여행 한 권 (Trip Book) privacy policy</h1>
-<p class="date">D:OT · effective 4 December 2026</p>
+<p class="date">D:OT · effective 5 December 2026</p>
 
 <p>여행 한 권 is an Android app that turns the photos and videos from a trip's dates into a book you can flip through.
 There is no sign-up, no ads and no analytics. This is everything the app handles.</p>
@@ -109,8 +115,11 @@ There is no sign-up, no ads and no analytics. This is everything the app handles
   <li><b>Map page</b>: only a bounding box around the places you visited (widened to about 1 km) is sent through our server to the
     public map service <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> (Overpass) to get coastlines and roads.
     Public place names for the map (cities, islands) are sent to OpenAI to be written in Korean. Photos and the route itself are not sent.</li>
-  <li><b>Device ID</b>: to count free books and refunds, the device ID (ANDROID_ID) and book IDs are sent to our server. The server
+  <li><b>Device ID</b>: to count purchases and refunds and to avoid processing a purchase twice, the device ID (ANDROID_ID) and book IDs are sent to our server. The server
     keeps only a hash of the device ID. Because the count must survive a reinstall, there is no fixed deletion period.</li>
+  <li><b>Purchase records (when you buy a book)</b>: the purchase token, Google order ID, hashed device ID, book ID, state (paid/refunded) and time are stored on our server (Cloudflare D1).
+    Our server sends the purchase to the Google Play Developer API to verify it and to process refunds. Records are kept as long as needed for refunds and
+    bookkeeping; under the Korean Act on Consumer Protection in Electronic Commerce, payment and supply records are kept for 5 years.</li>
   <li><b>Gifting a book (only when you choose to gift)</b>: that book with its photos and videos, its title and, if you typed one,
     the sender name are uploaded to our server (Cloudflare R2). Anyone who knows the gift code can download the book. The uploaded
     book is deleted after 7 days. The title and sender name are kept for 60 more days, so an old code can be answered as "expired",
@@ -123,13 +132,15 @@ There is no sign-up, no ads and no analytics. This is everything the app handles
 <p>Nothing else is sent. No ads, no analytics, no account. Everything is sent over an encrypted connection (HTTPS).</p>
 
 <h2>3. Payments</h2>
-<p>The app currently has no payments. If payments are added, Google Play handles them; the app never receives card details.</p>
+<p>A book costs KRW 1,500 and payment is handled by Google Play. Card details never reach our app or server; we only receive the "purchase records" in section 2.
+Refunds are requested in the app, up to 3 per month.</p>
 
 <h2>4. Deleting your data</h2>
 <ul>
   <li>Books and settings on the phone: delete a book in the app, or remove the app.</li>
   <li>Gifted books: deleted automatically after 7 days. To have one deleted sooner, or to have other server records removed,
     use the contact below.</li>
+  <li>Purchase records: deleted on request, except that payment records cannot be deleted during the legally required 5-year period; they are deleted after it ends.</li>
 </ul>
 
 <h2>5. Children</h2>
@@ -140,6 +151,7 @@ There is no sign-up, no ads and no analytics. This is everything the app handles
 
 <h2>7. Contact</h2>
 <p>문의: 프로필의 연락처 (Contact: see the developer profile)</p>
+<p>Operator: 디오트 (D:OT) · business registration no. 182-04-03796 · mail-order business report no. 제2026-용인수지-3844호</p>
 </main>
 </body>
 </html>
