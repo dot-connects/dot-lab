@@ -34,9 +34,8 @@ setTimeout(() => { document.getElementById("hint").textContent = t("why"); }, 50
   st.addEventListener("touchstart", nudge, { passive: true });
 }
 // ---------- quality (review 13-15): start cheap, step up once if the phone is clearly fast ----------
-const quality = { hq: false, shadows: false, furN: 4, strangers: 18, shells: 8, star: "now" };   // 18 villagers (operator 2026-11-29: more of them)
+const quality = { hq: false, shadows: false, furN: 4, strangers: 18, shells: 8 };   // 18 villagers (operator 2026-11-29: more of them)
 const DEV = /^(127\.0\.0\.1|localhost)$/.test(location.hostname);   // local-only shot controls: &treem=6.5 &cam=dist,height,lookY[,angle]
-if (DEV && /^(a|b|c|bf|bg|b2|b3)$/.test(Q.get("star") || "")) quality.star = Q.get("star");   // star mockups (design/star)
 const DBG = { treeM: DEV ? +Q.get("treem") || 0 : 0, n: 0, cam: DEV && Q.get("cam") ? Q.get("cam").split(",").map(Number) : null, cam2: DEV && Q.get("cam2") ? Q.get("cam2").split(",").map(Number) : null };
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
@@ -875,7 +874,8 @@ function frame(now) {
   if (W.grow(treeShown, T, DBG.n)) orn.reseat();
   { const k = T - treePulse; if (k < 0.9) W.tree.scale.y *= 1 + 0.05 * Math.sin(k * 14) * Math.exp(-k * 4); }   // squash-stretch when a minute lands
   if (orn.resize(W.tree.scale.x, W.tree.scale.y) | orn.setBadge(treeShown < 6 ? 1.15 : 1) | orn.tick(dt)) orn.face(camera);   // re-face at once, no sideways snap (review 5 A3)
-  W.gifts.scale.set(W.tree.scale.x, 1, W.tree.scale.x);
+  W.setGifts(treeShown, 3.6 * W.tree.scale.x);   // more gifts as the tree grows, never bigger ones (operator 12-04)
+  W.star.scale.set(1, W.tree.scale.x / W.tree.scale.y, 1);   // the tree scales (w, h, w): keep the star round, its size following the width
   W.star.rotation.y = Math.atan2(camera.position.x, camera.position.z) + Math.sin(T * 0.8) * 0.5;   // faces me, sways (review 4 #5)
   { const fl = Math.max(0, 1 - (T - treePulse) / 1.2); W.halo.material.opacity = (c.night ? 0.75 : 0.35) + 0.15 * Math.sin(T * 2) + 0.5 * fl; W.halo.scale.setScalar(2.4 * (1 + fl)); }
   lighting(dt); impactFx(dt);
