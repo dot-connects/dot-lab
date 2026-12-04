@@ -153,16 +153,10 @@ void main() {
     expect(e.b.coverColor, '#1F3A6E');
     expect(seen.last.page, 0);
     expect(find.text('표지 글자는 흰색으로 맞췄어요.'), findsOneWidget);
-    await t.tap(find.byKey(const ValueKey('reset')));
+    await t.tap(find.byKey(const ValueKey('undo')));
     await t.pump();
     expect(e.b.coverColor, isNull);
-    expect(find.byKey(const ValueKey('reset')), findsNothing); // nothing to put back: the pill goes
-    await t.tap(find.byKey(const ValueKey('undo'))); // the reset itself can be taken back
-    await t.pump();
-    expect(e.b.coverColor, '#1F3A6E');
-    await t.tap(find.byKey(const ValueKey('reset')));
-    await t.pump();
-    expect(e.b.coverColor, isNull);
+    expect(find.byKey(const ValueKey('undo')), findsNothing); // nothing to take back: the pill goes
     await t.ensureVisible(find.bySemanticsLabel('쪽 바탕색 차콜'));
     await t.pumpAndSettle();
     await t.tap(find.bySemanticsLabel('쪽 바탕색 차콜'));

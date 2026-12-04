@@ -1,5 +1,5 @@
 // 다듬기 (spec 79-92, mockup edit-ui): five steps that change a working copy of the book. [원본] puts one step back to
-// how the book was when 다듬기 opened; [undo] takes that step's changes back one at a time (operator 12-04).
+// how the book was when 다듬기 opened; [undo] takes the shown page's changes back one at a time (operator 12-04).
 import 'dart:convert';
 import 'dart:math' as math;
 
@@ -140,8 +140,8 @@ class BookEdit {
   int moved = 0, swapped = 0, removed = 0;
   final Set<String> trimmed = {}; // videos whose clip the person changed (their cut file is made again on save)
   final Set<int> typedPages = {};
-  // each step's own changes, newest last: undoing in one step never touches another step's work
-  final Map<EditStep, List<_Undo>> _hist = {for (final s in EditStep.values) s: []};
+  // changes, newest last, per step and (for 문구 · 사진) per page: undoing one page never touches another's work
+  final Map<String, List<_Undo>> _hist = {};
   Object? _lastTag; // one run of typing into one field is one step back
 
   BookEdit(Book book, this.defs)
@@ -167,7 +167,7 @@ class BookEdit {
 
   void setCoverLayout(String id) {
     if (id == b.pages.first.layout || coverAs(id) == null) return;
-    _push(EditStep.cover);
+    _push(EditStep.cover, 0, _coverSnap());
     _setCover(id);
   }
 
@@ -184,14 +184,14 @@ class BookEdit {
   void setTextSize(String k) => _set(EditStep.type, b.textSize, k, () => b.textSize = k);
   void _set(EditStep s, Object? was, Object? now, void Function() f) {
     if (was == now) return;
-    _push(s);
+    _push(s, 0, _styleSnap(s));
     f();
   }
 
   // ----- 제목·한 줄 -----
   void setText(int page, String key, String value) {
     if (page >= b.pages.length || b.pages[page].text[key] == value) return;
-    _push(EditStep.words, 'text:$page:$key');
+    _push(EditStep.words, page, _wordsSnap(page), 'text:$page:$key');
     b.pages[page].text[key] = value;
     if (page == 0 && key == 'title') b.title = value;
     typedPages.add(page);
@@ -211,7 +211,8 @@ class BookEdit {
     final (s, e) = clampTrim(startMs, endMs, v.shot.durationMs, movedStart: movedStart);
     final clip = Clip(id, s, e);
     if (clipOf(id) case final c? when c.startMs == s && c.endMs == e) return c;
-    _push(EditStep.photos);
+    final page = b.pages.indexWhere((p) => p.ids.contains(id));
+    if (page >= 0) _push(EditStep.photos, page, _photoSnap(page, 0));
     b.clips = [for (final c in b.clips) if (c.id != id) c, clip];
     trimmed.add(id);
     return clip;
@@ -223,7 +224,7 @@ class BookEdit {
     if (page >= b.pages.length) return;
     final p = b.pages[page];
     if (slot >= p.crop.length || p.crop[slot] == pos) return;
-    _push(EditStep.photos);
+    _push(EditStep.photos, page, _photoSnap(page, 1));
     p.crop[slot] = pos;
     moved++;
   }
@@ -237,14 +238,14 @@ class BookEdit {
     if (page >= b.pages.length) return;
     final free = b.pages[page].free;
     if (fs.entries.every((x) => free[x.key] == x.value)) return;
-    _push(EditStep.photos);
+    _push(EditStep.photos, page, _photoSnap(page, 0));
     free.addAll(fs);
   }
 
   /// 처음 자리로: frame [key] goes back to the theme's layout.
   void clearFrame(int page, String key) {
     if (page >= b.pages.length || !b.pages[page].free.containsKey(key)) return;
-    _push(EditStep.photos);
+    _push(EditStep.photos, page, _photoSnap(page, 0));
     b.pages[page].free.remove(key);
   }
 
@@ -266,7 +267,7 @@ class BookEdit {
     if (gifted) return;
     final p = b.pages[page];
     if (slot >= p.ids.length) return;
-    _push(EditStep.photos);
+    _push(EditStep.photos, page, _photoSnap(page, 2));
     _replace(page, slot, newId);
     swapped++;
   }
@@ -285,7 +286,7 @@ class BookEdit {
         : defs.where((x) => x.kind == d!.kind && x.id != d.id && !x.retired && (!isSeriesLayout(x) || isSeriesLayout(d)) && _same(x.slots, rest)).firstOrNull;
     final old = p.ids[slot];
     if (fit != null) {
-      _push(EditStep.photos);
+      _push(EditStep.photos, page, _photoSnap(page, 3));
       b.pages[page] = PageSpec(fit.id, [...p.ids]..removeAt(slot), crop: [...p.crop]..removeAt(slot), text: _closeUp(p.text, slot, p.ids.length));
       _drop(old);
       removed++;
@@ -293,13 +294,14 @@ class BookEdit {
     }
     final next = alts.where((a) => !_onPages(a)).firstOrNull;
     if (next != null) {
-      _push(EditStep.photos);
+      _push(EditStep.photos, page, _photoSnap(page, 3));
       _replace(page, slot, next);
       removed++;
       return RemoveResult.filled;
     }
     if (page > 0 && p.ids.length == 1) {
-      _push(EditStep.photos);
+      // the page goes: its undo sits on the page shown next in its place
+      _push(EditStep.photos, page + 1 < b.pages.length ? page + 1 : page - 1, _photoSnap(page, 3));
       b.pages.removeAt(page);
       origin.removeAt(page);
       _drop(old);
@@ -309,68 +311,27 @@ class BookEdit {
     return RemoveResult.kept;
   }
 
-  bool canUndo(EditStep s) => _hist[s]!.isNotEmpty;
+  String _key(EditStep s, int page) => switch (s) {
+        EditStep.words => 'w:${origin[page]}',
+        EditStep.photos => 'p:${origin[page]}',
+        _ => s.name,
+      };
 
-  /// 되돌리기: step [s]'s last change goes back (a 처음으로 counts as one change).
-  void undo(EditStep s) {
-    final h = _hist[s]!;
-    if (h.isEmpty) return;
-    h.removeLast()(this);
+  bool canUndo(EditStep s, int page) => page < b.pages.length && (_hist[_key(s, page)]?.isNotEmpty ?? false);
+
+  /// 되돌리기: the last change made on [page] in step [s] goes back (색 · 글자 are the whole book's, 표지 the cover's).
+  void undo(EditStep s, int page) {
+    if (!canUndo(s, page)) return;
+    _hist[_key(s, page)]!.removeLast()(this);
     _lastTag = null;
   }
 
-  /// Before a change in step [s]: what that step holds now goes on its history. A [tag] equal to the last one joins it.
-  void _push(EditStep s, [Object? tag]) {
+  /// Before a change in step [s] on [page]: [snap] puts it back. A [tag] equal to the last one joins the last change.
+  void _push(EditStep s, int page, _Undo snap, [Object? tag]) {
     if (tag != null && tag == _lastTag) return;
     _lastTag = tag;
-    final h = _hist[s]!..add(_snapOf(s));
-    if (h.length > 80) h.removeAt(0); // ponytail: fixed cap, changes older than the last 80 cannot be undone
-  }
-
-  // ----- 처음으로 -----
-  /// Step [s] back to how 다듬기 found it; one 되돌리기 takes the whole reset back.
-  void reset(EditStep s) {
-    if (s == EditStep.check || !changed(s)) return;
-    _push(s);
-    switch (s) {
-      case EditStep.cover:
-        _setCover(start.pages.first.layout);
-      case EditStep.color:
-        b.coverColor = start.coverColor;
-        b.pageColor = start.pageColor;
-      case EditStep.type:
-        b.font = start.font;
-        b.textSize = start.textSize;
-        b.weight = start.weight;
-      case EditStep.words:
-        b.title = start.title;
-        for (final (i, o) in origin.indexed) {
-          final was = start.pages[o].text;
-          b.pages[i].text
-            ..clear()
-            ..addAll({for (final k in {...b.pages[i].text.keys, ...was.keys}) k: was[k] ?? ''});
-        }
-        typedPages.clear();
-      case EditStep.photos:
-        final text = {for (final (i, o) in origin.indexed) o: b.pages[i].text};
-        final cover = b.pages.first;
-        b.pages = [
-          for (final (o, p) in start.pages.indexed)
-            o == 0
-                ? PageSpec(cover.layout, [...p.ids], crop: [...p.crop], text: text[0] ?? {...p.text}, free: cover.layout == p.layout ? {...p.free} : null)
-                : PageSpec(p.layout, [...p.ids], crop: [...p.crop], text: text[o] ?? {...p.text}, free: {...p.free}),
-        ];
-        if (cover.ids.isEmpty) b.pages[0] = PageSpec(cover.layout, [], text: b.pages[0].text);
-        origin = [for (var i = 0; i < b.pages.length; i++) i];
-        b.picks = [...start.picks];
-        b.cover = start.cover;
-        b.spare = [...start.spare];
-        _setCover(cover.layout); // the cover's slots follow its design, not the start cover's
-        moved = swapped = removed = 0;
-        b.clips = [...start.clips];
-        trimmed.clear();
-      case EditStep.check:
-    }
+    final h = _hist.putIfAbsent(_key(s, page), () => [])..add(snap);
+    if (h.length > 80) h.removeAt(0); // ponytail: fixed cap, changes older than the last 80 on a page cannot be undone
   }
 
   bool changed(EditStep s) => switch (s) {
@@ -466,67 +427,88 @@ class BookEdit {
     return out;
   }
 
-  /// What step [s] holds now, as a function that puts it back. Each step keeps only its own part of the book.
-  _Undo _snapOf(EditStep s) {
-    switch (s) {
-      case EditStep.cover:
-        final c = _pageJson(b.pages.first);
-        return (e) => e.b.pages[0] = _keepText(_page(c), e.b.pages[0]);
-      case EditStep.color:
-        final (cc, pc) = (b.coverColor, b.pageColor);
-        return (e) => e.b
+  _Undo _coverSnap() {
+    final c = _pageJson(b.pages.first);
+    return (e) => e.b.pages[0] = _keepText(_page(c), e.b.pages[0]);
+  }
+
+  _Undo _styleSnap(EditStep s) {
+    final (cc, pc, f, z, w) = (b.coverColor, b.pageColor, b.font, b.textSize, b.weight);
+    return s == EditStep.color
+        ? (e) => e.b
           ..coverColor = cc
-          ..pageColor = pc;
-      case EditStep.type:
-        final (f, z, w) = (b.font, b.textSize, b.weight);
-        return (e) => e.b
+          ..pageColor = pc
+        : (e) => e.b
           ..font = f
           ..textSize = z
           ..weight = w;
-      case EditStep.words:
-        final title = b.title, typed = {...typedPages};
-        final text = {for (final (i, o) in origin.indexed) o: {...b.pages[i].text}};
-        return (e) {
-          e.b.title = title;
-          for (final (i, o) in e.origin.indexed) {
-            final t = text[o];
-            if (t != null) {
-              e.b.pages[i].text
-                ..clear()
-                ..addAll(t);
-            }
+  }
+
+  /// The words of [page] (and the book's title on the cover).
+  _Undo _wordsSnap(int page) {
+    final o = origin[page], text = {...b.pages[page].text}, title = b.title, typed = typedPages.contains(page);
+    return (e) {
+      final i = e.origin.indexOf(o);
+      if (i < 0) return;
+      e.b.pages[i].text
+        ..clear()
+        ..addAll(text);
+      if (i == 0) e.b.title = title;
+      typed ? e.typedPages.add(i) : e.typedPages.remove(i);
+    };
+  }
+
+  /// [page] as it is now, with what follows its photos (picks, spares, the cover photo, clips); [kind] is the counter
+  /// the change adds to (1 moved, 2 swapped, 3 removed).
+  _Undo _photoSnap(int page, int kind) {
+    final o = origin[page], pj = _pageJson(b.pages[page]), ids = [...b.pages[page].ids];
+    final picks = [...b.picks], spare = [...b.spare], cover = b.cover, clips = [...b.clips], trim = {...trimmed};
+    return (e) {
+      final i = e.origin.indexOf(o), restored = _page(pj);
+      final now = i < 0 ? const <String>[] : [...e.b.pages[i].ids];
+      if (i >= 0) {
+        // words typed since stay while the page holds the same photos (a swap or a removal changes them)
+        e.b.pages[i] = e._same(now, ids) ? _keepText(restored, e.b.pages[i]) : restored;
+      } else {
+        final k = e.origin.indexWhere((x) => x > o);
+        e.b.pages.insert(k < 0 ? e.b.pages.length : k, restored);
+        e.origin.insert(k < 0 ? e.origin.length : k, o);
+      }
+      // only the photos this page held then or holds now go back to how they were
+      final a = {...ids, ...now};
+      final back = [for (final x in picks) if (a.contains(x.id)) x];
+      final out = <Pick>[];
+      for (final x in e.b.picks) {
+        if (!a.contains(x.id)) {
+          out.add(x);
+        } else if (back.any((y) => y.id == x.id)) {
+          out.add(back.firstWhere((y) => y.id == x.id));
+          back.removeWhere((y) => y.id == x.id);
+        } else {
+          final t = back.where((y) => !e.b.picks.any((z) => z.id == y.id)).firstOrNull; // the photo it stood in for
+          if (t != null) {
+            out.add(t);
+            back.remove(t);
           }
-          e.typedPages
-            ..clear()
-            ..addAll(typed);
-        };
-      case EditStep.photos:
-      case EditStep.check:
-        final pages = [for (final p in b.pages) _pageJson(p)], org = [...origin], picks = [...b.picks], cover = b.cover;
-        final spare = [...b.spare], clips = [...b.clips], trim = {...trimmed};
-        final (mv, sw, rm) = (moved, swapped, removed);
-        return (e) {
-          // words typed since stay on a page that still holds the same photos (a swap or a removal changes them)
-          final now = {for (final (i, o) in e.origin.indexed) o: e.b.pages[i]};
-          e.b.pages = [
-            for (final (i, j) in pages.indexed)
-              if (now[org[i]] case final n? when e._same(n.ids, [...(j['ids'] as List).cast<String>()])) _keepText(_page(j), n) else _page(j),
-          ];
-          e.origin = [...org];
-          e.b
-            ..picks = [...picks]
-            ..cover = cover
-            ..spare = [...spare]
-            ..clips = [...clips];
-          e.trimmed
-            ..clear()
-            ..addAll(trim);
-          e
-            ..moved = mv
-            ..swapped = sw
-            ..removed = rm;
-        };
-    }
+        }
+      }
+      e.b
+        ..picks = [...out, for (final y in back) if (!out.any((z) => z.id == y.id)) y]
+        ..spare = [for (final x in e.b.spare) if (!a.contains(x)) x, for (final x in spare) if (a.contains(x)) x]
+        ..clips = [for (final c in e.b.clips) if (!a.contains(c.id)) c, for (final c in clips) if (a.contains(c.id)) c];
+      if (a.contains(e.b.cover) || a.contains(cover)) e.b.cover = cover;
+      for (final x in a) {
+        trim.contains(x) ? e.trimmed.add(x) : e.trimmed.remove(x);
+      }
+      switch (kind) {
+        case 1:
+          e.moved--;
+        case 2:
+          e.swapped--;
+        case 3:
+          e.removed--;
+      }
+    };
   }
 
   static Map<String, dynamic> _pageJson(PageSpec p) => jsonDecode(jsonEncode(p.toJson())) as Map<String, dynamic>;

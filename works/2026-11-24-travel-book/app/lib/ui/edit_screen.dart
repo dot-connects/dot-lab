@@ -374,8 +374,7 @@ class _EditScreenState extends State<EditScreen> {
                   if (_zoom > 1.01 && !typing) Positioned(left: 10, bottom: 5, child: _fitPill()),
                   if (_snack != null) Positioned(left: 0, right: 0, bottom: 34, child: Center(child: _snackBar())),
                   if (!typing && _edit == null && _step != EditStep.check) ...[
-                    if (e.changed(_step)) Positioned(right: 10, bottom: 40, child: _pill('reset', Icons.restart_alt_rounded, '처음으로', () => _back(() => e.reset(_step)))),
-                    if (e.canUndo(_step)) Positioned(right: 10, bottom: 5, child: _pill('undo', Icons.undo_rounded, '되돌리기', () => _back(() => e.undo(_step)))),
+                    if (e.canUndo(_step, _page)) Positioned(right: 10, bottom: 5, child: _pill('undo', Icons.undo_rounded, '되돌리기', () => _back(() => e.undo(_step, _page)))),
                   ],
                 ]),
               ),
@@ -509,8 +508,8 @@ class _EditScreenState extends State<EditScreen> {
     return Row(children: [...prev, Expanded(child: next)]);
   }
 
-  /// 되돌리기 (this step's last change) and 처음으로 (this step as 다듬기 found it): floating pills at the bottom-right of the
-  /// preview; they take no layout room, so the page never shrinks when they appear (r39-B, operator 12-04).
+  /// 되돌리기: the shown page's last change in this step goes back (색 · 글자: the book's). A floating pill at the bottom-right of
+  /// the preview: it takes no layout room, so the page never shrinks when it appears (r39-B, operator 12-04).
   void _back(VoidCallback f) {
     f();
     _withMedia(e.b.pages.expand((p) => p.ids).toSet(), () {

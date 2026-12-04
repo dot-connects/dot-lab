@@ -35,6 +35,15 @@ class MainActivity : FlutterActivity() {
         }
         gift = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "kr.dot.tripbook/gift").also {
             it.setMethodCallHandler { call, result ->
+                if (call.method == "sendText") {
+                    // the install link, straight to the app the file just went to (its share screen), else the share sheet
+                    val text = call.argument<String>("text") ?: ""
+                    val to = call.argument<String>("to")?.let { android.content.ComponentName.unflattenFromString(it) }
+                    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+                    val ok = to != null && runCatching { startActivity(Intent(send).setComponent(to)) }.isSuccess
+                    if (!ok) startActivity(Intent.createChooser(send, null))
+                    return@setMethodCallHandler result.success(null)
+                }
                 if (call.method != "take") return@setMethodCallHandler result.notImplemented()
                 val uri = giftUri
                 giftUri = null

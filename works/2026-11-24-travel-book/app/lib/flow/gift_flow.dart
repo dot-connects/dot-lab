@@ -13,6 +13,7 @@ import '../book/font_store.dart';
 import '../book/shelf_of.dart';
 import '../core/book.dart';
 import '../core/tbook.dart';
+import '../device/gift_channel.dart';
 import '../ui/gift_arrival.dart';
 import '../ui/tokens.dart';
 import 'app.dart';
@@ -153,19 +154,9 @@ Future<void> giftBook(BuildContext context, App app, Book b) async {
         files: [if (card != null) XFile(card.path, mimeType: 'image/png'), XFile(file.path, mimeType: tbookMime)],
         title: '${b.title} · 여행 한 권',
         text: giftShareText));
-    // the link goes second, so it lands under the file in the chat; the person picks the same chat again
+    // the link goes second, straight after, so it lands under the file in the chat (operator 12-04: no question between)
     if (!withLink || sent.status == ShareResultStatus.dismissed || !context.mounted) return;
-    final go = await showDialog<bool>(
-        context: context,
-        builder: (c) => AlertDialog(
-              title: const Text('설치 링크도 보낼게요'),
-              content: const Text('방금 보낸 대화방을 한 번 더 골라 주세요.'),
-              actions: [
-                TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('안 보내기')),
-                TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('링크 보내기')),
-              ],
-            ));
-    if (go == true) await SharePlus.instance.share(ShareParams(text: giftLinkText));
+    await sendTextTo(sent.raw.contains('/') ? sent.raw : null, giftLinkText);
   } on TbookError catch (e) {
     if (context.mounted) toast(context, e.message);
   } catch (_) {

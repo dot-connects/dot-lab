@@ -18,3 +18,15 @@ Future<String?> takeIncomingGift() async {
 void onIncomingGift(void Function() f) => _ch.setMethodCallHandler((c) async {
       if (c.method == 'incoming') f();
     });
+
+/// Text sent to the share screen [to] (a component the share sheet reported, `package/activity`), or through the share
+/// sheet when [to] is null or cannot be opened.
+Future<void> sendTextTo(String? to, String text) async {
+  try {
+    await _ch.invokeMethod('sendText', {'to': to, 'text': text});
+  } on PlatformException {
+    // nothing sent: the file already went
+  } on MissingPluginException {
+    // not Android
+  }
+}

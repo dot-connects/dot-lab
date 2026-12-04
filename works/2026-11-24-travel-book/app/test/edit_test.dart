@@ -33,6 +33,7 @@ Book _bookWithVideo() {
   b.pool.add(Candidate(Shot(id: 'v1', utc: DateTime.utc(2026, 6, 12, 2), isVideo: true, durationMs: 20000, w: 4, h: 3),
       sharp: 500, luma: 120, dhash: 99, local: DateTime(2026, 6, 12, 11)));
   b.clips = [const Clip('v1', 4000, 8000)];
+  b.pages[2].ids[0] = 'v1'; // a trimmed video is always one on a page
   return b;
 }
 
@@ -60,7 +61,7 @@ void main() {
     final back = Book.fromJson(jsonDecode(jsonEncode(real.toJson())) as Map<String, dynamic>);
     expect((back.clips.single.startMs, back.clips.single.endMs), (2000, 3300));
     expect(e.setTrim('p1', 0, 2000, movedStart: true), isNull); // a photo has no clip
-    e.reset(EditStep.photos);
+    e.undo(EditStep.photos, 2);
     expect((e.b.clips.single.startMs, e.trimmed.isEmpty), (4000, true));
   });
 
@@ -124,16 +125,35 @@ void main() {
     final e = BookEdit(_book(), _defs);
     e.swap(3, 0, 'p8');
     e.setCrop(3, 0, '10% 10%');
-    e.undo(EditStep.photos);
+    e.undo(EditStep.photos, 3);
     expect(e.b.pages[3].ids, ['p8']);
     expect(e.b.pages[3].crop[0], '50% 50%');
     expect(e.moved, 0);
     expect(e.swapped, 1);
-    expect(e.canUndo(EditStep.photos), isTrue);
-    e.undo(EditStep.photos);
+    expect(e.canUndo(EditStep.photos, 3), isTrue);
+    e.undo(EditStep.photos, 3);
     expect(e.b.pages[3].ids, ['p5']);
+    expect(e.b.picks.any((x) => x.id == 'p8'), isFalse); // the pick goes back too
+    expect(e.b.picks.any((x) => x.id == 'p5'), isTrue);
     expect(e.swapped, 0);
-    expect(e.canUndo(EditStep.photos), isFalse);
+    expect(e.canUndo(EditStep.photos, 3), isFalse);
+  });
+
+  test('undo is per page: another page keeps its changes; a dropped page comes back from the page shown in its place', () {
+    final e = BookEdit(_book(), _defs);
+    e.setCrop(1, 0, '10% 50%');
+    e.swap(3, 0, 'p8');
+    expect(e.canUndo(EditStep.photos, 2), isFalse);
+    e.undo(EditStep.photos, 1);
+    expect(e.b.pages[1].crop[0], '50% 50%');
+    expect(e.b.pages[3].ids, ['p8']); // page 3 is untouched
+    expect(e.remove(2, 0, []), RemoveResult.pageDropped);
+    expect(e.b.pages.length, 3);
+    e.undo(EditStep.photos, 2); // page 3 now sits where page 2 was
+    expect(e.b.pages.map((p) => p.ids), [['p0'], ['p1', 'p2', 'p3'], ['p4'], ['p8']]);
+    expect(e.origin, [0, 1, 2, 3]);
+    expect(e.removed, 0);
+    expect(e.b.picks.any((x) => x.id == 'p4'), isTrue);
   });
 
   test('swapping the cover photo moves the book cover and the pick', () {
@@ -141,73 +161,6 @@ void main() {
     e.swap(0, 0, 'p8');
     expect(e.b.cover, 'p8');
     expect(e.b.picks.first.id, 'p8');
-  });
-
-  test('원본 puts back one step and leaves the others', () {
-    final e = BookEdit(_book(), _defs);
-    e.b.coverColor = '#1F3A6E';
-    e.setCoverLayout('a/c-paper');
-    e.b.font = 'Gowun Batang';
-    e.setText(0, 'title', '섬');
-    e.setText(3, 'cap', '파도');
-    e.remove(2, 0, []);
-    e.swap(1, 1, 'p8');
-    expect([for (final s in EditStep.values) e.changed(s)], [true, true, true, true, true, false]);
-
-    e.reset(EditStep.photos);
-    expect(e.b.pages.map((p) => p.ids), [['p0'], ['p1', 'p2', 'p3'], ['p4'], ['p5']]);
-    expect(e.b.pages[0].layout, 'a/c-paper'); // the cover's design is the cover step's
-    expect(e.b.pages[3].text['cap'], '파도'); // typed words stay
-    expect(e.changed(EditStep.photos), isFalse);
-
-    e.reset(EditStep.words);
-    expect(e.b.title, '제주');
-    expect(e.b.pages[0].text['title'], '제주');
-    expect(e.b.pages[3].text['cap'], '바다');
-
-    e.reset(EditStep.cover);
-    expect(e.b.pages[0].layout, 'a/c-bleed');
-    expect(e.b.coverColor, '#1F3A6E'); // the colours are the 색 step's
-    expect(e.b.font, 'Gowun Batang');
-    expect(e.anyChange, isTrue);
-    e.reset(EditStep.color);
-    expect(e.b.coverColor, isNull);
-    expect(e.b.font, 'Gowun Batang');
-    e.reset(EditStep.type);
-    expect(e.anyChange, isFalse);
-  });
-
-  test('reset can be undone: every field it touched comes back', () {
-    final e = BookEdit(_book(), _defs);
-    e.b.font = 'Gowun Batang';
-    e.setText(0, 'title', '섬');
-    e.setText(3, 'cap', '파도');
-    e.remove(2, 0, []);
-    final pages = e.b.pages.map((p) => [...p.ids]).toList();
-    for (final s in [EditStep.photos, EditStep.words, EditStep.type]) {
-      e.reset(s);
-      expect(e.canUndo(s), isTrue);
-      e.undo(s);
-    }
-    expect(e.b.font, 'Gowun Batang');
-    expect(e.b.title, '섬');
-    expect(e.b.pages.any((p) => p.text['cap'] == '파도'), isTrue); // page 3 is page 2 once page 2 is gone
-    expect(e.b.pages.map((p) => p.ids), pages);
-    expect(e.removed, 1);
-    e.reset(EditStep.words);
-    e.setText(0, 'title', 'x');
-    e.undo(EditStep.words); // the typing, then the reset
-    expect(e.b.title, '제주');
-    e.undo(EditStep.words);
-    expect(e.b.title, '섬');
-  });
-
-  test('words 원본 after a dropped page maps each page to where it came from', () {
-    final e = BookEdit(_book(), _defs);
-    e.remove(2, 0, []);
-    e.setText(2, 'cap', '파도');
-    e.reset(EditStep.words);
-    expect(e.b.pages[2].text['cap'], '바다');
   });
 
   test('each step keeps its own history: undoing one step leaves the others; one run of typing is one undo', () {
@@ -218,19 +171,19 @@ void main() {
     e.swap(3, 0, 'p8');
     expect(e.b.pages[3].text['cap'], ''); // the old photo's caption left with it
     e.setCoverLayout('a/c-paper');
-    e.undo(EditStep.cover);
+    e.undo(EditStep.cover, 0);
     expect(e.b.pages[0].layout, 'a/c-bleed');
     expect(e.b.pages[3].ids, ['p8']);
-    e.undo(EditStep.photos); // the swap: the photo and its caption come back
+    e.undo(EditStep.photos, 3); // the swap: the photo and its caption come back
     expect(e.b.pages[3].ids, ['p5']);
     expect(e.b.pages[3].text['cap'], '파도야');
     expect(e.b.pages[1].crop[0], '10% 50%');
-    e.undo(EditStep.words);
+    e.undo(EditStep.words, 3);
     expect(e.b.pages[3].text['cap'], '바다');
-    expect(e.canUndo(EditStep.words), isFalse);
-    e.undo(EditStep.photos);
+    expect(e.canUndo(EditStep.words, 3), isFalse);
+    e.undo(EditStep.photos, 1);
     expect(e.b.pages[1].crop[0], '50% 50%');
-    expect(e.canUndo(EditStep.photos), isFalse);
+    expect(e.canUndo(EditStep.photos, 1), isFalse);
   });
 
   test("closing up moves the later photos' numbered words with them", () {
@@ -309,8 +262,7 @@ void main() {
     expect(Book.fromJson(jsonDecode(jsonEncode(e.b.toJson())) as Map<String, dynamic>).weight, 1);
     e.applyTo(real);
     expect(real.weight, 1);
-    e.reset(EditStep.type);
-    expect(e.b.weight, 0);
+    e.b.weight = 0;
     expect(Book.fromJson(jsonDecode(jsonEncode(e.b.toJson())) as Map<String, dynamic>).weight, 0); // an old book has no key
   });
 
@@ -322,7 +274,8 @@ void main() {
     expect(real.pageColor, isNull);
     e.applyTo(real);
     expect(Book.fromJson(jsonDecode(jsonEncode(real.toJson())) as Map<String, dynamic>).pageColor, '#2B2B2D');
-    e.reset(EditStep.color);
-    expect(e.b.pageColor, isNull);
+    e.setPageColor(null);
+    e.undo(EditStep.color, 0);
+    expect(e.b.pageColor, '#2B2B2D');
   });
 }

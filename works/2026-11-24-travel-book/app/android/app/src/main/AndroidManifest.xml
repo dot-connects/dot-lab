@@ -55,6 +55,21 @@
                 <data android:pathPattern=".*\\.tbook"/>
                 <data android:pathPattern=".*\\..*\\.tbook"/>
                 <data android:pathPattern=".*\\..*\\..*\\.tbook"/>
+                <data android:pathPattern=".*\\..*\\..*\\..*\\.tbook"/>
+            </intent-filter>
+            <!-- the same without a type: a file manager or chat app that does not know .tbook sends none, and a filter
+                 with a type never matches an intent without one -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="content"/>
+                <data android:scheme="file"/>
+                <data android:host="*"/>
+                <data android:pathPattern=".*\\.tbook"/>
+                <data android:pathPattern=".*\\..*\\.tbook"/>
+                <data android:pathPattern=".*\\..*\\..*\\.tbook"/>
+                <data android:pathPattern=".*\\..*\\..*\\..*\\.tbook"/>
             </intent-filter>
         </activity>
         <!-- keeps the AI layout polling alive while the person leaves the app (Making.kt) -->
