@@ -1,0 +1,475 @@
+<meta charset="utf-8">
+<title>Stand Screen 릴스 v2 (밝은 판)</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;600;700&display=swap">
+<style>
+/* Layout: dark page, left = live 3D 9:16 film, right = shot list. Stacks on phones. */
+:root{
+  --bg:#FBF8F2; --panel:#fff; --line:#E2D9C8; --fg:#1B2238; --ink2:#6B6F80; --acc:#FF6F59;
+  --f:"Noto Sans KR",system-ui,-apple-system,"Malgun Gothic",sans-serif;
+  color-scheme:light;
+}
+body{background:var(--bg);color:var(--fg);font-family:var(--f);line-height:1.55}
+.wrap{max-width:1100px;margin:0 auto;padding-block:28px 60px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1{font-size:22px;font-weight:700;margin:0 0 4px;letter-spacing:-.01em}
+.lead{color:var(--ink2);font-size:14px;margin:0 0 22px;max-width:68ch}
+.grid{display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);gap:32px;align-items:start}
+@media(max-width:840px){.grid{grid-template-columns:minmax(0,1fr)}}
+.stage{position:relative;width:100%;max-width:400px;aspect-ratio:9/16;border-radius:14px;overflow:hidden;background:#F4EEE3}
+#bg{position:absolute;inset:0}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block}
+/* captions sit just under the phone, above the Reels account/caption overlay (bottom ~20 %) */
+.cap{position:absolute;left:0;right:0;bottom:25%;text-align:center;color:#1B2238;opacity:0;transform:translateY(6px);transition:opacity .4s ease,transform .4s ease;padding:0 20px;text-shadow:0 1px 10px rgba(244,238,227,.95);pointer-events:none}
+.cap.on{opacity:1;transform:none}
+.cap .l{font-size:31px;font-weight:800;letter-spacing:-.04em}.cap.hot .l{color:#1B2238;background:linear-gradient(transparent 66%,rgba(255,111,89,.6) 66%,rgba(255,111,89,.6) 92%,transparent 92%)}.cap.night.hot .l{color:#F4EEE3}.cap.pill .l{display:inline-block;background:#F4EEE3;border-radius:99px;padding:6px 18px;box-shadow:0 4px 18px rgba(27,34,56,.22)}.cap.pill.hot .l{background:#F4EEE3;border-bottom:3px solid #FF6F59}.cap.night{color:#F4EEE3;text-shadow:0 2px 12px rgba(10,14,30,.8)}
+.cap .s{display:block;font-size:13px;font-weight:400;color:#d0d0d6;margin-top:4px;letter-spacing:.01em}
+.veil{position:absolute;inset:0;background:#F4EEE3;pointer-events:none}
+.end{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 24px;pointer-events:none}
+.end .a,.end .b{display:flex;flex-direction:column;align-items:center;gap:8px;opacity:0;transform:translateY(6px);transition:opacity .7s ease,transform .7s ease}
+.end .on{opacity:1;transform:none}
+.end img{width:84px;height:84px;border-radius:20px}
+.end{color:#1B2238}.end b{font-size:38px;font-weight:700;letter-spacing:-.03em}
+.end .s{font-size:13px;font-weight:500;color:#6B6F80}
+.end .b{margin-top:34px;background:#1B2238;color:#F4EEE3;border-radius:18px;padding:18px 22px;gap:8px;width:80%}.end .b .s{color:#B9BEDA}
+.end .tag{font-size:11px;font-weight:700;letter-spacing:.2em;color:#FF6F59}
+.end .big{font-size:23px;font-weight:700;letter-spacing:-.02em}
+.end .cta{font-size:15px;font-weight:700;color:#fff;margin-top:8px;background:#FF6F59;border-radius:99px;padding:5px 16px}
+.ui{display:flex;gap:10px;align-items:center;margin-top:12px;max-width:400px}
+.ui button{font:inherit;font-size:14px;font-weight:700;padding:9px 16px;border-radius:10px;border:0;background:var(--fg);color:#fff;cursor:pointer}
+.ui button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.bar{flex:1;height:14px;display:flex;align-items:center;cursor:pointer}.bar span{flex:1;height:3px;background:var(--line);border-radius:2px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--fg)}
+.t{font-size:12px;color:var(--ink2);font-variant-numeric:tabular-nums;min-width:44px;text-align:right}
+.load{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#777;font-size:13px}
+.beats{display:flex;flex-direction:column;gap:8px}
+.beat{display:grid;grid-template-columns:84px minmax(0,1fr);gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);cursor:pointer}
+.beat.now{border-color:var(--fg)}
+.beat .k{font-size:12px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.beat .c{font-size:15px;font-weight:700}
+.beat .m{font-size:13px;color:var(--ink2)}
+.notes{margin-top:24px;border-top:1px solid var(--line);padding-top:16px;display:grid;gap:10px;font-size:14px}
+.notes h2{font-size:15px;margin:0}
+.notes p{margin:0;color:var(--ink2);max-width:72ch}
+.notes b{color:var(--fg)}
+</style>
+
+<div class="wrap">
+  <h1>Stand Screen 릴스 v2</h1>
+  <p class="lead">옛 릴스(v10)의 순서와 박자 그대로, 배경을 아침 책상 톤으로 밝히고 폰 화면은 에뮬레이터에서 찍은 실제 앱 녹화입니다.</p>
+  <div class="grid">
+    <div>
+      <div class="stage" id="stage">
+        <div id="bg"></div>
+        <div id="room" style="position:absolute;inset:0;opacity:0;overflow:hidden;background:linear-gradient(#3A4675,#2a335c 58%,#222a4e)">
+          <i style="position:absolute;left:-2%;top:-4%;width:11%;height:58%;background:linear-gradient(#7f95d6,transparent);filter:blur(14px);opacity:.3"></i>
+          <i style="position:absolute;left:13%;top:-4%;width:8%;height:54%;background:linear-gradient(#7f95d6,transparent);filter:blur(12px);opacity:.25"></i>
+          <i style="position:absolute;left:25%;top:-4%;width:12%;height:57%;background:linear-gradient(#7f95d6,transparent);filter:blur(16px);opacity:.35"></i>
+          <i style="position:absolute;left:41%;top:-4%;width:7%;height:52%;background:linear-gradient(#7f95d6,transparent);filter:blur(12px);opacity:.25"></i>
+        </div>
+        <canvas id="gl"></canvas>
+        <div id="scrim" style="position:absolute;left:0;right:0;bottom:0;height:55%;background:linear-gradient(transparent,rgba(244,238,227,.96) 62%);opacity:0;transition:opacity .5s ease;pointer-events:none"></div>
+        <div class="cap" id="cap"><span class="l" id="capL"></span><span class="s" id="capS"></span></div>
+        <div class="end" id="end">
+          <div class="a" id="endA"><img src="s/icon.png" alt=""><b>Stand Screen</b><span class="s">충전하는 동안, 시계가 됩니다</span></div>
+          <div class="b" id="endB"><span class="tag">TESTER</span><span class="big">먼저 써 볼 분을 찾습니다</span><span class="s">Android 14 이상 · 14일 테스트</span><span class="cta">프로필 링크에서 신청</span></div>
+        </div>
+        <div class="veil" id="veil"></div>
+        <div class="load" id="load">불러오는 중…</div>
+      </div>
+      <div class="ui"><button id="play" type="button">재생</button><div class="bar" id="bar"><span><i id="prog"></i></span></div><span class="t" id="time">0.0초</span></div>
+    </div>
+    <div>
+      <div class="beats" id="beats"></div>
+      </div>
+  </div>
+</div>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+
+// v2 (2026-12-03): the v10 film, brighter, with real emulator recordings on every screen.
+// Screens are frame sequences a/<clip>/NNNN.jpg at 30 fps (a/clips.json: {clip:{n, s?}}; s = second the swipe / change starts).
+const $=id=>document.getElementById(id);
+const CL=await (await fetch('a/clips3.json')).json();
+const TOTAL=32;
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const fr=(c,lt)=>`a/${c}/${String(clamp(Math.floor(lt*30),0,CL[c].n-1)).padStart(4,'0')}.jpg`;
+// opener + the faces that switch on the beat (doubling up at the end): [clip, backdrop tint]
+const FACE=[["f_digital","#fdc179"],["f_big_analog","#3d8bd8"],["f_modular","#8aa258"],["f_fade","#e6dcc8"],["f_glass_photo","#e0a040"],["f_relief_square","#bcd0d4"],["f_sticker","#ff6f59"],["f_flip","#3a4675"],["f_split","#fdc179"],["f_lcd","#8aa258"]];
+const FACE_T=[0,1,1.6,2.2,2.8,3.4,4,4.6,5.1,5.55];
+const TILES=CL._tiles;                                  // stills for the wall
+const LOOKS=CL._looks;                                  // [[clip, tint], ...] one board through the themes
+const NBR=CL._nbr;                                      // [[4 stills],[4 stills]] other-theme boards above / below
+const SWIPE_T=[9.2,10.15,10.95,11.75], SWIPES=["sw0","sw1","sw2","sw3"]; // real page swipes, landing on the old page beats
+
+const SHOTS=[
+  {t:0,k:"충전", m:"밝은 책상. 폰이 무선 충전 받침에 놓이고 링 불빛이 한 번 번진 뒤 화면이 켜짐.", c:["충전기에 꽂으면"]},
+  {t:2,k:"시계가 바뀜", m:"박자마다 시계가 바뀌고 끝에서 두 배로 빨라짐. 배경은 시계 색을 옅게 따라감.", c:["충전하는 동안,","시계가 됩니다."]},
+  {t:6,k:"폰 벽", m:"둘레에서 폰들이 솟아 화면을 채우고, 바깥부터 물러나며 가운데 폰으로 들어감.", c:["시계만 28가지."]},
+  {t:9.5,k:"카드 조합", m:"가운데 폰에서 실제로 페이지를 넘김: 시계 → 카드 화면 4개. 위·아래 폰은 다른 테마.", c:["필요한 것만 골라","한 화면에."]},
+  {t:13,k:"꾸미기", m:"같은 화면이 테마 7개로, 이어서 다른 배치로.", c:["색도, 글꼴도,","테마까지 내 마음대로."]},
+  {t:18,k:"모든 화면", m:"가로 폰이 세로로 돌고 → 폴드, 플립을 한 대씩.", c:["가로든 세로든,","폴드도, 플립도."]},
+  {t:22,k:"밤", m:"접힌 폴드의 바깥 화면이 앱의 실제 밤 화면으로 바뀌고 방이 남색 저녁으로.", c:["불을 끄면, 은은하게."]},
+  {t:24,k:"무드등", m:"같은 폰이 텐트로 벌어지고 안쪽 불이 켜져 탁자에 빛이 번짐.", c:["살짝 펼치면, 무드등이 됩니다."]},
+  {t:27.5,k:"이름 + 테스터", m:"아이콘·이름, 이어서 테스터 모집과 신청 방법."},
+];
+
+// ---------- renderer ----------
+const canvas=$('gl'), stage=$('stage');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true,preserveDrawingBuffer:true});
+renderer.setPixelRatio(Math.min(2,devicePixelRatio));
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+const scene=new THREE.Scene();
+const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(new RoomEnvironment(),0.04).texture;
+const camera=new THREE.PerspectiveCamera(30,9/16,1,3000);
+const key=new THREE.DirectionalLight(0xffffff,2.2);scene.add(key);
+const rim=new THREE.DirectionalLight(0xffe2c0,0);scene.add(rim);
+const amb=new THREE.AmbientLight(0xffffff,.15);scene.add(amb);
+function size(){const r=stage.getBoundingClientRect();renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix()}
+addEventListener('resize',()=>{size();renderAt(cur)});
+
+// ---------- devices ----------
+function rshape(w,h,r){const s=new THREE.Shape(),x=-w/2,y=-h/2,q=Math.PI/2;s.moveTo(x+r,y);s.lineTo(x+w-r,y);s.absarc(x+w-r,y+r,r,-q,0);s.lineTo(x+w,y+h-r);s.absarc(x+w-r,y+h-r,r,0,q);s.lineTo(x+r,y+h);s.absarc(x+r,y+h-r,r,q,2*q);s.lineTo(x,y+r);s.absarc(x+r,y+r,r,2*q,3*q);return s}
+function rrect(w,h,r){const g=new THREE.ShapeGeometry(rshape(w,h,r),8),p=g.attributes.position,uv=g.attributes.uv;for(let i=0;i<p.count;i++)uv.setXY(i,(p.getX(i)+w/2)/w,(p.getY(i)+h/2)/h);return g}
+function slab(w,h,r,d,bv=.1){const g=new THREE.ExtrudeGeometry(rshape(w-2*bv,h-2*bv,Math.max(.05,r-bv)),{depth:d-2*bv,bevelEnabled:true,bevelThickness:bv,bevelSize:bv,bevelSegments:3,curveSegments:8});g.center();return g}
+const bodyMat=new THREE.MeshPhysicalMaterial({color:0xb4b0a8,metalness:1,roughness:.34,clearcoat:.25,clearcoatRoughness:.5,envMapIntensity:1.5}); // satin titanium, a touch lighter for the bright room
+const glassMat=new THREE.MeshPhysicalMaterial({color:0x000000,metalness:0,roughness:.05,transparent:true,opacity:.04,envMapIntensity:1.2});
+const blackMat=new THREE.MeshBasicMaterial({color:0x050505});
+const GEO={};
+const SHB=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),g=x.createRadialGradient(64,64,0,64,64,64);
+  g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.55,'rgba(255,255,255,.55)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,128,128);return new THREE.CanvasTexture(c)})();
+const shadowMat=new THREE.MeshBasicMaterial({map:SHB,color:0x2b2436,transparent:true,opacity:.26,depthWrite:false,toneMapped:false});
+function scrMat(){return new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false,transparent:true,depthWrite:false})}
+const sheenMat=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d'),g=x.createLinearGradient(0,256,256,60);
+  g.addColorStop(0,'rgba(255,255,255,0)');g.addColorStop(.38,'rgba(255,255,255,0)');g.addColorStop(.5,'rgba(255,255,255,.9)');g.addColorStop(.6,'rgba(255,255,255,.15)');g.addColorStop(.72,'rgba(255,255,255,0)');g.addColorStop(1,'rgba(255,255,255,0)');
+  x.fillStyle=g;x.fillRect(0,0,256,256);return new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,opacity:.09,depthWrite:false,toneMapped:false})})();
+const holeMat=new THREE.MeshBasicMaterial({color:0x050506,toneMapped:false}),HOLE=new THREE.CircleGeometry(.12,24);
+function device(sw,sh,{bz=.2,rad=.95,bw,bh,dy=0,d=.62,hole=false}={}){
+  bw=bw??sw+2*bz;bh=bh??sh+2*bz;const k=[sw,sh,bw,bh,rad,dy,d].join(),R=rad+bz,bv=.1,z=d/2;
+  if(!GEO[k])GEO[k]={body:slab(bw,bh,R,d,bv),scr:rrect(sw,sh,rad),glass:rrect(bw-2*bv+.03,bh-2*bv+.03,R-bv)};
+  const G=GEO[k],g=new THREE.Group();const body=new THREE.Mesh(G.body,bodyMat);body.position.y=-dy;g.add(body);
+  const front=new THREE.Mesh(G.glass,blackMat);front.position.set(0,-dy,z+.004);g.add(front);
+  const a=scrMat(),b=scrMat();const sa=new THREE.Mesh(G.scr,a),sb=new THREE.Mesh(G.scr,b);sa.position.z=z+.012;sb.position.z=z+.014;sa.renderOrder=1;sb.renderOrder=2;g.add(sa,sb);
+  const gl=new THREE.Mesh(G.glass,glassMat);gl.position.set(0,-dy,z+.02);gl.renderOrder=3;g.add(gl);const shn=new THREE.Mesh(G.scr,sheenMat);shn.position.z=z+.017;shn.renderOrder=4;g.add(shn);
+  if(hole){const hm=new THREE.Mesh(HOLE,holeMat);hm.position.set(-sw/2+.46,0,z+.018);hm.renderOrder=5;g.add(hm);
+    for(const [bx,bl] of [[sw*.16,1.5],[sw*.31,.8]]){const bt=new THREE.Mesh(new THREE.BoxGeometry(bl,.07,.13),bodyMat);bt.position.set(bx,bh/2-dy+.02,0);g.add(bt)}}
+  const sd=new THREE.Mesh(new THREE.PlaneGeometry(bw*1.28,bh*1.5),shadowMat);sd.position.set(0,-dy-bh*.17,-z-.45);sd.renderOrder=-2;g.add(sd);
+  g.userData.scr=a;g.userData.scr2=b;g.userData.z=z;g.userData.sd=sd;b.opacity=0;return g}
+const SH=15.5*1080/2400;                                 // the recording phone is 2400x1080
+const phone=()=>device(15.5,SH,{bz:.14,hole:true});
+
+// ---------- textures: loaded on demand, frame textures dropped once a frame no longer uses them ----------
+const TL=new THREE.TextureLoader();const tex={},need=new Set(),used=new Set(),pending={};
+function load(src){return pending[src]??=new Promise(r=>{TL.load(src,t=>{t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=renderer.capabilities.getMaxAnisotropy();tex[src]=t;delete pending[src];r()},undefined,()=>{delete pending[src];console.error('missing '+src);r()})})}
+function map(m,src){used.add(src);const t=tex[src];if(!t){need.add(src);return false}if(m.map!==t){m.map=t;m.needsUpdate=true}return true}
+function put(m,src,op){const ok=map(m,src);m.opacity=ok?op:0;m.color.setScalar(ok&&op>0?1:0)}
+/** screen = a, crossfading to b by k (0..1) */
+function setScr(p,a,k=0,b=null,dim=1){put(p.userData.scr,a,dim);put(p.userData.scr2,b??a,b?k*dim:0)}
+
+// ---------- scene objects ----------
+const COLS=9,ROWS=21,GX=17.4,GY=8.4;
+const field=new THREE.Group();scene.add(field);
+const cells=[];
+function rnd(n){let x=Math.sin(n*127.1+311.7)*43758.5453;return x-Math.floor(x)}
+for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
+  const gx=c-(COLS-1)/2, gy=r-(ROWS-1)/2, off=(r%2)*.5;
+  const p=phone();cells.push({p,x:(gx+off-.25)*GX,y:gy*GY,d:Math.hypot(gx+off-.25,gy*.9),seed:r*COLS+c,keep:c===4&&Math.abs(gy)===2?Math.sign(gy):0});field.add(p);
+}
+field.position.x=.25*GX;
+const DMAX=Math.max(...cells.map(o=>o.d));
+// v3 wall (review): centre columns = the liked clocks, the columns the frame cuts = quiet ones, loud ones beyond the frame
+{const order=[...cells].sort((a,b)=>a.d-b.d),near=(a,b)=>Math.abs(a.x-b.x)<GX*1.6&&Math.abs(a.y-b.y)<GY*3.1;let li=0,mi=0,fi=0;
+ for(const o of order){const ax=Math.abs(o.x+.25*GX),inner=ax<GX*.8,far=ax>GX*1.7,pool=inner?CL._liked:far?CL._far:CL._mid;let k=0,t;
+  do{t=pool[(inner?li++:far?fi++:mi++)%pool.length]}while(order.some(p=>p.tile===t&&p!==o&&near(p,o))&&++k<pool.length*2);o.tile=t}}
+const hero=phone();scene.add(hero);
+const DEG=Math.PI/180;
+// r4: cards as their own planes (cut from the page picture by the layout's card boxes, 2340x1080 px) that drop onto the screen
+const LAY={BIG2:[[60,60,1303,960],[1411,60,869,456],[1411,564,869,456]],FOUR:[[60,60,1086,456],[1194,60,1086,456],[60,564,1086,456],[1194,564,1086,456]],TWO2:[[60,60,869,456],[60,564,869,456],[977,60,1303,960]]};
+const DECK=[['pg1','BIG2'],['pg3','FOUR'],['pg5','TWO2'],['pg9','FOUR']],DECK_T=[9.5,10.4,11.3,12.2],CU=15.5/2340;
+function mkDeck(host,list){const g=new THREE.Group();g.position.z=host.userData.z+.03;host.add(g);
+  return list.map(([pg,lay])=>LAY[lay].map(([x,y,w,h])=>{const t=tex[fr(pg,0)].clone();t.needsUpdate=true;t.repeat.set(w/2340,h/1080);t.offset.set(x/2340,1-(y+h)/1080);
+    const m=new THREE.Mesh(rrect(w*CU,h*CU,58*CU),new THREE.MeshBasicMaterial({map:t,color:0xffffff,toneMapped:false,transparent:true,depthWrite:false}));
+    m.userData={x:(x+w/2)*CU-7.75,y:(540-(y+h/2))*CU*(SH/(1080*CU))};m.renderOrder=6;m.visible=false;g.add(m);return m}))}
+// r5: one phone above and one below the hero, each with its own cards / looks
+const STK=[phone(),phone()],STK_Y=[8.2,-8.2];STK.forEach(p=>{p.visible=false;scene.add(p)});
+const STK_DECK=[[['pg7','BIG2'],['pg10','FOUR'],['pg8','TWO2'],['pg1','BIG2']],[['pg8','TWO2'],['pg9','FOUR'],['pg7','BIG2'],['pg10','FOUR']]];
+let deckCards=null,stkCards=null;
+function buildDeck(){deckCards=mkDeck(hero,DECK);stkCards=STK.map((p,i)=>mkDeck(p,STK_DECK[i]))}
+/** the cards of [list] dropping onto [host] page by page, [d] seconds behind the beat; [first] = what the screen shows before */
+function runDeck(host,cards,list,t,d,first){const u0=t-d;
+  if(u0<DECK_T[0]||!cards){setScr(host,first);return}
+  const i=step(DECK_T,u0),T0=DECK_T[i],T1=DECK_T[i+1]??13.3,cs=cards[i],land=T0+.07*(cs.length-1)+.34,off=eio(lin(u0,T1-.2,T1));
+  setScr(host,u0>=land?fr(list[i][0],0):i?fr(list[i-1][0],0):first);
+  cs.forEach((c,j)=>{const u=u0-T0-.07*j,a=eo(lin(u,0,.34));c.visible=u>0;c.material.opacity=lin(u,0,.1)*(1-off);
+    c.position.set(c.userData.x,c.userData.y+.5*(1-a),2.4*(1-a)+1.1*off);c.scale.setScalar(mix(1.07,1,a)*(1+.03*off))})}
+// r4: six phones in a diagonal row, each a different page
+const ROW=[...Array(6)].map(()=>{const p=phone();p.visible=false;scene.add(p);return p});
+const ROWP=[['pg2','pg7'],['pg3','pg8'],['pg5','pg10'],['pg6','pg4'],['pg7','pg2'],['pg8','pg3']];
+// the settings phone (portrait) that drifts in during the themes shot
+const sett=device(SH,15.5,{bz:.14});sett.scale.setScalar(.64);scene.add(sett);
+// open fold (crease line) and closed flip (cover screen high, hinge below)
+const FOLD_AR=CL.x3_fold?.ar??1864/1408, FLIP_AR=CL.s_flip?.ar??800/724;
+const FOLD_H=14.4/FOLD_AR;
+const fold=device(14.4,FOLD_H,{bz:.18,rad:.72,d:.36});
+{const capMat=new THREE.MeshPhysicalMaterial({color:0xaaa69e,metalness:1,roughness:.52,envMapIntensity:.95});
+  for(const sy of [1,-1]){const cap=new THREE.Mesh(new THREE.CapsuleGeometry(.085,.62,10,24),capMat);cap.rotation.z=Math.PI/2;cap.position.set(0,sy*(FOLD_H/2+.18+.03),0);fold.add(cap)}}
+// closed flip: two thin halves a hair apart, the hinge spine along the top, an edge-to-edge cover screen with two lenses
+const FW=7.6,FH=FW/FLIP_AR,FBH=FH+.48,TILT=21*Math.PI/180,FLOOR=-4.25;
+const flipFront=device(FW,FH,{bz:.22,rad:1.05,d:.4});flipFront.userData.sd.visible=false;
+const flip=new THREE.Group();
+{const pf=new THREE.Group(),pb=new THREE.Group();pf.position.y=pb.position.y=FBH*Math.cos(TILT);pf.rotation.x=-TILT;pb.rotation.x=TILT;
+  flipFront.position.set(0,-FBH/2,.22);pf.add(flipFront);
+  const back=new THREE.Mesh(slab(FW+.48,FBH,1.29,.4,.1),bodyMat);back.position.set(0,-FBH/2,-.22);pb.add(back);
+  const spine=new THREE.Mesh(new THREE.CapsuleGeometry(.4,FW-2.5,14,36),new THREE.MeshPhysicalMaterial({color:0xaaa69e,metalness:1,roughness:.52,envMapIntensity:.95}));
+  spine.rotation.z=Math.PI/2;spine.position.y=FBH*Math.cos(TILT)-.1;
+  const ringM=new THREE.MeshBasicMaterial({color:0x26262b,toneMapped:false}),lensM=new THREE.MeshBasicMaterial({color:0x06060a,toneMapped:false}),dotM=new THREE.MeshBasicMaterial({color:0x3a4a6a,toneMapped:false});
+  for(const dx of [0,1.22]){const x=-FW/2+.92+dx,y=FH/2-.92,z=flipFront.userData.z+.024;
+    const r=new THREE.Mesh(new THREE.CircleGeometry(.47,40),ringM),l=new THREE.Mesh(new THREE.CircleGeometry(.36,40),lensM),d=new THREE.Mesh(new THREE.CircleGeometry(.1,20),dotM);
+    r.position.set(x,y,z);l.position.set(x,y,z+.002);d.position.set(x-.1,y+.1,z+.004);[r,l,d].forEach((m,i)=>{m.renderOrder=5+i;flipFront.add(m)})}
+  const fs=new THREE.Mesh(new THREE.PlaneGeometry(17,9),new THREE.MeshBasicMaterial({map:SHB,color:0x3b2f22,transparent:true,opacity:.34,depthWrite:false,toneMapped:false}));fs.rotation.x=-Math.PI/2;fs.position.y=.02;fs.renderOrder=-1;
+  flip.add(pf,pb,spine,fs)}
+// the fold's own puck: same shape and material as the phone's stand
+const foldStand=new THREE.Group();
+{const pts=[[0,0],[5.0,0],[5.2,.12],[5.2,.42],[5.1,.6],[4.86,.7],[0,.7]].map(([x,y])=>new THREE.Vector2(x,y));
+  const sm=[new THREE.MeshStandardMaterial({color:0xe6e1d8,roughness:.55,metalness:.25,envMapIntensity:.9}),new THREE.MeshStandardMaterial({color:0xd3cdc2,roughness:.9,metalness:0,envMapIntensity:.5})];
+  const foot=new THREE.Mesh(new THREE.LatheGeometry(pts,72),sm[0]);foot.position.set(0,-(FOLD_H+.4)/2*Math.cos(-.15)-.58,.1);
+  const rest=new THREE.Group();rest.rotation.x=-.15;const pad=new THREE.Mesh(slab(5.6,7.4,2.2,.56,.22),sm[1]);pad.position.set(0,-1.4,-fold.userData.z-.29);rest.add(pad);
+  const fs=new THREE.Mesh(new THREE.PlaneGeometry(30,14),new THREE.MeshBasicMaterial({map:SHB,color:0x3b2f22,transparent:true,opacity:.34,depthWrite:false,toneMapped:false}));fs.rotation.x=-Math.PI/2;fs.position.set(0,foot.position.y-.02,.6);fs.renderOrder=-1;
+  foldStand.add(foot,rest,fs);scene.add(foldStand)}
+[fold,flip].forEach(p=>scene.add(p));
+// tent fold for the mood light: hinge on top along x, two panels standing on a table, inner screens lit
+const mood=new THREE.Group();scene.add(mood);
+const COVER_AR=CL.n_night?.ar??CL.n_cover?.ar??1.503, TW=10.9, CW=TW-.44, CH=CW/COVER_AR, TH=CH+.44;
+function moodTex(top){const c=document.createElement('canvas');c.width=64;c.height=256;const x=c.getContext('2d');const g=x.createLinearGradient(0,0,0,256);
+  const T=new THREE.Color(top),B=new THREE.Color(T.r*.45,T.g*.3,T.b*.25);g.addColorStop(0,'#'+T.getHexString());g.addColorStop(1,'#'+B.getHexString());x.fillStyle=g;x.fillRect(0,0,64,256);
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t}
+const tentMat=new THREE.MeshPhysicalMaterial({color:0x8f8b85,metalness:1,roughness:.36,clearcoat:.25,clearcoatRoughness:.5,envMapIntensity:.9});
+const moodMap=moodTex('#ffb36b');
+const PANEL=slab(TW,TH,.6,.42,.09);
+const panels=[1,-1].map(sgn=>{const pv=new THREE.Group();
+  const body=new THREE.Mesh(PANEL,tentMat);body.position.set(0,-TH/2,sgn*.21);body.castShadow=true;pv.add(body);
+  const m=new THREE.MeshBasicMaterial({map:moodMap,toneMapped:false,fog:false});
+  const inner=new THREE.Mesh(rrect(TW-.5,TH-.5,.4),m);inner.position.set(0,-TH/2,-sgn*.012);if(sgn>0)inner.rotation.y=Math.PI;pv.add(inner);
+  pv.userData={m,sgn};mood.add(pv);return pv});
+const coverMat=new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false,fog:false});
+{const g=new THREE.Mesh(rrect(TW-.16,TH-.16,.52),blackMat);g.position.set(0,-TH/2,.425);panels[0].add(g);
+  const clock=new THREE.Mesh(rrect(CW,CH,.38),coverMat);clock.position.set(0,-TH/2,.432);panels[0].add(clock)}
+const dayMat=new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false,fog:false,transparent:true,depthWrite:false,opacity:0});
+{const d=new THREE.Mesh(rrect(CW,CH,.38),dayMat);d.position.set(0,-TH/2,.436);d.renderOrder=2;panels[0].add(d)}
+const hingeBar=new THREE.Mesh(new THREE.CapsuleGeometry(.21,TW-2,14,36),new THREE.MeshPhysicalMaterial({color:0x8f8b85,metalness:1,roughness:.52,envMapIntensity:.7}));hingeBar.rotation.z=Math.PI/2;mood.add(hingeBar);
+const moodLamp=new THREE.PointLight(0xffb36b,0,34,1.8);moodLamp.position.set(0,3,-.8);mood.add(moodLamp);moodLamp.castShadow=true;moodLamp.shadow.bias=-.004;
+const moodSpot=new THREE.SpotLight(0xffa860,0,30,55*DEG,.9,1.5);moodSpot.target.position.set(0,0,-.5);mood.add(moodSpot,moodSpot.target);moodSpot.castShadow=true;moodSpot.shadow.mapSize.set(1024,1024);moodSpot.shadow.bias=-.003;moodSpot.shadow.radius=6;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const blob=(()=>{const c=document.createElement('canvas');c.width=256;c.height=128;const x=c.getContext('2d');
+  const g=x.createRadialGradient(128,64,0,128,64,128);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.5,'rgba(255,255,255,.4)');g.addColorStop(1,'rgba(255,255,255,0)');
+  x.setTransform(1,0,0,.5,0,32);x.fillStyle=g;x.fillRect(0,-64,256,256);return new THREE.CanvasTexture(c)})();
+const pool=(()=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(26,20),new THREE.MeshBasicMaterial({map:blob,color:0xffb36b,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false,fog:false}));
+  m.rotation.x=-Math.PI/2;m.position.set(5.5,.03,-1.5);mood.add(m);return m})();
+const table=new THREE.Mesh(new THREE.PlaneGeometry(120,70),new THREE.MeshStandardMaterial({color:0x2a3360,roughness:.55,metalness:0,envMapIntensity:0}));
+table.rotation.x=-Math.PI/2;table.position.set(0,0,19);table.receiveShadow=true;table.material.transparent=true;table.renderOrder=-1;pool.renderOrder=1;scene.add(table);
+// wireless stand, now a pale puck like the one the app's own settings draw; a soft shadow keeps it on the desk
+const dock=new THREE.Group();scene.add(dock);
+const LEAN=-.15, PH=SH+.4;
+const dockMats=[new THREE.MeshStandardMaterial({color:0xe6e1d8,roughness:.55,metalness:.25,envMapIntensity:.9,transparent:true}),new THREE.MeshStandardMaterial({color:0xd3cdc2,roughness:.9,metalness:0,envMapIntensity:.5,transparent:true})];
+const ringMat=new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false,transparent:true});
+const dockGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:blob,color:0xff8f6a,depthWrite:false,transparent:true,toneMapped:false,opacity:0}));
+const dockShadow=new THREE.Mesh(new THREE.PlaneGeometry(30,14),new THREE.MeshBasicMaterial({map:blob,color:0x3b2f22,transparent:true,opacity:0,depthWrite:false,toneMapped:false}));
+const dockLight=new THREE.PointLight(0xffe4c2,0,22,1.6);
+{const pts=[[0,0],[5.0,0],[5.2,.12],[5.2,.42],[5.1,.6],[4.86,.7],[0,.7]].map(([x,y])=>new THREE.Vector2(x,y));
+  const base=new THREE.Mesh(new THREE.LatheGeometry(pts,72),dockMats[0]);
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(4.98,.05,8,96),ringMat);ring.rotation.x=Math.PI/2;ring.position.y=.66;
+  const foot=new THREE.Group();foot.add(base,ring);foot.position.set(0,-PH/2*Math.cos(LEAN)-.58,.1);
+  const rest=new THREE.Group();rest.rotation.x=LEAN;const pad=new THREE.Mesh(slab(5.6,6.6,2.2,.56,.22),dockMats[1]);pad.position.set(0,-.55,-hero.userData.z-.29);rest.add(pad);
+  dockGlow.scale.set(19,6,1);dockGlow.position.set(0,foot.position.y+.7,1.2);dockLight.position.set(0,foot.position.y+1.3,3.2);
+  dockShadow.rotation.x=-Math.PI/2;dockShadow.position.set(0,foot.position.y-.02,.6);dockShadow.renderOrder=-1;
+  dock.add(foot,rest,dockGlow,dockLight,dockShadow)}
+const DESK_Y=-PH/2*Math.cos(LEAN)-.58;
+const desk=(()=>{const c=document.createElement('canvas');c.width=512;c.height=256;const x=c.getContext('2d');
+  const g=x.createRadialGradient(256,128,10,256,128,256);g.addColorStop(0,'rgba(226,205,172,.95)');g.addColorStop(.55,'rgba(226,205,172,.6)');g.addColorStop(1,'rgba(226,205,172,0)');
+  x.setTransform(1,0,0,.5,0,64);x.fillStyle=g;x.fillRect(0,-128,512,512);x.setTransform(1,0,0,1,0,0);x.globalCompositeOperation='source-atop';
+  x.fillStyle='rgba(255,246,226,.5)';for(const o of [150,236,322]){x.beginPath();x.moveTo(o,70);x.lineTo(o+62,70);x.lineTo(o+22,190);x.lineTo(o-48,190);x.fill()}
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(110,56),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false,toneMapped:false}));
+  m.rotation.x=-Math.PI/2;m.renderOrder=-3;m.visible=false;scene.add(m);return m})();
+function dockAt(yaw,g,a){desk.visible=a>0;desk.material.opacity=a;desk.position.set(0,DESK_Y-1.2*(1-a)-.02,4);desk.scale.set(1,1,1);dock.visible=a>0;dock.rotation.y=yaw;dock.position.y=-1.2*(1-a);dockMats.forEach(m=>m.opacity=a);
+  ringMat.color.set(0xff8f6a).lerp(new THREE.Color(0xffffff),1-g);ringMat.opacity=a;dockGlow.material.opacity=.35*g*a;dockLight.intensity=14*g*a;dockShadow.material.opacity=.32*a}
+const hemi=new THREE.HemisphereLight(0x5f7fba,0x1a1610,0);scene.add(hemi);
+const FOG=new THREE.FogExp2(0x2a335c,.017);
+
+// ---------- helpers ----------
+const lin=(t,a,b)=>clamp((t-a)/(b-a));
+const eio=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
+const eo=x=>1-Math.pow(1-x,3);
+const mix=(a,b,k)=>a+(b-a)*k;
+const step=(T,t)=>{let i=0;while(i<T.length-1&&t>=T[i+1])i++;return i};
+const faceIdx=t=>step(FACE_T,t);
+const faceAt=t=>{const i=faceIdx(t);return fr(FACE[i][0],Math.max(0,t-FACE_T[i])+.3)};
+const lookIdx=t=>clamp(Math.floor((t-13)/.5),0,LOOKS.length-1);
+
+// backdrop: cream, tinted a little by what is on screen, averaged over the last 0.8 s so it drifts instead of flashing
+function target(t){
+  if(t<6)return [FACE[faceIdx(t)][1],.75];
+  if(t<9)return ['#c9b79c',mix(.6,.3,lin(t,6,7))];
+  if(t<13)return ['#d8c4a4',.3];
+  if(t<15.5)return [LOOKS[clamp(Math.floor((t-13)/.42),0,5)][1],.6];
+  if(t<18)return ['#d8c4a4',.35];
+  if(t<22)return ['#d6c3a6',.3];
+  return ['#c1ab91',.3];
+}
+const HS={},A=new THREE.Color(),Acc=new THREE.Color(),In=new THREE.Color(),Out=new THREE.Color(),Edge=new THREE.Color();
+function bg(t){
+  let r=0,g=0,b=0,amt=0;const n=8;
+  for(let i=0;i<n;i++){const [c,a]=target(Math.max(0,t-i*.1));A.set(c);r+=A.r;g+=A.g;b+=A.b;amt+=a}
+  Acc.setRGB(r/n,g/n,b/n);amt/=n;
+  Acc.getHSL(HS,THREE.SRGBColorSpace);
+  In.setHSL(HS.h,HS.s*.55*amt,.975-.03*amt,THREE.SRGBColorSpace);Out.setHSL(HS.h,HS.s*.55*amt+.12,.92-.08*amt,THREE.SRGBColorSpace);Edge.setHSL(HS.h,HS.s*.4*amt+.16,.84-.1*amt,THREE.SRGBColorSpace);
+  $('bg').style.background=`radial-gradient(110% 70% at 50% 36%, #${In.getHexString()} 0%, #${Out.getHexString()} 62%, #${Edge.getHexString()} 100%)`}
+
+let cur=0;
+const warp=t=>t<15.5?t:t<19?15.5+(t-15.5)*2.5/3.5:t<23?t-1:t<28?22+(t-23)*5.5/5:27.5+(t-28);
+function renderAt(t){
+  cur=t;t=warp(t);
+  const sh=SHOTS.findLastIndex(s=>t>=s.t);
+  bg(t);
+
+  field.visible=false;mood.visible=table.visible=false;hemi.intensity=0;camera.fov=30;
+  fold.visible=false;flip.visible=false;foldStand.visible=false;desk.visible=false;ROW.forEach(p=>p.visible=false);STK.forEach(p=>p.visible=false);if(deckCards)[deckCards,stkCards].flat(3).forEach(c=>c.visible=false);sett.visible=false;hero.visible=true;dock.visible=false;
+  hero.position.set(0,0,0);hero.rotation.set(0,0,0);
+  key.position.set(-30,40,60);key.intensity=2.4;rim.intensity=0;rim.color.set(0xfff2e0);scene.fog=null;amb.intensity=.55;
+  const P=new THREE.Vector3(),L=new THREE.Vector3();
+
+  if(sh===0){ // the phone is set onto the stand (0.8 s), the ring pulses once, the screen wakes
+    const k=eio(lin(t,0,2)),yaw=mix(-.55,-.3,k);
+    P.set(mix(4.5,2,k),mix(-2,-1,k),mix(54,60,k));L.set(mix(1.2,0,k),mix(-.4,0,k),0);
+    hero.rotation.set(LEAN,yaw,0);
+    dockAt(yaw,.3+.7*lin(t,0,.2)*(1-.6*eio(lin(t,.3,1.4))),1);
+    rim.intensity=mix(1.5,3,lin(t,0,1.2));rim.position.set(mix(50,-40,lin(t,0,2)),20,-10);
+    setScr(hero,faceAt(t),0,null,eo(lin(t,.02,.26)));
+  }else if(sh===1){ // on the stand; the stand fades out before the wall
+    const k=lin(t,2,6),yaw=mix(-.3,.1,eio(k));
+    P.set(mix(2,0,k),mix(-1,0,k),mix(60,74,eio(k)));L.set(0,0,0);
+    hero.rotation.set(LEAN*(1-eio(lin(t,5.1,6))),yaw,0);dockAt(yaw,.37,1-eio(lin(t,5,5.7)));
+    setScr(hero,faceAt(t));
+    rim.intensity=2.4;rim.position.set(-50,25,-30);
+  }else if(sh===2||sh===3){ // wall in, wall out around the centre phone, then real page swipes inside it: one continuous move
+    field.visible=true;
+    const k=eio(lin(t,6,8.2)),q=eio(lin(t,8.2,9.5));
+    P.set(mix(0,10,k),mix(0,-34,k),mix(74,170,k));L.set(0,mix(0,-4,k),0);
+    P.lerp(new THREE.Vector3(-19,-4,76),q);L.lerp(new THREE.Vector3(0,-6,0),q);
+    const wave=d=>Math.sin(t*1.7-d*.55)*.12*lin(t,6.6,7.6)*(1-lin(t,8.2,8.9));
+    {const w=wave(.25);hero.rotation.set(w,w*.6,0)}
+    if(t>=9.5){ // slow orbit past the front, a little closer all the time
+      const c=lin(t,9.5,13),yaw=mix(-14,13,c)*DEG,z=mix(78,74,c);
+      P.set(Math.sin(yaw)*z,mix(-4,-5,c),Math.cos(yaw)*z);L.set(0,-6,0);hero.rotation.set(0,0,0)}
+    const beat=Math.floor((t-6)/.5);
+    for(const o of cells){
+      if(o.d<.5||t>=9.5&&!o.keep){o.p.visible=false;continue}
+      const aIn=eo(clamp((t-(6.2+o.d*.24))/.7)),w=wave(o.d);
+      const tile=o.tile;
+      o.p.rotation.set(w,w*.6,0);
+      if(o.keep){ // the phones two rows above / below stay, come closer; later show other-theme boards half a beat after each page
+        const m=eio(lin(t,8.4,9.3)),g=eio(lin(t,8.5,9.2)),dim=1-g;if(g>=1){o.p.visible=false;continue}
+        o.p.visible=true;o.p.position.set(o.x,o.keep*mix(2*GY,o.keep<0?11.6:10.2,m),mix(mix(-50,0,aIn),-6,m)-24*g);o.p.scale.setScalar(mix(.6,1,aIn)*(1-g));
+        const S=[tile,...NBR[o.keep>0?0:1]],T=[0,...SWIPE_T.map(x=>x+.4)],i=step(T,t),f=1;
+        put(o.p.userData.scr,S[Math.max(i-1,0)],dim*(1-f));put(o.p.userData.scr2,S[i],dim*f);
+      }else{
+        const a=aIn*(1-eio(clamp((t-(8.2+(DMAX-o.d)*.05))/.45)));
+        o.p.visible=a>.001;o.p.position.set(o.x,o.y,mix(-50,0,a));o.p.scale.setScalar(mix(.6,1,a));if(o.p.visible)setScr(o.p,tile);
+      }
+    }
+    // centre screen: the opener clock, then the recorded swipes through four card pages
+    runDeck(hero,deckCards,DECK,t,0,fr(FACE[0][0],t));
+    {const a=eo(lin(t,8.7,9.5));STK.forEach((p,i)=>{p.visible=a>0;p.position.set(0,STK_Y[i]+(1-a)*Math.sign(STK_Y[i])*28,0);p.rotation.copy(hero.rotation);
+      runDeck(p,stkCards&&stkCards[i],STK_DECK[i],t,.12*(i+1),fr(i?'f_modular':'f_big_analog',t))})}
+    rim.intensity=1.6*lin(t,9,9.6);rim.position.set(50,30,-30);
+  }else if(sh===4){ // r4: the camera never rests
+    if(t<15.5){ // from the metal edge round to the front while the same clock changes colour, then font, on the beat
+      const sw=eo(lin(t,13,14.1)),c=lin(t,13,15.5),ang=(mix(80,10,sw)-12*c)*DEG,r=mix(30,60,sw)-4*c;
+      P.set(Math.sin(ang)*r*1.3,mix(-5.2,-4.4,sw),Math.cos(ang)*r*1.3);L.set(mix(4.5,0,sw),-6,0);hero.rotation.set(.03,0,0);
+      {const li=clamp(Math.floor((t-13)/.42),0,5);setScr(hero,fr(LOOKS[li][0],0));
+        STK.forEach((p,i)=>{p.visible=true;p.position.set(0,STK_Y[i],0);p.rotation.copy(hero.rotation);setScr(p,fr(LOOKS[(li+2+2*i)%6][0],0))})}
+      rim.intensity=2.2;rim.position.set(60,20,10);
+    }else{ // six phones on the desk, lit one after another, all changing theme together on the beat; the camera trucks along
+      hero.visible=false;const k=lin(t,15.5,18),e=eio(k),fy=-(SH+.28)/2;
+      ROW.forEach((p,i)=>{const a=eo(lin(t,15.5+.16*i,15.9+.16*i));p.visible=a>0;p.position.set(-20+i*11.5,2.6-(1-a)*2.2,-i*5.2);p.rotation.set(-.08,.36,0);p.scale.setScalar(mix(.82,1,a));
+        const sw=t>=17.05+.05*i;setScr(p,fr(ROWP[i][sw?1:0],0),0,null,lin(t,15.55+.16*i,15.8+.16*i))});
+      desk.visible=true;desk.material.opacity=lin(t,15.5,15.9);desk.position.set(8,fy+2.56,-13);desk.scale.set(2.4,2.2,1);
+      P.set(mix(-24,10,e),mix(8,6.5,e),mix(47,43,e));L.set(mix(-9,25,e),1.2,mix(-4,-16,e));
+      rim.intensity=1.8;rim.position.set(50,30,-30)}
+  }else if(sh===5){ // rotate to portrait, then glide to the fold, then the flip
+    const r=eio(lin(t,18.2,18.8)), g1=eio(lin(t,19.1,19.7)), g2=eio(lin(t,20.5,21.1));
+    fold.visible=flip.visible=true;
+    {const yaw=mix(-.16,.12,lin(t,18,19.6));hero.position.set(0,mix(0,4.3,r),0);hero.rotation.set(LEAN,yaw,r*Math.PI/2);dockAt(yaw,.2,1);desk.position.x=22;desk.scale.x=1.9}
+    setScr(hero,fr('s_land',t-18),eio(lin(t,18.35,18.65)),fr('s_port',t-18));
+    fold.position.set(24,DESK_Y+6.16,0);fold.rotation.set(-.15,mix(-.35,-.08,g1),0);fold.userData.sd.visible=false;setScr(fold,fr('x3_fold',0));foldStand.visible=true;foldStand.position.copy(fold.position);foldStand.rotation.y=fold.rotation.y;
+    flip.position.set(44,DESK_Y,1);flip.rotation.set(0,mix(-.55,-.22,g2),0);setScr(flipFront,fr('s_flip',0));
+    const x=mix(mix(0,24,g1),44,g2), z=mix(mix(60,62,g1),54,g2);
+    P.set(x-2,0,z);L.set(x,mix(1,-.4,g2),0);
+    rim.intensity=1.6;rim.position.set(-40,30,-30);
+  }else if(sh===6||sh===7){ // one shot: the folded fold goes to night, the room turns to dusk, it tilts into a tent, the light switches on
+    hero.visible=false;mood.visible=table.visible=true;camera.fov=24;scene.fog=FOG;
+    const dim=lin(t,22.1,22.9),b=eio(lin(t,22.05,22.9));
+    const o=eio(lin(t,23.6,24.7)),h=25*DEG*o,yaw=mix(-6,-25,o)*DEG,yh=TH*Math.cos(h);
+    panels.forEach(p=>{p.position.y=yh;p.rotation.x=-p.userData.sgn*h});hingeBar.position.y=yh+.04;
+    const R=TH*Math.sin(25*DEG),r=TH*Math.sin(h);
+    mood.rotation.set(0,yaw,0);mood.position.set(R*Math.sin(-25*DEG)-r*Math.sin(yaw),0,R*Math.cos(25*DEG)-r*Math.cos(yaw));
+    const lit=eo(lin(t,24.8,25.05)),bloom=eo(lin(t,24.8,25.4));
+    panels.forEach(p=>p.userData.m.color.setScalar(lit));
+    if(CL.n_cover?.s>.2){dayMat.opacity=0;map(coverMat,fr('n_cover',CL.n_cover.s+t-22.6))}   // the app's own day → night change, started at 22.6
+    else{map(coverMat,fr('n_night',t-22));dayMat.opacity=map(dayMat,fr('n_day',t-22))?1-eio(lin(t,22.3,23.1)):0} // or its day and night screens, cross-faded
+    moodLamp.intensity=60*lit;moodSpot.position.set(0,yh-.3,0);moodSpot.intensity=90*bloom;
+    pool.material.opacity=.8*bloom;pool.scale.setScalar(mix(.55,1,bloom));
+    table.material.opacity=b;hemi.intensity=.55*b;amb.intensity=mix(.55,.12,b);key.intensity=mix(2.4,.3,dim)*(1-b)+.25*b;
+    rim.color.set(0xfff2e0).lerp(new THREE.Color(0x8fb2ee),b);rim.intensity=mix(mix(1.6,.4,dim),1.4,b);rim.position.set(mix(-50,-40,b),mix(25,30,b),mix(-30,-50,b));
+    $('room').style.opacity=b;
+    const w=.2*lin(t,22,27.5)+.8*eio(lin(t,23.3,25.1));
+    P.set(mix(-1.32,-2.5,w),mix(14.85,12,w),mix(59.6,58,w));L.set(mix(-1.32,.3,w),mix(3.05,2.6,w),mix(2.83,0,w));
+  }else{hero.visible=false}
+  camera.position.copy(P);camera.up.set(0,1,0);camera.lookAt(L);camera.updateProjectionMatrix();if(sh!==6&&sh!==7)$('room').style.opacity=0;
+
+  // captions: one line at a time, the second half of each pair in coral
+  let line="",hot=false;
+  if(t<1){line="충전기에 꽂으면"}
+  else if(sh<=1){line="시계가 됩니다.";hot=true}
+  else if(sh===2&&t>6.8&&t<8.3){line="시계만 28가지.";hot=true}
+  else if(t>9.6&&t<11.05&&sh<4){line="카드를 골라"}
+  else if(t>11.2&&t<12.7&&sh<4){line="한 화면에.";hot=true}
+  else if(sh===4){line=t<14.25?"색도.":t<15.5?"글꼴도.":"테마도, 내 마음대로.";hot=t>=14.25}
+  else if(sh===5){line=t<19.5?"가로든 세로든,":"폴드도, 플립도.";hot=t>=19.5}
+  else if((sh===6||sh===7)&&t>22.4&&t<23.9){line="불을 끄면, 은은하게"}
+  else if((sh===6||sh===7)&&t>25.1&&t<27.1){line="펼치면, 무드등."}
+  const gap=(a,b)=>t>a&&t<b;
+  const on=!!line&&!(sh<=1&&(gap(.86,1.06)||t>5.9))&&!(sh===4&&(t<13.2||gap(14.15,14.35)||gap(15.38,15.75)||t>17.85))&&!(sh===5&&(t<18.3||gap(19.35,19.6)||t>21.9));
+  if(line){$('capL').textContent=line;$('capS').textContent="";$('cap').classList.toggle('hot',hot);$('cap').classList.toggle('night',(sh===6||sh===7)&&t>22.6);$('cap').classList.toggle('pill',sh===2)}
+  $('cap').classList.toggle('on',on);$('scrim').style.opacity=0;
+  $('endA').classList.toggle('on',sh===8);$('endB').classList.toggle('on',sh===8&&t>27.7);
+  // veil: a soft cream dip into the fold shot, into the night and into the end card
+  const dip=(c,w=.18)=>1-clamp(Math.abs(t-c)/w);
+  $('veil').style.opacity=Math.max(dip(18,.08),dip(22,.12),lin(t,27.05,27.5)*(t<27.55?1:0));
+  renderer.render(scene,camera);
+  SHOTS.forEach((s,i)=>s.el&&s.el.classList.toggle('now',i===sh));
+  $('prog').style.width=(t/TOTAL*100)+'%';$('time').textContent=t.toFixed(1)+'초';
+}
+window.renderAt=renderAt;
+/** one frame with every texture it needs loaded first (the renderer calls this); frame textures of older frames are freed */
+window.renderAtAsync=async t=>{need.clear();used.clear();renderAt(t);
+  if(need.size){await Promise.all([...need].map(load));need.clear();used.clear();renderAt(t)}
+  for(const k in tex)if(/\/\d{4}\.jpg$/.test(k)&&!used.has(k)){tex[k].dispose();delete tex[k]}
+  return true};
+
+// ---------- ui ----------
+SHOTS.forEach((s,i)=>{const n=SHOTS[i+1]?.t??TOTAL;const el=document.createElement('div');el.className='beat';
+  el.innerHTML=`<div class="k">${s.t.toFixed(1)}–${n.toFixed(1)}초</div><div><div class="c">${s.k}</div><div class="m">${s.c?'“'+s.c.join(' ')+'” · ':''}${s.m}</div></div>`;
+  el.onclick=()=>{off=s.t+.01;t0=null;renderAtAsync(off)};s.el=el;$('beats').appendChild(el)});
+let t0=null,off=0,playing=false;const btn=$('play');
+function tick(now){if(!playing)return;if(t0===null)t0=now-off*1000;const t=(now-t0)/1000;if(t>=TOTAL){off=TOTAL;renderAt(TOTAL-.01);playing=false;btn.textContent='다시';return}
+  need.clear();renderAt(t);[...need].forEach(load);requestAnimationFrame(tick)}
+btn.onclick=()=>{if(playing){off=(performance.now()-t0)/1000;playing=false;btn.textContent='재생';return}if(off>=TOTAL)off=0;playing=true;t0=null;btn.textContent='멈춤';requestAnimationFrame(tick)};
+$('bar').onclick=e=>{const r=e.currentTarget.getBoundingClientRect();off=clamp((e.clientX-r.left)/r.width)*TOTAL;t0=null;if(!playing)renderAtAsync(off)};
+
+size();
+await Promise.all([...new Set([...TILES,...NBR.flat(),...[1,2,3,4,5,6,7,8,9,10].map(i=>fr('pg'+i,0))])].map(load));buildDeck();
+$('load').remove();
+await renderAtAsync(3.2);off=0;window.__ready=true;
+</script>

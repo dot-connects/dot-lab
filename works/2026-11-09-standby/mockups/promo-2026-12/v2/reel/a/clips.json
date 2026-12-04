@@ -1,0 +1,249 @@
+{
+"f_analog": {
+"n": 92,
+"ar": 2.2222
+},
+"f_big_analog": {
+"n": 87,
+"ar": 2.2222
+},
+"f_calendar": {
+"n": 94,
+"ar": 2.2222
+},
+"f_day_bar": {
+"n": 91,
+"ar": 2.2222
+},
+"f_digital": {
+"n": 90,
+"ar": 2.2222
+},
+"f_dot_matrix": {
+"n": 87,
+"ar": 2.2222
+},
+"f_fade": {
+"n": 86,
+"ar": 2.2222
+},
+"f_flip": {
+"n": 92,
+"ar": 2.2222
+},
+"f_glass_photo": {
+"n": 90,
+"ar": 2.2222
+},
+"f_lcd": {
+"n": 93,
+"ar": 2.2222
+},
+"f_led": {
+"n": 93,
+"ar": 2.2222
+},
+"f_modular": {
+"n": 91,
+"ar": 2.2222
+},
+"f_relief": {
+"n": 91,
+"ar": 2.2222
+},
+"f_relief_square": {
+"n": 86,
+"ar": 2.2222
+},
+"f_split": {
+"n": 91,
+"ar": 2.2222
+},
+"f_sticker": {
+"n": 91,
+"ar": 2.2222
+},
+"f_thin": {
+"n": 92,
+"ar": 2.2222
+},
+"f_wall": {
+"n": 86,
+"ar": 2.2222
+},
+"f_world": {
+"n": 92,
+"ar": 2.2222
+},
+"n_day": {
+"n": 1,
+"ar": 1.581
+},
+"n_night": {
+"n": 1,
+"ar": 1.581
+},
+"s_flip": {
+"n": 1,
+"ar": 1.105
+},
+"s_fold": {
+"n": 1,
+"ar": 1.3245
+},
+"s_land": {
+"n": 91,
+"ar": 2.2222
+},
+"s_port": {
+"n": 92,
+"ar": 2.2222
+},
+"settings": {
+"n": 1,
+"ar": 0.45
+},
+"sw0": {
+"n": 121,
+"ar": 2.2222,
+"s": 1.433
+},
+"sw1": {
+"n": 118,
+"ar": 2.2222,
+"s": 1.3
+},
+"sw2": {
+"n": 119,
+"ar": 2.2222,
+"s": 1.567
+},
+"sw3": {
+"n": 121,
+"ar": 2.2222,
+"s": 1.6
+},
+"th2_daypaper": {
+"n": 62,
+"ar": 2.2222
+},
+"th2_iphone": {
+"n": 60,
+"ar": 2.2222
+},
+"th2_sky": {
+"n": 63,
+"ar": 2.2222
+},
+"th_daypaper": {
+"n": 58,
+"ar": 2.2222
+},
+"th_iphone": {
+"n": 63,
+"ar": 2.2222
+},
+"th_moodlight": {
+"n": 61,
+"ar": 2.2222
+},
+"th_neon": {
+"n": 63,
+"ar": 2.2222
+},
+"th_radio": {
+"n": 61,
+"ar": 2.2222
+},
+"th_sky": {
+"n": 62,
+"ar": 2.2222
+},
+"th_terminal": {
+"n": 58,
+"ar": 2.2222
+},
+"x_cal": {
+"n": 62,
+"ar": 2.2222
+},
+"_tiles": [
+"a/t/f_analog.jpg",
+"a/t/f_big_analog.jpg",
+"a/t/f_digital.jpg",
+"a/t/f_fade.jpg",
+"a/t/f_flip.jpg",
+"a/t/f_glass_photo.jpg",
+"a/t/f_lcd.jpg",
+"a/t/f_modular.jpg",
+"a/t/f_relief_square.jpg",
+"a/t/f_split.jpg",
+"a/t/f_sticker.jpg",
+"a/t/th2_daypaper.jpg",
+"a/t/th2_iphone.jpg",
+"a/t/th2_sky.jpg",
+"a/t/th_daypaper.jpg",
+"a/t/th_iphone.jpg",
+"a/t/th_moodlight.jpg",
+"a/t/th_neon.jpg",
+"a/t/th_radio.jpg",
+"a/t/th_sky.jpg",
+"a/t/th_terminal.jpg"
+],
+"_looks": [
+[
+"th_iphone",
+"#f0b070"
+],
+[
+"th_daypaper",
+"#d9c9a8"
+],
+[
+"th_sky",
+"#8f8fd8"
+],
+[
+"th_radio",
+"#c9c2b4"
+],
+[
+"th_neon",
+"#ff5edb"
+],
+[
+"th_moodlight",
+"#c9905a"
+],
+[
+"th_terminal",
+"#5fe08a"
+],
+[
+"th2_daypaper",
+"#d9c9a8"
+],
+[
+"th2_sky",
+"#8f8fd8"
+],
+[
+"th2_iphone",
+"#f0b070"
+]
+],
+"_nbr": [
+[
+"a/t/th_daypaper.jpg",
+"a/t/th_sky.jpg",
+"a/t/th2_daypaper.jpg",
+"a/t/th_radio.jpg"
+],
+[
+"a/t/th_sky.jpg",
+"a/t/th_neon.jpg",
+"a/t/th2_sky.jpg",
+"a/t/th_moodlight.jpg"
+]
+]
+}

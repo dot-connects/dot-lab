@@ -1,0 +1,129 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>스탠드 스크린 대략 시안</title><style>
+:root{--cream:#F4EEE3;--paper:#FBF8F2;--navy:#1B2238;--coral:#FF6F59;--sub:#6B6F80;--line:#E2D9C8;--dusk1:#3A4675;--dusk2:#1B2238}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--navy);font-family:"Noto Sans KR","Pretendard","Malgun Gothic",sans-serif;line-height:1.6;-webkit-text-size-adjust:100%}
+.wrap{max-width:1080px;margin:0 auto;padding:20px 16px 80px}
+h1{font-size:26px;margin:8px 0 4px;letter-spacing:-.02em}
+h2{font-size:20px;margin:44px 0 6px;padding-top:14px;border-top:2px solid var(--navy);letter-spacing:-.02em}
+h2 small{font:600 12px ui-monospace,Consolas,monospace;color:var(--coral);margin-right:8px}
+p{margin:6px 0;color:#3b4057;font-size:15px}
+.cap{font-size:13px;color:var(--sub);margin:6px 2px 22px}
+.cap b{color:var(--navy)}
+.tag{display:inline-block;font:700 11px ui-monospace,Consolas,monospace;color:#fff;background:var(--coral);border-radius:4px;padding:1px 6px;margin-right:6px;vertical-align:1px}
+.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px}
+.g3{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px}
+.g4{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:14px}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+nav a{font-size:13px;color:var(--navy);text-decoration:none;border:1px solid var(--line);background:#fff;border-radius:99px;padding:4px 12px}
+
+/* ---- frames: every size inside is in cqw, so the same markup renders at any width (export = real Play pixels) ---- */
+.fr{container-type:inline-size;position:relative;overflow:hidden;width:100%;border-radius:10px;border:1px solid var(--line);font-family:"Noto Sans KR","Pretendard","Malgun Gothic",sans-serif;color:var(--navy);line-height:1.2;letter-spacing:-.02em}
+.fg{aspect-ratio:1024/500}.ss{aspect-ratio:16/9}.rv{aspect-ratio:9/16}
+.day{background:radial-gradient(110% 70% at 50% 8%,#FFFEFA 0%,#F4EEE3 58%,#E7DCC9 100%)}
+.day::before{content:"";position:absolute;left:0;right:0;bottom:0;height:24%;background:linear-gradient(#E9DFCD,#DDD0B9)}
+.rv.day::before{height:36%}
+.dusk{background:radial-gradient(100% 60% at 50% 30%,var(--dusk1),var(--dusk2) 80%);color:#F4EEE3}
+.ph{--w:40;position:absolute;width:calc(var(--w)*1cqw);padding:calc(var(--w)*.013cqw);border-radius:calc(var(--w)*.05cqw);background:#14161c;box-shadow:0 calc(var(--w)*.03cqw) calc(var(--w)*.08cqw) rgba(27,34,56,.28),inset 0 0 0 calc(var(--w)*.003cqw) #4a4d57}
+.ph img{display:block;width:100%;border-radius:calc(var(--w)*.038cqw)}
+.rig{--w:40;position:absolute;width:calc(var(--w)*1cqw)}
+.rig .ph{position:relative;width:100%}
+.rig::after{content:"";display:block;margin:calc(var(--w)*.012cqw) auto 0;width:36%;height:calc(var(--w)*.05cqw);border-radius:50%;background:linear-gradient(#ffffff,#cfc7b8);box-shadow:0 calc(var(--w)*.025cqw) calc(var(--w)*.06cqw) rgba(27,34,56,.3)}
+.rig::before{content:"";position:absolute;left:44%;width:12%;bottom:calc(var(--w)*.02cqw);height:calc(var(--w)*.06cqw);background:linear-gradient(90deg,#d9d2c4,#fff,#cfc7b8)}
+.rig.tall::after{width:70%}
+.glow .ph{box-shadow:0 0 calc(var(--w)*.5cqw) rgba(178,140,255,.7)}
+.cx{left:50%;transform:translateX(-50%)}
+.t{position:absolute;left:0;right:0;text-align:center;font-weight:800}
+.t em{font-style:normal;color:var(--coral)}
+.no{position:absolute;left:3cqw;top:2.6cqw;font:700 1.5cqw ui-monospace,Consolas,monospace;color:var(--coral);letter-spacing:.06em}
+.wall{position:absolute;inset:-30% -22%;display:grid;gap:2cqw;transform:rotate(-9deg);align-content:center}
+.wall .ph{position:relative;width:auto}
+.pill{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--navy);color:#F4EEE3;border-radius:99cqw;font-weight:800;white-space:nowrap;display:flex;align-items:center;box-shadow:0 1cqw 4cqw rgba(27,34,56,.4)}
+.pill em{font-style:normal;color:var(--coral)}
+.chip{position:absolute;left:50%;transform:translateX(-50%);border:.3cqw solid var(--sub);color:var(--sub);border-radius:9cqw;font-weight:600;font-size:2.8cqw;padding:.6cqw 2.2cqw;white-space:nowrap}
+
+/* ---- copy blocks ---- */
+.copy{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:10px 0 18px}
+.copy h3{margin:0 0 6px;font-size:14px;color:var(--coral)}
+.copy h3 span{color:var(--sub);font-weight:500;font-size:12px;margin-left:6px}
+.copy pre{margin:0;white-space:pre-wrap;word-break:keep-all;font:inherit;font-size:15px;color:var(--navy)}
+table{border-collapse:collapse;width:100%;font-size:13px;background:#fff}
+td,th{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+th{background:var(--cream)}
+.scroll{overflow-x:auto}
+body.x{background:#fff}body.x .fr{border:0;border-radius:0}
+
+.rig::before{display:none}.rig::after{width:64%;height:calc(var(--w)*.042cqw);margin-top:calc(var(--w)*-.012cqw);background:linear-gradient(#fff,#d6cfc1);box-shadow:0 calc(var(--w)*.012cqw) calc(var(--w)*.05cqw) rgba(27,34,56,.28)}.rig.tall::after{width:96%}
+.cut img,.one img{display:block;width:100%;border-radius:12px;border:1px solid var(--line)}
+.cuts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.cut p{font-size:13px;margin:4px 2px 10px;color:var(--navy)}
+.one{max-width:420px}.stack>div{margin-bottom:18px}
+details{margin-top:40px;font-size:14px;color:#3b4057}summary{cursor:pointer;font-weight:700}
+</style></head><body><div class="wrap">
+<h1>스탠드 스크린 — 대략 이런 모습</h1>
+<p>6번째 그냥 시켜본 것 · 12-06 게시용. 아직 다시 찍기 전이라, 화면 속 그림은 앱이 그려 둔 실제 화면을 넣었다(시각이 9:24 와 9:41 로 섞여 있다).</p>
+<nav><a href="#rl">릴스</a><a href="#wl">시계 벽</a><a href="#cv">표지</a><a href="#ss">스토어 8장</a></nav>
+
+<h2 id="rl"><small>01</small>릴스</h2>
+<p>0~8초는 그대로. 8초부터는 카메라가 계속 움직인다 — 폰 세 대에 내려앉는 카드, 옆면 스치기, 색·글꼴이 같이 바뀌는 세 대, 줄지은 폰.</p>
+<div class="one"><video controls playsinline preload="metadata" poster="draft/poster.jpg" src="draft/reel-preview.mp4" style="display:block;width:100%;border-radius:12px;border:1px solid var(--line)"></video></div>
+<p class="cap">움직임 미리보기 (작은 화질, 1초에 10장 — 실제는 더 부드럽다)</p>
+<div class="cuts">
+<div class="cut"><img src="draft/c01.jpg" alt=""><p>0초 · 꽂힌 채로 시작, 바로 켜진다</p></div>
+<div class="cut"><img src="draft/c02.jpg" alt=""><p>3초 · 박자마다 시계가 바뀐다</p></div>
+<div class="cut"><img src="draft/c04.jpg" alt=""><p>7초 · 시계 벽 (여기까지 그대로)</p></div>
+<div class="cut"><img src="draft/r01.jpg" alt=""><p>9초 · 벽을 뚫고 들어가면 폰 세 대</p></div>
+<div class="cut"><img src="draft/r02.jpg" alt=""><p>10초 · 세 대에 서로 다른 카드가 내려앉는다</p></div>
+<div class="cut"><img src="draft/r03.jpg" alt=""><p>11초 · 카메라는 계속 돈다 — 다음 카드 묶음</p></div>
+<div class="cut"><img src="draft/r04.jpg" alt=""><p>12초 · 또 다른 카드 묶음</p></div>
+<div class="cut"><img src="draft/r05.jpg" alt=""><p>13초 · 폰 옆면을 스치며 돌아 들어온다</p></div>
+<div class="cut"><img src="draft/r06.jpg" alt=""><p>13.5초 · 세 대가 같이 색이 바뀌고</p></div>
+<div class="cut"><img src="draft/r07.jpg" alt=""><p>14.5초 · 글꼴이 바뀌고</p></div>
+<div class="cut"><img src="draft/r08.jpg" alt=""><p>16초 · 폰들이 줄지어 하나씩 켜진다 (1초 더 천천히)</p></div>
+<div class="cut"><img src="draft/r09.jpg" alt=""><p>18초 · 박자에 맞춰 전부 다른 테마로</p></div>
+<div class="cut"><img src="draft/c10.jpg" alt=""><p>20초 · 받침 위에서 세로로</p></div>
+<div class="cut"><img src="draft/c11.jpg" alt=""><p>21초 · 폴드</p></div>
+<div class="cut"><img src="draft/c11b.jpg" alt=""><p>22초 · 플립</p></div>
+<div class="cut"><img src="draft/c12.jpg" alt=""><p>24초 · 밤 화면</p></div>
+<div class="cut"><img src="draft/c13.jpg" alt=""><p>26초 · 무드등</p></div>
+<div class="cut"><img src="draft/c14.jpg" alt=""><p>29초 · 이름 + 테스터 모집 (4초)</p></div>
+</div>
+
+<h2 id="wl"><small>02</small>7초 시계 벽</h2>
+<p>화면을 꽉 채운다. 같은 시계는 서로 붙지 않고, 고른 11종이 가운데에 온다.</p>
+<div class="one"><img src="draft/wall.jpg" alt=""></div>
+
+<h2 id="cv"><small>03</small>표지 · 대표 이미지 (B)</h2>
+<div class="g2"><div class="one"><div class="fr rv day" id="cv-b" data-w="1080">
+  <div class="wall" style="grid-template-columns:repeat(2,1fr);gap:4cqw"><div class="ph" style="--w:60;"><img src="draft/i/sticker.jpg" alt=""></div><div class="ph" style="--w:60;"><img src="draft/i/rsq.jpg" alt=""></div><div class="ph" style="--w:60;"><img src="draft/i/glass.jpg" alt=""></div><div class="ph" style="--w:60;"><img src="draft/i/mod.jpg" alt=""></div><div class="ph" style="--w:60;"><img src="draft/i/big.jpg" alt=""></div><div class="ph" style="--w:60;"><img src="draft/i/digital.jpg" alt=""></div><div class="ph" style="--w:60;"><img src="draft/i/fade.jpg" alt=""></div><div class="ph" style="--w:60;"><img src="draft/i/flip.jpg" alt=""></div><div class="ph" style="--w:60;"><img src="draft/i/split.jpg" alt=""></div><div class="ph" style="--w:60;"><img src="draft/i/lcd.jpg" alt=""></div><div class="ph" style="--w:60;"><img src="draft/i/analog.jpg" alt=""></div><div class="ph" style="--w:60;"><img src="draft/i/relief.jpg" alt=""></div></div>
+  <div style="position:absolute;left:7cqw;right:7cqw;top:56cqw;background:var(--cream);border-radius:8cqw;padding:7cqw 4cqw 8cqw;text-align:center;font-weight:800;box-shadow:0 2cqw 8cqw rgba(27,34,56,.35)">
+    <div style="font-size:7cqw;color:var(--navy);font-weight:800">충전할 때 켜지는 시계가</div>
+    <div style="font-size:30cqw;line-height:1;color:var(--coral);letter-spacing:-.05em">28<span style="font-size:11cqw;color:var(--navy)">가지</span></div>
+    <div style="font-size:4.6cqw;margin-top:2cqw">6번째 그냥 시켜본 것</div>
+  </div></div><p class="cap">릴스 표지 — 열두 칸 모두 다른 시계</p></div>
+<div><div class="fr fg day" id="fg-b" data-w="1024">
+  <div class="wall" style="grid-template-columns:repeat(4,1fr)"><div class="ph" style="--w:30;"><img src="draft/i/sticker.jpg" alt=""></div><div class="ph" style="--w:30;"><img src="draft/i/rsq.jpg" alt=""></div><div class="ph" style="--w:30;"><img src="draft/i/glass.jpg" alt=""></div><div class="ph" style="--w:30;"><img src="draft/i/mod.jpg" alt=""></div><div class="ph" style="--w:30;"><img src="draft/i/big.jpg" alt=""></div><div class="ph" style="--w:30;"><img src="draft/i/digital.jpg" alt=""></div><div class="ph" style="--w:30;"><img src="draft/i/fade.jpg" alt=""></div><div class="ph" style="--w:30;"><img src="draft/i/flip.jpg" alt=""></div><div class="ph" style="--w:30;"><img src="draft/i/split.jpg" alt=""></div><div class="ph" style="--w:30;"><img src="draft/i/lcd.jpg" alt=""></div><div class="ph" style="--w:30;"><img src="draft/i/analog.jpg" alt=""></div><div class="ph" style="--w:30;"><img src="draft/i/relief.jpg" alt=""></div><div class="ph" style="--w:30;"><img src="draft/i/wall.jpg" alt=""></div><div class="ph" style="--w:30;"><img src="draft/i/rdig.jpg" alt=""></div><div class="ph" style="--w:30;"><img src="draft/i/daybar.jpg" alt=""></div><div class="ph" style="--w:30;"><img src="draft/i/dot.jpg" alt=""></div></div>
+  <div class="pill" style="font-size:3.6cqw;padding:1.6cqw 3.6cqw 1.6cqw 1.8cqw;gap:1.6cqw"><img src="draft/i/icon.png" alt="" style="width:6cqw;border-radius:1.4cqw">Stand Screen&nbsp;<em>시계 28가지</em></div>
+</div><p class="cap">Play 대표 이미지 — 열여섯 칸 모두 다른 시계</p></div></div>
+
+<h2 id="ss"><small>04</small>스토어 스크린샷 8장</h2>
+<p>장마다 다른 시계 · 다른 카드 화면.</p>
+<div class="g2 stack">
+<div><div class="fr ss day" id="ss-1" data-w="1920"><div class="t" style="top:3.2cqw;font-size:4.6cqw">충전기에 꽂으면, <em>탁상시계</em></div><div class="t" style="top:9.6cqw;font-size:3.2cqw;font-weight:500;color:var(--sub)">폰을 세워 두기만 하면 저절로 켜져요</div><div class="rig cx" style="--w:62;top:18.6cqw"><div class="ph"><img src="draft/i/digital.jpg" alt=""></div></div></div><p class="cap">디지털</p></div>
+<div><div class="fr ss day" id="ss-2" data-w="1920"><div class="t" style="top:3.2cqw;font-size:4.6cqw">시계만 <em>28가지</em></div><div class="t" style="top:9.6cqw;font-size:3.2cqw;font-weight:500;color:var(--sub)">플립 · 입체 · 액정 · 사진 위 유리 숫자</div><div style="position:absolute;left:5cqw;right:5cqw;top:16.4cqw;display:grid;grid-template-columns:repeat(4,1fr);gap:1.9cqw 2cqw"><div class="ph" style="--w:21;position:relative;width:auto"><img src="draft/i/mod.jpg" alt=""></div><div class="ph" style="--w:21;position:relative;width:auto"><img src="draft/i/rsq.jpg" alt=""></div><div class="ph" style="--w:21;position:relative;width:auto"><img src="draft/i/sticker.jpg" alt=""></div><div class="ph" style="--w:21;position:relative;width:auto"><img src="draft/i/big.jpg" alt=""></div><div class="ph" style="--w:21;position:relative;width:auto"><img src="draft/i/fade.jpg" alt=""></div><div class="ph" style="--w:21;position:relative;width:auto"><img src="draft/i/digital.jpg" alt=""></div><div class="ph" style="--w:21;position:relative;width:auto"><img src="draft/i/glass.jpg" alt=""></div><div class="ph" style="--w:21;position:relative;width:auto"><img src="draft/i/lcd.jpg" alt=""></div><div class="ph" style="--w:21;position:relative;width:auto"><img src="draft/i/split.jpg" alt=""></div><div class="ph" style="--w:21;position:relative;width:auto"><img src="draft/i/relief.jpg" alt=""></div><div class="ph" style="--w:21;position:relative;width:auto"><img src="draft/i/flip.jpg" alt=""></div><div class="ph" style="--w:21;position:relative;width:auto"><img src="draft/i/analog.jpg" alt=""></div></div></div><p class="cap">열두 칸 모두 다른 시계</p></div>
+<div><div class="fr ss day" id="ss-3" data-w="1920"><div class="t" style="top:3.2cqw;font-size:4.6cqw">카드로 채우는 <em>내 화면</em></div><div class="t" style="top:9.6cqw;font-size:3.2cqw;font-weight:500;color:var(--sub)">날씨 · 일정 · 달력 · 타이머 · 수면 소리 · 추억 · 음악 · 알림</div><div style="position:absolute;left:9cqw;right:9cqw;top:16.6cqw;display:grid;grid-template-columns:repeat(5,1fr);gap:1.5cqw 2.2cqw"><div style="text-align:center"><img src="draft/i/card_weather.jpg" alt="" style="display:block;width:100%;border-radius:1.5cqw;box-shadow:0 .6cqw 1.6cqw rgba(27,34,56,.28)"><div style="font-size:1.45cqw;font-weight:700;margin-top:.35cqw">날씨</div></div><div style="text-align:center"><img src="draft/i/card_agenda.jpg" alt="" style="display:block;width:100%;border-radius:1.5cqw;box-shadow:0 .6cqw 1.6cqw rgba(27,34,56,.28)"><div style="font-size:1.45cqw;font-weight:700;margin-top:.35cqw">오늘 일정</div></div><div style="text-align:center"><img src="draft/i/card_calendar.jpg" alt="" style="display:block;width:100%;border-radius:1.5cqw;box-shadow:0 .6cqw 1.6cqw rgba(27,34,56,.28)"><div style="font-size:1.45cqw;font-weight:700;margin-top:.35cqw">달력</div></div><div style="text-align:center"><img src="draft/i/card_dday.jpg" alt="" style="display:block;width:100%;border-radius:1.5cqw;box-shadow:0 .6cqw 1.6cqw rgba(27,34,56,.28)"><div style="font-size:1.45cqw;font-weight:700;margin-top:.35cqw">D-day</div></div><div style="text-align:center"><img src="draft/i/card_timer.jpg" alt="" style="display:block;width:100%;border-radius:1.5cqw;box-shadow:0 .6cqw 1.6cqw rgba(27,34,56,.28)"><div style="font-size:1.45cqw;font-weight:700;margin-top:.35cqw">집중 타이머</div></div><div style="text-align:center"><img src="draft/i/card_sleep.jpg" alt="" style="display:block;width:100%;border-radius:1.5cqw;box-shadow:0 .6cqw 1.6cqw rgba(27,34,56,.28)"><div style="font-size:1.45cqw;font-weight:700;margin-top:.35cqw">수면 소리</div></div><div style="text-align:center"><img src="draft/i/card_memories.jpg" alt="" style="display:block;width:100%;border-radius:1.5cqw;box-shadow:0 .6cqw 1.6cqw rgba(27,34,56,.28)"><div style="font-size:1.45cqw;font-weight:700;margin-top:.35cqw">추억</div></div><div style="text-align:center"><img src="draft/i/card_music.jpg" alt="" style="display:block;width:100%;border-radius:1.5cqw;box-shadow:0 .6cqw 1.6cqw rgba(27,34,56,.28)"><div style="font-size:1.45cqw;font-weight:700;margin-top:.35cqw">음악</div></div><div style="text-align:center"><img src="draft/i/card_notif.jpg" alt="" style="display:block;width:100%;border-radius:1.5cqw;box-shadow:0 .6cqw 1.6cqw rgba(27,34,56,.28)"><div style="font-size:1.45cqw;font-weight:700;margin-top:.35cqw">알림</div></div><div style="text-align:center"><img src="draft/i/card_alarm.jpg" alt="" style="display:block;width:100%;border-radius:1.5cqw;box-shadow:0 .6cqw 1.6cqw rgba(27,34,56,.28)"><div style="font-size:1.45cqw;font-weight:700;margin-top:.35cqw">알람</div></div></div></div><p class="cap">카드 소개 — 앱이 그린 실제 카드 10장 (새로 넣음)</p></div>
+<div><div class="fr ss day" id="ss-4" data-w="1920"><div class="t" style="top:3.2cqw;font-size:4.6cqw">시계 옆에 <em>날씨 · 일정 · 음악</em></div><div class="t" style="top:9.6cqw;font-size:3.2cqw;font-weight:500;color:var(--sub)">필요한 카드만 골라 한 화면에</div><div class="rig cx" style="--w:62;top:18.6cqw"><div class="ph"><img src="draft/i/pg_paper.jpg" alt=""></div></div></div><p class="cap">종이 테마 — 달력 · 음악 · 날씨</p></div>
+<div><div class="fr ss day" id="ss-5" data-w="1920"><div class="t" style="top:3.2cqw;font-size:4.6cqw">페이지 모양을 <em>마음대로</em></div><div class="t" style="top:9.6cqw;font-size:3.2cqw;font-weight:500;color:var(--sub)">한 칸부터 네 칸까지 · 카드 자리도 내 맘대로</div><div style="position:absolute;left:6cqw;right:6cqw;top:17.4cqw;display:grid;grid-template-columns:repeat(3,1fr);gap:2.6cqw 2.4cqw"><div class="ph" style="--w:27;position:relative;width:auto"><img src="draft/i/big.jpg" alt=""></div><div class="ph" style="--w:27;position:relative;width:auto"><img src="draft/i/ly_two.jpg" alt=""></div><div class="ph" style="--w:27;position:relative;width:auto"><img src="draft/i/ly_big2.jpg" alt=""></div><div class="ph" style="--w:27;position:relative;width:auto"><img src="draft/i/ly_two2.jpg" alt=""></div><div class="ph" style="--w:27;position:relative;width:auto"><img src="draft/i/ly_three.jpg" alt=""></div><div class="ph" style="--w:27;position:relative;width:auto"><img src="draft/i/ly_four.jpg" alt=""></div></div></div><p class="cap">칸 나누기 여섯 가지 (새로 넣음)</p></div>
+<div><div class="fr ss day" id="ss-6" data-w="1920"><div class="t" style="top:3.2cqw;font-size:4.6cqw">테마 7가지, <em>직접 꾸미기까지</em></div><div class="t" style="top:9.6cqw;font-size:3.2cqw;font-weight:500;color:var(--sub)">종이 · 라디오 · 무드등 · 하늘</div><div style="position:absolute;left:14cqw;right:14cqw;top:17cqw;display:grid;grid-template-columns:1fr 1fr;gap:2cqw 3cqw"><div class="ph" style="--w:34;position:relative;width:auto"><img src="draft/i/pg_sky.jpg" alt=""></div><div class="ph" style="--w:34;position:relative;width:auto"><img src="draft/i/pg_mem.jpg" alt=""></div><div class="ph" style="--w:34;position:relative;width:auto"><img src="draft/i/pg_radio.jpg" alt=""></div><div class="ph" style="--w:34;position:relative;width:auto"><img src="draft/i/pg_mood.jpg" alt=""></div></div></div><p class="cap">하늘 · 종이 · 라디오 · 무드등 — 카드도 다 다름</p></div>
+<div><div class="fr ss dusk" id="ss-7" data-w="1920"><div class="t" style="top:3.2cqw;font-size:4.6cqw">불을 끄면, <em>화면도 어둡게</em></div><div class="t" style="top:9.6cqw;font-size:3.2cqw;font-weight:500;color:#B9BEDA">빗소리 · 파도 · 장작불 · 백색소음과 함께</div><div class="rig cx" style="--w:62;top:18.6cqw"><div class="ph"><img src="draft/i/pg_night.jpg" alt=""></div></div></div><p class="cap">밤 화면 + 수면 소리</p></div>
+<div><div class="fr ss day" id="ss-8" data-w="1920"><div class="t" style="top:3.2cqw;font-size:4.6cqw">가로 · 세로 · <em>폴드 · 플립</em></div><div class="t" style="top:9.6cqw;font-size:3.2cqw;font-weight:500;color:var(--sub)">화면 모양에 맞춰 다시 그려요</div><div class="rig tall" style="--w:15.5;left:9cqw;top:17cqw"><div class="ph"><img src="draft/i/port2.jpg" alt=""></div></div><div class="rig " style="--w:36;left:33cqw;top:22cqw"><div class="ph"><img src="draft/i/fold2.jpg" alt=""></div></div><div class="rig " style="--w:22;left:74cqw;top:29cqw"><div class="ph"><img src="draft/i/flipc.jpg" alt=""></div></div></div><p class="cap">세로 = 모듈 · 폴드 = 큰 숫자 아날로그 · 플립 = 흐려지는 숫자</p></div>
+</div>
+
+<details><summary>만드는 쪽 메모 (안 봐도 됨)</summary>
+<p>· 네온 · 터미널 테마는 그림과 글 모두에서 뺐다.<br>· '색 → 글꼴' 장면의 파란 디지털은 임시 그림이다(검정 바탕이 이어진다). 다시 찍을 때 밝은 바탕으로 바꾼다.<br>
+· 검정 바탕 시계를 남색으로 바꾸는 것은 다시 찍을 때 확인한다. 지금 그림은 검정 그대로다.<br>
+· 음악 · 알림 · 알람 · 앱 바로가기 카드는 에뮬레이터에서 채워지는지 확인이 필요하다. 안 되면 그 화면만 앱이 그려 둔 샷을 쓴다.<br>
+· 밤 화면은 오늘 에뮬레이터에서 켜지지 않아 앱이 그려 둔 샷을 썼다.</p></details>
+</div>
+<script>const only=new URLSearchParams(location.search).get('only');if(only){const el=document.getElementById(only);document.body.className='x';document.body.replaceChildren(el);el.style.width=el.dataset.w+'px'}</script>
+</body></html>

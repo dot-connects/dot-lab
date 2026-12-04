@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>스탠드 스크린 녹화 구성</title>
+<style>
+:root{--cream:#F4EEE3;--paper:#FBF8F2;--navy:#1B2238;--coral:#FF6F59;--sub:#6B6F80;--line:#E2D9C8}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--navy);font-family:"Noto Sans KR","Pretendard","Malgun Gothic",sans-serif;line-height:1.6;-webkit-text-size-adjust:100%}
+.wrap{max-width:1080px;margin:0 auto;padding:20px 16px 80px}
+h1{font-size:25px;margin:8px 0 4px;letter-spacing:-.02em}
+h2{font-size:20px;margin:44px 0 6px;padding-top:14px;border-top:2px solid var(--navy);letter-spacing:-.02em}
+h2 small{font:600 12px ui-monospace,Consolas,monospace;color:var(--coral);margin-right:8px}
+h3{font-size:15px;margin:22px 0 8px}
+p{margin:6px 0;color:#3b4057;font-size:15px}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+nav a{font-size:13px;color:var(--navy);text-decoration:none;border:1px solid var(--line);background:#fff;border-radius:99px;padding:4px 12px}
+.note{background:#fff;border:1px solid var(--line);border-left:4px solid var(--coral);border-radius:8px;padding:10px 14px;margin:14px 0;font-size:14px;color:#3b4057}
+code{font:12px ui-monospace,Consolas,monospace;background:var(--cream);padding:1px 5px;border-radius:4px}
+.pal{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:12px 0}
+.sw{background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden;display:flex;flex-direction:column;font-size:13px;padding-bottom:8px}
+.sw i{display:block;height:64px;border-bottom:1px solid var(--line)}
+.sw b{margin:8px 10px 0;font-size:15px}.sw span{margin:0 10px;font:12px ui-monospace,Consolas,monospace;color:var(--sub)}.sw em{margin:4px 10px 0;font-style:normal;color:#3b4057;font-size:12px;line-height:1.4}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--navy);background:#fff;border:1px solid var(--line);border-radius:99px;padding:1px 9px 1px 5px;margin-left:6px;white-space:nowrap}
+.chip i{width:12px;height:12px;border-radius:50%;border:1px solid rgba(27,34,56,.2)}
+.beat{display:flex;flex-wrap:wrap;gap:6px}
+.beat span{display:inline-flex;align-items:center;gap:6px;font-size:13px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:4px 10px}
+.beat i{width:16px;height:16px;border-radius:4px;border:1px solid rgba(27,34,56,.2)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-top:12px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px}
+.card img{display:block;width:100%;border-radius:8px;border:3px solid #14161c}
+.card .t{margin-top:8px;font-size:15px;display:flex;align-items:center;flex-wrap:wrap}
+.card .d{font-size:13px;color:#3b4057;margin-top:2px}
+.f{font-size:12px;margin-top:6px;padding:3px 8px;border-radius:6px;display:inline-block}
+.f.ok{background:#E8F1DC;color:#3d5a1c}.f.chk{background:#FFE9D6;color:#8a4a12}
+.wall{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;background:var(--cream);border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:12px}
+.tile{border:2px solid transparent;border-radius:9px;padding:3px;background:#fff}
+.tile.liked{border-color:var(--coral)}.tile.edge{border:2px dashed #9a9aa6}
+.tile img{display:block;width:100%;border-radius:6px}
+.tile .n{font-size:11px;font-weight:600;display:flex;align-items:center;gap:4px;margin-top:3px;line-height:1.2;min-height:15px}
+.tile .n i{flex:none;width:9px;height:9px;border-radius:50%;border:1px solid rgba(27,34,56,.25)}
+table{border-collapse:collapse;width:100%;font-size:13px;background:#fff}
+td,th{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:middle}
+th{background:var(--cream)}
+.th{height:54px;border-radius:5px;border:2px solid #14161c;margin:2px 4px 2px 0;vertical-align:middle}
+.mini{display:inline-block;font-size:12px;background:var(--cream);border-radius:6px;padding:4px 8px}
+.scroll{overflow-x:auto}
+ol{font-size:15px;color:#3b4057;padding-left:20px}
+@media(max-width:520px){.tile .n{font-size:9px}.wall{gap:5px;padding:6px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>스탠드 스크린 — 녹화 구성 시안</h1>
+<p>2026-12-03 밤 · 녹화 전 확인용. 그림은 전부 앱이 그린 실제 화면이다(스크린샷 테스트 · 오늘 에뮬레이터 캡처). 승인되면 이 구성으로 다시 녹화한다.</p>
+<nav><a href="#pal">팔레트</a><a href="#pg">페이지 10개</a><a href="#wall">시계 벽</a><a href="#st">스토어 8장</a><a href="#nx">내일</a></nav>
+
+<h2 id="pal"><small>01</small>팔레트</h2><p>크림 바탕 위에 여섯 색. 시계·페이지마다 한 색을 주고, 이어지는 두 화면이 같은 색이 되지 않게 순서를 잡는다. 검정 바탕은 남색으로 바꾼다.</p><div class="pal">
+<div class="sw"><i style="background:#F4EEE3"></i><b>크림</b><span>#F4EEE3</span><em>바탕 · 종이 테마 · 밝은 판</em></div>
+<div class="sw"><i style="background:#FDC179"></i><b>살구</b><span>#FDC179</span><em>디지털(운영자 설정) · 무드등</em></div>
+<div class="sw"><i style="background:#FF6F59"></i><b>코랄</b><span>#FF6F59</span><em>강조 글자 · 스티커 · 달력 머리</em></div>
+<div class="sw"><i style="background:#3D8BD8"></i><b>하늘</b><span>#3D8BD8</span><em>큰 숫자 아날로그 · 하늘 테마</em></div>
+<div class="sw"><i style="background:#8AA258"></i><b>세이지</b><span>#8AA258</span><em>모듈 · 액정</em></div>
+<div class="sw"><i style="background:#CFDADA"></i><b>얼음</b><span>#CFDADA</span><em>입체 시계 · 라디오 테마</em></div>
+<div class="sw"><i style="background:#1B2238"></i><b>남색</b><span>#1B2238</span><em>검정 대신 쓰는 어두운 바탕</em></div>
+</div><div class="note"><b>색을 바꾸는 방법 (코드 수정 없음, 설정 값):</b> 시계마다 글자색·배경색(<code>styles.색</code>, <code>background</code>, <code>bgColor</code>), 페이지마다 강조색(<code>boards.accent</code>), 테마 7가지(<code>theme</code>), 페이지 배경 9가지(<code>boardBg</code>: 남색빛·호박빛·오로라·색 직접 고르기 등). 오늘 디지털 글꼴·색을 이 방식으로 넣어 녹화했다. <b>아직 확인 못 한 것:</b> 디지털이 아닌 시계(플립·아날로그·세계 등)의 검정 바탕이 배경색 설정을 따르는지 — 내일 녹화 전에 28종을 한 장으로 뽑아 색부터 보여 드린다.</div>
+<h3>2~6초 시계 10종의 색 순서</h3><div class="beat"><span><i style="background:#FDC179"></i>디지털</span><span><i style="background:#3D8BD8"></i>큰 숫자 아날로그</span><span><i style="background:#8AA258"></i>모듈</span><span><i style="background:#F4EEE3"></i>흐려지는 숫자</span><span><i style="background:#F4EEE3"></i>사진 위 유리</span><span><i style="background:#CFDADA"></i>입체 네모</span><span><i style="background:#FF6F59"></i>스티커</span><span><i style="background:#1B2238"></i>플립</span><span><i style="background:#FDC179"></i>시·분 나눔</span><span><i style="background:#8AA258"></i>액정</span></div>
+<h2 id="pg"><small>02</small>녹화할 페이지 10개</h2><p>넘기는 순서대로. 카드 조합·테마·색이 페이지마다 다르다. 그림은 앱이 같은 구성으로 그린 실제 화면(스크린샷 테스트)이고, 녹화 때는 9:41·오늘 날짜·실제 날씨로 다시 찍힌다.</p><div class="grid2">
+<div class="card"><img src="img/s00.jpg" alt=""><div class="t"><b>1. 한눈에</b><span class="chip"><i style="background:#FDC179"></i>살구</span></div><div class="d">큰 칸 + 작은 칸 2 — 시계(디지털) · 오늘 일정 · 날씨<br>기본 테마, 배경 &#x27;남색빛&#x27;</div><div class="f ok">설정만으로 됨 (오늘 같은 방식으로 녹화함)</div></div>
+<div class="card"><img src="img/s01.jpg" alt=""><div class="t"><b>2. 종이 책상</b><span class="chip"><i style="background:#F4EEE3"></i>크림</span></div><div class="d">세 칸 — 달력(큰 날짜) · 미디어 · 날씨<br>종이 테마</div><div class="f chk">달력·날씨는 됨. 미디어 카드는 에뮬레이터에서 확인 필요 (재생 중인 음악이 있어야 함)</div></div>
+<div class="card"><img src="img/s02.jpg" alt=""><div class="t"><b>3. 하늘 네 칸</b><span class="chip"><i style="background:#3D8BD8"></i>하늘</span></div><div class="d">네 칸 — 시계(아날로그) · 날씨 · 오늘 일정 · D-day<br>하늘 테마</div><div class="f ok">설정만으로 됨 (오늘 같은 방식으로 녹화함)</div></div>
+<div class="card"><img src="img/s03.jpg" alt=""><div class="t"><b>4. 추억</b><span class="chip"><i style="background:#F4EEE3"></i>크림</span></div><div class="d">두 칸 — 추억(N년 전 오늘) · 시계(플립)<br>종이 테마</div><div class="f ok">설정만으로 됨 (오늘 같은 방식으로 녹화함)</div></div>
+<div class="card"><img src="img/s04.jpg" alt=""><div class="t"><b>5. 무드등</b><span class="chip"><i style="background:#FDC179"></i>살구</span></div><div class="d">작은 칸 2 + 큰 칸 — 날씨 · D-day · 시계(아날로그)<br>무드등 테마</div><div class="f ok">설정만으로 됨 (오늘 같은 방식으로 녹화함)</div></div>
+<div class="card"><img src="img/s05.jpg" alt=""><div class="t"><b>6. 라디오</b><span class="chip"><i style="background:#CFDADA"></i>얼음</span></div><div class="d">세 칸 — 미디어 · 시계(플립) · 오늘 일정<br>라디오 테마</div><div class="f chk">미디어 카드는 에뮬레이터에서 확인 필요 — 안 되면 배터리 카드로 바꿈</div></div>
+<div class="card"><img src="img/s06.jpg" alt=""><div class="t"><b>7. 입체 시계와 날씨</b><span class="chip"><i style="background:#CFDADA"></i>얼음</span></div><div class="d">큰 칸 + 작은 칸 2 — 시계(입체) · 날씨 · D-day<br>하늘 테마</div><div class="f ok">설정만으로 됨 (오늘 같은 방식으로 녹화함)</div></div>
+<div class="card"><img src="img/s07.jpg" alt=""><div class="t"><b>8. 집중</b><span class="chip"><i style="background:#8AA258"></i>세이지</span></div><div class="d">작은 칸 2 + 큰 칸 — 집중 타이머 · 수면 소리 · 달력<br>기본 테마, 강조색 세이지</div><div class="f ok">설정만으로 됨 (오늘 같은 방식으로 녹화함)</div></div>
+<div class="card"><img src="img/s08.jpg" alt=""><div class="t"><b>9. 알림</b><span class="chip"><i style="background:#1B2238"></i>남색</span></div><div class="d">네 칸 — 시계 · 알림 · 날씨 · 집중 타이머<br>기본 테마, 배경 &#x27;남색빛&#x27;</div><div class="f chk">알림 카드는 에뮬레이터에서 확인 필요 (테스트 알림 + 알림 읽기 허용)</div></div>
+<div class="card"><img src="img/s09.jpg" alt=""><div class="t"><b>10. 아침 준비</b><span class="chip"><i style="background:#FF6F59"></i>코랄</span></div><div class="d">네 칸 — 시계(LED) · 알람 · 앱 바로가기 · 추억<br>기본 테마, 강조색 코랄</div><div class="f chk">알람·앱 바로가기는 에뮬레이터에서 확인 필요 (오늘 알람 넣기는 실패)</div></div>
+</div><div class="note"><b>카드 가짓수:</b> 시계 · 날씨 · 오늘 일정 · 달력 · D-day · 집중 타이머 · 수면 소리 · 추억 · 미디어 · 알림 · 알람 · 앱 바로가기 = 12종 (배터리는 미디어가 안 될 때 대신). 오늘 릴스는 4페이지에 7종이었다.</div>
+<h2 id="wall"><small>03</small>7초 시계 벽 — 4 × 7 = 28종, 중복 없음</h2><p>"시계만 28가지"라는 글자와 타일 수가 똑같다. 코랄 테두리 = 운영자가 고른 11종(가운데 두 줄과 그 위). 회색 점선 = 파스텔·공 숫자·한글(모서리).</p><div class="wall" id="wallgrid">
+<div class="tile "><img src="img/s10.jpg" alt=""><div class="n"><i style="background:#FDC179"></i>가는 선</div></div>
+<div class="tile liked"><img src="img/s11.jpg" alt=""><div class="n"><i style="background:#1B2238"></i>아날로그</div></div>
+<div class="tile "><img src="img/s12.jpg" alt=""><div class="n"><i style="background:#FF6F59"></i>달력과 시계</div></div>
+<div class="tile edge"><img src="img/s13.jpg" alt=""><div class="n"><i style="background:#FDC179"></i>한글 시계</div></div>
+<div class="tile "><img src="img/s14.jpg" alt=""><div class="n"><i style="background:#F4EEE3"></i>벽시계</div></div>
+<div class="tile liked"><img src="img/s15.jpg" alt=""><div class="n"><i style="background:#3D8BD8"></i>큰 숫자 아날로그</div></div>
+<div class="tile liked"><img src="img/s16.jpg" alt=""><div class="n"><i style="background:#8AA258"></i>모듈</div></div>
+<div class="tile "><img src="img/s17.jpg" alt=""><div class="n"><i style="background:#3D8BD8"></i>하루 막대</div></div>
+<div class="tile "><img src="img/s18.jpg" alt=""><div class="n"><i style="background:#CFDADA"></i>입체 시계</div></div>
+<div class="tile liked"><img src="img/s19.jpg" alt=""><div class="n"><i style="background:#FDC179"></i>디지털</div></div>
+<div class="tile liked"><img src="img/s20.jpg" alt=""><div class="n"><i style="background:#F4EEE3"></i>사진 위 유리</div></div>
+<div class="tile "><img src="img/s21.jpg" alt=""><div class="n"><i style="background:#FF6F59"></i>색 블록</div></div>
+<div class="tile "><img src="img/s22.jpg" alt=""><div class="n"><i style="background:#1B2238"></i>세계</div></div>
+<div class="tile liked"><img src="img/s23.jpg" alt=""><div class="n"><i style="background:#F4EEE3"></i>흐려지는 숫자</div></div>
+<div class="tile liked"><img src="img/s24.jpg" alt=""><div class="n"><i style="background:#CFDADA"></i>입체 네모</div></div>
+<div class="tile "><img src="img/s25.jpg" alt=""><div class="n"><i style="background:#FF6F59"></i>LED</div></div>
+<div class="tile "><img src="img/s26.jpg" alt=""><div class="n"><i style="background:#FDC179"></i>전광판</div></div>
+<div class="tile liked"><img src="img/s27.jpg" alt=""><div class="n"><i style="background:#F4EEE3"></i>스티커</div></div>
+<div class="tile liked"><img src="img/s28.jpg" alt=""><div class="n"><i style="background:#1B2238"></i>플립</div></div>
+<div class="tile "><img src="img/s29.jpg" alt=""><div class="n"><i style="background:#3D8BD8"></i>테두리 초</div></div>
+<div class="tile "><img src="img/s30.jpg" alt=""><div class="n"><i style="background:#1B2238"></i>책상</div></div>
+<div class="tile liked"><img src="img/s31.jpg" alt=""><div class="n"><i style="background:#FDC179"></i>시·분 나눔</div></div>
+<div class="tile liked"><img src="img/s32.jpg" alt=""><div class="n"><i style="background:#8AA258"></i>액정</div></div>
+<div class="tile "><img src="img/s33.jpg" alt=""><div class="n"><i style="background:#CFDADA"></i>입체 디지털</div></div>
+<div class="tile edge"><img src="img/s34.jpg" alt=""><div class="n"><i style="background:#3D8BD8"></i>파스텔</div></div>
+<div class="tile "><img src="img/s35.jpg" alt=""><div class="n"><i style="background:#F4EEE3"></i>사진 위 시간</div></div>
+<div class="tile "><img src="img/s36.jpg" alt=""><div class="n"><i style="background:#FDC179"></i>풍선</div></div>
+<div class="tile edge"><img src="img/s37.jpg" alt=""><div class="n"><i style="background:#FF6F59"></i>공 숫자</div></div>
+</div><div class="note">지금 그림의 검정 바탕 타일(아날로그·플립·세계·가는 선·LED·전광판·책상 등)은 녹화 때 남색 바탕이나 색 판으로 바꾸는 것이 목표다 — 위 "아직 확인 못 한 것" 참고. 안 바뀌는 시계가 있으면 그 시계는 바깥 줄로 옮긴다. 대표 이미지와 표지 B 도 이 28종 벽으로 다시 만든다.</div>
+<h2 id="st"><small>04</small>스토어 스크린샷 8장</h2><p>장마다 다른 페이지·시계. 같은 화면이 두 번 나오지 않는다.</p><div class="scroll"><table><tr><th>#</th><th>문구</th><th>화면</th><th>무엇</th><th>색</th></tr>
+<tr><td>1</td><td><b>충전기에 꽂으면, 탁상시계</b></td><td><img class="th" src="img/s19.jpg" alt=""></td><td>디지털 (운영자 설정) · 받침 위</td><td><span class="chip"><i style="background:#FDC179"></i>살구</span></td></tr>
+<tr><td>2</td><td><b>시계만 28가지</b></td><td><span class="mini">시계 벽 (03)</span></td><td>시계 벽 4×7 — 28종 전부, 중복 없음 (대표 이미지·표지 B 와 같은 그림)</td><td><span class="chip">팔레트 전부</span></td></tr>
+<tr><td>3</td><td><b>내 사진 위에 유리 시계</b></td><td><img class="th" src="img/s20.jpg" alt=""></td><td>사진 위 유리 시계</td><td><span class="chip"><i style="background:#F4EEE3"></i>크림</span></td></tr>
+<tr><td>4</td><td><b>시계 옆에 날씨 · 일정 · 음악</b></td><td><img class="th" src="img/s01.jpg" alt=""></td><td>&#x27;종이 책상&#x27; 페이지</td><td><span class="chip"><i style="background:#F4EEE3"></i>크림</span></td></tr>
+<tr><td>5</td><td><b>오늘이 한눈에</b></td><td><img class="th" src="img/s16.jpg" alt=""><img class="th" src="img/s38.jpg" alt=""></td><td>모듈 + 달력 카드 &#x27;큰 날짜&#x27;</td><td><span class="chip"><i style="background:#8AA258"></i>세이지</span></td></tr>
+<tr><td>6</td><td><b>테마 7가지, 직접 꾸미기까지</b></td><td><img class="th" src="img/s02.jpg" alt=""><img class="th" src="img/s03.jpg" alt=""><img class="th" src="img/s05.jpg" alt=""><img class="th" src="img/s04.jpg" alt=""></td><td>하늘 네 칸 · 추억 · 라디오 · 무드등 — 네 장 모두 다른 카드</td><td><span class="chip"><i style="background:#3D8BD8"></i>하늘</span><span class="chip"><i style="background:#F4EEE3"></i>크림</span><span class="chip"><i style="background:#CFDADA"></i>얼음</span><span class="chip"><i style="background:#FDC179"></i>살구</span></td></tr>
+<tr><td>7</td><td><b>불을 끄면, 화면도 어둡게</b></td><td><img class="th" src="img/s39.jpg" alt=""></td><td>밤 화면 + 수면 소리</td><td><span class="chip"><i style="background:#1B2238"></i>남색</span></td></tr>
+<tr><td>8</td><td><b>가로 · 세로 · 폴드 · 플립</b></td><td><img class="th" src="img/s40.jpg" alt=""><img class="th" src="img/s41.jpg" alt=""><img class="th" src="img/s42.jpg" alt=""></td><td>세로 = 큰 숫자 아날로그 · 폴드 = 입체 네모 · 플립 = 흐려지는 숫자</td><td><span class="chip"><i style="background:#3D8BD8"></i>하늘</span><span class="chip"><i style="background:#CFDADA"></i>얼음</span><span class="chip"><i style="background:#F4EEE3"></i>크림</span></td></tr>
+</table></div>
+<h2 id="nx"><small>05</small>승인되면 내일 할 일</h2><ol><li>28종 색 확인용 한 장을 먼저 뽑아 보여 드림 (검정 → 남색이 되는지).</li><li>미디어·알림·알람·앱 바로가기 카드가 에뮬레이터에서 채워지는지 확인. 안 되는 카드는 배터리 등으로 바꾸고 알려 드림.</li><li>밤 화면이 오늘은 에뮬레이터에서 안 켜졌다 — 원인을 먼저 찾고, 안 되면 지금처럼 앱 자체 렌더 샷을 쓴다.</li><li>페이지 10개 · 시계 28종 녹화 → 릴스 · 스토어 8장 · 대표 이미지/표지 B 다시.</li></ol></div></body></html>

@@ -1,0 +1,86 @@
+<meta charset="utf-8">
+<title>Stand Screen 릴스 v2 (밝은 판)</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;600;700&display=swap">
+<style>
+/* Layout: dark page, left = live 3D 9:16 film, right = shot list. Stacks on phones. */
+:root{
+  --bg:#FBF8F2; --panel:#fff; --line:#E2D9C8; --fg:#1B2238; --ink2:#6B6F80; --acc:#FF6F59;
+  --f:"Noto Sans KR",system-ui,-apple-system,"Malgun Gothic",sans-serif;
+  color-scheme:light;
+}
+body{background:var(--bg);color:var(--fg);font-family:var(--f);line-height:1.55}
+.wrap{max-width:1100px;margin:0 auto;padding-block:28px 60px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1{font-size:22px;font-weight:700;margin:0 0 4px;letter-spacing:-.01em}
+.lead{color:var(--ink2);font-size:14px;margin:0 0 22px;max-width:68ch}
+.grid{display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);gap:32px;align-items:start}
+@media(max-width:840px){.grid{grid-template-columns:minmax(0,1fr)}}
+.stage{position:relative;width:100%;max-width:400px;aspect-ratio:9/16;border-radius:14px;overflow:hidden;background:#F4EEE3}
+#bg{position:absolute;inset:0}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block}
+/* captions sit just under the phone, above the Reels account/caption overlay (bottom ~20 %) */
+.cap{position:absolute;left:0;right:0;bottom:25%;text-align:center;color:#1B2238;opacity:0;transform:translateY(6px);transition:opacity .4s ease,transform .4s ease;padding:0 20px;text-shadow:0 1px 10px rgba(244,238,227,.95);pointer-events:none}
+.cap.on{opacity:1;transform:none}
+.cap .l{font-size:24px;font-weight:700;letter-spacing:-.03em}.cap.hot .l{color:#FF6F59}.cap.pill .l{display:inline-block;background:#F4EEE3;border-radius:99px;padding:6px 18px;box-shadow:0 4px 18px rgba(27,34,56,.22)}.cap.night{color:#F4EEE3;text-shadow:0 2px 12px rgba(10,14,30,.8)}
+.cap .s{display:block;font-size:13px;font-weight:400;color:#d0d0d6;margin-top:4px;letter-spacing:.01em}
+.veil{position:absolute;inset:0;background:#F4EEE3;pointer-events:none}
+.end{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 24px;pointer-events:none}
+.end .a,.end .b{display:flex;flex-direction:column;align-items:center;gap:8px;opacity:0;transform:translateY(6px);transition:opacity .7s ease,transform .7s ease}
+.end .on{opacity:1;transform:none}
+.end img{width:64px;height:64px;border-radius:15px}
+.end{color:#1B2238}.end b{font-size:30px;font-weight:700;letter-spacing:-.03em}
+.end .s{font-size:13px;font-weight:500;color:#6B6F80}
+.end .b{margin-top:34px;background:#1B2238;color:#F4EEE3;border-radius:18px;padding:18px 22px;gap:6px;min-width:230px}.end .b .s{color:#B9BEDA}
+.end .tag{font-size:11px;font-weight:700;letter-spacing:.2em;color:#FF6F59}
+.end .big{font-size:19px;font-weight:700;letter-spacing:-.02em}
+.end .cta{font-size:15px;font-weight:700;color:#fff;margin-top:8px;background:#FF6F59;border-radius:99px;padding:5px 16px}
+.ui{display:flex;gap:10px;align-items:center;margin-top:12px;max-width:400px}
+.ui button{font:inherit;font-size:14px;font-weight:700;padding:9px 16px;border-radius:10px;border:0;background:var(--fg);color:#fff;cursor:pointer}
+.ui button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.bar{flex:1;height:14px;display:flex;align-items:center;cursor:pointer}.bar span{flex:1;height:3px;background:var(--line);border-radius:2px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--fg)}
+.t{font-size:12px;color:var(--ink2);font-variant-numeric:tabular-nums;min-width:44px;text-align:right}
+.load{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#777;font-size:13px}
+.beats{display:flex;flex-direction:column;gap:8px}
+.beat{display:grid;grid-template-columns:84px minmax(0,1fr);gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);cursor:pointer}
+.beat.now{border-color:var(--fg)}
+.beat .k{font-size:12px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.beat .c{font-size:15px;font-weight:700}
+.beat .m{font-size:13px;color:var(--ink2)}
+.notes{margin-top:24px;border-top:1px solid var(--line);padding-top:16px;display:grid;gap:10px;font-size:14px}
+.notes h2{font-size:15px;margin:0}
+.notes p{margin:0;color:var(--ink2);max-width:72ch}
+.notes b{color:var(--fg)}
+</style>
+
+<div class="wrap">
+  <h1>Stand Screen 릴스 v2</h1>
+  <p class="lead">옛 릴스(v10)의 순서와 박자 그대로, 배경을 아침 책상 톤으로 밝히고 폰 화면은 에뮬레이터에서 찍은 실제 앱 녹화입니다.</p>
+  <div class="grid">
+    <div>
+      <div class="stage" id="stage">
+        <div id="bg"></div>
+        <div id="room" style="position:absolute;inset:0;opacity:0;overflow:hidden;background:linear-gradient(#3A4675,#1B2238 66%)">
+          <i style="position:absolute;left:-2%;top:-4%;width:11%;height:58%;background:linear-gradient(#7f95d6,transparent);filter:blur(14px);opacity:.3"></i>
+          <i style="position:absolute;left:13%;top:-4%;width:8%;height:54%;background:linear-gradient(#7f95d6,transparent);filter:blur(12px);opacity:.25"></i>
+          <i style="position:absolute;left:25%;top:-4%;width:12%;height:57%;background:linear-gradient(#7f95d6,transparent);filter:blur(16px);opacity:.35"></i>
+          <i style="position:absolute;left:41%;top:-4%;width:7%;height:52%;background:linear-gradient(#7f95d6,transparent);filter:blur(12px);opacity:.25"></i>
+        </div>
+        <canvas id="gl"></canvas>
+        <div id="scrim" style="position:absolute;left:0;right:0;bottom:0;height:55%;background:linear-gradient(transparent,rgba(244,238,227,.96) 62%);opacity:0;transition:opacity .5s ease;pointer-events:none"></div>
+        <div class="cap" id="cap"><span class="l" id="capL"></span><span class="s" id="capS"></span></div>
+        <div class="end" id="end">
+          <div class="a" id="endA"><img src="s/icon.png" alt=""><b>Stand Screen</b><span class="s">충전하는 동안, 시계가 됩니다</span></div>
+          <div class="b" id="endB"><span class="tag">TESTER</span><span class="big">먼저 써 볼 분을 찾습니다</span><span class="s">Android 14 이상 · 14일 테스트</span><span class="cta">프로필 링크에서 신청</span></div>
+        </div>
+        <div class="veil" id="veil"></div>
+        <div class="load" id="load">불러오는 중…</div>
+      </div>
+      <div class="ui"><button id="play" type="button">재생</button><div class="bar" id="bar"><span><i id="prog"></i></span></div><span class="t" id="time">0.0초</span></div>
+    </div>
+    <div>
+      <div class="beats" id="beats"></div>
+      </div>
+  </div>
+</div>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>

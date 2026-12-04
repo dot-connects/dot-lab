@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>스탠드 스크린 녹화 구성</title>
+<style>
+:root{--cream:#F4EEE3;--paper:#FBF8F2;--navy:#1B2238;--coral:#FF6F59;--sub:#6B6F80;--line:#E2D9C8}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--navy);font-family:"Noto Sans KR","Pretendard","Malgun Gothic",sans-serif;line-height:1.6;-webkit-text-size-adjust:100%}
+.wrap{max-width:1080px;margin:0 auto;padding:20px 16px 80px}
+h1{font-size:25px;margin:8px 0 4px;letter-spacing:-.02em}
+h2{font-size:20px;margin:44px 0 6px;padding-top:14px;border-top:2px solid var(--navy);letter-spacing:-.02em}
+h2 small{font:600 12px ui-monospace,Consolas,monospace;color:var(--coral);margin-right:8px}
+h3{font-size:15px;margin:22px 0 8px}
+p{margin:6px 0;color:#3b4057;font-size:15px}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+nav a{font-size:13px;color:var(--navy);text-decoration:none;border:1px solid var(--line);background:#fff;border-radius:99px;padding:4px 12px}
+.note{background:#fff;border:1px solid var(--line);border-left:4px solid var(--coral);border-radius:8px;padding:10px 14px;margin:14px 0;font-size:14px;color:#3b4057}
+code{font:12px ui-monospace,Consolas,monospace;background:var(--cream);padding:1px 5px;border-radius:4px}
+.pal{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:12px 0}
+.sw{background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden;display:flex;flex-direction:column;font-size:13px;padding-bottom:8px}
+.sw i{display:block;height:64px;border-bottom:1px solid var(--line)}
+.sw b{margin:8px 10px 0;font-size:15px}.sw span{margin:0 10px;font:12px ui-monospace,Consolas,monospace;color:var(--sub)}.sw em{margin:4px 10px 0;font-style:normal;color:#3b4057;font-size:12px;line-height:1.4}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--navy);background:#fff;border:1px solid var(--line);border-radius:99px;padding:1px 9px 1px 5px;margin-left:6px;white-space:nowrap}
+.chip i{width:12px;height:12px;border-radius:50%;border:1px solid rgba(27,34,56,.2)}
+.beat{display:flex;flex-wrap:wrap;gap:6px}
+.beat span{display:inline-flex;align-items:center;gap:6px;font-size:13px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:4px 10px}
+.beat i{width:16px;height:16px;border-radius:4px;border:1px solid rgba(27,34,56,.2)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-top:12px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px}
+.card img{display:block;width:100%;border-radius:8px;border:3px solid #14161c}
+.card .t{margin-top:8px;font-size:15px;display:flex;align-items:center;flex-wrap:wrap}
+.card .d{font-size:13px;color:#3b4057;margin-top:2px}
+.f{font-size:12px;margin-top:6px;padding:3px 8px;border-radius:6px;display:inline-block}
+.f.ok{background:#E8F1DC;color:#3d5a1c}.f.chk{background:#FFE9D6;color:#8a4a12}
+.wall{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;background:var(--cream);border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:12px}
+.tile{border:2px solid transparent;border-radius:9px;padding:3px;background:#fff}
+.tile.liked{border-color:var(--coral)}.tile.edge{border:2px dashed #9a9aa6}
+.tile img{display:block;width:100%;border-radius:6px}
+.tile .n{font-size:11px;font-weight:600;display:flex;align-items:center;gap:4px;margin-top:3px;line-height:1.2;min-height:15px}
+.tile .n i{flex:none;width:9px;height:9px;border-radius:50%;border:1px solid rgba(27,34,56,.25)}
+table{border-collapse:collapse;width:100%;font-size:13px;background:#fff}
+td,th{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:middle}
+th{background:var(--cream)}
+.th{height:54px;border-radius:5px;border:2px solid #14161c;margin:2px 4px 2px 0;vertical-align:middle}
+.mini{display:inline-block;font-size:12px;background:var(--cream);border-radius:6px;padding:4px 8px}
+.scroll{overflow-x:auto}
+ol{font-size:15px;color:#3b4057;padding-left:20px}
+@media(max-width:520px){.tile .n{font-size:9px}.wall{gap:5px;padding:6px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>스탠드 스크린 — 녹화 구성 시안</h1>
+<p>2026-12-03 밤 · 녹화 전 확인용. 그림은 전부 앱이 그린 실제 화면이다(스크린샷 테스트 · 오늘 에뮬레이터 캡처). 승인되면 이 구성으로 다시 녹화한다.</p>
+<nav><a href="#pal">팔레트</a><a href="#pg">페이지 10개</a><a href="#wall">시계 벽</a><a href="#st">스토어 8장</a><a href="#nx">내일</a></nav>
