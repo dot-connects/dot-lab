@@ -3,7 +3,11 @@
 //   now: the old flat extrusion       a: a stuffed felt cushion with stitches
 //   b:   a cut-glass gold ornament (faceted, ridged arms) on a bead and spike
 //   c:   a lantern: frosted faceted core inside a gold rim with ten bulbs
+//   bf:  B's shape, thicker, in golden fluff (the fluffballs' shell fur) on a pompom      (operator 12-04: "B, more depth,
+//   bg:  B's shape, thicker, in glass: bright edges, a gold core that lights inside        a fluffy one and a glass one")
 import * as THREE from "three";
+import { mergeGeometries } from "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/BufferGeometryUtils.js";
+import { furTint } from "./tteok3d.js";
 
 const R = 0.7, r = 0.3;
 const outline = (ro = R, ri = r) => [...Array(10)].map((_, k) => { const a = k / 10 * Math.PI * 2, d = k % 2 ? ri : ro; return new THREE.Vector2(Math.sin(a) * d, Math.cos(a) * d); });
@@ -20,8 +24,46 @@ function faceted(ro, ri, depth) {
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3)); g.computeVertexNormals(); return g;
 }
 
+/** B with volume: a wall of half-thickness `wall` round the outline, then the ridged faces up to the centre at `depth`.
+ *  smooth: shared vertices (rounded, for fur); else flat facets. Faces are turned to point away from the centre. */
+function thickStar(ro, ri, depth, wall, smooth) {
+  const p = outline(ro, ri), pos = [0, 0, depth, 0, 0, -depth], idx = [];
+  p.forEach(q => pos.push(q.x, q.y, wall)); p.forEach(q => pos.push(q.x, q.y, -wall));
+  const P = i => 2 + (i % 10), Q = i => 12 + (i % 10);
+  for (let i = 0; i < 10; i++) idx.push(0, P(i), P(i + 1), 1, Q(i), Q(i + 1), P(i), Q(i), Q(i + 1), P(i), Q(i + 1), P(i + 1));
+  const v = k => new THREE.Vector3(pos[k * 3], pos[k * 3 + 1], pos[k * 3 + 2]);
+  for (let t = 0; t < idx.length; t += 3) {
+    const a = v(idx[t]), b = v(idx[t + 1]), c = v(idx[t + 2]), n = b.clone().sub(a).cross(c.clone().sub(a)), m = a.add(b).add(c);
+    if (n.dot(m) < 0) [idx[t + 1], idx[t + 2]] = [idx[t + 2], idx[t + 1]];
+  }
+  let g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+  if (!smooth) g = g.toNonIndexed();
+  g.computeVertexNormals(); return g;
+}
+/** Thin bars along the given segments, merged: glass edges that stay visible on a phone (lines are 1 px). */
+function bars(segs, rad) {
+  return mergeGeometries(segs.map(([a, b]) => { const d = b.clone().sub(a), c = new THREE.CylinderGeometry(rad, rad, d.length(), 5, 1);
+    c.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize())); return c.translate(...a.clone().add(b).multiplyScalar(0.5).toArray()); }));
+}
+let NOISE = null;
+const noise = () => { if (NOISE) return NOISE; const n = 64, d = new Uint8Array(n * n * 4); for (let i = 0; i < n * n; i++) { const v = Math.random() * 255; d.set([v, v, v, 255], i * 4); }
+  NOISE = new THREE.DataTexture(d, n, n); NOISE.wrapS = NOISE.wrapT = THREE.RepeatWrapping; NOISE.magFilter = THREE.NearestFilter; NOISE.needsUpdate = true; return NOISE; };
+/** Shell fur like the fluffballs: N copies pushed out along the normals, hairs cut from noise; roots darker (depth),
+ *  lit with the village's night tint; `glow` is added when the star is on. */
+function furStar(geo, N, len, density) {
+  const src = geo.index ? geo.toNonIndexed() : geo, n = src.attributes.position.count, out = new THREE.BufferGeometry();
+  for (const name of ["position", "normal"]) { const a = src.attributes[name], arr = new Float32Array(a.array.length * (N + 1)); for (let i = 0; i <= N; i++) arr.set(a.array, i * a.array.length); out.setAttribute(name, new THREE.BufferAttribute(arr, 3)); }
+  const k = new Float32Array(n * (N + 1)); for (let i = 0; i <= N; i++) k.fill(i / N, i * n, (i + 1) * n); out.setAttribute("k", new THREE.BufferAttribute(k, 1));
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { tex: { value: noise() }, len: { value: len }, den: { value: density }, col: { value: new THREE.Color() }, glow: { value: new THREE.Color() }, tint: furTint },
+    vertexShader: "attribute float k; uniform float len; varying vec3 vP; varying vec3 vV; varying float vK; void main(){ vK = k; vP = position; vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = mv.xyz; vec3 p = position + normal * len * k * (1.0 - 0.3 * k); gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }",
+    fragmentShader: "uniform sampler2D tex; uniform float den; uniform vec3 col; uniform vec3 glow; uniform vec3 tint; varying vec3 vP; varying vec3 vV; varying float vK; void main(){ float h = texture2D(tex, (vP.xy + vP.z * vec2(0.7, -0.4)) * den).r; if (vK > 0.0 && h < vK) discard; vec3 n = normalize(cross(dFdx(vV), dFdy(vV))); float l = 0.42 + 0.7 * max(dot(n, normalize(vec3(-0.45, 0.75, 0.6))), 0.0); float ao = 0.55 + 0.45 * vK; gl_FragColor = vec4(col * mix(tint, vec3(1.0), 0.5) * l * ao + glow * (0.4 + 0.6 * vK), 1.0); }",
+  });
+  return [out, mat];
+}
+
 export function makeStar(kind = "now") {
-  const g = new THREE.Group(), parts = [];   // parts: [material, colour off, colour on, emissive on, emissive strength]
+  const g = new THREE.Group(), parts = [], lits = [];   // parts: [material, colour off, colour on, emissive on, emissive strength]
   const mesh = (geo, mat, pos) => { const m = new THREE.Mesh(geo, mat); if (pos) m.position.set(...pos); m.castShadow = true; g.add(m); return m; };
   // matte like the felt village: a firework flash must not blow a facet to white
   const std = (o, off, on, em, k) => { const { roughness, metalness, ...lam } = o; const m = new THREE.MeshLambertMaterial(lam); parts.push([m, new THREE.Color(off), new THREE.Color(on), new THREE.Color(em), k]); return m; };
@@ -57,9 +99,34 @@ export function makeStar(kind = "now") {
     mesh(new THREE.SphereGeometry(0.11, 14, 8), rim, [0, -0.6, 0]);
     g.scale.setScalar(1.08);
   }
+  if (kind === "bf") {   // golden fluff: a fat ridged star furred like the fluffballs, on a cream pompom
+    const [sg, sm] = furStar(thickStar(0.7, 0.32, 0.4, 0.1, true), 26, 0.17, 5);
+    const body = mesh(sg, sm); body.castShadow = false;
+    const [pg, pm] = furStar(new THREE.SphereGeometry(0.14, 18, 12), 14, 0.06, 14); mesh(pg, pm, [0, -0.64, 0]).castShadow = false;
+    const OFF = [new THREE.Color("#9c8a62"), new THREE.Color("#a49c8c")], ON = [new THREE.Color("#f7dc8e"), new THREE.Color("#fff4dc")], GLOW = [new THREE.Color("#ffa63a"), new THREE.Color("#ffd27a")];
+    lits.push(k => [sm, pm].forEach((m, i) => { m.uniforms.col.value.copy(OFF[i]).lerp(ON[i], k); m.uniforms.glow.value.copy(GLOW[i]).multiplyScalar(0.03 + 0.32 * k); }));
+    g.scale.setScalar(1.05);
+  }
+  if (kind === "bg") {   // glass: a clear ridged star with bright edges and a gold core that lights up inside it
+    const D = 0.42, W = 0.09, ro = 0.76, ri = 0.34;
+    const core = std({ flatShading: true }, "#3a2f1c", "#ffcf5a", "#ffae30", 1.1);
+    mesh(thickStar(0.48, 0.21, 0.26, 0.06, false), core);
+    const glass = new THREE.MeshPhongMaterial({ color: "#bcd4ff", specular: "#ffffff", shininess: 80, flatShading: true, transparent: true, opacity: 0.42, depthWrite: false, emissive: "#fff0c0", emissiveIntensity: 0 });
+    mesh(thickStar(ro, ri, D, W, false), glass).castShadow = false;
+    const p = outline(ro, ri), V = (q, z) => new THREE.Vector3(q.x, q.y, z), segs = [];
+    p.forEach((q, i) => { const nx = p[(i + 1) % 10]; for (const z of [W, -W]) { segs.push([V(q, z), V(nx, z)]); segs.push([new THREE.Vector3(0, 0, Math.sign(z) * D), V(q, z)]); } if (i % 2 === 0) segs.push([V(q, W), V(q, -W)]); });
+    const edge = std({}, "#5c5a52", "#fff3c4", "#ffe39a", 0.9);
+    mesh(bars(segs, 0.019), edge).castShadow = false;
+    const bead = new THREE.MeshPhongMaterial({ color: "#d8e8ff", specular: "#ffffff", shininess: 120, transparent: true, opacity: 0.45, depthWrite: false });
+    mesh(new THREE.SphereGeometry(0.14, 20, 14), bead, [0, -0.66, 0]).castShadow = false;
+    const cap = std({}, "#3e3320", "#eeb444", "#e0962a", 0.5);
+    mesh(new THREE.SphereGeometry(0.06, 12, 8), cap, [0, -0.66, 0]);
+    mesh(new THREE.ConeGeometry(0.05, 0.4, 10).rotateX(Math.PI), cap, [0, -0.93, 0]);
+    lits.push(k => { glass.opacity = 0.42 + 0.08 * k; glass.color.set("#bcd4ff").lerp(new THREE.Color("#fff2cf"), k); glass.emissiveIntensity = 0.04 + 0.3 * k; });
+  }
   // dark still reads at night: a little of the warm emissive stays on (OFF), the lit glow keeps the facets' shading
   const OFF = 0.06;
-  g.userData.lit = k => { for (const [m, off, on, em, s] of parts) { m.color.copy(off).lerp(on, k); if (em) { m.emissive.copy(em); m.emissiveIntensity = OFF + (s - OFF) * k; } } };
+  g.userData.lit = k => { for (const [m, off, on, em, s] of parts) { m.color.copy(off).lerp(on, k); if (em) { m.emissive.copy(em); m.emissiveIntensity = OFF + (s - OFF) * k; } } lits.forEach(f => f(k)); };
   g.userData.lit(0);
   return g;
 }

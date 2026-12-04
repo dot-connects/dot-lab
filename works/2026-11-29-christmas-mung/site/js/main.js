@@ -36,7 +36,7 @@ setTimeout(() => { document.getElementById("hint").textContent = t("why"); }, 50
 // ---------- quality (review 13-15): start cheap, step up once if the phone is clearly fast ----------
 const quality = { hq: false, shadows: false, furN: 4, strangers: 18, shells: 8, star: "now" };   // 18 villagers (operator 2026-11-29: more of them)
 const DEV = /^(127\.0\.0\.1|localhost)$/.test(location.hostname);   // local-only shot controls: &treem=6.5 &cam=dist,height,lookY[,angle]
-if (DEV && /^[abc]$/.test(Q.get("star") || "")) quality.star = Q.get("star");   // star mockups (design/star)
+if (DEV && /^(a|b|c|bf|bg)$/.test(Q.get("star") || "")) quality.star = Q.get("star");   // star mockups (design/star)
 const DBG = { treeM: DEV ? +Q.get("treem") || 0 : 0, n: 0, cam: DEV && Q.get("cam") ? Q.get("cam").split(",").map(Number) : null };
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
