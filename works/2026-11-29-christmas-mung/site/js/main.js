@@ -37,7 +37,7 @@ setTimeout(() => { document.getElementById("hint").textContent = t("why"); }, 50
 const quality = { hq: false, shadows: false, furN: 4, strangers: 18, shells: 8, star: "now" };   // 18 villagers (operator 2026-11-29: more of them)
 const DEV = /^(127\.0\.0\.1|localhost)$/.test(location.hostname);   // local-only shot controls: &treem=6.5 &cam=dist,height,lookY[,angle]
 if (DEV && /^(a|b|c|bf|bg|b2|b3)$/.test(Q.get("star") || "")) quality.star = Q.get("star");   // star mockups (design/star)
-const DBG = { treeM: DEV ? +Q.get("treem") || 0 : 0, n: 0, cam: DEV && Q.get("cam") ? Q.get("cam").split(",").map(Number) : null };
+const DBG = { treeM: DEV ? +Q.get("treem") || 0 : 0, n: 0, cam: DEV && Q.get("cam") ? Q.get("cam").split(",").map(Number) : null, cam2: DEV && Q.get("cam2") ? Q.get("cam2").split(",").map(Number) : null };
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.setSize(innerWidth, innerHeight);
@@ -931,6 +931,7 @@ function frame(now) {
     camLook.lerp(tmp.set(p.x - out.x * 3.5, p.y + 1.6 + lookUp * 1.0 + lift * 0.45, p.z - out.z * 3.5), dt * 2);
   }
   if (DBG.cam) { const [cd, ch, cl, ca = 50] = DBG.cam; camPos.set(Math.sin(ca / 57.3) * cd, ch, Math.cos(ca / 57.3) * cd); camLook.set(0, cl, 0); }
+  if (DBG.cam2) { camPos.set(...DBG.cam2.slice(0, 3)); camLook.set(...DBG.cam2.slice(3)); }   // free camera for stills (local only)
   camera.position.copy(camPos); camera.lookAt(camLook); camera.updateMatrixWorld();
   ME_VIEW.value.copy(p).setY(p.y + 0.8).applyMatrix4(camera.matrixWorldInverse);
   if ((frames & 7) === 0) orn.face(camera);
