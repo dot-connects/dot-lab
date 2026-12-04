@@ -1,0 +1,77 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>멍빌리지 트리, 어떻게 자랄까</title>
+<style>
+:root{--bg:#f6f1e7;--ink:#26332c;--sub:#6b766f;--green:#3d7656;--card:#fffdf8;--line:#e4dccb}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 -apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;word-break:keep-all}
+main{max-width:480px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:24px;line-height:1.3;margin:8px 0 6px}h2{font-size:19px;margin:0 0 6px}
+p{margin:0 0 10px}.sub{color:var(--sub);font-size:14px}
+section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:16px 0}
+.pick{border:2px solid var(--green)}.tag{display:inline-block;background:var(--green);color:#fff;font-size:12px;font-weight:700;border-radius:99px;padding:2px 10px;margin-bottom:6px}
+.scroll{overflow-x:auto;margin:10px -16px 4px;padding:0 16px;-webkit-overflow-scrolling:touch}.in{width:800px}.in img{width:800px;display:block;border-radius:10px}
+.lab{display:grid;grid-template-columns:repeat(4,1fr);font-size:12px;color:var(--sub);text-align:center;padding-top:4px}
+.cap{font-size:12px;color:var(--sub);margin:2px 0 10px}
+video,.wide{width:100%;border-radius:10px;display:block;margin-top:8px}
+ul{list-style:none;margin:8px 0 0;padding:0;font-size:14px}li{padding-left:22px;position:relative;margin:4px 0}
+li:before{position:absolute;left:0;font-weight:700}li.g:before{content:"＋";color:var(--green)}li.b:before{content:"－";color:#b4553f}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.grid figure{margin:0}.grid img{width:100%;border-radius:10px;display:block}.grid figcaption{font-size:12px;color:var(--sub);text-align:center;padding-top:2px}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}th:first-child,td:first-child{text-align:left}th{color:var(--sub);font-weight:600}
+</style></head><body><main>
+<p class="sub">멍빌리지 · 트리 성장 시안 · 2026-12-04</p>
+<h1>트리가 "나무처럼" 자라는 방법 3가지</h1>
+<p>지금은 같은 모양이 통째로 커지기만 합니다. 층이 늘거나 가지가 돋게 바꾸는 시안 3개를 실제 게임 화면에서 찍었습니다. 라이브에는 아직 아무것도 안 바뀌었습니다.</p>
+
+<section class="pick"><span class="tag">추천</span><h2>C · 꼭대기에서 자라고, 아래는 가지가 찬다</h2>
+<p>"층이 는다"와 "가지가 난다"를 둘 다 보여 줍니다. 층은 드물게 오는 큰 사건이고, 가지는 자주 오는 작은 사건이라 지금 높이(9 m대)에서도 자라는 게 계속 보입니다.</p>
+<p class="sub">층만 느는 A가 가장 깔끔하지만, 10 m 층은 모두의 멍 시간 합계가 74시간, 11 m 층은 153시간이 되어야 생겨서 변화가 너무 드뭅니다.</p></section>
+
+<section id="cur"><h2>지금 · 통째로 커진다</h2><p>6층 고정. 높이와 폭만 늘어납니다.</p>
+<div class="scroll"><div class="in"><img src="strip-cur.jpg" alt="지금 방식의 트리 네 높이"><div class="lab"><span>5 m · 1시간</span><span>6.5 m · 5시간</span><span>8 m · 17시간</span><span>9.5 m · 51시간</span></div></div></div>
+<p class="cap">옆으로 밀어 보기 · 같은 카메라, 같은 자리 · 시간은 모두의 멍 시간 합계</p></section>
+
+<section id="a"><h2>A · 층이 늘어난다</h2>
+<p>1 m 자랄 때마다 한 층. 5 m에 5층, 9.5 m에 9층. 새 층은 별 바로 아래에서 1.6초 동안 돋아나고, 아래 층들이 조금씩 자리를 내줍니다.</p>
+<div class="scroll"><div class="in"><img src="strip-a.jpg" alt="A 시안의 트리 네 높이"><div class="lab"><span>5 m · 5층</span><span>6.5 m · 6층</span><span>8 m · 8층</span><span>9.5 m · 9층</span></div></div></div>
+<p class="cap">옆으로 밀어 보기</p>
+<video src="clip-a.mp4" autoplay loop muted playsinline></video><p class="cap">9 m를 넘는 순간: 8층 → 9층</p>
+<ul><li class="g">지금 트리 느낌 그대로. "한 층 더 났다"가 가장 또렷합니다.</li>
+<li class="b">층 사건이 드뭅니다(9 m → 10 m에 약 38시간 더). 그 사이에는 지금처럼 그냥 커집니다.</li></ul></section>
+
+<section id="b"><h2>B · 가지가 돋는다</h2>
+<p>층은 6층 그대로. 각 층 끝자락에 펠트 가지(눈 얹힌 것 포함)가 하나씩 톡 돋아나고, 자랄수록 많아지고 길어집니다. 윤곽이 점점 삐죽삐죽해집니다.</p>
+<div class="scroll"><div class="in"><img src="strip-b.jpg" alt="B 시안의 트리 네 높이"><div class="lab"><span>5 m</span><span>6.5 m</span><span>8 m</span><span>9.5 m</span></div></div></div>
+<p class="cap">옆으로 밀어 보기</p>
+<video src="clip-b.mp4" autoplay loop muted playsinline></video><p class="cap">8 m → 9 m: 가지가 하나씩 돋는 모습</p>
+<ul><li class="g">사건이 잦습니다(몇 cm마다 가지 하나). 실루엣이 가장 "진짜 나무" 같습니다.</li>
+<li class="b">층 수는 안 늡니다. 이 시안 수치로는 9.3 m에서 가지가 다 차서, 적용하려면 간격을 다시 잡아야 합니다.</li></ul></section>
+
+<section id="c"><h2>C · 꼭대기에서 자라고 가지가 찬다</h2>
+<p>진짜 침엽수처럼 꼭대기에서 새 층이 조금씩 올라옵니다(1 m에 한 층). 어린 위쪽 층은 짧고 가늘고, 아래 오래된 층일수록 넓어지며 끝에 가지가 돋습니다.</p>
+<div class="scroll"><div class="in"><img src="strip-c.jpg" alt="C 시안의 트리 네 높이"><div class="lab"><span>5 m</span><span>6.5 m</span><span>8 m</span><span>9.5 m</span></div></div></div>
+<p class="cap">옆으로 밀어 보기</p>
+<video src="clip-c.mp4" autoplay loop muted playsinline></video><p class="cap">8 m → 9 m: 꼭대기 층이 올라오고 가지가 붙는 모습</p>
+<ul><li class="g">큰 변화(층)와 작은 변화(가지)가 같이 있습니다. 어릴 땐 날씬, 클수록 풍성.</li>
+<li class="b">셋 중 손이 가장 많이 갑니다. 가지 개수와 크기는 더 다듬을 여지가 있습니다.</li></ul></section>
+
+<section><h2>9.5 m에서 나란히</h2><div class="grid">
+<figure><img src="big-cur.jpg" alt="지금 방식 9.5 m"><figcaption>지금</figcaption></figure><figure><img src="big-a.jpg" alt="A 9.5 m"><figcaption>A · 층</figcaption></figure>
+<figure><img src="big-b.jpg" alt="B 9.5 m"><figcaption>B · 가지</figcaption></figure><figure><img src="big-c.jpg" alt="C 9.5 m"><figcaption>C · 층 + 가지</figcaption></figure></div></section>
+
+<section><h2>점등식도 그대로 됩니다</h2><p>C 모양에서 12월 25일 0시 장면을 돌렸습니다. 별, 트리 발광, 불꽃이 새 모양에서도 그대로 나옵니다. 오너먼트와 빛 물결 자리는 트리 모양을 따라가도록 이어져 있습니다.</p>
+<img class="wide" src="wave-c.jpg" alt="C 시안의 점등 장면 세 컷"><p class="cap">C · 9.5 m · 점등 직전 → 별 점등 → 불꽃</p></section>
+
+<section><h2>폰 부담</h2>
+<table><tr><th>트리만</th><th>그리기 횟수</th><th>삼각형 5 m</th><th>삼각형 9.5 m</th></tr>
+<tr><td>지금</td><td>14</td><td>15,484</td><td>15,484</td></tr>
+<tr><td>A</td><td>14</td><td>14,080</td><td>19,696</td></tr>
+<tr><td>B</td><td>16</td><td>17,122</td><td>24,928</td></tr>
+<tr><td>C</td><td>16</td><td>15,648</td><td>27,938</td></tr></table>
+<p class="sub" style="margin-top:10px">화면 전체는 한 프레임에 삼각형 9만~19만 개, 그리기 180~330회입니다. 트리가 더하는 몫은 삼각형 최대 1만 2천 개, 그리기 2회(가지 1, 눈 1)입니다.</p>
+<p class="sub">주의: 시안은 모양이 바뀔 때마다 트리를 통째로 다시 만듭니다(PC에서 한 번에 약 75~95 ms). 그대로 내보내면 폰에서 층이 돋는 동안 끊깁니다. 적용할 때는 층 하나의 틀을 늘려 쓰는 방식으로 바꿔서, 다시 만들지 않고 자리만 옮기게 해야 합니다. 실제 폰에서는 아직 재지 않았습니다.</p></section>
+
+<section><h2>고르면 바뀌는 것</h2>
+<ul><li class="g">트리 모양을 만드는 곳(world.js): 층 목록이 높이에 따라 달라지고, 가지 묶음이 추가됩니다.</li>
+<li class="g">오너먼트, 빛 물결, 불꽃 폭포는 이미 트리 반지름을 따라가서 새 모양에 자동으로 붙습니다. 모양이 바뀔 때 오너먼트를 다시 앉히는 한 줄만 들어갑니다.</li>
+<li class="g">새 층이 났을 때 알림 한 줄을 넣을지 정하면 됩니다.</li></ul>
+<p class="sub" style="margin-top:10px">로컬에서 직접 보기: 주소 뒤에 ?tree=a, ?tree=b, ?tree=c (높이 고정은 &amp;treem=8). 라이브 주소에서는 꺼져 있습니다.</p></section>
+</main></body></html>

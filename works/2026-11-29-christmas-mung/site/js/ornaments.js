@@ -88,6 +88,8 @@ export function makeOrnaments(scene) {
     },
     /** The tree's current scale (width, height): re-seat every ornament. */
     resize(w, h) { if (Math.abs(w - sx) < 0.003 && Math.abs(h - sy) < 0.003) return false; sx = w; sy = h; list.forEach((o, i) => place(i, o)); mesh.instanceMatrix.needsUpdate = true; mesh.boundingSphere = null; return true; },
+    /** The tree's shape changed under the ornaments (growth mockups): seat them again. */
+    reseat() { list.forEach((o, i) => place(i, o)); mesh.instanceMatrix.needsUpdate = true; mesh.boundingSphere = null; },
     /** Badges read bigger while the tree is small (review 4 win 3). */
     setBadge(b) { if (b === badge) return false; badge = b; list.forEach((o, i) => place(i, o)); mesh.instanceMatrix.needsUpdate = true; return true; },
     /** The one I just hung pops in; returns its world position (or null). */

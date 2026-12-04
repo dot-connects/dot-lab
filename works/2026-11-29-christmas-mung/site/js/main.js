@@ -35,6 +35,8 @@ setTimeout(() => { document.getElementById("hint").textContent = t("why"); }, 50
 }
 // ---------- quality (review 13-15): start cheap, step up once if the phone is clearly fast ----------
 const quality = { hq: false, shadows: false, furN: 4, strangers: 18, shells: 8 };   // 18 villagers (operator 2026-11-29: more of them)
+const DEV = /^(127\.0\.0\.1|localhost)$/.test(location.hostname);   // local-only shot controls: &treem=6.5 &cam=dist,height,lookY[,angle]
+const DBG = { treeM: DEV ? +Q.get("treem") || 0 : 0, n: 0, cam: DEV && Q.get("cam") ? Q.get("cam").split(",").map(Number) : null };
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.setSize(innerWidth, innerHeight);
@@ -613,7 +615,7 @@ function openBooth() {
 // ---------- 12-24 countdown and the 12-25 00:00 lighting (operator 2026-11-30, design/lighting.html, D44) ----------
 const starMat = W.star.material = W.star.material.clone(), STAR_ON = new THREE.Color("#f4c64e"), STAR_OFF = new THREE.Color("#6d6343");
 const bigNum = $("bignum"), banner = $("banner");
-let lightT = -1, waveDone = false, gathered = false, soonTold = false, sparkled = 0, pts0 = null;
+let lightT = -1, waveDone = false, gathered = false, carolSet = false, soonTold = false, sparkled = 0, pts0 = null;
 function lighting(dt) {
   const left = toLight(), lit = isLit();
   // before: bulbs twinkle as always, only the star is dark
@@ -624,7 +626,8 @@ function lighting(dt) {
     me.faceTree = left <= 60;   // the last minute: I turn to the tree, and the camera settles low behind me
     if (left <= 15) focus = { until: T + 0.5, far: true, wave: 0 };
     const show = left <= 10 && left > 0; bigNum.classList.toggle("on", show);
-    if (show && bigNum.textContent !== String(left)) { bigNum.textContent = left; sound.hush(); sound.sfx("chime"); }   // the carol stops with the first number
+    if (show && bigNum.textContent !== String(left)) { bigNum.textContent = left; sound.sfx("chime"); }
+    if (left <= 30 && left > 1 && !carolSet) { carolSet = true; sound.finale((LIGHT_AT() - wall().getTime()) / 1000 - 1); }   // the carol's last note lands on the "1" (operator 12-04, B)
     banner.classList.toggle("on", left <= 3600 && left > 10); if (left <= 3600) banner.textContent = t("waiting", { n: S.live, hms: hms(Math.max(0, left)) });
     return;
   }
@@ -864,8 +867,9 @@ function frame(now) {
   }
   // the tree eases toward the live height
   const want = treeMetres(S.totalHours + net.pending() / 3600);   // + my seconds the Worker has not counted yet
-  treeShown += (want - treeShown) * Math.min(1, dt * 0.8);
+  treeShown += (want - treeShown) * Math.min(1, dt * 0.8); if (DBG.treeM) treeShown = DBG.treeM;
   LIMITS.treeR = sizeTree(W.tree, treeShown);
+  if (W.grow(treeShown, T, DBG.n)) orn.reseat();
   { const k = T - treePulse; if (k < 0.9) W.tree.scale.y *= 1 + 0.05 * Math.sin(k * 14) * Math.exp(-k * 4); }   // squash-stretch when a minute lands
   if (orn.resize(W.tree.scale.x, W.tree.scale.y) | orn.setBadge(treeShown < 6 ? 1.15 : 1) | orn.tick(dt)) orn.face(camera);   // re-face at once, no sideways snap (review 5 A3)
   W.gifts.scale.set(W.tree.scale.x, 1, W.tree.scale.x);
@@ -923,6 +927,7 @@ function frame(now) {
     camPos.lerp(tmp.set(p.x + out.x * dist * 0.9, p.y + dist * 0.5 - lookUp * 0.6, p.z + out.z * dist * 0.9), dt * 1.5);
     camLook.lerp(tmp.set(p.x - out.x * 3.5, p.y + 1.6 + lookUp * 1.0 + lift * 0.45, p.z - out.z * 3.5), dt * 2);
   }
+  if (DBG.cam) { const [cd, ch, cl, ca = 50] = DBG.cam; camPos.set(Math.sin(ca / 57.3) * cd, ch, Math.cos(ca / 57.3) * cd); camLook.set(0, cl, 0); }
   camera.position.copy(camPos); camera.lookAt(camLook); camera.updateMatrixWorld();
   ME_VIEW.value.copy(p).setY(p.y + 0.8).applyMatrix4(camera.matrixWorldInverse);
   if ((frames & 7) === 0) orn.face(camera);
@@ -957,6 +962,6 @@ net.start();
 requestAnimationFrame(frame);
 document.documentElement.classList.add("ready");
 const toScreen = v => { v.project(camera); return [Math.round((v.x + 1) / 2 * innerWidth), Math.round((1 - v.y) / 2 * innerHeight)]; };
-window.__dbg = { arrive: (n, id) => arrive(FLUFF[n % FLUFF.length], id), arriveReal: (c, id) => arrive(creatureSpec(c), id), setZoom: z => setZoom(z), hang: d => setHanging(d), hangAng: () => hangAng, me, scene, talk, openRecap: () => openRecap(), light: () => ({ lightT, showT, waveDone, cue, live: show.live(), focus: !!focus, far: !!focus?.far }), approach, meet: () => meet, chat: () => chat, setSnow, takePhoto, strangers, cam: camera, zoom: () => zoom, S, T: () => T, santa, quality, orn, openBooth: () => openBooth(), roamSpecs: () => roam.map(r => r.spec?.id + ":" + r.spec?.color), calls: () => renderer.info.render.calls, tris: () => renderer.info.render.triangles,
+window.__dbg = { DBG, W: () => W, arrive: (n, id) => arrive(FLUFF[n % FLUFF.length], id), arriveReal: (c, id) => arrive(creatureSpec(c), id), setZoom: z => setZoom(z), hang: d => setHanging(d), hangAng: () => hangAng, me, scene, talk, openRecap: () => openRecap(), light: () => ({ lightT, showT, waveDone, cue, live: show.live(), focus: !!focus, far: !!focus?.far }), approach, meet: () => meet, chat: () => chat, setSnow, takePhoto, strangers, cam: camera, zoom: () => zoom, S, T: () => T, santa, quality, orn, openBooth: () => openBooth(), roamSpecs: () => roam.map(r => r.spec?.id + ":" + r.spec?.color), calls: () => renderer.info.render.calls, tris: () => renderer.info.render.triangles,
   treePoint: () => { const [sx, sy] = orn.scale(), u = ((Math.atan2(camera.position.x, camera.position.z) / 6.283) + 1) % 1; return toScreen(surface(u, 0.35, sx, sy).p); },
   ornPoint: () => { if (!orn.mesh.count) return null; const m = new THREE.Matrix4(); orn.mesh.getMatrixAt(0, m); return toScreen(new THREE.Vector3().setFromMatrixPosition(m)); } };

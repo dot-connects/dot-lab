@@ -2,7 +2,7 @@
 // (Franz Gruber, 1818, public domain) synthesised on the spot. No audio files.
 // reel capture (tools/reelcap.mjs) records what the page asked of the sound, to re-render it offline in step with the frames
 const rec = (...a) => window.__snd?.push([performance.now() / 1000, ...a]);
-let ctx = null, master = null, tuneOut = null, crackleGain = null, on = false, timer = 0, hushed = false;
+let ctx = null, master = null, tuneOut = null, crackleGain = null, on = false, timer = 0, hushed = false, play = null, finaleAt = 0;
 const SILENT_NIGHT = [["G4", 1.5], ["A4", .5], ["G4", 1], ["E4", 3], ["G4", 1.5], ["A4", .5], ["G4", 1], ["E4", 3], ["D5", 2], ["D5", 1], ["B4", 3],
   ["C5", 2], ["C5", 1], ["G4", 3], ["A4", 2], ["A4", 1], ["C5", 1.5], ["B4", .5], ["A4", 1], ["G4", 1.5], ["A4", .5], ["G4", 1], ["E4", 3],
   ["A4", 2], ["A4", 1], ["C5", 1.5], ["B4", .5], ["A4", 1], ["G4", 1.5], ["A4", .5], ["G4", 1], ["E4", 3], ["D5", 2], ["D5", 1], ["F5", 1.5], ["D5", .5], ["B4", 1],
@@ -22,26 +22,40 @@ function boot() {
   crackleGain = ctx.createGain(); crackleGain.gain.value = 0;
   src.connect(lp).connect(crackleGain).connect(master); src.start();
 }
-function playTune() {
+const BEAT_S = 0.42, LAST = SILENT_NIGHT.slice(0, -1).reduce((t, [, b]) => t + b * BEAT_S, 0);   // 27.72 s from the first note to the last
+/** One playthrough from `from` s into the song (negative = start later), on its own gain so a newer one can fade it out. */
+function playTune(from = 0, loop = true) {
   if (!on || !ctx) return;
-  if (ctx.state !== "running") { timer = setTimeout(playTune, 2000); return; }   // hidden tab: don't stack copies (review 5 A10)
-  const beat = 0.42, t0 = ctx.currentTime + 0.1;
+  if (ctx.state !== "running") { timer = setTimeout(() => playTune(from, loop), 2000); return; }   // hidden tab: don't stack copies (review 5 A10)
+  const now = ctx.currentTime, t0 = now + 0.1 - from, out = ctx.createGain();
+  out.connect(tuneOut);
+  if (play) { const g = play.gain; g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(0, now + 0.3); }
+  play = out;
   let t = t0;
   for (const [n, b] of SILENT_NIGHT) {
     const f = freq(n);
-    for (const [mul, vol] of [[1, 0.16], [2, 0.05], [3.01, 0.02]]) {   // a music-box comb tine: bright attack, long ring
+    if (t >= now) for (const [mul, vol] of [[1, 0.16], [2, 0.05], [3.01, 0.02]]) {   // a music-box comb tine: bright attack, long ring
       const o = ctx.createOscillator(), g = ctx.createGain(); o.type = "sine"; o.frequency.value = f * mul;
       g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.6);
-      o.connect(g).connect(tuneOut); o.start(t); o.stop(t + 1.7);
+      o.connect(g).connect(out); o.start(t); o.stop(t + 1.7);
     }
-    t += b * beat;
+    t += b * BEAT_S;
   }
-  timer = setTimeout(playTune, (t - t0 + 6) * 1000);   // a pause, then again
+  clearTimeout(timer);
+  timer = setTimeout(playTune, (t - now + (loop ? 6 : 45)) * 1000);   // a pause, then again (after the midnight show: once its chorus is over)
+}
+/** Midnight (operator 12-04, design/carol-midnight B): a fresh playthrough whose last note lands `secs` from now, on the "1".
+ *  Nothing loops after it until the show's chorus is over. */
+export function finale(secs) {
+  rec("finale", secs); hushed = false; finaleAt = performance.now() / 1000 + secs;
+  if (!ctx || !on) return;
+  tuneOut.gain.cancelScheduledValues(ctx.currentTime); tuneOut.gain.setValueAtTime(1, ctx.currentTime);
+  playTune(LAST - secs, false);
 }
 export function toggle() {
   on = !on; rec("toggle");
-  if (on) { boot(); playTune(); }
-  else { clearTimeout(timer); ctx?.close(); ctx = null; crackleGain = null; stepBufs = null; }   // close drops the scheduled notes (review 2 #19)
+  if (on) { boot(); const left = finaleAt - performance.now() / 1000; left > -2 && left < LAST ? playTune(LAST - left, false) : playTune(); }   // sound on mid-finale: join the song where it is
+  else { clearTimeout(timer); ctx?.close(); ctx = null; crackleGain = null; stepBufs = null; play = null; }   // close drops the scheduled notes (review 2 #19)
   return on;
 }
 document.addEventListener("visibilitychange", () => { if (!ctx) return; document.hidden ? ctx.suspend() : ctx.resume(); });
@@ -49,7 +63,9 @@ document.addEventListener("visibilitychange", () => { if (!ctx) return; document
 /** The carol stops (0.15 s) for the midnight countdown and the lighting: only the chimes, the rockets and the wave are
  *  heard (operator 12-03, D58). It comes back after the show's chorus (jingle). */
 export function hush() {
-  rec("hush"); hushed = true;
+  rec("hush");
+  if (performance.now() / 1000 - finaleAt < 4) return;   // the finale's last note rings out over the star
+  hushed = true;
   if (!ctx || !on) return;
   const now = ctx.currentTime; tuneOut.gain.cancelScheduledValues(now); tuneOut.gain.setValueAtTime(tuneOut.gain.value, now); tuneOut.gain.linearRampToValueAtTime(0, now + 0.15);
 }

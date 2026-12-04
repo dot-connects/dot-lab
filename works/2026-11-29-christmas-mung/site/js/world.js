@@ -66,9 +66,57 @@ const droop = f => Math.pow(f, 1.25);   // f = 1 at a tier's hem, 0 at its tip: 
 /** Foliage radius at height y (scale 1), ignoring the scallops. */
 export function treeRadius(y) {
   let r = 0;
-  for (const [R_, h, cy] of TIERS) { const top = cy + h / 2, bot = cy - h / 2; if (y >= bot && y <= top) r = Math.max(r, R_ * droop((top - y) / h)); }
+  for (const [R_, h, cy] of tiersNow) { const top = cy + h / 2, bot = cy - h / 2; if (y >= bot && y <= top) r = Math.max(r, R_ * droop((top - y) / h)); }
   return r;
 }
+// ---------- growth (design/tree-growth option C, operator 2026-12-04): tiers are added and boughs sprout as the tree grows ----------
+let tiersNow = TIERS;   // the shape treeRadius answers for: ornaments, the wave and the sparks all follow it
+/** Tiers for a count n (a fraction = the newest tier, at the top, part grown). Bottom first, like TIERS.
+ *  Young tiers are short and narrow and fill out as tiers grow above them. */
+export function tiersFor(n, organic = true) {
+  const m = Math.ceil(n - 1e-6), s = n - (m - 1), d = 7 / (n + (organic ? 1.2 : 1)), list = [];
+  for (let k = m - 1; k >= 0; k--) {
+    const age = k + s, top = 8.3 - Math.max(0, k - 1 + s) * d;
+    const h = Math.max(0.05, (organic ? d * (1.25 + 0.95 * Math.min(1, age / 3)) : 2 * d) * (k ? 1 : s)), env = Math.max(0.02, (8.6 - (top - h)) / 7.3);
+    list.push([organic ? 3.6 * env ** 0.95 * (0.72 + 0.28 * Math.min(1, age / 2)) : 3.6 * env, h, top - h / 2]);
+  }
+  return list;
+}
+const hash = k => { const v = Math.sin(k * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+/** Bough tufts: one InstancedMesh of soft felt paws on the tier hems. Each has a height (m) at which it sprouts. */
+function makeTufts(tree, mat, snowMat) {
+  const MAX = 420, pts = [[0.001, -0.3], [0.3, -0.24], [0.37, 0.02], [0.3, 0.36], [0.15, 0.62], [0.001, 0.72]].map(([r, z]) => new THREE.Vector2(r, z));
+  const geo = new THREE.LatheGeometry(pts, 7).rotateX(Math.PI / 2).scale(1, 0.62, 1), P = geo.attributes.position;
+  for (let i = 0; i < P.count; i++) { const z = Math.max(0, P.getZ(i)); P.setY(i, P.getY(i) - 0.45 * z * z); }   // the tip droops
+  geo.computeVertexNormals();
+  const snowGeo = new THREE.SphereGeometry(0.24, 8, 5).scale(1, 0.5, 1.5).translate(0, 0.13, 0.1);
+  const mesh = new THREE.InstancedMesh(geo, mat, MAX), snow = new THREE.InstancedMesh(snowGeo, snowMat, MAX);
+  for (const m of [mesh, snow]) { m.count = 0; m.frustumCulled = false; m.castShadow = m.receiveShadow = true; tree.add(m); }
+  const born = new Map(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, "YXZ"), p = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
+  let first = true, busy = false;
+  /** Seat every tuft that has sprouted by `metres` on the current tiers. Returns true while one is still popping. */
+  return (metres, T) => {
+    let n = 0, ns = 0; busy = false;
+    tiersNow.forEach(([R_, h, cy], j) => {
+      const cap = Math.round(R_ * 3.6), start = Math.max(4.05, j + 1.5), step = 0.2;
+      for (let i = 0; i < cap && n < MAX; i++) {
+        const key = j * 64 + i, at = start + (i + hash(key)) * step; if (metres < at) continue;
+        if (!born.has(key)) born.set(key, first ? -9 : T);
+        const k = Math.min(1, (T - born.get(key)) / 0.7), popK = k >= 1 ? 1 : 1 + 2.70158 * (k - 1) ** 3 + 1.70158 * (k - 1) ** 2; if (k < 1) busy = true;
+        const f = 0.9 + 0.1 * hash(key + 1), a = i * 2.399 + j * 1.1, wave = Math.sin(9 * a + j * 1.3), r = R_ * droop(f) * (1 + 0.07 * wave * f) - 0.05;
+        const size = (0.45 + 0.25 * Math.min(1, (metres - at) / 1.5)) * (0.85 + 0.3 * hash(key + 9)) * Math.max(0.01, popK);
+        p.set(Math.sin(a) * r, cy + h / 2 - f * h - 0.06 * h * (0.5 + 0.5 * wave) * f ** 4 + 0.08, Math.cos(a) * r);
+        e.set(0.45 + 0.4 * hash(key + 3), a + (hash(key + 5) - 0.5) * 0.5, 0); q.setFromEuler(e);
+        m4.compose(p, q, sc.set(size, size, size * 1.15)); mesh.setMatrixAt(n, m4);
+        mesh.setColorAt(n, col.setScalar(0.9 + 0.2 * hash(key + 7))); n++;
+        if (i % 3 === 0) snow.setMatrixAt(ns++, m4);
+      }
+    });
+    mesh.count = n; snow.count = ns; mesh.instanceMatrix.needsUpdate = snow.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    first = false; return busy;
+  };
+}
+
 /** A cone tier with a concave skirt and a scalloped, dripping hem. */
 function tierGeo(r, h, amp, k, phase, drip) {
   const g = new THREE.ConeGeometry(r, h, 54, 6), P = g.attributes.position;
@@ -108,8 +156,9 @@ export function buildWorld(scene, quality) {
   const tw = [new THREE.Group(), new THREE.Group()], fw = [new THREE.Group(), new THREE.Group()];
   tree.add(...tw); village.add(...fw);
   const treeMats = ["#4f8f6c", "#5c9c78", "#6aa884"].map(c => felt(c, quality.hq)), snowMat = felt("#f7f5f1", quality.hq);
+  const dress = () => {   // everything that follows the tree's shape: trunk, tiers, snow caps, starter baubles, garland
   add(new THREE.CylinderGeometry(0.45, 0.6, 2, 16), "#7a5a40", [0, 1, 0], { parent: treeStatics });
-  TIERS.forEach(([r, h, y], i) => {
+  tiersNow.forEach(([r, h, y], i) => {
     add(tierGeo(r, h, 0.07, 9, i * 1.3, 0.06), null, [0, y, 0], { parent: treeStatics, mat: treeMats[i % 3] });
     const ch = h * 0.42, cr = r * droop(0.42) * 1.05;   // a snow cap over the upper part of each tier, its own dripping hem
     add(tierGeo(cr, ch, 0.12, 7, i * 2.1, 0.1), null, [0, y + h / 2 - ch / 2 + 0.01, 0], { parent: treeStatics, mat: snowMat });
@@ -125,6 +174,8 @@ export function buildWorld(scene, quality) {
     const f = k / 90, y = TREE_Y[0] + 0.2 + f * (TREE_Y[1] - TREE_Y[0] - 0.6), a = f * 6.283 * 5.5, r = treeRadius(y) + 0.04;
     add(new THREE.SphereGeometry(0.11, 6, 4), k % 5 === 0 ? "#ffb4a0" : "#fff2b8", [Math.sin(a) * r, y, Math.cos(a) * r], { parent: tw[k % 2], glow: true, cast: false });
   }
+  };
+  dress();
   const starShape = new THREE.Shape();
   for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2, r = k % 2 ? 0.3 : 0.7; starShape[k ? "lineTo" : "moveTo"](Math.sin(a) * r, Math.cos(a) * r); }
   const star = add(new THREE.ExtrudeGeometry(starShape, { depth: 0.16, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.05, bevelSegments: 2 }).translate(0, 0, -0.08), "#f4c64e", [0, 8.9, 0], { parent: tree, glow: true });
@@ -281,7 +332,21 @@ export function buildWorld(scene, quality) {
   for (let k = 0; k < 11; k++) { const a = k / 11 * 6.283 + 0.4, d = 140 + (k % 3) * 16; hillGeos.push(new THREE.SphereGeometry(1, 16, 8, 0, 6.283, 0, Math.PI / 2).scale(34 + (k % 2) * 18, 4 + (k % 3) * 2.5, 20).translate(Math.sin(a) * d, -2.2, Math.cos(a) * d)); }
   village.add(new THREE.Mesh(mergeGeometries(hillGeos), hillMat));
   scene.add(village);
-  return { village, ground, tree, star, halo, gifts, chimneys, flames, fireLights, windows: winGroup.children, twinkles, nightOnly, machine, treeMats, sky: { sea: seaMat, hills: hillMat }, signs: { market: marketSign, forest: forestSign } };
+  // grow(metres, T): reshapes the tree for its height; true = the shape moved (ornaments re-seat).
+  // ponytail: a rebuild costs ~80 ms, so the tier count moves in 0.1 steps (one step = hours of everyone's time); instance the tiers if steps must get finer.
+  const G = { built: -1, m: -1, busy: false, tuft: null };
+  const grow = (metres, T, nForce) => {
+    const n = nForce || Math.round(Math.max(4, metres) * 10) / 10, moved = n !== G.built;
+    if (moved) {
+      G.built = n; tiersNow = tiersFor(n);
+      for (const g of [treeStatics, ...tw]) { g.traverse(o => o.geometry?.dispose()); g.clear(); }
+      dress(); bake(treeStatics); tw.forEach(bake);
+    }
+    G.tuft ||= makeTufts(tree, treeMats[1], snowMat);
+    if (moved || G.busy || Math.abs(metres - G.m) > 0.004) { G.m = metres; G.busy = G.tuft(metres, T); }
+    return moved;
+  };
+  return { grow, village, ground, tree, star, halo, gifts, chimneys, flames, fireLights, windows: winGroup.children, twinkles, nightOnly, machine, treeMats, sky: { sea: seaMat, hills: hillMat }, signs: { market: marketSign, forest: forestSign } };
 }
 
 /** The ground map, top-down: canvas x = world x, canvas y = world z (RingGeometry's planar UVs with flipY). */
