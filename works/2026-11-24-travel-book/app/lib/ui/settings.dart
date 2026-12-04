@@ -15,7 +15,7 @@ class SettingsScreen extends StatelessWidget {
   final ValueChanged<ShelfView> onView;
   final ValueChanged<String> onQuality;
   final VoidCallback onBack, onAccess;
-  final VoidCallback? onTerms; // null until the policy page is up: the row only informs
+  final VoidCallback? onTerms; // opens the privacy policy page
   final VoidCallback? onLab; // test builds only: share the last pick's previews and numbers
   const SettingsScreen({
     super.key,
@@ -46,8 +46,10 @@ class SettingsScreen extends StatelessWidget {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(t, style: ui(14, w: FontWeight.w600)),
-                  const SizedBox(height: 3),
-                  Text(kw(s), style: ui(11.5, color: C.ink2, h: 1.4)),
+                  if (s.isNotEmpty) ...[
+                    const SizedBox(height: 3),
+                    Text(kw(s), style: ui(11.5, color: C.ink2, h: 1.4)),
+                  ],
                 ]),
               ),
               const SizedBox(width: 10),
@@ -73,9 +75,9 @@ class SettingsScreen extends StatelessWidget {
         ]),
         const OptLabel('정보', top: 22),
         group([
-          row('이용 약관 · 개인정보', '원본은 폰에만. 작은 미리보기만 AI로 보내고 저장하지 않아요', null, onTap: onTerms, first: true),
+          row('개인정보처리방침', '원본은 폰에만. 작은 미리보기만 AI로 보내고 작업이 끝나면 지워요', null, onTap: onTerms, first: true),
           if (onLab != null) row('실험용 기록 보내기', '마지막 사진 고르기의 미리보기·숫자 (시험판에만)', null, onTap: onLab),
-          row('버전', '개인용 빌드 · 결제 없음', version),
+          row('버전', '', version),
         ]),
       ]),
     );

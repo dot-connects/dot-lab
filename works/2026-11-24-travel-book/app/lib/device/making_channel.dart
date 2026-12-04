@@ -64,6 +64,17 @@ Future<String?> deviceId() async {
   }
 }
 
+/// Opens [url] in the phone's browser (kr.dot.tripbook/device); false when nothing could open it.
+Future<bool> openUrl(String url) async {
+  try {
+    return await const MethodChannel('kr.dot.tripbook/device').invokeMethod<bool>('open', url) ?? false;
+  } on PlatformException {
+    return false;
+  } on MissingPluginException {
+    return false;
+  }
+}
+
 /// When the clipboard last changed (ms; Android 8+), read from its description only: no "pasted" notice. Null = unknown.
 Future<int?> clipStamp() async {
   try {

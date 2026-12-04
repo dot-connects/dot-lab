@@ -3,6 +3,7 @@
 
 const giftAlphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0 O 1 I
 const giftCodeTemplate = 'K7Q-4MX'; // the faded shape in the empty field
+const privacyUrl = 'https://dot-connects.github.io/dot-lab/works/2026-11-24-travel-book/page/privacy.html';
 const playUrl = 'https://play.google.com/store/apps/details?id=kr.dot.tripbook';
 
 /// [s] as a code (any case, with or without the dash or spaces), or null when it is not 6 characters of [giftAlphabet].

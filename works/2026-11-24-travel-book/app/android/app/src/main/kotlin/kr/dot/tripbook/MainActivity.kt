@@ -32,6 +32,9 @@ class MainActivity : FlutterActivity() {
                         (getSystemService(CLIPBOARD_SERVICE) as? ClipboardManager)?.primaryClipDescription?.timestamp
                     else null
                 )
+                "open" -> result.success(runCatching {
+                    startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(call.arguments as String)))
+                }.isSuccess)
                 else -> result.notImplemented()
             }
         }

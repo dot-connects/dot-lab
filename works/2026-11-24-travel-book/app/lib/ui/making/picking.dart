@@ -335,8 +335,8 @@ class _PickingScreenState extends State<PickingScreen> with SingleTickerProvider
             ),
           ),
         Priv(w.sent.isNotEmpty || w.scoutTotal > 0
-            ? '작게 줄인 미리보기 ${fmtInt(math.max(w.scoutTotal, w.sent.length))}장만 AI로 보내요. 원본은 폰에 그대로 있고 어디에도 저장하지 않아요.'
-            : '작게 줄인 미리보기만 AI로 보내요. 원본은 폰에 그대로 있고 어디에도 저장하지 않아요.'),
+            ? '작게 줄인 미리보기 ${fmtInt(math.max(w.scoutTotal, w.sent.length))}장만 AI로 보내요. 원본은 폰에 그대로 있고, 보낸 미리보기는 작업이 끝나면 지워요.'
+            : '작게 줄인 미리보기만 AI로 보내요. 원본은 폰에 그대로 있고, 보낸 미리보기는 작업이 끝나면 지워요.'),
       ]),
     );
   }

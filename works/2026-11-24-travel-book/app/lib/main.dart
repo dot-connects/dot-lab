@@ -371,13 +371,14 @@ class _RootState extends State<_Root> with WidgetsBindingObserver {
           books: _books.length,
           freeLeft: _free,
           access: app.limited ? '일부만 허용' : '모두 허용 · 위치 읽기 켜짐',
-          version: '0.1.0',
+          version: kDevFree ? '1.0.0 개발용' : '1.0.0',
           onView: (v) => set(() => _setView(v)),
           onQuality: (q) => set(() => app.prefs
             ..quality = q
             ..save()),
           onBack: Navigator.of(c).pop,
           onAccess: g.openSettings,
+          onTerms: () => openUrl(privacyUrl),
           onLab: kLab ? _shareLab : null,
         ),
       ));

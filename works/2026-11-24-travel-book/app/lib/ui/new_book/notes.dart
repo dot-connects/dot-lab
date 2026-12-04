@@ -97,7 +97,7 @@ class NotesScreen extends StatelessWidget {
           margin: const EdgeInsets.only(top: 14),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
           decoration: cardDeco(color: C.card, r: 14),
-          child: Text(kw('넣은 글과 손글씨 사진은 글을 쓸 때만 AI로 보내요. 어디에도 저장하지 않아요.'), style: ui(11.5, color: C.body, h: 1.5)),
+          child: Text(kw('넣은 글과 손글씨 사진은 글을 쓸 때만 AI로 보내고, 작업이 끝나면 지워요.'), style: ui(11.5, color: C.body, h: 1.5)),
         ),
       ]),
       foot: [Btn(n > 0 ? '$n개 넣기' : '돌아가기', onTap: onDone)],
