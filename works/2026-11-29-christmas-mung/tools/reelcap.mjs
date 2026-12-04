@@ -102,7 +102,7 @@ cam.updateMatrixWorld=function(f){
   if(!this.position.equals(last)){
     if(R.path&&R.path.length){const t=__dbg.me.target;if(!t||Math.hypot(t.x-me.x,t.z-me.z)<0.35){const p=R.path.shift();__dbg.me.goTo(new P(p[0],0,p[1]));}}
     if(R.w>0){sp.lerp(me,0.26);gp.copy(this.position);gq.copy(this.quaternion);
-      c.copy(sp);if(R.s>0){const s=__dbg.santa.walker.root.position;c.x+=(s.x-c.x)*R.s;c.z+=(s.z-c.z)*R.s;}
+      c.copy(sp);c.x+=R.ox||0;c.z+=R.oz||0;if(R.s>0){const s=__dbg.santa.walker.root.position;c.x+=(s.x-c.x)*R.s;c.z+=(s.z-c.z)*R.s;}
       const l=Math.hypot(c.x,c.z)||1,ox=c.x/l,oz=c.z/l;
       this.position.set(c.x+ox*R.back+oz*R.side,c.y+R.h,c.z+oz*R.back-ox*R.side);
       this.lookAt(c.x*(1-R.tl),(c.y+R.ly)*(1-R.tl)+R.ty*R.tl,c.z*(1-R.tl));
@@ -119,12 +119,17 @@ const click = sel => ev(`(()=>{const b=document.querySelector(${JSON.stringify(s
 const AT = (deg, r) => [+(Math.sin(deg * Math.PI / 180) * r).toFixed(2), +(Math.cos(deg * Math.PI / 180) * r).toFixed(2)];
 // PB, PC are not the plan's AT(125, 12), AT(100, 12.5): that line runs into a lamp post (132 deg), its camera into the
 // capsule machine, and the seat at 100 deg has a snowman (95 deg) between the camera and me
-const SEAT = AT(155, 7.6), PA = AT(162, 11), PB = AT(115, 11), PC = AT(110, 14.5);   // my seat, the snowball spot, the walk
+const SEAT = AT(155, 7.6), PA = (process.env.SNOW_ME || "162,11").split(",").map(Number).reduce((d, r) => AT(d, r)), PB = AT(115, 11), PC = AT(110, 14.5);   // my seat, the snowball spot, the walk
 const walkTo = (...pts) => ev(`__rig.path=${JSON.stringify(pts)}`), ARRIVED = `!__rig.path.length && !__dbg.me.target`;
 // v7: the snowball spot is out in the square at 162 deg, half way between the lamps at 132 and 192 deg (v6: AT(140, 8), 2.3 m
 // from a lamp); the two I throw at stand between me and the tree; the camera is far out behind me, looking in at the tree
-const SNOW_A = AT(150, 7.6), SNOW_B = AT(174, 7.6);
-const SNOW_RIG = { w: 1, back: 11, side: 0, h: 5, ly: 2, s: 0, tl: 0 };   // v8 is this take cropped 1.2x in the cut (a take at 8 m / 4 m framed well, but thrower A walks off its spot before the shot: re-place A and B first if this is taken again)
+// v10 (operator 12-04: "too little snowball"): the two stand closer together (156 and 168 deg, 7.8 m; 1.6 m apart) and the
+// camera is nearer (7.5 m back, 3.6 m up), centred between us (ox, oz). Out past 12 m the ground rises and the market stalls
+// stand (probe pr10a), so the fight stays here
+const atEnv = (k, d) => (process.env[k] || d).split(",").map(Number).reduce((a, r) => AT(a, r));
+const SNOW_A = atEnv("SNOW_A", "156,7.8"), SNOW_B = atEnv("SNOW_B", "168,7.8");
+const SNOW_MID = [((SNOW_A[0] + SNOW_B[0]) / 2 + PA[0]) / 2 - PA[0], ((SNOW_A[1] + SNOW_B[1]) / 2 + PA[1]) / 2 - PA[1]];
+const SNOW_RIG = { w: 1, back: 7.5, side: 1.2, h: 3.6, ly: 1.1, s: 0, tl: 0, ox: SNOW_MID[0], oz: SNOW_MID[1], ...JSON.parse(process.env.SNOW_RIG || "{}") };
 const snap = async goal => { tw = []; Object.assign(cam, goal); await push(); };   // a new shot: the camera is simply there (the cut dissolves)
 const WALK = { w: 1, back: -6.3, side: -1.0, h: 2.4, ly: 0.55, s: 0, tl: 0 };   // from the tree side, looking out over me at the villagers and the fluff field I walk into
 
@@ -267,15 +272,20 @@ if (SCENE === "count") {
   console.log("santa moved", await ev(`(()=>{const v=${SP}.clone().setY(1).project(__dbg.cam),seen=v.z<1&&Math.abs(v.x)<1.15&&Math.abs(v.y)<1.3;__dbg.santa.st.walkT=${(250 * Math.PI / 180 / 0.12).toFixed(2)};return seen?"IN THE PICTURE":"unseen"})()`));
   // v7: from far out in the square, still: my back small, the two of them and the tree beyond. Two throws 3.7 s apart
   // (v6: three in 1.2 s, from close behind me); whoever is hit may throw one back (the game's rule)
+  // v10 (operator 12-04: "too little snowball"): A and B stand again where they were staged, facing me, just before the shot
+  await ev(`(()=>{const L=__dbg.strangers.list,me=__dbg.me.root.position;[${JSON.stringify(SNOW_A)},${JSON.stringify(SNOW_B)}].forEach((p,i)=>{const s=L[i];s.root.position.set(p[0],0,p[1]);s.target=null;s.path=null;s.toFire=null;s.talk=false;s.wait=60;s.pose="stand";s.root.rotation.y=Math.atan2(me.x-p[0],me.z-p[1]);});})()`);
   await snap(SNOW_RIG); await skip(1.0);
   console.log("at the spot", await ev(`[__dbg.me.root.position.x.toFixed(2),__dbg.me.root.position.z.toFixed(2),!__dbg.me.target]`));
-  await ev(`__dbg.setSnow(true)`);   // on here: the village's own first throw at me comes 3 s later (the game's rule), between my two
+  // v10: I throw three times (A, B, A); only B throws back, and hits me: one hit on me. The village's own throws are off
+  await ev(`__dbg.SNOW_SCRIPT.auto=false;__dbg.SNOW_SCRIPT.replies=[[false],[true,true],[false]]`);
+  await ev(`__dbg.setSnow(true)`);
   mark("snow"); to({ back: SNOW_RIG.back + 0.5 }, 7);   // a very slow drift back
   const head = i => scr(`__dbg.strangers.list[${i}].root.position.clone().setY(1)`);
   let flying = 0; const shots = [];   // two taps (one frame long each): A, then B
-  await rec(5.0, async i => { if (i === 15 || i === 126) { const h = await head(i === 15 ? 0 : 1); shots.push(h); await touch("touchStart", h[0], h[1]); } else if (i === 16 || i === 127) await touch("touchEnd"); flying = await ev(`__ballsUp()`); });
+  const AT_I = { 12: 0, 66: 1, 150: 0 };   // frame -> thrower: B's reply lands on me between my second and third
+  await rec(6.0, async i => { if (i in AT_I) { const h = await head(AT_I[i]); shots.push(h); await touch("touchStart", h[0], h[1]); } else if (i - 1 in AT_I) await touch("touchEnd"); flying = await ev(`__ballsUp()`); });
   for (let i = 0; i < 45 && flying; i++) { await frame(); flying = await ev(`__ballsUp()`); }   // never cut on a ball in the air
-  console.log("snow taps", JSON.stringify(shots), "thrown back", await ev(`__back`)); await ev(`__dbg.setSnow(false)`);
+  console.log("snow taps", JSON.stringify(shots), "thrown back", await ev(`__back`), "replies left", await ev(`__dbg.SNOW_SCRIPT.replies.length`)); await ev(`__dbg.setSnow(false)`);
   // v6: no star. Still for 0.8 s after the last ball has landed, then 0.7 s more for the cut's dissolve into the count take
   for (let i = 0; i < 45 && (await ev(`__ballsUp()`)); i++) await frame();   // a ball thrown back after the mode went off
   await rec(0.6);

@@ -67,12 +67,13 @@ def main(scratch: Path, out: Path, pn: str, kn: str, past: int = 0) -> None:
     play, count = scratch / pn, scratch / kn
     load = lambda d, f: json.loads((d / f).read_text())
     pm, km = dict(load(play, "marks.json")), dict(load(count, "marks.json"))
+    shot_end = dict(pm)   # where the shot before each mark ends in the take
     pm["walk"] += int(os.environ.get("WALK_SKIP", "0"))   # v9 P9: the first 1.4 s of the walk pass a lamp post and a villager close to the camera
     ptimes, ktimes, grow = load(play, "times.json"), load(count, "times.json"), load(play, "grow.json")
     psnd, ksnd = load(play, "sound.json")["snd"], load(count, "sound.json")["snd"]
     # v8: the snowball shot is cropped a little (1.2x, from the top left: the star, both throwers and I stay in), because
     # 11 m back read too small (operator 12-03). A crop of the v7 take, not a new take
-    ZOOM = 1.2
+    ZOOM = float(os.environ.get("SNOW_ZOOM", "1"))   # v8/v9: 1.2 (v7 rig 11 m back); v10 shot at 8 m: 1
     def pframe(i: int) -> Image.Image:
         im = Image.open(play / "f" / f"{i:05d}.jpg").convert("RGB")
         if pm["snow"] <= i < pm["walk"]:
@@ -84,7 +85,7 @@ def main(scratch: Path, out: Path, pn: str, kn: str, past: int = 0) -> None:
     # frame of a shot): the last J frames of a shot dissolve into the first J of the next. It ends still after the last
     # ball and dissolves (D frames) into the count take, which then sits for 15 frames before its 3 (and the 3's chime)
     D, J, BLACK, TITLE, LOGO = 20, 12, 18, 90, 24
-    LESS = {"seat": 0, "santa": 0, "tree": 0, "snow": 0, "walk": 0}   # frames taken off the end of the shot before that join (the reel stays under 35 s)
+    LESS = {"seat": 0, "santa": 0, "tree": 0, "snow": 0, "walk": int(os.environ.get("SNOW_TAIL_CUT", "0"))}   # frames taken off the end of the shot before that join (the reel stays under 35 s)
     a0, k0 = pm["star"], km["three"] - 15
     assert k0 - D >= 1, "the count take starts too late for the dissolve"
     k_end = km["lit"] - 2 + past   # the last frame before the star lights: the mark is the frame after the first lit one (+ past: an alternative ending)
@@ -93,7 +94,7 @@ def main(scratch: Path, out: Path, pn: str, kn: str, past: int = 0) -> None:
     def play_part(end: int) -> tuple[list, dict]:
         src, nj, at = [], {}, a0
         for name in LESS:
-            c, a = pm[name], pm[name] - J - LESS[name]
+            c, a = pm[name], shot_end[name] - J - LESS[name]
             src += [("p", i) for i in range(at, a)]
             nj[name] = len(src)   # the reel frame where this dissolve starts
             src += [("y", a + k, c + k, (k + 1) / (J + 1)) for k in range(J)]

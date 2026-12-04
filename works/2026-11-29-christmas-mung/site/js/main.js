@@ -446,9 +446,11 @@ const headOf = o => new THREE.Vector3().copy(o.position).setY(o.position.y + 1.0
 function splatMe() {
   me.hopT = T; sound.sfx("thump"); const e = $("splat"); e.classList.add("on"); clearTimeout(splatMe.t); splatMe.t = setTimeout(() => e.classList.remove("on"), 60);
 }
+const SNOW_SCRIPT = { replies: [], auto: true };   // reel takes (tools/reelcap.mjs) script the replies: [throws back?, hits me?] per hit, and the village's own throws on/off
 function throwBack(s, chance) {
-  if (Math.random() > chance) return;
-  setTimeout(() => { if (!snowMode) return; const miss = Math.random() < 0.4; const to = headOf(me.root); if (miss) to.add(new THREE.Vector3((Math.random() - 0.5) * 3, -0.9, (Math.random() - 0.5) * 3)); s.hopT = T; balls.throw(headOf(s.root), to, miss ? () => sound.sfx("thump") : splatMe); }, 700 + Math.random() * 600);
+  const r = SNOW_SCRIPT.replies.shift();
+  if (r ? !r[0] : Math.random() > chance) return;
+  setTimeout(() => { if (!snowMode) return; const miss = r ? !r[1] : Math.random() < 0.4; const to = headOf(me.root); if (miss) to.add(new THREE.Vector3((Math.random() - 0.5) * 3, -0.9, (Math.random() - 0.5) * 3)); s.hopT = T; balls.throw(headOf(s.root), to, miss ? () => sound.sfx("thump") : splatMe); }, 700 + Math.random() * 600);
 }
 function throwAt() {
   if (T < snowCd) return; snowCd = T + 0.4;
@@ -462,7 +464,7 @@ function throwAt() {
   balls.throw(headOf(me.root), to, hit); net.store.set("mung.balls", String(Number(net.store.get("mung.balls") || 0) + 1));
 }
 function snowLife() {   // in a fight the village joins in: now and then someone nearby throws at me
-  if (!snowMode || T < snowAuto) return; snowAuto = T + 3 + Math.random() * 4;
+  if (!snowMode || !SNOW_SCRIPT.auto || T < snowAuto) return; snowAuto = T + 3 + Math.random() * 4;
   const p = me.root.position, c = strangers.list.filter(s => !s.talk && s.root.position.distanceTo(p) < 11);
   if (c.length) throwBack(c[Math.floor(Math.random() * c.length)], 1);
 }
@@ -962,6 +964,6 @@ net.start();
 requestAnimationFrame(frame);
 document.documentElement.classList.add("ready");
 const toScreen = v => { v.project(camera); return [Math.round((v.x + 1) / 2 * innerWidth), Math.round((1 - v.y) / 2 * innerHeight)]; };
-window.__dbg = { DBG, W: () => W, arrive: (n, id) => arrive(FLUFF[n % FLUFF.length], id), arriveReal: (c, id) => arrive(creatureSpec(c), id), setZoom: z => setZoom(z), hang: d => setHanging(d), hangAng: () => hangAng, me, scene, talk, openRecap: () => openRecap(), light: () => ({ lightT, showT, waveDone, cue, live: show.live(), focus: !!focus, far: !!focus?.far }), approach, meet: () => meet, chat: () => chat, setSnow, takePhoto, strangers, cam: camera, zoom: () => zoom, S, T: () => T, santa, quality, orn, openBooth: () => openBooth(), roamSpecs: () => roam.map(r => r.spec?.id + ":" + r.spec?.color), calls: () => renderer.info.render.calls, tris: () => renderer.info.render.triangles,
+window.__dbg = { DBG, SNOW_SCRIPT, W: () => W, arrive: (n, id) => arrive(FLUFF[n % FLUFF.length], id), arriveReal: (c, id) => arrive(creatureSpec(c), id), setZoom: z => setZoom(z), hang: d => setHanging(d), hangAng: () => hangAng, me, scene, talk, openRecap: () => openRecap(), light: () => ({ lightT, showT, waveDone, cue, live: show.live(), focus: !!focus, far: !!focus?.far }), approach, meet: () => meet, chat: () => chat, setSnow, takePhoto, strangers, cam: camera, zoom: () => zoom, S, T: () => T, santa, quality, orn, openBooth: () => openBooth(), roamSpecs: () => roam.map(r => r.spec?.id + ":" + r.spec?.color), calls: () => renderer.info.render.calls, tris: () => renderer.info.render.triangles,
   treePoint: () => { const [sx, sy] = orn.scale(), u = ((Math.atan2(camera.position.x, camera.position.z) / 6.283) + 1) % 1; return toScreen(surface(u, 0.35, sx, sy).p); },
   ornPoint: () => { if (!orn.mesh.count) return null; const m = new THREE.Matrix4(); orn.mesh.getMatrixAt(0, m); return toScreen(new THREE.Vector3().setFromMatrixPosition(m)); } };
