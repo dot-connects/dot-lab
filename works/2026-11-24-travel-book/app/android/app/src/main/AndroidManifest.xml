@@ -34,55 +34,6 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
-            <!-- 선물받은 책 (.tbook): tapped in a chat app or the file manager -->
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW"/>
-                <category android:name="android.intent.category.DEFAULT"/>
-                <category android:name="android.intent.category.BROWSABLE"/>
-                <data android:scheme="content"/>
-                <data android:scheme="file"/>
-                <data android:mimeType="application/x-tbook"/>
-            </intent-filter>
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW"/>
-                <category android:name="android.intent.category.DEFAULT"/>
-                <category android:name="android.intent.category.BROWSABLE"/>
-                <data android:scheme="content"/>
-                <data android:scheme="file"/>
-                <!-- a host makes Android check the path: without one this filter took every file (operator 12-04) -->
-                <data android:host="*"/>
-                <data android:mimeType="*/*"/>
-                <data android:pathPattern=".*\\.tbook"/>
-                <data android:pathPattern=".*\\..*\\.tbook"/>
-                <data android:pathPattern=".*\\..*\\..*\\.tbook"/>
-                <data android:pathPattern=".*\\..*\\..*\\..*\\.tbook"/>
-            </intent-filter>
-            <!-- Samsung My Files sends a file it does not know as content://0@media/external/file/<id>: no name to match.
-               Its type comes from MediaStore, which files an unknown extension as application/octet-stream, so only
-               such files list this app (operator 12-04: an APK, a PDF or a photo never does). -->
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW"/>
-                <category android:name="android.intent.category.DEFAULT"/>
-                <data android:scheme="content"/>
-                <data android:host="media"/>
-                <data android:pathPrefix="/external/file/"/>
-                <data android:pathPrefix="/external_primary/file/"/>
-                <data android:mimeType="application/octet-stream"/>
-            </intent-filter>
-            <!-- the same without a type: a file manager or chat app that does not know .tbook sends none, and a filter
-                 with a type never matches an intent without one -->
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW"/>
-                <category android:name="android.intent.category.DEFAULT"/>
-                <category android:name="android.intent.category.BROWSABLE"/>
-                <data android:scheme="content"/>
-                <data android:scheme="file"/>
-                <data android:host="*"/>
-                <data android:pathPattern=".*\\.tbook"/>
-                <data android:pathPattern=".*\\..*\\.tbook"/>
-                <data android:pathPattern=".*\\..*\\..*\\.tbook"/>
-                <data android:pathPattern=".*\\..*\\..*\\..*\\.tbook"/>
-            </intent-filter>
         </activity>
         <!-- keeps the AI layout polling alive while the person leaves the app (Making.kt) -->
         <service

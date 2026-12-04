@@ -30,7 +30,7 @@ class Shelf extends StatefulWidget {
   final ValueChanged<ShelfView> onViewChanged; // the caller remembers the choice (settings)
   final ValueChanged<ShelfBook> onOpen, onExport, onRename, onDelete;
   final VoidCallback onNew, onSettings;
-  final VoidCallback? onGiftIn; // 선물 받은 책 넣기: on the empty shelf (null = not offered)
+  final VoidCallback? onGiftIn; // 선물 받기: the pill at the bottom left, empty shelf or not (null = not offered)
   final bool newBlocked; // the month's AI ceiling is reached: 새 책 is off with a line saying so
   final DateTime? now;
   const Shelf({
@@ -160,7 +160,7 @@ class _ShelfState extends State<Shelf> {
                 ),
               ),
             ]),
-            if (books.isEmpty && widget.onGiftIn != null) Positioned(left: 20, bottom: 24, child: _giftIn()),
+            if (widget.onGiftIn != null) Positioned(left: 20, bottom: 24, child: _giftIn()),
             Positioned(right: 20, bottom: 24, child: _fab(books.isEmpty ? '첫 책 만들기' : '새 책')),
             if (_menu != null) ..._overlay(),
           ]),
@@ -169,21 +169,21 @@ class _ShelfState extends State<Shelf> {
     );
   }
 
-  /// 선물 받은 책 넣기 (r39 e5): the quiet button at the left foot of the empty shelf.
+  /// 선물 받기 (r48 r2a/r2b): the quiet button at the left foot of the shelf.
   Widget _giftIn() => Semantics(
         button: true,
-        label: '선물 받은 책 넣기',
+        label: '선물 받기',
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: widget.onGiftIn,
           child: Container(
             height: 50,
-            padding: const EdgeInsets.symmetric(horizontal: 18),
+            padding: const EdgeInsets.symmetric(horizontal: 20),
             decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(25), border: Border.all(color: C.dash, width: 1.2)),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               const Icon(Icons.card_giftcard_outlined, size: 20, color: C.ink),
               const SizedBox(width: 8),
-              Text('선물 받은 책 넣기', style: ui(13.5, w: FontWeight.w700)),
+              Text('선물 받기', style: ui(14.5, w: FontWeight.w700)),
             ]),
           ),
         ),

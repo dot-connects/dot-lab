@@ -1,5 +1,5 @@
-// 선물받은 책 (mockup r39 e2-e3): the screen a .tbook opens on. The sender, the cover, the shelving in progress, then
-// the note and [펼쳐 보기]. The same ribbon marks a gift on the shelf.
+// 선물받은 책 (mockup r39 e2-e3, r48 r5): the screen a gift code opens on. The sender, the cover, the download and the
+// shelving in progress, then the note and [펼쳐 보기]. The same ribbon marks a gift on the shelf.
 import 'package:material_ui/material_ui.dart';
 
 import 'tokens.dart';
@@ -41,7 +41,9 @@ class GiftArrivalScreen extends StatelessWidget {
   final double progress; // 0..1
   final bool done;
   final VoidCallback? onOpen;
-  const GiftArrivalScreen({super.key, required this.giver, required this.title, required this.meta, this.cover, required this.progress, required this.done, this.onOpen});
+  final int? got, total; // bytes while the book downloads (「책을 받는 중이에요 · 18 / 45MB」); null once it is shelving
+  const GiftArrivalScreen(
+      {super.key, required this.giver, required this.title, required this.meta, this.cover, required this.progress, required this.done, this.onOpen, this.got, this.total});
 
   @override
   Widget build(BuildContext context) {
@@ -82,7 +84,14 @@ class GiftArrivalScreen extends StatelessWidget {
                 child: ClipRRect(borderRadius: BorderRadius.circular(2), child: LinearProgressIndicator(key: const ValueKey('gift-progress'), value: progress, minHeight: 4, color: C.ink, backgroundColor: C.line)),
               ),
               const SizedBox(height: 10),
-              Text('책장에 꽂는 중이에요', style: ui(13.5, color: C.body)),
+              if (got == null)
+                Text('책장에 꽂는 중이에요', style: ui(13.5, color: C.body))
+              else
+                Text.rich(TextSpan(style: ui(13.5, color: C.body), children: [
+                  const TextSpan(text: '책을 받는 중이에요 · '),
+                  TextSpan(text: '${got! ~/ 1048576}', style: ui(13.5, w: FontWeight.w800)),
+                  TextSpan(text: ' / ${((total ?? 0) / 1048576).ceil()}MB'),
+                ])),
               const Spacer(flex: 2),
             ] else ...[
               Text('글·색·글자는 내 마음대로 다듬을 수 있어요.\n사진은 받은 그대로예요.', textAlign: TextAlign.center, style: ui(13.5, color: C.body, h: 1.5)),

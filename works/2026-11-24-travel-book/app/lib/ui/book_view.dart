@@ -81,7 +81,7 @@ class BookView extends StatelessWidget {
             for (final (icon, t, sub, f) in [
               (Icons.ios_share, '내보내기', '사진첩·PDF·공유', onExport),
               (Icons.edit_outlined, '다듬기', '표지·글자·제목·사진 고치기', onEdit),
-              if (onGift != null) (Icons.card_giftcard, '책 선물하기', '파일 하나로 묶어 카카오톡 등으로 보내요', onGift!),
+              if (onGift != null) (Icons.card_giftcard, '책 선물하기', '선물 코드를 만들어 카카오톡 등으로 보내요', onGift!),
             ])
               ListTile(
                 leading: Icon(icon, color: C.ink),

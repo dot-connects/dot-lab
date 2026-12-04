@@ -63,3 +63,14 @@ Future<String?> deviceId() async {
     return null;
   }
 }
+
+/// When the clipboard last changed (ms; Android 8+), read from its description only: no "pasted" notice. Null = unknown.
+Future<int?> clipStamp() async {
+  try {
+    return await const MethodChannel('kr.dot.tripbook/device').invokeMethod<int>('clipStamp');
+  } on PlatformException {
+    return null;
+  } on MissingPluginException {
+    return null;
+  }
+}

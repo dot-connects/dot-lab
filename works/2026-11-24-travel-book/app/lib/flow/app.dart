@@ -1,6 +1,7 @@
 // What the screens' hosts share: settings, the book store, the pipeline and the phone source.
 import 'package:material_ui/material_ui.dart';
 
+import '../ai/gift_client.dart';
 import '../book/phone_source.dart';
 import '../book/store.dart';
 import '../core/book.dart';
@@ -21,6 +22,7 @@ class App {
   final shelfChanged = ValueNotifier(0); // bumped when a book finishes away from its screen: the shelf reloads
   PickRun? picking; // a picking still running after its screen was left: the shelf shows it, a tap goes back to it
   App({required this.prefs, required this.store, required this.pipe, required this.src});
+  late GiftClient gifts = GiftClient(url: pipe.ai.url, token: pipe.ai.token); // 선물 코드 (same Worker and token)
   String get booksDir => store.root.path;
 
   /// The month's AI money ceiling is reached: the shelf's 새 책 is off ("서비스 점검 중입니다") until it clears.

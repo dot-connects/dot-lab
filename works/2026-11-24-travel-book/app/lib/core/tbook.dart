@@ -21,9 +21,8 @@ bool _turned(String c) {
   final v = c.split(' ');
   return v.length > 3 && (double.tryParse(v[3]) ?? 0) != 0;
 }
-const tbookMime = 'application/x-tbook';
 
-/// Above this a gift is large for a chat app: the sender is offered a smaller version (photos at [smallLong] px).
+/// Above this a gift is slow to upload: the sender is offered a smaller version (photos at [smallLong] px).
 const tbookWarnBytes = 200 * 1024 * 1024;
 const smallLong = 1000;
 

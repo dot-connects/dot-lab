@@ -1,0 +1,235 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>R47 선물 코드 시안</title><style>@font-face{font-family:"Pretendard";font-weight:45 920;src:url(../../app/assets/book/fonts/PretendardVariable.ttf)}
+@font-face{font-family:"Inter Tight";font-weight:100 900;src:url(../../app/assets/book/fonts/InterTightwght.ttf)}
+:root{--paper:#F4EFE7;--ink:#2B2621;--ink2:#655C51;--oak1:#C69C6D;--oak2:#9A6F45;--line:#CCC7BC;--body:#4D463E;--card:#F9F5EE;
+--edge:rgba(90,70,48,.14);--tint:#E7DCCB;--hair:#E0D8CB;--grid:#DDD3C4;--dash:#BBAA90;--red:#A3261B;--chat:#BCCAD6;--chatink:#27313A;--chat2:#52606C}
+*{box-sizing:border-box}
+html,body{margin:0;background:#E9E2D6;color:var(--ink);font-family:"Pretendard",sans-serif;-webkit-font-smoothing:antialiased}
+body{padding:28px 16px 80px;overflow-x:hidden}
+.wrap{max-width:420px;margin:0 auto}
+.k{font:600 12.5px "Inter Tight";color:var(--ink2);letter-spacing:.04em}
+h1{font-size:25px;font-weight:800;letter-spacing:-.6px;margin:6px 0 8px}
+.sec{font-size:14.5px;line-height:1.6;color:var(--body);margin:0 0 6px;word-break:keep-all}
+h2{font-size:20px;font-weight:800;margin:52px 0 6px;letter-spacing:-.4px}
+.shot{margin:26px auto 0;width:360px}
+.tag{display:inline-block;font-size:12px;font-weight:700;border-radius:7px;padding:3px 9px;margin:0 0 9px;background:var(--ink2);color:#fff}
+.tag.rec{background:var(--oak2)}
+.cap{margin-top:13px;font-size:14px;line-height:1.6;color:var(--body);word-break:keep-all}
+.cap b{display:block;font-size:15px;color:var(--ink);margin-bottom:2px}
+svg{display:block;flex:none}
+
+/* phone: 1 CSS px = 1 dp */
+.phone{position:relative;width:360px;height:780px;overflow:hidden;background:var(--paper);border-radius:26px;box-shadow:0 0 0 1px rgba(60,40,20,.10),0 22px 46px -22px rgba(60,40,20,.45)}
+.phone p{margin:0}
+.sb{height:28px;display:flex;align-items:center;justify-content:space-between;padding:0 20px 0 24px;font:600 12.5px "Inter Tight";color:var(--ink);position:relative;z-index:8}
+.sb i{display:block;width:16px;height:9px;border:1.5px solid currentColor;border-radius:2px}
+.gbar{position:absolute;left:50%;bottom:6px;width:108px;margin-left:-54px;height:4px;border-radius:2px;background:rgba(43,38,33,.55);z-index:20}
+
+/* book cover */
+.bk{position:relative;flex:none;container-type:inline-size}
+.pg{position:relative;overflow:hidden;background:#F4F3EF;aspect-ratio:3/4;border-radius:1.6cqw;box-shadow:0 5cqw 10cqw -3cqw rgba(40,26,10,.45),0 0 0 .3cqw rgba(40,26,10,.08)}
+.pg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.pg::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(0,0,0,0) 50%,rgba(0,0,0,.52))}
+.pg .ti{position:absolute;left:8cqw;bottom:9cqw;z-index:1;color:#fff;font-weight:800;font-size:19cqw;letter-spacing:-.04em;line-height:1}
+.pg .dt{position:absolute;left:8.6cqw;bottom:31cqw;z-index:1;color:#fff;font:500 4.2cqw "Inter Tight","Pretendard"}
+.pg.raw::after{display:none}
+.pg.blank{background:var(--grid);border-radius:6px}
+.pg.blank .ti{left:14px;bottom:14px;font-size:26px;letter-spacing:0;line-height:1.1}
+.grib{position:absolute;z-index:2;right:-4.2cqw;top:8.4cqw;background:var(--oak2);color:#fff;font-size:max(8px,6.6cqw);font-weight:800;padding:2.1cqw 5.3cqw;border-radius:1.6cqw 0 0 1.6cqw;box-shadow:0 1cqw 2cqw rgba(40,26,10,.3);line-height:1.2}
+.grib::after{content:"";position:absolute;right:0;top:100%;border:1.85cqw solid transparent;border-top-color:#6B4A2B;border-left-color:#6B4A2B}
+
+/* shared pieces */
+.code{font:700 40px/1.1 "Inter Tight";letter-spacing:.07em;color:var(--ink);white-space:nowrap}
+.btn{height:50px;border-radius:25px;background:var(--ink);color:var(--paper);display:flex;align-items:center;justify-content:center;gap:8px;font-size:15px;font-weight:600;white-space:nowrap}
+.btn.ghost{background:none;border:1.5px solid var(--ink);color:var(--ink)}
+.btn.off{opacity:.4}
+.bar{height:4px;border-radius:2px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;background:var(--ink)}
+.dim{position:absolute;inset:0;background:rgba(30,22,14,.46);z-index:4}
+.behind{position:absolute;inset:74px 0 auto;display:grid;place-items:center}
+em{font-style:normal}
+
+/* dialog (AlertDialog) */
+.dlg{position:absolute;z-index:5;left:24px;right:24px;top:50%;transform:translateY(-50%);background:var(--paper);border-radius:28px;padding:22px 22px 10px}
+.dlg h4,.sheet h4{margin:0 0 10px;font-size:17px;font-weight:800}
+.dlg p{font-size:13px;line-height:1.45;color:var(--body);word-break:keep-all}
+.dlg p.fine{margin-top:12px;font-size:12.5px;color:var(--ink2)}
+.fld{margin-top:16px;border-bottom:1.5px solid var(--ink2);padding:0 0 6px}
+.fld small{display:block;font-size:11.5px;color:var(--ink2)}.fld span{font-size:15.5px}
+.pv{margin-top:16px;border-radius:14px;background:var(--card);border:1px solid var(--line);padding:14px 12px 14px 14px;display:flex;gap:18px;align-items:center}
+.pv .ls{min-width:0}
+.pv .ls small{display:block;font-size:13px;font-weight:800;color:var(--oak2);margin-bottom:6px}
+.pv .ls div{font-size:13px;line-height:1.3;color:var(--body);display:flex;gap:8px;align-items:baseline;white-space:nowrap}
+.pv .ls div+div{margin-top:6px}
+.pv .ls div i{font:600 11.5px "Inter Tight";font-style:normal;color:var(--ink2);width:9px;flex:none}
+.pv .ls div span{color:var(--ink2);font-size:12px}
+.act{display:flex;justify-content:flex-end;gap:2px;margin-top:10px}
+.act u{text-decoration:none;font-size:14px;font-weight:600;color:#5B4B3A;padding:11px 12px;white-space:nowrap}
+.act u.q{margin-right:auto;color:var(--ink2);padding-left:0}
+.up{display:flex;gap:16px;align-items:center;margin-top:6px}
+.up>div:last-child{flex:1;min-width:0}
+.up b{display:block;font-size:14.5px;font-weight:700;margin-bottom:12px}
+.up span{display:block;margin-top:8px;font:500 12.5px "Inter Tight","Pretendard";color:var(--ink2)}
+.up span em{color:var(--ink);font-weight:700}
+.lbl{margin-top:16px;font-size:12px;font-weight:800;color:var(--oak2)}
+.mbox{margin-top:6px;border-radius:12px;background:#fff;border:1px solid var(--hair);padding:10px 12px;font-size:12px;line-height:1.45;color:#1F2429;word-break:keep-all}
+.mbox p+p{margin-top:5px}.mbox b{font-weight:600}.mbox a{color:#2B6CD4;word-break:break-all}
+
+/* code box */
+.cbox{margin-top:20px;width:288px;border-radius:16px;background:var(--card);border:.8px solid var(--edge);padding:13px 10px 14px;text-align:center}
+.cbox small{display:block;font-size:12px;font-weight:800;color:var(--oak2);margin-bottom:6px}
+.cbox span{display:block;margin-top:7px;font-size:12.5px;color:var(--ink2)}
+.cbox.in{width:auto;margin-top:4px;background:var(--tint);border:0;padding:16px 8px 15px}
+
+/* full screens */
+.scr{position:absolute;inset:28px 0 0 0;background:var(--paper)}
+.scr.center{display:flex;flex-direction:column;align-items:center;text-align:center}
+.xb{align-self:flex-start;width:48px;height:48px;margin-left:6px;display:grid;place-items:center;color:var(--ink)}
+.gfrom{font-size:14px;font-weight:700;color:var(--oak2)}
+.scr h3{margin:4px 0 0;font-size:24px;font-weight:800;letter-spacing:-.5px;line-height:1.25}
+.scr h3.l{font-size:21px;font-weight:700;letter-spacing:-.4px;margin:0}
+.meta{margin-top:16px;font-size:13.5px;color:var(--ink2)}
+.ft{position:absolute;left:20px;right:20px;bottom:24px;display:flex;flex-direction:column;gap:10px}
+.ft p{font-size:12.5px;color:var(--ink2);text-align:center;margin-top:2px}
+.st{margin-top:10px;font-size:13.5px;color:var(--body)}.st em{font-weight:700;color:var(--ink)}
+
+/* bottom sheet */
+.sheet{position:absolute;z-index:6;left:0;right:0;bottom:0;background:var(--paper);border-radius:24px 24px 0 0;padding:10px 20px 30px}
+.grab{width:36px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 16px}
+.sheet .sp{margin-top:12px;font-size:13.5px;color:var(--body);text-align:center}
+.txt{height:44px;display:grid;place-items:center;font-size:14px;font-weight:600;color:var(--ink2);margin-bottom:-12px}
+.tk{position:relative;display:flex;align-items:center;gap:16px;border-radius:14px;background:var(--card);border:.8px solid var(--edge);padding:14px 12px 14px 18px;margin-top:4px}
+.tk .cut{align-self:stretch;width:0;border-left:1.5px dashed var(--dash);margin:-4px 0}
+.tk::before,.tk::after{content:"";position:absolute;left:89px;width:14px;height:14px;border-radius:50%;background:var(--paper)}
+.tk::before{top:-8px}.tk::after{bottom:-8px}
+.tk .tx{min-width:0}
+.tk small{display:block;font-size:11.5px;font-weight:700;color:var(--oak2);margin-bottom:5px;white-space:nowrap}
+.tk span{display:block;margin-top:6px;font-size:12px;color:var(--ink2);white-space:nowrap}
+.two{display:flex;gap:8px;margin-top:18px}.two .btn{flex:1.7;font-size:14.5px}.two .btn.ghost{flex:1}
+
+/* chat (generic messenger, receiver's side) */
+.chat{background:var(--chat);color:var(--chatink)}
+.chat .sb{color:var(--chatink)}
+.hd{height:50px;display:flex;align-items:center;gap:12px;padding:0 14px 0 10px}
+.hd b{font-size:17px;font-weight:700;flex:1}
+.day{margin:8px auto 14px;width:max-content;font-size:11.5px;color:#fff;background:rgba(39,49,58,.28);border-radius:12px;padding:4px 12px}
+.msg{display:flex;gap:8px;padding:0 12px}
+.av{width:38px;height:38px;border-radius:15px;object-fit:cover;flex:none}
+.col{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0}
+.nm{font-size:12.5px;color:var(--chatink);margin-bottom:-1px}
+.row{display:flex;align-items:flex-end;gap:5px}
+.tm{font-size:10.5px;color:var(--chat2);white-space:nowrap;padding-bottom:1px}
+.bub{background:#fff;border-radius:16px;padding:9px 12px;font-size:14.5px;line-height:1.45;width:max-content;max-width:244px;word-break:keep-all;color:#1F2429}
+.bub.first{border-top-left-radius:4px}
+.bub a{color:#2B6CD4;text-decoration:underline;word-break:break-all}
+.bub b{font-weight:400}
+.bub p+p{margin-top:9px}
+.og{width:244px;background:#fff;border-radius:14px;overflow:hidden}
+.og .im{height:122px;background:#F1F3F4;display:grid;place-items:center}
+.og .im img{width:76px;height:76px;border-radius:18px;box-shadow:0 2px 8px rgba(0,0,0,.14)}
+.og .tx{padding:9px 12px 10px}
+.og b{display:block;font-size:13.5px;font-weight:600;color:#1F2429;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.og span{display:block;font-size:12px;color:#5F6A73;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.og em{display:block;font-size:11px;color:#98A1A9;margin-top:4px}
+.inp{position:absolute;left:0;right:0;bottom:0;height:62px;background:#fff;display:flex;align-items:flex-start;gap:10px;padding:9px 12px 0;color:#5B6670}
+.inp i{width:34px;height:34px;border-radius:50%;background:#EEF1F4;display:grid;place-items:center;flex:none}
+.inp u{flex:1;height:34px;border-radius:17px;background:#F1F3F5;display:block}
+
+/* shelf (진열): warm plaster wall, an arched niche, a stone sill */
+.shelf{position:absolute;inset:0;padding-top:28px;background:url(../../app/assets/ui/plaster.png) 0 0/80px,radial-gradient(120% 60% at 50% 0,#F7F2EA,rgba(247,242,234,0) 70%),linear-gradient(#F2EBE0,#E6DCCB)}
+.hd2{display:flex;align-items:center;padding:10px 14px 0 24px}
+.hd2 .t{flex:1}.hd2 .t b{display:block;font-size:25px;font-weight:800;letter-spacing:-.7px;line-height:1.2}
+.hd2 .t span{display:block;font:500 13px "Inter Tight","Pretendard";color:var(--ink2);margin-top:3px;letter-spacing:-.1px}
+.hd2 .i{width:44px;height:44px;display:grid;place-items:center;color:var(--ink2)}
+.hd2 .i.on{color:var(--ink)}
+.hd2 .i u{width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.78);display:grid;place-items:center;color:var(--ink);box-shadow:0 0 0 1px rgba(43,38,33,.1),0 2px 6px -2px rgba(40,26,12,.18)}
+.niche{margin:22px 18px 0;border-radius:40px 40px 3px 3px;background:radial-gradient(90% 46% at 50% 0,rgba(255,247,232,.55),rgba(255,247,232,0)),linear-gradient(#DDD0BB,#BCAB90);box-shadow:0 0 0 1px rgba(255,255,255,.33);padding:46px 0 10px;position:relative;overflow:hidden}
+.niche::after{content:"";position:absolute;left:0;right:0;bottom:0;height:20px;background:linear-gradient(#C0B198,#DDD1BD 35%,#F3ECDF)}
+.rw{display:flex;justify-content:center;gap:38px;align-items:flex-end;position:relative;z-index:1}
+.rw .pg{box-shadow:0 3px 5px -1px rgba(40,26,10,.4),0 0 0 .3cqw rgba(40,26,10,.08)}
+.slot{width:104px;height:139px;border:1.4px dashed var(--dash);border-radius:3px;display:grid;place-items:center;text-align:center;font-size:13px;line-height:1.5;color:rgba(43,38,33,.8)}
+.slot.none{border:0}
+.sill{height:10px;margin:0 29px;border-radius:0 0 2px 2px;background:linear-gradient(#F3ECDF,#DDD1BD 55%,#C0B198);box-shadow:0 1px 0 rgba(52,30,12,.35),0 7px 10px -4px rgba(52,30,12,.4),0 16px 22px -4px rgba(52,30,12,.3)}
+.caps{display:flex;justify-content:center;gap:38px;margin-top:20px}
+.caps span{width:104px;text-align:center;font:500 12.5px "Inter Tight","Pretendard";color:#6A6053;letter-spacing:.25px}
+.hint{padding:6px 30px 0;font-size:13.5px;line-height:1.6;color:var(--body)}
+.fab{position:absolute;right:20px;bottom:24px;height:54px;padding:0 22px 0 18px;border-radius:27px;background:var(--ink);color:var(--paper);display:flex;align-items:center;gap:7px;font-size:15px;font-weight:700;letter-spacing:-.2px;box-shadow:0 12px 24px -10px rgba(40,25,10,.6)}
+.fab em{font-size:22px;font-weight:400;line-height:1}
+.gin{position:absolute;left:20px;bottom:24px;height:50px;padding:0 18px;border-radius:25px;background:var(--card);border:1.2px solid var(--dash);display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:700}
+.ban{margin:14px 18px -8px;height:58px;border-radius:14px;background:var(--card);border:.8px solid var(--edge);box-shadow:0 6px 14px -8px rgba(40,26,10,.3);display:flex;align-items:center;gap:11px;padding:0 12px 0 14px;color:var(--ink)}
+.ban div{flex:1;min-width:0}
+.ban small{display:block;font-size:11.5px;color:var(--ink2)}
+.ban b{display:block;font:700 16px "Inter Tight";letter-spacing:.07em;margin-top:1px}
+.ban u{text-decoration:none;height:34px;padding:0 15px;border-radius:17px;background:var(--ink);color:var(--paper);display:grid;place-items:center;font-size:13.5px;font-weight:600}
+.ban>svg:last-child{color:var(--ink2);margin-left:2px}
+
+/* code entry */
+.nb{height:52px;display:flex;align-items:center;padding:0 6px}
+.nb b{font-size:16px;font-weight:700}
+.bkb{width:44px;height:44px;display:grid;place-items:center}
+.pad{padding:14px 20px 0}
+.sub{font-size:13.5px;color:var(--body);margin-top:6px!important;line-height:1.5}
+.bx{display:flex;align-items:center;justify-content:space-between;margin-top:24px}
+.bx i{width:46px;height:58px;border-radius:12px;background:var(--card);border:1.2px solid var(--line);display:grid;place-items:center;font:700 26px "Inter Tight";font-style:normal;color:var(--ink)}
+.bx i.cur{border:1.8px solid var(--ink)}
+.bx i.cur::after{content:"";width:1.5px;height:26px;background:var(--ink)}
+.bx s{width:10px;height:2px;border-radius:1px;background:var(--ink2)}
+.fd{margin-top:24px;height:66px;border-radius:14px;background:var(--card);border:1.8px solid var(--ink);display:flex;align-items:center;justify-content:center;gap:3px}
+.fd .caret{width:1.5px;height:30px;background:var(--ink)}
+.fd .ph{font:700 30px/1.1 "Inter Tight";letter-spacing:.07em;color:#CFC6B8}
+.fd.err{border-color:var(--red)}.fd.err .caret{display:none}
+.rowc{display:flex;align-items:center;gap:12px;margin-top:12px}
+.chip{height:36px;padding:0 13px 0 10px;border-radius:18px;border:1.2px solid var(--dash);background:var(--card);display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;flex:none}
+.help{font-size:12.5px;color:var(--ink2);line-height:1.4;word-break:keep-all}
+.er{margin-top:12px}
+.er b{display:block;font-size:14px;font-weight:700;color:var(--red)}
+.er span{display:block;margin-top:4px;font-size:13px;line-height:1.5;color:var(--body);word-break:keep-all}
+
+/* a plain system keyboard */
+.kb{position:absolute;left:0;right:0;bottom:0;height:268px;background:#E3E0DB;padding:8px 3px 0}
+.kr{display:flex;justify-content:center;gap:5px;margin-bottom:7px}
+.kr b{flex:1;max-width:31px;height:40px;border-radius:6px;background:#FBFAF8;display:grid;place-items:center;font:500 16px "Inter Tight";color:#2A2A2A;box-shadow:0 1px 0 rgba(0,0,0,.18)}
+.kr.r0 b{height:36px;font-size:15px}
+.kr b.fn{background:#C9C5BE;max-width:46px;flex:1.5;font-size:13px}
+.kr b.w{max-width:52px;flex:none;width:52px}
+.kr b.sp{max-width:none;flex:5}
+.kr b.go{background:var(--ink);border-radius:20px}
+</style></head><body><div class="wrap">
+<div class="k">R47 · 2026-12-04</div><h1>책 선물, 파일 대신 코드로</h1>
+<h2>1. 보내는 사람</h2><p class="sec">[책 선물하기]를 누른 뒤 차례대로예요. 마지막 「코드가 나왔어요」만 세 가지로 그렸어요.</p><div class="shot" id="s1"><span class="tag ">1-1 · 선물하기 창</span><div class="phone "><div class="sb"><span>9:41</span><i></i></div><div class="behind"><div class="bk" style="width:296px"><div class="pg"><img src="../../app/assets/samples/s07.jpg"><div class="dt">2026. 9. 12 – 9. 20</div><div class=ti>캐나다</div></div></div></div><div class="dim"></div><div class="dlg"><h4>책 선물하기</h4>
+<p>책을 올려 두고 선물 코드를 만들어요. 코드를 받은 사람이 여행 한 권 앱에서 책을 받아요.</p>
+<div class="fld"><small>보내는 사람 이름 (선택)</small><span>민지</span></div>
+<div class="pv"><div class="bk" style="width:66px"><div class="grib">선물</div><div class="pg"><img src="../../app/assets/samples/s07.jpg"><div class="dt">2026. 9. 12 – 9. 20</div><div class=ti>캐나다</div></div></div><div class="ls"><small>이렇게 가요</small><div><i>1</i>책 올리기 <span>약 45MB</span></div><div><i>2</i>선물 코드 만들기</div><div><i>3</i>코드가 담긴 글 보내기</div></div></div>
+<p class="fine">올린 책은 7일 뒤에 서버에서 지워져요.</p>
+<div class="act"><u>취소</u><u>코드 만들기</u></div></div><div class="gbar"></div></div><div class="cap"><b>파일 대신 코드</b>「서버를 거치지 않아요」는 이제 사실이 아니라 뺐고, 대신 「7일 뒤에 서버에서 지워져요」를 적었어요. 버튼은 「보내기」 → 「코드 만들기」.</div></div><div class="shot" id="s2"><span class="tag ">1-2 · 올리는 중</span><div class="phone "><div class="sb"><span>9:41</span><i></i></div><div class="behind"><div class="bk" style="width:296px"><div class="pg"><img src="../../app/assets/samples/s07.jpg"><div class="dt">2026. 9. 12 – 9. 20</div><div class=ti>캐나다</div></div></div></div><div class="dim"></div><div class="dlg"><h4>책을 올리는 중이에요</h4>
+<div class="up"><div class="bk" style="width:54px"><div class="pg"><img src="../../app/assets/samples/s07.jpg"><div class="dt">2026. 9. 12 – 9. 20</div><div class=ti>캐나다</div></div></div><div><b>캐나다 · 32쪽</b><div class="bar"><i style="width:40%"></i></div><span><em>18</em> / 45MB</span></div></div>
+<p class="fine" style="margin-top:14px">다 올라가면 선물 코드가 나와요. 이 화면에서 잠시만 기다려 주세요.</p>
+<div class="act"><u>취소</u></div></div><div class="gbar"></div></div><div class="cap"><b>얼마나 남았는지 숫자로</b>45MB는 와이파이에서도 몇 초~수십 초라 막대와 「18 / 45MB」를 같이 보여요. 취소하면 올리던 것을 버려요.</div></div><div class="shot" id="s3a"><span class="tag rec">1-3 A · 한 화면 가득 (추천)</span><div class="phone "><div class="sb"><span>9:41</span><i></i></div><div class="scr center"><div class="xb"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg></div>
+<div class="gfrom" style="margin-top:6px">민지 님이 보내는 책</div><h3>선물 코드가 나왔어요</h3>
+<div style="margin-top:24px"><div class="bk" style="width:156px"><div class="grib">선물</div><div class="pg"><img src="../../app/assets/samples/s07.jpg"><div class="dt">2026. 9. 12 – 9. 20</div><div class=ti>캐나다</div></div></div></div><div class="meta">캐나다 · 32쪽</div>
+<div class="cbox"><small>선물 코드</small><div class="code">K7Q-4MX</div><span>12월 11일까지 받을 수 있어요</span></div>
+<div class="ft"><div class="btn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M8 8l4-4 4 4M5 13v7h14v-7"/></svg>카톡 등으로 보내기</div><div class="btn ghost"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 9h11v11H9zM5 15H4V4h11v1"/></svg>코드 복사</div><p>여러 사람에게 보내도 돼요.</p></div></div><div class="gbar"></div></div><div class="cap"><b>받는 사람의 「책이 도착했어요」와 짝</b>표지, 선물 띠, 큰 코드. 주 버튼은 「카톡 등으로 보내기」 하나, 「코드 복사」는 테두리만. 코드를 입으로 불러 줄 때도 잘 보여요.</div></div><div class="shot" id="s3b"><span class="tag ">1-3 B · 창 안에서 보낼 글까지</span><div class="phone "><div class="sb"><span>9:41</span><i></i></div><div class="behind"><div class="bk" style="width:296px"><div class="pg"><img src="../../app/assets/samples/s07.jpg"><div class="dt">2026. 9. 12 – 9. 20</div><div class=ti>캐나다</div></div></div></div><div class="dim"></div><div class="dlg"><h4>선물 코드가 나왔어요</h4>
+<div class="cbox in"><div class="code" style="font-size:34px">K7Q-4MX</div><span>12월 11일까지 받을 수 있어요</span></div>
+<div class="lbl">이 글이 가요</div><div class="mbox"><p>여행 책 「캐나다」를 선물해요.</p><p>선물 코드: <b>K7Q-4MX</b></p><p>여행 한 권 앱의 [선물 받기]에 코드를 넣어 주세요. (12월 11일까지)</p><p>앱이 없다면 여기서 받아 주세요.<br><a>https://play.google.com/store/apps/details?id=kr.dot.tripbook</a></p></div>
+<div class="act"><u class="q">닫기</u><u>코드 복사</u><u>보내기</u></div></div><div class="gbar"></div></div><div class="cap"><b>무슨 글이 가는지 미리 봐요</b>안심은 되지만 창이 길고 버튼 셋이 똑같은 무게예요.</div></div><div class="shot" id="s3c"><span class="tag ">1-3 C · 아래 시트 (교환권 모양)</span><div class="phone "><div class="sb"><span>9:41</span><i></i></div><div class="behind"><div class="bk" style="width:296px"><div class="pg"><img src="../../app/assets/samples/s07.jpg"><div class="dt">2026. 9. 12 – 9. 20</div><div class=ti>캐나다</div></div></div></div><div class="dim"></div><div class="sheet"><div class="grab"></div><h4>선물 코드가 나왔어요</h4>
+<div class="tk"><div class="bk" style="width:62px"><div class="grib">선물</div><div class="pg"><img src="../../app/assets/samples/s07.jpg"><div class="dt">2026. 9. 12 – 9. 20</div><div class=ti>캐나다</div></div></div><div class="cut"></div><div class="tx"><small>민지 님이 보내는 책 · 캐나다</small><div class="code" style="font-size:31px">K7Q-4MX</div><span>12월 11일까지 받을 수 있어요</span></div></div>
+<div class="two"><div class="btn ghost"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 9h11v11H9zM5 15H4V4h11v1"/></svg>코드 복사</div><div class="btn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M8 8l4-4 4 4M5 13v7h14v-7"/></svg>카톡 등으로 보내기</div></div></div><div class="gbar"></div></div><div class="cap"><b>책 화면을 안 떠나요</b>가볍지만 코드가 작아지고, 올리기 창 → 시트로 모양이 한 번 바뀌어요.</div></div><h2>2. 카톡에 가는 글</h2><p class="sec">글 한 통만 가요. 아래 링크 미리보기는 카톡이 스토어 정보로 그리는 거라 모양은 우리가 못 정해요.</p><div class="shot" id="m1"><span class="tag rec">2 A · 보내는 사람 말투 (추천)</span><div class="phone chat"><div class="sb"><span>9:41</span><i></i></div><div class="hd"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg><b>민지</b><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4.5a6.5 6.5 0 100 13 6.5 6.5 0 000-13zM16 16l4.5 4.5"/></svg><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></div><div class="day">2026년 12월 4일 금요일</div><div class="msg"><img class="av" src="../../app/assets/samples/s03.jpg"><div class="col"><div class="nm">민지</div><div class="bub first"><p>여행 책 「캐나다」를 선물해요.</p><p>선물 코드: <b>K7Q-4MX</b></p><p>여행 한 권 앱의 [선물 받기]에 코드를 넣어 주세요. (12월 11일까지)</p><p>앱이 없다면 여기서 받아 주세요.<br><a>https://play.google.com/store/apps/details?id=kr.dot.tripbook</a></p></div><div class="row"><div class="og"><div class="im"><img src="../../app/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png"></div><div class="tx"><b>여행 한 권 - Google Play 앱</b><span>여행 사진을 책 한 권으로 엮어 드려요.</span><em>play.google.com</em></div></div><span class="tm">오후 1:54</span></div></div></div><div class="inp"><i><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></i><u></u></div><div class="gbar"></div></div><div class="cap"><b>「…를 선물해요」</b>말풍선은 민지가 말하는 자리라 이름을 안 넣어도 누가 보냈는지 보여요. 이름이 없을 때 문장을 따로 둘 필요도 없어요. 기한은 「7일 동안」 대신 날짜로(며칠 뒤에 읽어도 헷갈리지 않게). 코드는 한 줄을 혼자 써요.</div></div><div class="shot" id="m2"><span class="tag ">2 B · 주신 초안 그대로</span><div class="phone chat"><div class="sb"><span>9:41</span><i></i></div><div class="hd"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg><b>민지</b><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4.5a6.5 6.5 0 100 13 6.5 6.5 0 000-13zM16 16l4.5 4.5"/></svg><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></div><div class="day">초안 그대로 · 이름을 적었을 때</div><div class="msg"><img class="av" src="../../app/assets/samples/s03.jpg"><div class="col"><div class="nm">민지</div><div class="row"><div class="bub first"><p>민지 님이 「캐나다」 여행 한 권을 선물했어요.</p><p>선물 코드: K7Q-4MX</p><p>여행 한 권 앱 → [선물 받기]에서 열어 주세요. (7일 동안)</p><p>앱이 없다면: <a>https://play.google.com/store/apps/details?id=kr.dot.tripbook</a></p></div><span class="tm">오후 1:54</span></div></div></div>
+<div class="day" style="margin-top:16px">초안 그대로 · 이름이 없을 때</div><div class="msg"><img class="av" src="../../app/assets/samples/s03.jpg"><div class="col"><div class="nm">민지</div><div class="row"><div class="bub first"><p>「캐나다」 여행 한 권을 선물받았어요.</p><p>선물 코드: K7Q-4MX</p><p>여행 한 권 앱 → [선물 받기]에서 열어 주세요. (7일 동안)</p><p>앱이 없다면: <a>https://play.google.com/store/apps/details?id=kr.dot.tripbook</a></p></div><span class="tm">오후 1:55</span></div></div></div><div class="inp"><i><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></i><u></u></div><div class="gbar"></div></div><div class="cap"><b>앱이 알려 주는 말투</b>이름이 없을 때 「선물받았어요」가 보낸 사람 입에서 나오면 어색해요. 적은 이름은 어느 쪽이든 받는 화면(「민지 님이 보낸 책」)에 그대로 나와요.</div></div><h2>3. 받는 사람</h2><p class="sec">글을 길게 눌러 복사 → 앱을 열면 알아서 묻고, 아니면 책장의 [선물 받기]에서 직접 넣어요.</p><div class="shot" id="r1a"><span class="tag rec">3-a A · 아래 시트로 묻기 (추천)</span><div class="phone "><div class="sb"><span>9:41</span><i></i></div><div class="shelf"><div class="hd2"><div class="t"><b>내 책장</b><span>아직 비어 있어요</span></div><div class="i"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9a3 3 0 100 6 3 3 0 000-6zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></div><div class="i"><u><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg></u></div></div>
+<div class="niche"><div class="rw"><div class="slot">첫 책이<br>여기 놓여요</div><div class="slot none"></div></div></div><div class="sill"></div><div class="caps"></div><p class="hint">최근 여행 날짜를 골라 보세요.<br>처음 2권은 무료예요.</p><div class="gin"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7c-1.5-3.2-5-3.4-5-1.2S10 7 12 7zM12 7c1.5-3.2 5-3.4 5-1.2S14 7 12 7z"/></svg>선물 받기</div><div class="fab"><em>+</em>첫 책 만들기</div></div><div class="dim"></div><div class="sheet"><div class="grab"></div>
+<h4>복사한 선물 코드가 있어요</h4><div class="cbox in" style="margin-top:14px"><div class="code" style="font-size:34px">K7Q-4MX</div></div>
+<p class="sp">이 코드로 선물받은 책을 받아 올까요?</p>
+<div class="btn" style="margin-top:16px">선물 받기</div><div class="txt">나중에</div></div><div class="gbar"></div></div><div class="cap"><b>앱을 열자마자 한 번</b>선물 때문에 앱을 깐 사람이 찾아 헤맬 일이 없어요. 처음 깐 사람은 첫 안내를 지난 뒤 책장에서 떠요. 「나중에」를 누르면 같은 코드는 다시 안 물어요.</div></div><div class="shot" id="r1b"><span class="tag ">3-a B · 책장 위 띠</span><div class="phone "><div class="sb"><span>9:41</span><i></i></div><div class="shelf"><div class="hd2"><div class="t"><b>내 책장</b><span>아직 비어 있어요</span></div><div class="i"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9a3 3 0 100 6 3 3 0 000-6zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></div><div class="i"><u><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg></u></div></div>
+<div class="ban"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7c-1.5-3.2-5-3.4-5-1.2S10 7 12 7zM12 7c1.5-3.2 5-3.4 5-1.2S14 7 12 7z"/></svg><div><small>복사한 선물 코드</small><b>K7Q-4MX</b></div><u>받기</u><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg></div><div class="niche"><div class="rw"><div class="slot">첫 책이<br>여기 놓여요</div><div class="slot none"></div></div></div><div class="sill"></div><div class="caps"></div><p class="hint">최근 여행 날짜를 골라 보세요.<br>처음 2권은 무료예요.</p><div class="gin"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7c-1.5-3.2-5-3.4-5-1.2S10 7 12 7zM12 7c1.5-3.2 5-3.4 5-1.2S14 7 12 7z"/></svg>선물 받기</div><div class="fab"><em>+</em>첫 책 만들기</div></div><div class="gbar"></div></div><div class="cap"><b>조용하지만 놓치기 쉬워요</b>화면을 안 가리는 대신 눈에 덜 띄어요.</div></div><div class="shot" id="r2a"><span class="tag rec">3-b · 빈 책장</span><div class="phone "><div class="sb"><span>9:41</span><i></i></div><div class="shelf"><div class="hd2"><div class="t"><b>내 책장</b><span>아직 비어 있어요</span></div><div class="i"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9a3 3 0 100 6 3 3 0 000-6zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></div><div class="i"><u><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg></u></div></div>
+<div class="niche"><div class="rw"><div class="slot">첫 책이<br>여기 놓여요</div><div class="slot none"></div></div></div><div class="sill"></div><div class="caps"></div><p class="hint">최근 여행 날짜를 골라 보세요.<br>처음 2권은 무료예요.</p><div class="gin"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7c-1.5-3.2-5-3.4-5-1.2S10 7 12 7zM12 7c1.5-3.2 5-3.4 5-1.2S14 7 12 7z"/></svg>선물 받기</div><div class="fab"><em>+</em>첫 책 만들기</div></div><div class="gbar"></div></div><div class="cap"><b>「선물 받은 책 넣기」 → 「선물 받기」</b>자리와 모양은 그대로, 이름만 짧아져요. 누르면 코드 넣는 화면.</div></div><div class="shot" id="r2b"><span class="tag rec">3-b · 책이 있는 책장</span><div class="phone "><div class="sb"><span>9:41</span><i></i></div><div class="shelf"><div class="hd2"><div class="t"><b>내 책장</b><span>2권 · 사진 54장</span></div><div class="i on"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7c-1.5-3.2-5-3.4-5-1.2S10 7 12 7zM12 7c1.5-3.2 5-3.4 5-1.2S14 7 12 7z"/></svg></div><div class="i"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9a3 3 0 100 6 3 3 0 000-6zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></div><div class="i"><u><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg></u></div></div>
+<div class="niche"><div class="rw"><div class="bk" style="width:104px"><div class="pg"><img src="../../app/assets/samples/s01.jpg"><div class="dt">2026. 5. 1 – 5. 8</div><div class=ti>발리</div></div></div><div class="bk" style="width:104px"><div class="pg raw"><img src="../../app/assets/covers/photo.jpg"></div></div></div></div><div class="sill"></div><div class="caps"><span>05.01 · 24쪽</span><span>03.14 · 36쪽</span></div><div class="fab"><em>+</em>새 책</div></div><div class="gbar"></div></div><div class="cap"><b>위쪽에 선물 아이콘 하나</b>지금은 설정 맨 위에만 있어요. 받기가 코드 입력이 되면 자주 쓰는 길이라 책장으로 올렸어요. 설정의 줄도 「선물 받기 · 받은 코드를 넣어요」로 남겨요.</div></div><div class="shot" id="r3a"><span class="tag ">3-c A · 여섯 칸</span><div class="phone "><div class="sb"><span>9:41</span><i></i></div><div class="scr"><div class="nb"><div class="bkb"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></div><b>선물 받기</b></div>
+<div class="pad"><h3 class="l">선물 코드를 넣어 주세요</h3><p class="sub">받은 글에 있는 여섯 글자예요.</p><div class="bx"><i class="">K</i><i class="">7</i><i class="">Q</i><s></s><i class="">4</i><i class="cur"></i><i class=""></i></div><div class="rowc"><div class="chip"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6v3H9zM9 5H6v15h12V5h-3"/></svg>붙여넣기</div></div>
+<div class="btn off" style="margin-top:22px">책 받기</div></div><div class="kb"><div class="kr r0"><b class="">1</b><b class="">2</b><b class="">3</b><b class="">4</b><b class="">5</b><b class="">6</b><b class="">7</b><b class="">8</b><b class="">9</b><b class="">0</b></div><div class="kr r1"><b class="">Q</b><b class="">W</b><b class="">E</b><b class="">R</b><b class="">T</b><b class="">Y</b><b class="">U</b><b class="">I</b><b class="">O</b><b class="">P</b></div><div class="kr r2"><b class="">A</b><b class="">S</b><b class="">D</b><b class="">F</b><b class="">G</b><b class="">H</b><b class="">J</b><b class="">K</b><b class="">L</b></div><div class="kr r3"><b class="fn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l8 9h-4v7H8v-7H4z"/></svg></b><b class="">Z</b><b class="">X</b><b class="">C</b><b class="">V</b><b class="">B</b><b class="">N</b><b class="">M</b><b class="fn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 5H9l-6 7 6 7h12zM12 9l6 6M18 9l-6 6"/></svg></b></div><div class="kr r4"><b class="fn w">?123</b><b class="">,</b><b class="sp"></b><b class="">.</b><b class="go w"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 5v9H6M10 10l-4 4 4 4"/></svg></b></div></div></div><div class="gbar"></div></div><div class="cap"><b>몇 글자인지 한눈에</b>보기 좋지만 칸 사이 이동·붙여넣기·지우기를 다 따로 만들어야 해요.</div></div><div class="shot" id="r3b"><span class="tag rec">3-c B · 한 칸 (추천)</span><div class="phone "><div class="sb"><span>9:41</span><i></i></div><div class="scr"><div class="nb"><div class="bkb"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></div><b>선물 받기</b></div>
+<div class="pad"><h3 class="l">선물 코드를 넣어 주세요</h3><p class="sub">받은 글에 있는 여섯 글자예요.</p><div class="fd"><span class="code" style="font-size:30px">K7Q-4MX</span><i class="caret"></i></div><div class="rowc"><div class="chip"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6v3H9zM9 5H6v15h12V5h-3"/></svg>붙여넣기</div><p class="help">받은 글을 통째로 붙여넣어도 돼요.</p></div>
+<div class="btn" style="margin-top:22px">책 받기</div></div><div class="kb"><div class="kr r0"><b class="">1</b><b class="">2</b><b class="">3</b><b class="">4</b><b class="">5</b><b class="">6</b><b class="">7</b><b class="">8</b><b class="">9</b><b class="">0</b></div><div class="kr r1"><b class="">Q</b><b class="">W</b><b class="">E</b><b class="">R</b><b class="">T</b><b class="">Y</b><b class="">U</b><b class="">I</b><b class="">O</b><b class="">P</b></div><div class="kr r2"><b class="">A</b><b class="">S</b><b class="">D</b><b class="">F</b><b class="">G</b><b class="">H</b><b class="">J</b><b class="">K</b><b class="">L</b></div><div class="kr r3"><b class="fn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l8 9h-4v7H8v-7H4z"/></svg></b><b class="">Z</b><b class="">X</b><b class="">C</b><b class="">V</b><b class="">B</b><b class="">N</b><b class="">M</b><b class="fn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 5H9l-6 7 6 7h12zM12 9l6 6M18 9l-6 6"/></svg></b></div><div class="kr r4"><b class="fn w">?123</b><b class="">,</b><b class="sp"></b><b class="">.</b><b class="go w"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 5v9H6M10 10l-4 4 4 4"/></svg></b></div></div></div><div class="gbar"></div></div><div class="cap"><b>글을 통째로 붙여도 코드만 골라내요</b>소문자는 대문자로, 가운데 줄표는 알아서. 만들 것도 적어요. 영문 자판이 바로 뜨는지는 폰에서 확인할게요.</div></div><div class="shot" id="r4a"><span class="tag ">3-d · 틀린 코드</span><div class="phone "><div class="sb"><span>9:41</span><i></i></div><div class="scr"><div class="nb"><div class="bkb"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></div><b>선물 받기</b></div>
+<div class="pad"><h3 class="l">선물 코드를 넣어 주세요</h3><p class="sub">받은 글에 있는 여섯 글자예요.</p><div class="fd err"><span class="code" style="font-size:30px">K7Q-4MZ</span><i class="caret"></i></div><div class="er"><b>이 코드로 온 선물을 찾지 못했어요</b><span>글자를 다시 확인해 주세요. 헷갈리는 0, O, 1, I는 코드에 쓰지 않아요.</span></div>
+<div class="btn" style="margin-top:22px">책 받기</div></div></div><div class="gbar"></div></div><div class="cap"><b>칸 바로 아래에서 알려요</b>창을 띄우지 않아 그 자리에서 고칠 수 있어요.</div></div><div class="shot" id="r4b"><span class="tag ">3-d · 7일 지남</span><div class="phone "><div class="sb"><span>9:41</span><i></i></div><div class="scr"><div class="nb"><div class="bkb"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></div><b>선물 받기</b></div>
+<div class="pad"><h3 class="l">선물 코드를 넣어 주세요</h3><p class="sub">받은 글에 있는 여섯 글자예요.</p><div class="fd err"><span class="code" style="font-size:30px">K7Q-4MX</span><i class="caret"></i></div><div class="er"><b>받을 수 있는 기간이 지났어요</b><span>선물 코드는 7일 동안 쓸 수 있어요. 보낸 사람에게 한 번 더 선물해 달라고 해 주세요.</span></div>
+<div class="btn" style="margin-top:22px">책 받기</div></div></div><div class="gbar"></div></div><div class="cap"><b>다음에 할 일까지</b>서버가 지난 코드를 기억해 둘 때만 「틀림」과 구분돼요. 안 그러면 위 문구와 하나로 합쳐요.</div></div><div class="shot" id="r4c"><span class="tag ">3-d · 인터넷 없음</span><div class="phone "><div class="sb"><span>9:41</span><i></i></div><div class="scr"><div class="nb"><div class="bkb"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></div><b>선물 받기</b></div>
+<div class="pad"><h3 class="l">선물 코드를 넣어 주세요</h3><p class="sub">받은 글에 있는 여섯 글자예요.</p><div class="fd err"><span class="code" style="font-size:30px">K7Q-4MX</span><i class="caret"></i></div><div class="er"><b>인터넷에 연결되지 않았어요</b><span>연결을 확인한 뒤 [책 받기]를 다시 눌러 주세요.</span></div>
+<div class="btn" style="margin-top:22px">책 받기</div></div></div><div class="gbar"></div></div><div class="cap"><b>넣은 코드는 그대로 둬요</b>연결하고 다시 누르면 돼요.</div></div><div class="shot" id="r5"><span class="tag ">3-e · 받는 중</span><div class="phone "><div class="sb"><span>9:41</span><i></i></div><div class="scr center"><div style="height:74px"></div><div class="gfrom">민지 님이 보낸 책</div><h3 style="font-size:26px">책이 도착했어요</h3>
+<div style="margin-top:26px"><div class="bk" style="width:190px"><div class="grib">선물</div><div class="pg blank"><div class=ti>캐나다</div></div></div></div><div class="meta" style="font-size:14px;color:var(--body)">캐나다 · 32쪽 · 45MB</div>
+<div class="bar" style="width:200px;margin-top:38px"><i style="width:40%"></i></div><div class="st">책을 받는 중이에요 · <em>18</em> / 45MB</div></div><div class="gbar"></div></div><div class="cap"><b>지금 있는 도착 화면 그대로</b>아래 글만 「책을 받는 중이에요 · 18 / 45MB」. 다 받으면 「책장에 꽂는 중이에요」 → 「책장에 꽂았어요」로 이어져요. 표지는 다 받은 뒤에 나타나요.</div></div>
+</div><script>Promise.all([document.fonts.ready,...[...document.images].map(i=>i.decode().catch(()=>0))]).then(()=>window.__ready=true)</script></body></html>

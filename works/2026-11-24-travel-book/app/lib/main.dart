@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
 
-import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter/services.dart' show Clipboard, rootBundle;
 import 'package:material_ui/material_ui.dart';
 import 'package:archive/archive_io.dart';
 import 'package:path_provider/path_provider.dart';
@@ -15,11 +15,11 @@ import 'book/shelf_of.dart';
 import 'book/store.dart';
 import 'book/theme_preview.dart' show cleanPreviewCache;
 import 'core/book.dart';
+import 'core/gift_code.dart';
 import 'core/library.dart';
 import 'core/paginate.dart' show fixPeriods;
 import 'core/prefs.dart';
 import 'device/gallery.dart' as g;
-import 'device/gift_channel.dart';
 import 'device/making_channel.dart';
 import 'device/media_channel.dart' show fileTrimClip, fileVideoFrames;
 import 'flow/app.dart';
@@ -30,6 +30,7 @@ import 'flow/making_flow.dart';
 import 'book/font_store.dart';
 import 'flow/new_book_flow.dart';
 import 'pipeline.dart';
+import 'ui/gift_screens.dart' show askClipboardGift;
 import 'ui/onboarding.dart';
 import 'ui/settings.dart';
 import 'ui/shelf.dart';
@@ -113,10 +114,9 @@ class _RootState extends State<_Root> with WidgetsBindingObserver {
       _resumePicks();
       final id = await takeLaunchBook(); // opened from "책이 다 됐어요"
       if (id != null) _openId(id);
-      await _takeGift(); // opened with a .tbook
+      await _checkClipboard(); // a gift message copied before the app was opened (or installed)
     });
     onOpenBook(_openId);
-    onIncomingGift(_takeGift);
     app.shelfChanged.addListener(_reload);
     app.capHit.addListener(_capChanged);
   }
@@ -127,7 +127,7 @@ class _RootState extends State<_Root> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _reload().then((_) { _resumeJobs(); _resumePicks(); });
+    if (state == AppLifecycleState.resumed) _reload().then((_) { _resumeJobs(); _resumePicks(); _checkClipboard(); });
   }
 
   @override
@@ -139,24 +139,40 @@ class _RootState extends State<_Root> with WidgetsBindingObserver {
     super.dispose();
   }
 
-  /// A .tbook the person tapped (책 선물하기): imported as their own unlocked copy, then opened.
-  Future<void> _takeGift() async {
-    final path = await takeIncomingGift();
-    if (path == null || !mounted) return;
-    await _receive(path);
-  }
-
-  /// 선물 받은 책 넣기: pick any file, and treat it like a .tbook that was tapped.
-  Future<void> _pickGift() async {
-    final path = await pickGiftFile(context);
-    if (path != null && mounted) await _receive(path);
-  }
-
-  Future<void> _receive(String path) async {
-    final b = await receiveGift(context, app, path);
+  /// 선물 받기 (the shelf's pill, settings, the clipboard sheet): the code, the download, then the book opens.
+  Future<void> _receiveGift([String? code]) async {
+    final b = await receiveGift(context, app, code: code);
     if (b == null || !mounted) return;
     await _reload();
     _openId(b.id);
+  }
+
+  bool _clipBusy = false;
+  int? _clipSeen; // the clipboard's change time last looked at: an unchanged clipboard is not read again
+
+  /// A copied gift message (or a bare code) on the clipboard: asked once per code, only over the shelf. The text is read
+  /// only when the clipboard changed since the last look (Android 12+ tells the person each time an app reads it).
+  Future<void> _checkClipboard() async {
+    if (_clipBusy || !app.prefs.onboarded || !mounted || !(ModalRoute.of(context)?.isCurrent ?? false)) return;
+    _clipBusy = true;
+    try {
+      // Android 10+ hands the clipboard only to the focused window: give the resumed window a moment to take focus
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+      if (!mounted) return;
+      final stamp = await clipStamp();
+      if (stamp != null && stamp == _clipSeen) return;
+      _clipSeen = stamp;
+      if (!await Clipboard.hasStrings()) return;
+      final code = giftCodeIn((await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '');
+      if (code == null || app.prefs.giftCodes.contains(code) || !mounted) return;
+      app.prefs
+        ..giftCodes.add(code) // 나중에 = never again for this code
+        ..save();
+      if (await askClipboardGift(context, code) == true && mounted) await _receiveGift(code);
+    } catch (_) {
+    } finally {
+      _clipBusy = false;
+    }
   }
 
   void _openId(String id) {
@@ -301,6 +317,7 @@ class _RootState extends State<_Root> with WidgetsBindingObserver {
       ..onboarded = true
       ..save();
     setState(() {});
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkClipboard());
   }
 
   void _setView(ShelfView v) => setState(() => app.prefs
@@ -361,7 +378,7 @@ class _RootState extends State<_Root> with WidgetsBindingObserver {
             ..save()),
           onBack: Navigator.of(c).pop,
           onAccess: g.openSettings,
-          onGiftIn: _books.isEmpty ? null : _pickGift,
+          onGiftIn: _receiveGift,
           onLab: kLab ? _shareLab : null,
         ),
       ));
@@ -418,7 +435,7 @@ class _RootState extends State<_Root> with WidgetsBindingObserver {
         await _reload();
       },
       onSettings: _settings,
-      onGiftIn: _pickGift,
+      onGiftIn: _receiveGift,
       onNew: _new,
       newBlocked: app.capHit.value,
     );

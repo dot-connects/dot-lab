@@ -22,7 +22,8 @@ class Btn extends StatelessWidget {
   final VoidCallback? onTap;
   final bool ghost;
   final double height;
-  const Btn(this.label, {super.key, this.onTap, this.ghost = false, this.height = 50});
+  final IconData? icon; // before the label
+  const Btn(this.label, {super.key, this.onTap, this.ghost = false, this.height = 50, this.icon});
   @override
   Widget build(BuildContext context) => Opacity(
         opacity: onTap == null ? .4 : 1,
@@ -36,7 +37,13 @@ class Btn extends StatelessWidget {
               borderRadius: BorderRadius.circular(25),
               border: ghost ? Border.all(color: C.ink, width: 1.5) : null,
             ),
-            child: Text(label, style: ui(15, w: FontWeight.w600, color: ghost ? C.ink : C.paper)),
+            child: icon == null
+                ? Text(label, style: ui(15, w: FontWeight.w600, color: ghost ? C.ink : C.paper))
+                : Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(icon, size: 19, color: ghost ? C.ink : C.paper),
+                    const SizedBox(width: 9),
+                    Text(label, style: ui(15, w: FontWeight.w600, color: ghost ? C.ink : C.paper)),
+                  ]),
           ),
         ),
       );
