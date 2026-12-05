@@ -61,7 +61,8 @@ async function hello() { try { absorb(await call("/hello", { id, from: Q.get("fr
 export async function start() {
   await hello();
   pollState();
-  setInterval(pollState, 60000);
+  setInterval(pollState, 20000);   // the Worker caches /state for 15 s, so faster polls cost no extra D1 reads
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) pollState(); });
 }
 // a failed /hello is retried with each poll: without it a new device gets no credit, code or gift (review 2 #6)
 async function pollState() { if (document.hidden) return; if (!state.code) await hello(); try { absorb(await call("/state")); } catch {} }
