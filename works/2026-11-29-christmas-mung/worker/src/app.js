@@ -186,6 +186,21 @@ export async function handle(req, env, db, { now = Math.floor(Date.now() / 1000)
     const stats = { total: await getTotal(db, "mung"), ...st, ornaments: (await one(db, "SELECT count(*) AS n FROM ornaments WHERE at > ?1", since)).n };
     return json({ feedback: await all(db, "SELECT id, kind, text, lang, country, local, at FROM feedback WHERE at > ?1 ORDER BY at LIMIT 500", since), stats }, 200, o, { "cache-control": "no-store" });
   }
+  if (req.method === "GET" && path === "/live") {   // the real-time village (plan-live.md): forwarded to the Village DO
+    if (env.LIVE === "0" || !env.VILLAGE) return json({ error: "off" }, 503, o);
+    if ((req.headers.get("upgrade") || "").toLowerCase() !== "websocket") return json({ error: "upgrade" }, 426, o);
+    if (env.BEATS && !(await env.BEATS.limit({ key: "live:" + ipk })).success) return json({ error: "slow down" }, 429, o);   // own key: reconnect bursts must not cost /beat credit
+    // the device id rides as a subprotocol ("mung", "id.<hex>"): a socket URL would put the secret in logs
+    const protos = (req.headers.get("sec-websocket-protocol") || "").split(",").map(s => s.trim());
+    const lid = (protos.find(s => s.startsWith("id.")) || "").slice(3);
+    if (!protos.includes("mung") || !goodId(lid)) return json({ error: "bad id" }, 400, o);
+    const d = await one(db, "SELECT credited, banned FROM devices WHERE id = ?1", lid);
+    if (!d) return json({ error: "hello first" }, 409, o);
+    if (d.banned) return json({ error: "off" }, 403, o);
+    const who = (await hmac(env.IP_SALT, "who|" + lid)).slice(0, 8);
+    const h = new Headers({ upgrade: "websocket", "x-who": who, "x-cc": cc(req) || "", "x-mung": String(d.credited || 0), "x-ipk": ipk });
+    return env.VILLAGE.get(env.VILLAGE.idFromName("v1")).fetch("https://village/live", { headers: h });
+  }
   if (req.method !== "POST") return json({ error: "not found" }, 404, o);
   if (+(req.headers.get("content-length") || 0) > BODY_MAX) return json({ error: "too big" }, 413, o);
   const text = await req.text();
@@ -321,6 +336,10 @@ export async function handle(req, env, db, { now = Math.floor(Date.now() / 1000)
     }
     chatMemo.stale = true;
     const r = await one(db, "INSERT INTO chat (device, who, text, at) VALUES (?1, ?2, ?3, ?4) RETURNING id, who, text, at", b.id, who, t, now);
+    if (env.VILLAGE && env.LIVE !== "0") {   // the line pops at once in the live village; the /chat poll still delivers it if this fails
+      try { await env.VILLAGE.get(env.VILLAGE.idFromName("v1")).fetch("https://village/chat", { method: "POST", body: JSON.stringify({ ...r, cc: cc(req) || "" }) }); }
+      catch (e) { console.log("live chat broadcast failed", String(e)); }
+    }
     return json({ msg: r }, 200, o);
   }
 

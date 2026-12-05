@@ -332,3 +332,45 @@ test("12-02: /state carries the tree's daily record, the countries sitting now, 
   const st = (await call("/state", null, { method: "GET" })).body;
   assert.deepEqual(st.history, [["2026-12-05", total()]]); assert.deepEqual(st.sitters, ["JP"]); assert.equal(st.nations, 1);
 });
+
+// ---------- /live (plan-live.md): the gate in front of the Village Durable Object ----------
+async function live(id, { upgrade = "websocket", protos } = {}) {
+  const h = { origin: SITE, "cf-connecting-ip": "1.2.3.4", upgrade, "sec-websocket-protocol": protos ?? `mung, id.${id}` };
+  const req = new Request("https://w.test/live", { headers: h });
+  Object.defineProperty(req, "cf", { value: { country: "JP" } });
+  const res = await handle(req, env, db, { now, rand });
+  return { status: res.status, body: await res.json().catch(() => null) };
+}
+function fakeVillage() {
+  const seen = [];
+  env.VILLAGE = { idFromName: n => n, get: () => ({ fetch: async (u, init) => { seen.push({ u, h: Object.fromEntries(new Headers(init?.headers)), body: init?.body }); return new Response("ok", { status: 200 }); } }) };
+  return seen;
+}
+
+test("live: off without the binding or with LIVE=0, refuses non-upgrades, unknown and banned devices", async () => {
+  await hello(ID(1));
+  assert.equal((await live(ID(1))).status, 503);
+  fakeVillage();
+  assert.equal((await live(ID(1), { upgrade: "" })).status, 426);
+  assert.equal((await live(ID(1), { protos: "mung" })).status, 400);
+  assert.equal((await live(ID(9))).status, 409);   // no hello yet
+  sqlite.prepare("UPDATE devices SET banned = 1 WHERE id = ?").run(ID(1));
+  assert.equal((await live(ID(1))).status, 403);
+  env.LIVE = "0";
+  sqlite.prepare("UPDATE devices SET banned = 0 WHERE id = ?").run(ID(1));
+  assert.equal((await live(ID(1))).status, 503);
+});
+
+test("live: forwards only Worker-computed fields, the who matches the chat tag", async () => {
+  await hello(ID(1)); const seen = fakeVillage();
+  assert.equal((await live(ID(1))).status, 200);
+  const h = seen[0].h;
+  assert.equal(h.upgrade, "websocket"); assert.equal(h["x-cc"], "JP"); assert.match(h["x-who"], /^[0-9a-f]{8}$/);
+  assert.equal(h["sec-websocket-protocol"], undefined, "the secret id never reaches the room");
+  now += 10;
+  const said = await call("/say", { id: ID(1), text: "안녕" });
+  assert.equal(said.status, 200);
+  assert.equal(said.body.msg.who, h["x-who"]);
+  const chat = JSON.parse(seen.find(s => s.u.endsWith("/chat")).body);
+  assert.equal(chat.text, "안녕"); assert.equal(chat.who, h["x-who"]);
+});

@@ -67,6 +67,12 @@ function radiusAt(pr, y) {
 }
 const geoCache = new Map();
 const cached = (key, make) => { if (!geoCache.has(key)) geoCache.set(key, make()); return geoCache.get(key); };
+const shared = new Set();   // geometries shared between characters (filled lazily from geoCache)
+/** Free what one character owns (accessory geometry); shared geometry and materials stay for everyone else. */
+export function disposeTteok(root) {
+  for (const g of geoCache.values()) shared.add(g);
+  root.traverse(o => { if (o.isMesh && o.geometry && !shared.has(o.geometry) && !o.geometry.userData.shared) o.geometry.dispose(); });
+}
 
 export function makeTteok({ color = "#fbf9f4", acc = [], belly = 1, head = 1, look = "fur", h = 1, shells = 14 }) {
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);

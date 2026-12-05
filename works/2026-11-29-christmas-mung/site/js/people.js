@@ -1,7 +1,7 @@
 // Me and the strangers. Strangers replay recent visitors' walks (ghost paths from the Worker) and otherwise wander,
 // often to a campfire to sit. Each stranger has a fur body and a cheap toon body; only the nearest few wear fur.
 import * as THREE from "three";
-import { makeTteok, animate } from "./tteok3d.js";
+import { makeTteok, animate, disposeTteok } from "./tteok3d.js";
 import { R, groundY, FIRES, LIMITS, START } from "./world.js";
 
 // villagers come in many kinds (operator 2026-11-29): body colour x accessories x size
@@ -21,12 +21,12 @@ export const nearFire = (p, within = 9) => {
   for (const [x, z] of FIRES) { const d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; best = [x, z]; } }
   return best;
 };
-function faceTo(o, x, z, dt, k = 6) {
+export function faceTo(o, x, z, dt, k = 6) {
   const want = Math.atan2(x - o.position.x, z - o.position.z);
   let d = want - o.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); o.rotation.y += d * Math.min(1, dt * k);
 }
 /** Step `o` toward a.target; returns true on arrival. */
-function walk(o, a, dt, speed) {
+export function walk(o, a, dt, speed) {
   v.copy(a.target).sub(o.position); v.y = 0; const d = v.length();
   if (d < 0.1) { a.target = null; return true; }
   v.normalize().multiplyScalar(Math.min(d, speed * dt)); o.position.add(v);
@@ -65,6 +65,8 @@ export function makeMe(scene, shells) {
   const me = { P: fur, root: fur.root, target: null, still: 0, sitting: false, pose: "stand", sitStart: 0, path: [], lastRec: 0, hopT: 1.2 };
   me.goTo = p => { me.target = clampTarget(p); me.still = 0; me.sitting = false; };
   me.wake = () => { me.still = 0; me.sitting = false; };
+  /** A new look (D61): the parts are rebuilt inside the same root, so the camera and bubbles keep following it. */
+  me.setLook = cfg => { const n = makeTteok({ ...cfg, look: "fur", shells }); disposeTteok(me.root); me.root.clear(); me.root.add(...n.root.children); me.P = { ...n, root: me.root }; };
   me.update = (dt, T) => {
     if (me.target) {
       const d = me.root.position.distanceTo(me.target);
@@ -94,8 +96,14 @@ export function makeStrangers(scene, n, furN, me, shells) {
     list.push({ root, fur, toon, hopT: -9, target: null, wait: Math.random() * 4, pose: "stand", ph: i * 1.3, speed: 0.9 + Math.random() * 0.5, path: null, pi: 0 });
   }
   let ghosts = [];
+  const hidden = [];   // villagers making room for real people (D65): out of `list`, so no loop sees them
   const api = {
-    list,
+    list, furN,
+    /** Hide or bring back villagers until `n` are hidden (never one I am talking to). */
+    setHidden(n) {
+      while (hidden.length < n) { const i = list.findLastIndex(s => !s.talk); if (i < 0) break; const s = list.splice(i, 1)[0]; s.root.visible = false; s.target = null; s.path = null; hidden.push(s); }
+      while (hidden.length > n) { const s = hidden.pop(); s.root.visible = true; s.root.position.copy(randomSpot()); s.wait = 2; list.push(s); }
+    },
     setGhosts(paths) { ghosts = (paths || []).filter(p => Array.isArray(p) && p.length > 1); },
     update(dt, T) {
       for (const s of list) {
@@ -129,7 +137,7 @@ export function makeStrangers(scene, n, furN, me, shells) {
       }
       // fur on the nearest few, toon on the rest
       const near = [...list].sort((a, b) => a.root.position.distanceToSquared(me.root.position) - b.root.position.distanceToSquared(me.root.position));
-      near.forEach((s, i) => { const f = i < furN; s.fur.root.visible = f; s.toon.root.visible = !f; animate(f ? s.fur : s.toon, s.pose, T, s.ph); hop(f ? s.fur : s.toon, T, s.hopT); });
+      near.forEach((s, i) => { const f = i < api.furN; s.fur.root.visible = f; s.toon.root.visible = !f; animate(f ? s.fur : s.toon, s.pose, T, s.ph); hop(f ? s.fur : s.toon, T, s.hopT); });
     },
   };
   return api;

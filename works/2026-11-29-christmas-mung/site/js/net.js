@@ -58,10 +58,15 @@ function absorb(j) {
 }
 
 async function hello() { try { absorb(await call("/hello", { id, from: Q.get("from") || undefined, date: localDate() })); } catch {} }
+let slow = false;
+export const setSlowPoll = on => { slow = on; };
 export async function start() {
   await hello();
   pollState();
-  setInterval(pollState, 20000);   // the Worker caches /state for 15 s, so faster polls cost no extra D1 reads
+  // the Worker caches /state for 15 s, so faster polls cost no extra D1 reads; with the live socket open the count
+  // comes from the room, so /state only needs the slow things (tree, ornaments) once a minute
+  let polled = 0;
+  setInterval(() => { if (Date.now() - polled >= (slow ? 60000 : 20000) - 500) { polled = Date.now(); pollState(); } }, 20000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) pollState(); });
 }
 // a failed /hello is retried with each poll: without it a new device gets no credit, code or gift (review 2 #6)

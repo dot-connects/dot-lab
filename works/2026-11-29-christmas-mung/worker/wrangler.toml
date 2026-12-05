@@ -31,6 +31,8 @@ CHAT_DEVICE_DAY = "150"
 CHAT_IP_DAY = "400"
 CHAT_ALL_DAY = "3000"
 CHAT_HIDE_AT = "3"
+# the real-time village (plan-live.md): "0" closes every socket and refuses /live; the village runs solo as before
+LIVE = "1"
 
 [[d1_databases]]
 binding = "DB"
@@ -47,3 +49,12 @@ simple = { limit = 60, period = 60 }
 name = "WRITES"
 namespace_id = "2912"
 simple = { limit = 20, period = 60 }
+
+# the real-time village room (plan-live.md, D64): one SQLite-backed Durable Object, Workers Free plan
+[[durable_objects.bindings]]
+name = "VILLAGE"
+class_name = "Village"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Village"]

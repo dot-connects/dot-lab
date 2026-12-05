@@ -2,18 +2,18 @@
 // else's screen (visitors have no avatars of their own yet, so a line lands on the villager its tag maps to).
 // The Worker filters words, rate-limits, hides reported lines and forgets them after a day.
 import * as net from "./net.js";
-import { t } from "./i18n.js";
+import { t, flag } from "./i18n.js";
 
 const $ = id => document.getElementById(id);
 const MUTE_KEY = "mung.mute";
 
-export function makeChat({ talk, me, strangers, toast, now }) {
+export function makeChat({ talk, me, strangers, players, toast, now }) {
   const bar = $("chatBar"), input = $("chatIn"), log = $("chatLog"), btn = $("chatBtn"), dot = $("chatDot");
   input.maxLength = 20; input.placeholder = t("chatPh");
   $("chatSend").textContent = t("chatSend"); $("chatX").setAttribute("aria-label", t("cancel"));
   let after = 0, myWho = net.store.get("mung.who") || "", active = 0, open = false, lines = [];
   const muted = new Set((() => { try { return JSON.parse(net.store.get(MUTE_KEY) || "[]"); } catch { return []; } })());
-  const holder = who => { let h = 0; for (const c of who) h = (h * 31 + c.charCodeAt(0)) | 0; return strangers.list[Math.abs(h) % strangers.list.length]; };
+  const holder = who => { const q = players?.get(who); if (q?.root) return q; let h = 0; for (const c of who) h = (h * 31 + c.charCodeAt(0)) | 0; return strangers.list[Math.abs(h) % strangers.list.length]; };
 
   function render() {
     log.replaceChildren(...lines.slice(-5).map(m => {
@@ -36,7 +36,7 @@ export function makeChat({ talk, me, strangers, toast, now }) {
     if (muted.has(m.who) || lines.some(l => l.id && l.id === m.id)) return;
     lines.push(m); if (lines.length > 30) lines.shift(); render();
     if (m.who === myWho) return;
-    const s = holder(m.who); if (s) { s.hopT = now(); talk.bubble(s.root, m.text, { secs: 8, y: 1.2 }); }
+    const s = holder(m.who); if (s) { s.hopT = now(); talk.bubble(s.root, (m.cc ? flag(m.cc) + " " : "") + m.text, { secs: 8, y: 1.2 }); }   // D62: the flag rides in the bubble
     if (!open) dot.hidden = false;
   }
   async function poll() {
@@ -68,5 +68,6 @@ export function makeChat({ talk, me, strangers, toast, now }) {
   // keep the bar above the phone keyboard (iOS does not shrink the layout viewport)
   const vv = window.visualViewport;
   if (vv) { const fit = () => { bar.style.transform = `translateY(${-Math.max(0, innerHeight - vv.height - vv.offsetTop)}px)`; }; vv.addEventListener("resize", fit); vv.addEventListener("scroll", fit); }
-  return { get open() { return open; }, close: () => setOpen(false) };
+  return { get open() { return open; }, close: () => setOpen(false), show, muted: who => muted.has(who), mute: hide,
+    setMe(who) { if (who && who !== myWho) { myWho = who; net.store.set("mung.who", who); } } };
 }

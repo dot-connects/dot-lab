@@ -14,6 +14,9 @@ import * as net from "./net.js";
 import * as sound from "./sound.js";
 import { makeTalk } from "./talk.js";
 import { makeChat } from "./chat.js";
+import { makePlayers } from "./players.js";
+import * as live from "./live.js";
+import { COLOURS as LOOK_COLOURS, lookCfg, myLook, saveLook, LOOK_DEFAULT } from "./looks.js";
 import { makeSnow } from "./snow.js";
 import { shoot, share } from "./photo.js";
 import { makeShow } from "./fireworks.js";
@@ -59,6 +62,8 @@ const me = makeMe(scene, quality.shells);
 const strangers = makeStrangers(scene, quality.strangers, quality.furN - 1, me, quality.shells);
 const santa = makeSanta(scene);
 strangers.list.forEach((s, i) => { s.v = villager(i); });
+const players = makePlayers(scene, me, quality.shells);   // real people (plan-live.md)
+if (myLook()) me.setLook(lookCfg(myLook()));
 const talk = makeTalk();
 
 // creatures roaming 털뭉치 들판: the cast now, people's caught ones later (booth)
@@ -118,7 +123,7 @@ const blobM = new THREE.Matrix4(), blobS = new THREE.Vector3(), blobQ = new THRE
 function placeBlobs() {
   let n = 0;
   const put = (o, r) => { if (!o.visible || n >= 40) return; blobP.set(o.position.x, o.position.y + 0.03, o.position.z); blobS.set(r, 1, r); blobs.setMatrixAt(n++, blobM.compose(blobP, blobQ, blobS)); };
-  put(me.root, 1.3); for (const s of strangers.list) put(s.root, 1.15); put(santa.walker.root, 1.7);
+  put(me.root, 1.3); for (const s of strangers.list) put(s.root, 1.15); for (const q of players.drawn()) put(q.root, 1.15); put(santa.walker.root, 1.7);
   for (const r of roam) put(r.o, 1.4);
   blobs.count = n; blobs.instanceMatrix.needsUpdate = true;
 }
@@ -365,6 +370,8 @@ function tapAt(x, y) {
   const sh = santa.hits(ray, T);
   if (sh === "walker") { approach("santa", santa); return; }
   if (sh === "sleigh") { talk.bubble(santa.sleigh, fill(LINES.santa.sky, { s: santa.landsIn() }), { secs: 4, y: 2.6 }); return; }
+  const pp = near(players.drawn(), x => x.root.position, 0.5, 0.6);   // a person in front of the tree or booth wins the tap
+  if (pp) { endMeet(); personCard(pp); return; }
   if (ray.intersectObject(W.machine, true).length) { openBooth(); return; }
   const o = orn.pick(ray);
   if (o) { showOrnament(o, new Set((S.mine || []).map(m => m.id))); return; }
@@ -495,7 +502,7 @@ function toast(msg, ms = 2600) { toastEl.textContent = msg; toastEl.classList.ad
 window.__toast = toast;
 function addDay(key) { const d = new Set(JSON.parse(net.store.get(key) || "[]")); d.add(net.localDate()); net.store.set(key, JSON.stringify([...d].slice(-60))); }
 addDay("mung.days");
-const chat = makeChat({ talk, me, strangers, toast, now: () => T });
+const chat = makeChat({ talk, me, strangers, players, toast, now: () => T });
 $("hangT").textContent = t("hangPill"); $("hangX").textContent = t("cancel");
 const setHanging = d => { hanging = d; hangAng = 0; if (d && snowMode) setSnow(false); $("hangT").textContent = t("hangPill"); $("hang").classList.toggle("on", !!d); if (d) me.wake(); };
 $("hangX").onclick = () => { if (snowMode) setSnow(false); else setHanging(null); };
@@ -508,7 +515,7 @@ const LINKS = [["B", "#2f6fe4", "lkBlog", "lkBlogSub", "https://www.dotconnects.
 const menuRow = (icon, title, sub, onclick) => el("button", { className: "li", onclick }, [el("i", { textContent: icon }), el("div", {}, [el("b", { textContent: title }), el("small", { textContent: sub })])]);
 function showMore() {
   if (window.__uiOpen) return;
-  openSheet([el("h3", { textContent: t("menuTitle") }), menuRow("💌", t("fbRow"), t("fbRowSub"), showFeedback), menuRow("🙋", t("makerRow"), t("makerRowSub"), showMaker),
+  openSheet([el("h3", { textContent: t("menuTitle") }), menuRow("🎨", t("lookRow"), t("lookRowSub"), () => showLook(false)), menuRow("💌", t("fbRow"), t("fbRowSub"), showFeedback), menuRow("🙋", t("makerRow"), t("makerRowSub"), showMaker),
     el("div", { className: "row" }, [el("button", { className: "btn ghost", textContent: t("cancel"), onclick: closeSheet })])]);
 }
 function showFeedback() {
@@ -538,7 +545,7 @@ const [tcNum, tcLive] = treePill.querySelectorAll(".h > *"), tcBar = treePill.qu
 const hoursNow = () => S.totalHours + Math.min(30, (Date.now() - (S.at || Date.now())) / 1000) * (S.sitters?.length || 0) / 3600;
 function treeCard() {
   const h = hoursNow(), m = treeMetres(h), lo = Math.floor(m * 2) / 2, next = lo + 0.5, need = (10 ** ((next - 4) / 3.2) - 1) - h;
-  tcNum.textContent = "🎄 " + m.toFixed(4) + "m"; tcLive.textContent = t("treeLive", { n: S.live });
+  tcNum.textContent = "🎄 " + m.toFixed(4) + "m"; tcLive.textContent = t("treeLive", { n: liveN() });
   tcBar.style.width = ((m - lo) / 0.5 * 100).toFixed(1) + "%";
   const dd = banner.classList.contains("on") ? "" : dday();   // the last hour's banner already counts down: once is enough (audit 12-02)
   const txt = [dd, t("toNext", { m: next.toFixed(1), h: fmtHours(Math.max(0, need)) })].filter(Boolean).join(" · "); if (tcSmall.textContent !== txt) tcSmall.textContent = txt;
@@ -571,11 +578,64 @@ function showRecord() {
 }
 treePill.addEventListener("click", showRecord);
 // C: the first visit only - three steps
-if (!net.store.get("mung.intro")) setTimeout(() => {
+function showIntro() {
   if (window.__uiOpen) return; net.store.set("mung.intro", "1"); $("hint").style.display = "none";
   openSheet([el("h3", { textContent: t("introTitle") }), el("div", { className: "steps" }, [["🪑", "intro1"], ["✨", "intro2"], ["🎄", "intro3"]].map(([i, k]) => el("div", {}, [el("b", { textContent: i }), el("span", { textContent: t(k) })]))),
     el("button", { className: "btn wide", textContent: t("introGo"), onclick: closeSheet })]);
-}, 2200);
+}
+// ---------- the live village (plan-live.md, D61-D65): real people walk, sit and react; solo when the socket is down ----------
+const EMO = ["👋", "❤️", "☃️", "🎄"], ACC_ICON = ["🧣", "🧢", "🎧", "🎀", "🌸"];
+const fl = cc => (cc ? flag(cc) : "");
+let myWho = net.store.get("mung.who") || "", downT = 0, sent = { tx: null, tz: null, p: "", at: 0 };
+function liveN() { return live.connected() ? Math.max(1, live.count()) : S.live; }
+const syncHidden = () => strangers.setHidden(Math.min(players.count(), 12));   // a villager steps away for each person (D65)
+function sendMe() {   // where I am going and whether I sit: only on a change, at most every 0.4 s
+  if (!live.connected()) return;
+  const p = me.root.position, tg = me.target, pose = me.sitting ? "sit" : "stand", now = performance.now();
+  const moved = !!tg !== (sent.tx != null) || (tg && Math.hypot(tg.x - sent.tx, tg.z - sent.tz) > 1);
+  if ((!moved && pose === sent.p) || now - sent.at < 400) return;
+  sent = { tx: tg ? +tg.x.toFixed(2) : null, tz: tg ? +tg.z.toFixed(2) : null, p: pose, at: now };
+  live.send({ t: "st", x: +p.x.toFixed(2), z: +p.z.toFixed(2), tx: sent.tx, tz: sent.tz, p: pose });
+}
+function personCard(q) {   // D63: flag + their 멍 + four reactions; no 1:1 chat
+  q.hopT = T;
+  const react = e => () => { live.send({ t: "emo", to: q.who, e }); me.hopT = T; talk.close(); };
+  talk.show(`${fl(q.cc)} ${t("person")}`.trim(), t("personMung", { h: fmtHours((q.mung || 0) / 3600) }),
+    [...EMO.map((x, e) => ({ label: x, main: !e, fn: react(e) })), { label: t("chatMute"), fn: () => { chat.mute(q.who); talk.close(); } }], () => {});
+}
+function showLook(first) {
+  if (window.__uiOpen) return;
+  const sel = { ...(myLook() || LOOK_DEFAULT) };
+  const cs = LOOK_COLOURS.map((c, i) => el("button", { className: "chip sw", style: `background:${c}`, onclick: () => { sel.c = i; pick(); } }));
+  const as = ACC_ICON.map((x, i) => el("button", { className: "chip", textContent: x, onclick: () => { sel.a = i; pick(); } }));
+  function pick() { me.setLook(lookCfg(sel)); me.hopT = T; cs.forEach((b, i) => b.classList.toggle("on", i === sel.c)); as.forEach((b, i) => b.classList.toggle("on", i === sel.a)); }
+  pick();
+  openSheet([el("h3", { textContent: t("lookTitle") }), el("div", { className: "chips" }, cs), el("div", { className: "chips" }, as),
+    el("button", { className: "btn wide", textContent: t("lookGo"), onclick: () => {
+      saveLook(sel); closeSheet(); live.send({ t: "look", look: sel });
+      if (first && !net.store.get("mung.intro")) setTimeout(showIntro, 700);
+    } })]);
+}
+const liveHandlers = ({
+  hello: () => { const p = me.root.position; sent.p = ""; return { t: "hi", look: myLook() || LOOK_DEFAULT, x: +p.x.toFixed(2), z: +p.z.toFixed(2), p: me.sitting ? "sit" : "stand" }; },
+  onSnap: m => { clearTimeout(downT); myWho = m.you; chat.setMe(m.you); players.sync(m.ps); syncHidden(); net.setSlowPoll(true); sent.p = ""; },
+  onJoin: m => { players.upsert(m.p); syncHidden(); },
+  onLeft: m => { players.remove(m.who); syncHidden(); },
+  onSt: m => players.st(m),
+  onLook: m => players.look(m),
+  onChat: m => chat.show(m.m),
+  onEmo: m => {
+    if (chat.muted(m.from)) return;
+    const x = EMO[m.e] || "", who = m.from === myWho ? me : players.get(m.from);
+    if (who?.root) { who.hopT = T; talk.bubble(who.root, x, { secs: 2.5, y: 1.2, mine: who === me }); }
+    if (m.to === myWho) { toast(`${fl(m.cc)} ${x}`.trim(), 2600); me.hopT = T; }
+  },
+  onDown: () => { net.setSlowPoll(false); clearTimeout(downT); downT = setTimeout(() => { players.clear(); syncHidden(); }, 10000); },   // a short drop keeps people on screen
+});
+
+// D61: a look is picked before the first entry (old visitors see the picker once too), then the intro
+if (!myLook()) setTimeout(() => showLook(true), 1400);
+else if (!net.store.get("mung.intro")) setTimeout(showIntro, 2200);
 for (const b of document.querySelectorAll("[data-a]")) b.setAttribute("aria-label", t(b.dataset.a));
 function openBagNow() { $("bagBtn").classList.remove("pulse"); openBag(S.items || [], d => { setHanging(d); me.goTo(new THREE.Vector3(0, 0, 6.5)); }); }
 $("bagBtn").onclick = openBagNow;
@@ -630,7 +690,7 @@ function lighting(dt) {
     const show = left <= 10 && left > 0; bigNum.classList.toggle("on", show);
     if (show && bigNum.textContent !== String(left)) { bigNum.textContent = left; sound.sfx("chime"); }
     if (left <= 30 && left > 1 && !carolSet) { carolSet = true; sound.finale((LIGHT_AT() - wall().getTime()) / 1000 - 1); }   // the carol's last note lands on the "1" (operator 12-04, B)
-    banner.classList.toggle("on", left <= 3600 && left > 10); if (left <= 3600) banner.textContent = t("waiting", { n: S.live, hms: hms(Math.max(0, left)) });
+    banner.classList.toggle("on", left <= 3600 && left > 10); if (left <= 3600) banner.textContent = t("waiting", { n: liveN(), hms: hms(Math.max(0, left)) });
     return;
   }
   // the moment: live at 00:00, or the first visit on the 25th replays it once
@@ -659,7 +719,7 @@ function lighting(dt) {
       $("flash").classList.add("on"); setTimeout(() => $("flash").classList.remove("on"), 120);
       lightRing.visible = true; ringT = 0; showT = 0;
     }
-    if (lightT >= WAVE_S + 1.4 && !banner.dataset.done) { banner.dataset.done = 1; banner.textContent = t("litBanner", { n: S.live }); banner.classList.add("on", "big"); setTimeout(() => banner.classList.remove("on", "big"), 7000); }
+    if (lightT >= WAVE_S + 1.4 && !banner.dataset.done) { banner.dataset.done = 1; banner.textContent = t("litBanner", { n: liveN() }); banner.classList.add("on", "big"); setTimeout(() => banner.classList.remove("on", "big"), 7000); }
     if (lightT >= WAVE_S + 34) { waveDone = true; me.faceTree = false; }
   } else { starLit(1); W.halo.visible = true; W.treeMats.forEach(m => m.emissive?.set(night ? "#1c4a2c" : "#000000")); }
   orn.glow(wave, waveDone ? (night ? 0.6 : 0.2) : 1.1, W.halo.visible ? 1 : 0, T);
@@ -853,7 +913,7 @@ function frame(now) {
   const c = clock(); applyTime(c);
   me.noSit = !!hanging || !!meet || snowMode;
   walkToMeet();
-  me.update(dt, T); strangers.update(dt, T); santa.update(dt, T, me, S.canGift);
+  me.update(dt, T); strangers.furN = Math.max(1, quality.furN - 1 - players.update(dt, T, 2)); strangers.update(dt, T); sendMe(); santa.update(dt, T, me, S.canGift);
   balls.update(dt); snowLife();
   for (const r of roam) {
     if (r.target) {
@@ -962,10 +1022,10 @@ function upgrade() {
   W.village.traverse(o => { if (o.material) o.material.needsUpdate = true; });
 }
 if (Q.has("hq")) upgrade();
-net.start();
+net.start().then(() => live.start(liveHandlers));   // after /hello: the room refuses a device it has never seen
 requestAnimationFrame(frame);
 document.documentElement.classList.add("ready");
 const toScreen = v => { v.project(camera); return [Math.round((v.x + 1) / 2 * innerWidth), Math.round((1 - v.y) / 2 * innerHeight)]; };
-window.__dbg = { DBG, SNOW_SCRIPT, W: () => W, arrive: (n, id) => arrive(FLUFF[n % FLUFF.length], id), arriveReal: (c, id) => arrive(creatureSpec(c), id), setZoom: z => setZoom(z), hang: d => setHanging(d), hangAng: () => hangAng, me, scene, talk, openRecap: () => openRecap(), light: () => ({ lightT, showT, waveDone, cue, live: show.live(), focus: !!focus, far: !!focus?.far }), approach, meet: () => meet, chat: () => chat, setSnow, takePhoto, strangers, cam: camera, zoom: () => zoom, S, T: () => T, santa, quality, orn, openBooth: () => openBooth(), roamSpecs: () => roam.map(r => r.spec?.id + ":" + r.spec?.color), calls: () => renderer.info.render.calls, tris: () => renderer.info.render.triangles,
+window.__dbg = { DBG, players, live, liveN: () => liveN(), SNOW_SCRIPT, W: () => W, arrive: (n, id) => arrive(FLUFF[n % FLUFF.length], id), arriveReal: (c, id) => arrive(creatureSpec(c), id), setZoom: z => setZoom(z), hang: d => setHanging(d), hangAng: () => hangAng, me, scene, talk, openRecap: () => openRecap(), light: () => ({ lightT, showT, waveDone, cue, live: show.live(), focus: !!focus, far: !!focus?.far }), approach, meet: () => meet, chat: () => chat, setSnow, takePhoto, strangers, cam: camera, zoom: () => zoom, S, T: () => T, santa, quality, orn, openBooth: () => openBooth(), roamSpecs: () => roam.map(r => r.spec?.id + ":" + r.spec?.color), calls: () => renderer.info.render.calls, tris: () => renderer.info.render.triangles,
   treePoint: () => { const [sx, sy] = orn.scale(), u = ((Math.atan2(camera.position.x, camera.position.z) / 6.283) + 1) % 1; return toScreen(surface(u, 0.35, sx, sy).p); },
   ornPoint: () => { if (!orn.mesh.count) return null; const m = new THREE.Matrix4(); orn.mesh.getMatrixAt(0, m); return toScreen(new THREE.Vector3().setFromMatrixPosition(m)); } };
