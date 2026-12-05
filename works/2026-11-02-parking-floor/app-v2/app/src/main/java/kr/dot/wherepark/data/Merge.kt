@@ -10,10 +10,14 @@ object Merge {
      * Cars the server refused (CarStore.localOnly) stay with their parks. CarLinkStore is never touched here (CarStore
      * unlinks cars that leave, except pending join carry-over); ParkRules.accept is not used here.
      */
-    fun state(ctx: Context, st: ApiState, genBefore: Long): Boolean = synchronized(SyncQueue) {
-        if (SyncQueue.generation(ctx) != genBefore) return@synchronized false
-        write(ctx, st)
-        true
+    fun state(ctx: Context, st: ApiState, genBefore: Long): Boolean {
+        val seen = synchronized(SyncQueue) {
+            if (SyncQueue.generation(ctx) != genBefore) return false
+            kr.dot.wherepark.family.Push.seen(ctx).also { write(ctx, st) }
+        }
+        // every merging pull notifies, whichever one lands first (operator 12-05: the widget changed, no notice came)
+        kr.dot.wherepark.family.Push.notifyMerged(ctx, st, seen)
+        return true
     }
 
     internal fun write(ctx: Context, st: ApiState) {

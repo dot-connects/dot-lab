@@ -32,6 +32,7 @@ import kr.dot.wherepark.core.ParkState
 import kr.dot.wherepark.core.isMine
 import kr.dot.wherepark.data.CarStore
 import kr.dot.wherepark.data.Api
+import kr.dot.wherepark.data.ApiState
 import kr.dot.wherepark.data.GroupStore
 import kr.dot.wherepark.data.Merge
 import kr.dot.wherepark.data.ParkStore
@@ -124,17 +125,28 @@ object Push {
         }
     }
 
-    /**
-     * One generation-guarded pull, then widget refresh, then notices for the diff against the snapshot taken before it.
-     * false = retry. // ponytail: one pull's diff; a pull merged elsewhere skips its notice
-     */
+    /** One generation-guarded pull, then widget refresh; Merge.state posts the notices. false = retry. */
     fun pullAndNotify(ctx: Context): Boolean {
         val gen = SyncQueue.generation(ctx)
-        val oldParks = CarStore.cars(ctx).associate { it.id to ParkStore.latest(ctx, it.id) }
-        val oldMembers = GroupStore.groups(ctx).flatMap { g -> g.members.map { it.id } }.toSet()
         val st = Api.state(ctx).getOrNull() ?: return false
-        if (!Merge.state(ctx, st, gen)) return true  // queue changed: nothing merged, the next pull notifies
-        WidgetRefresh.request(ctx)
+        if (Merge.state(ctx, st, gen)) WidgetRefresh.request(ctx)  // false = queue changed: the next pull merges and notifies
+        return true
+    }
+
+    /** What this phone knew right before a merge. */
+    class Seen(val parks: Map<String, kr.dot.wherepark.core.Park?>, val members: Set<String>)
+
+    fun seen(ctx: Context) = Seen(
+        CarStore.cars(ctx).associate { it.id to ParkStore.latest(ctx, it.id) },
+        GroupStore.groups(ctx).flatMap { g -> g.members.map { it.id } }.toSet(),
+    )
+
+    /** Notices for what a merge brought in, against [before]. Called by Merge.state for every pull path. */
+    fun notifyMerged(ctx: Context, st: ApiState, before: Seen) {
+        // nothing known yet (first pull after joining): the family's old spots are not news
+        if (before.members.isEmpty()) return
+        val oldParks = before.parks
+        val oldMembers = before.members
         val meId = st.me?.id ?: GroupStore.me(ctx)?.id
         // every car, my own too (operator 12-03: a family member saved where MY car was and I heard nothing); only what this
         // phone did itself stays silent
@@ -154,10 +166,9 @@ object Push {
                 ParkState.LEFT -> {}
             }
         }
-        if (oldMembers.isNotEmpty() && enabled(ctx, "join")) st.groups.forEach { g ->
+        if (enabled(ctx, "join")) st.groups.forEach { g ->
             g.members.filter { it.id !in oldMembers && !it.me }.forEach { post(ctx, CH_JOIN, "j${it.id}".hashCode(), "${josa(it.name, "이", "가")} '${g.name}' 그룹에 들어왔어요", null) }
         }
-        return true
     }
 
     internal fun driveText(other: Boolean, who: String, car: String) =

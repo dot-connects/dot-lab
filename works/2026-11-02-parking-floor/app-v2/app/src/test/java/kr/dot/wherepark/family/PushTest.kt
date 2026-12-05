@@ -160,6 +160,25 @@ class PushTest {
         assertTrue(posted.isEmpty())
     }
 
+    // operator 12-05: the widget showed the family's new spot but no notice came — a pull without the notice won the race
+    @Test fun anyMergingPullNotifiesOnce() {
+        serve(serverState(100))
+        kr.dot.wherepark.data.SyncEngine.pull(ctx)
+        assertEquals(1, posted.size)
+        assertTrue(posted[0].second.startsWith("아빠가 차 a를 댔어요"))
+        Push.pullAndNotify(ctx)  // the push pull that lands after it has nothing new
+        assertEquals(1, posted.size)
+    }
+
+    @Test fun firstPullAfterJoiningDoesNotNotifyParks() {
+        Prefs.sp(ctx).edit().clear().commit()
+        GroupStore.save(ctx, "m1", "s1", null, emptyList())
+        serve(serverState(100))
+        kr.dot.wherepark.data.SyncEngine.pull(ctx)
+        assertNotNull(ParkStore.latest(ctx, "a"))
+        assertTrue(posted.isEmpty())
+    }
+
     @Test fun discardedMergeDoesNotNotify() {
         net.handler = { m, p, _, _ ->
             if (m == "GET" && p == "/v3/state") { SyncQueue.add(ctx, Op.PutCar(car("z"))); 200 to serverState(100) } else 200 to "{}"
