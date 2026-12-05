@@ -31,7 +31,7 @@ class FaceArrowsTest {
     @get:Rule val rule = createComposeRule()
 
     @Test fun tapStepAndSaveAfterThreeSeconds() {
-        RuntimeEnvironment.setQualifiers("w751dp-h475dp-land-xhdpi")
+        RuntimeEnvironment.setQualifiers("ko-rKR-w751dp-h475dp-land-xhdpi")
         val saved = mutableListOf<String>()
         val actions = object : StandbyActions {
             override fun setCardFace(boardId: String, slot: Int, index: Int, face: FaceId) { saved += "$boardId $slot:$index $face" }

@@ -28,7 +28,7 @@ class PageScrollTest {
 
     @Test
     fun scrollIsMonotonicAcrossTheMiniPreview() {
-        RuntimeEnvironment.setQualifiers("w411dp-h914dp-port-xxhdpi")
+        RuntimeEnvironment.setQualifiers("ko-rKR-w411dp-h914dp-port-xxhdpi")
         val config = AppConfig()
         rule.setContent {
             SettingsTheme(SK.ok) {

@@ -1,5 +1,6 @@
 package kr.dot.sb.platform
 
+import kr.dot.sb.R
 import android.app.Notification
 import android.app.PendingIntent
 import android.app.Service
@@ -77,9 +78,9 @@ class SleepService : Service() {
         )
         val n = Notification.Builder(this, Channels.SLEEP)
             .setSmallIcon(android.R.drawable.ic_lock_silent_mode_off)
-            .setContentTitle("수면 소리 · ${sound.ko}")
+            .setContentTitle(getString(R.string.sys_sleep_title, getString(sound.label)))
             .setOngoing(true)
-            .addAction(Notification.Action.Builder(null, "끄기", stop).build())
+            .addAction(Notification.Action.Builder(null, getString(R.string.sys_action_off), stop).build())
             .build()
         startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
         // a start while playing (the sleep card picked another sound or timer) swaps them in the running loop;

@@ -1,0 +1,237 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="card_agenda_left">
+        <item quantity="one">%1$d event left</item>
+        <item quantity="other">%1$d events left</item>
+    </plurals>
+    <string name="card_agenda_more">%1$d more</string>
+    <string name="card_agenda_next">Next %1$s %2$s</string>
+    <string name="card_agenda_none_left">No more events today</string>
+    <string name="card_agenda_tap_allow">Tap to allow Calendar</string>
+    <plurals name="card_ago_day">
+        <item quantity="one">%1$d day ago</item>
+        <item quantity="other">%1$d days ago</item>
+    </plurals>
+    <plurals name="card_ago_hour">
+        <item quantity="one">%1$d hour ago</item>
+        <item quantity="other">%1$d hours ago</item>
+    </plurals>
+    <plurals name="card_ago_min">
+        <item quantity="one">%1$d min ago</item>
+        <item quantity="other">%1$d min ago</item>
+    </plurals>
+    <string name="card_ago_now">Just now</string>
+    <string name="card_alarm_custom">Custom</string>
+    <string name="card_alarm_done">Alarm set for %1$s</string>
+    <string name="card_alarm_in">in %1$s</string>
+    <string name="card_alarm_line">%1$s, %2$s · %3$s</string>
+    <string name="card_alarm_next">Next alarm</string>
+    <string name="card_alarm_none">No alarms set</string>
+    <string name="card_alarm_open_app">Open Clock</string>
+    <string name="card_alarm_quick">Quick alarm</string>
+    <string name="card_alarm_set">Set</string>
+    <string name="card_alarm_set_time">Set time</string>
+    <string name="card_alarm_short">Alarm %1$s</string>
+    <string name="card_alarm_snooze">Snooze</string>
+    <string name="card_alarm_soon">Ringing soon</string>
+    <string name="card_alarm_stop">Stop</string>
+    <string name="card_alarm_word">Alarm</string>
+    <string name="card_all">All</string>
+    <string name="card_am">AM</string>
+    <string name="card_apps_label">App shortcuts</string>
+    <string name="card_apps_need_usage">Usage access needed</string>
+    <string name="card_apps_none_recent">No recent apps</string>
+    <string name="card_apps_pick">Pick some apps</string>
+    <string name="card_as_of">As of %1$s</string>
+    <string name="card_battery">Battery</string>
+    <string name="card_clear">Clear</string>
+    <string name="card_close">Close</string>
+    <string name="card_collapse">Collapse</string>
+    <string name="card_color">Color</string>
+    <string name="card_content_hidden">Content hidden</string>
+    <string name="card_curve">Charge curve</string>
+    <string name="card_curve_empty">Plug in to see the curve</string>
+    <string name="card_curve_plugged">Plugged in at %1$s, %2$d%%</string>
+    <string name="card_date_dow_md">%1$s, %2$s</string>
+    <string name="card_date_md_dow">%2$s, %1$s</string>
+    <string name="card_day_pct">%1$d%% of the day</string>
+    <string name="card_dday_add">Add a D-day</string>
+    <plurals name="card_dday_elapsed">
+        <item quantity="one">%1$d day passed</item>
+        <item quantity="other">%1$d days passed</item>
+    </plurals>
+    <string name="card_dday_from">Start %1$s</string>
+    <plurals name="card_dday_left">
+        <item quantity="one">%1$d day left</item>
+        <item quantity="other">%1$d days left</item>
+    </plurals>
+    <string name="card_dial_beige">Beige</string>
+    <string name="card_dial_charcoal">Charcoal</string>
+    <string name="card_dial_cream">Cream</string>
+    <string name="card_dial_ice">Ice</string>
+    <string name="card_dial_lume">Glow</string>
+    <string name="card_dial_rose">Rose</string>
+    <string name="card_dial_sky">Sky blue</string>
+    <string name="card_dial_tennis">Tennis</string>
+    <string name="card_dial_yellow">Yellow</string>
+    <string name="card_dnd">Do not disturb</string>
+    <string name="card_dnd_needs_access">%1$s · access needed</string>
+    <string name="card_done">Done</string>
+    <plurals name="card_dur_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <plurals name="card_dur_hours">
+        <item quantity="one">%1$d hour</item>
+        <item quantity="other">%1$d hours</item>
+    </plurals>
+    <string name="card_dur_min">%1$d min</string>
+    <string name="card_eta_full">Full</string>
+    <string name="card_eta_full_at">Full at %1$s</string>
+    <string name="card_eta_full_since">Full since %1$s</string>
+    <string name="card_eta_protect">Paused at %1$d%%</string>
+    <string name="card_eta_unplugged">Unplugged</string>
+    <string name="card_ev_done">Done</string>
+    <string name="card_events">Events</string>
+    <string name="card_events_none">No upcoming events</string>
+    <string name="card_fmt_md">MMM d</string>
+    <string name="card_fmt_month">MMM</string>
+    <string name="card_high">High %1$s°</string>
+    <string name="card_hot_dim">Phone is hot. Screen dimmed</string>
+    <string name="card_hour_label">%1$d:00</string>
+    <string name="card_live_around">around %1$s</string>
+    <string name="card_low">Low %1$s°</string>
+    <string name="card_media">Media</string>
+    <string name="card_media_hint">Play something on your phone</string>
+    <string name="card_media_next">Next track</string>
+    <string name="card_media_prev">Previous track</string>
+    <plurals name="card_mem_near">
+        <item quantity="one">%1$d year ago, around now</item>
+        <item quantity="other">%1$d years ago, around now</item>
+    </plurals>
+    <string name="card_mem_none">No photos to show</string>
+    <string name="card_mem_pick">%1$s · tap to choose</string>
+    <plurals name="card_mem_today">
+        <item quantity="one">%1$d year ago today</item>
+        <item quantity="other">%1$d years ago today</item>
+    </plurals>
+    <string name="card_memories">Memories</string>
+    <string name="card_mood">Mood light</string>
+    <string name="card_mood_brightness">Mood brightness</string>
+    <string name="card_mood_speed">Speed</string>
+    <string name="card_music_word">Music</string>
+    <string name="card_next_alarm_day">Next alarm · %1$s</string>
+    <string name="card_next_what">Next %1$s</string>
+    <string name="card_no_photos">No photos</string>
+    <string name="card_no_photos_hint">Pick a folder with photos and they\'ll show up here</string>
+    <string name="card_none_word">None</string>
+    <string name="card_nothing_playing">Nothing playing</string>
+    <plurals name="card_notif_count">
+        <item quantity="one">%1$d notification</item>
+        <item quantity="other">%1$d notifications</item>
+    </plurals>
+    <string name="card_notif_none">No new notifications</string>
+    <string name="card_notif_tap_allow">Tap to allow notifications</string>
+    <string name="card_now">Now</string>
+    <string name="card_off">Off</string>
+    <string name="card_on">On</string>
+    <string name="card_page_default">Default page</string>
+    <string name="card_panel_brightness">Screen brightness</string>
+    <string name="card_panel_hot">Phone is hot, so it\'s dimmer</string>
+    <string name="card_panel_volume">Volume</string>
+    <string name="card_pause">Pause</string>
+    <string name="card_pick_folder">Pick a folder</string>
+    <string name="card_pick_photo_folder">Pick a folder with photos</string>
+    <string name="card_play">Play</string>
+    <string name="card_pm">PM</string>
+    <string name="card_prev_what">Previous %1$s</string>
+    <string name="card_retry">Try again</string>
+    <string name="card_ringer_on">%1$s on</string>
+    <string name="card_sep_after_dow">", "</string>
+    <string name="card_show_content">Show</string>
+    <string name="card_sleep_n">Sleep sounds %1$d/%2$d</string>
+    <string name="card_sleep_off_in">Off in %1$d min</string>
+    <string name="card_stat_brightness">Brightness</string>
+    <string name="card_stat_full">Full</string>
+    <string name="card_stat_network">Network</string>
+    <string name="card_stat_none">Off</string>
+    <string name="card_stat_offline">Offline</string>
+    <string name="card_stat_paused">Paused</string>
+    <string name="card_stat_since_plug">Since plug-in</string>
+    <string name="card_stat_sound">Sound</string>
+    <string name="card_stat_temp">Temp</string>
+    <string name="card_step_arrived">Arrived</string>
+    <string name="card_step_cook">Preparing</string>
+    <string name="card_step_n">Step %1$d</string>
+    <string name="card_step_order">Ordered</string>
+    <string name="card_step_pickup">Pickup</string>
+    <string name="card_stopped">Stopped</string>
+    <string name="card_sub_full">You can unplug now</string>
+    <string name="card_sub_left">%1$s left</string>
+    <string name="card_sub_protect">Battery protection is on</string>
+    <string name="card_sub_unplugged">Plug in to see full time</string>
+    <string name="card_sunrise">Sunrise</string>
+    <string name="card_sunset">Sunset</string>
+    <string name="card_swipe_clear">Swipe to clear</string>
+    <string name="card_swipe_hint">Swipe a notification left to clear it · tap the button again to finish</string>
+    <string name="card_tap_to_pick">Tap to choose</string>
+    <string name="card_timer_allow">allow it</string>
+    <string name="card_timer_allow_lead">"To alert on time, "</string>
+    <string name="card_timer_break">Break</string>
+    <string name="card_timer_focus">Focus</string>
+    <string name="card_timer_left">%2$02d:%3$02d left of %1$d min</string>
+    <string name="card_timer_next">%3$s from %1$d:%2$02d</string>
+    <string name="card_timer_now_break">Switched to break</string>
+    <string name="card_timer_now_focus">Switched to focus</string>
+    <string name="card_timer_paused">%1$s · paused</string>
+    <string name="card_timer_reset">Reset timer</string>
+    <string name="card_timer_to_break">Switch to break</string>
+    <string name="card_timer_to_focus">Switch to focus</string>
+    <string name="card_timer_turn_hint">Turn to set time</string>
+    <string name="card_timer_turn_ring">%1$d min · turn the ring</string>
+    <string name="card_to_day">Switch to day screen</string>
+    <string name="card_to_night">Switch to night screen</string>
+    <string name="card_today">Today</string>
+    <string name="card_today_at">Today %1$s</string>
+    <plurals name="card_today_events">
+        <item quantity="one">%1$d event today</item>
+        <item quantity="other">%1$d events today</item>
+    </plurals>
+    <string name="card_tomorrow">Tomorrow</string>
+    <string name="card_undo">Undo</string>
+    <string name="card_volume">Volume</string>
+    <string name="card_weather_word">Weather</string>
+    <string name="card_what_calendar">calendar</string>
+    <string name="card_what_clock">clock</string>
+    <string name="card_wx_err_no_net">Check your internet connection. It will retry once you\'re online.</string>
+    <string name="card_wx_err_server">The weather server isn\'t answering. It will retry shortly.</string>
+    <string name="card_wx_err_title">Couldn\'t load weather yet</string>
+    <string name="card_wx_hi_lo">High %1$s° · Low %2$s°</string>
+    <string-array name="card_dow_short">
+        <item>Mon</item>
+        <item>Tue</item>
+        <item>Wed</item>
+        <item>Thu</item>
+        <item>Fri</item>
+        <item>Sat</item>
+        <item>Sun</item>
+    </string-array>
+    <string-array name="card_dow_long">
+        <item>Monday</item>
+        <item>Tuesday</item>
+        <item>Wednesday</item>
+        <item>Thursday</item>
+        <item>Friday</item>
+        <item>Saturday</item>
+        <item>Sunday</item>
+    </string-array>
+    <string-array name="card_dow_narrow">
+        <item>M</item>
+        <item>T</item>
+        <item>W</item>
+        <item>T</item>
+        <item>F</item>
+        <item>S</item>
+        <item>S</item>
+    </string-array>
+</resources>

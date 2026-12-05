@@ -1,5 +1,6 @@
 package kr.dot.sb.platform
 
+import kr.dot.sb.R
 import android.app.AlarmManager
 import android.app.KeyguardManager
 import android.app.Notification
@@ -275,7 +276,7 @@ class Listener : NotificationListenerService() {
         val n = sbn.notification
         val actions = n.actions.orEmpty().map { it.title?.toString().orEmpty() to it.actionIntent }
         val src = ListenerBus.alarmFrom(
-            n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.ifBlank { null } ?: "알람",
+            n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.ifBlank { null } ?: getString(R.string.sys_alarm_default),
             actions, n.fullScreenIntent ?: n.contentIntent,
         )
         // a ringing alarm shows a snooze button or a full-screen intent; the "next alarm" notice has neither

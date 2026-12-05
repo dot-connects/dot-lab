@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lang_title">Language</string>
+    <string name="lang_system">Phone setting</string>
+    <string name="lang_ko" translatable="false">한국어</string>
+    <string name="lang_en" translatable="false">English</string>
+    <string name="city_place_offline">No internet, so only the built-in cities are shown.</string>
+    <string name="names_new_page">New page</string>
+    <string name="names_copy_suffix">" copy"</string>
+    <string name="names_my_theme">My theme</string>
+    <string name="names_preset_modular">At a glance</string>
+    <string name="names_preset_desk">Desk</string>
+    <string name="names_preset_music">Music</string>
+    <string name="names_preset_bed">Bedside</string>
+    <string name="names_preset_book">Open screen</string>
+</resources>

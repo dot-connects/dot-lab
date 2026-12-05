@@ -1,5 +1,6 @@
 package kr.dot.sb.platform
 
+import kr.dot.sb.R
 import android.app.ActivityOptions
 import android.app.Notification
 import android.app.NotificationChannel
@@ -97,12 +98,12 @@ object Channels {
 
     fun ensure(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(GLOW, "무드등", NotificationManager.IMPORTANCE_HIGH).apply { setSound(null, null) })
-        nm.createNotificationChannel(NotificationChannel(CHARGE, "충전하면 자동으로 켜기", NotificationManager.IMPORTANCE_HIGH).apply { setSound(null, null) })
-        nm.createNotificationChannel(NotificationChannel(SLEEP, "수면 소리", NotificationManager.IMPORTANCE_LOW))
-        nm.createNotificationChannel(NotificationChannel(TIMER, "집중 타이머 진행 중", NotificationManager.IMPORTANCE_LOW).apply { setSound(null, null); enableVibration(false) })
+        nm.createNotificationChannel(NotificationChannel(GLOW, ctx.getString(R.string.sys_glow_title), NotificationManager.IMPORTANCE_HIGH).apply { setSound(null, null) })
+        nm.createNotificationChannel(NotificationChannel(CHARGE, ctx.getString(R.string.sys_ch_charge), NotificationManager.IMPORTANCE_HIGH).apply { setSound(null, null) })
+        nm.createNotificationChannel(NotificationChannel(SLEEP, ctx.getString(R.string.sys_ch_sleep), NotificationManager.IMPORTANCE_LOW))
+        nm.createNotificationChannel(NotificationChannel(TIMER, ctx.getString(R.string.sys_ch_timer), NotificationManager.IMPORTANCE_LOW).apply { setSound(null, null); enableVibration(false) })
         // silent: the alert tones come from DeviceTimerAlerts (one sound, the card's)
-        nm.createNotificationChannel(NotificationChannel(TIMER_END, "집중 타이머 끝남", NotificationManager.IMPORTANCE_HIGH).apply {
+        nm.createNotificationChannel(NotificationChannel(TIMER_END, ctx.getString(R.string.sys_ch_timer_end), NotificationManager.IMPORTANCE_HIGH).apply {
             setSound(null, null); enableVibration(false); lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
         })
     }

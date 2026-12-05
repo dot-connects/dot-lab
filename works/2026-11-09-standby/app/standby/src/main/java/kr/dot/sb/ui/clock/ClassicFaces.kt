@@ -109,7 +109,7 @@ internal fun WallFace(style: ClockStyle, d: FaceData, ink: Ink, inSlot: Boolean,
         val l = 22 // weekday and info lines follow 글자 크기, the big date does not
         fun sizes(k: Float) { wk.textSize = l * k; big.textSize = 68 * k; ui.textSize = l * k }
         sizes(unit)
-        val sideW = maxOf(wk.measureText("${d.weekday}요일"), big.measureText("${d.month}월 ${d.day}일"), lines.maxOfOrNull { ui.width(it) } ?: 0f) / unit
+        val sideW = maxOf(wk.measureText(d.weekdayLong), big.measureText(d.dateMd), lines.maxOfOrNull { ui.width(it) } ?: 0f) / unit
         val sideH = l + 6 + 68 * 1.15f + 8 + lines.size * l * 1.4f
         val base = s / 360f
         // the whole composition (dial 312 + gap + side block) scaled to fit the box, never past the height scale
@@ -183,11 +183,11 @@ internal fun WallFace(style: ClockStyle, d: FaceData, ink: Ink, inSlot: Boolean,
                     val tall = g.sideX == w / 2
                     fun x(width: Float) = if (tall) g.sideX - width / 2 else g.sideX
                     var y = g.sideTop
-                    val wkS = "${d.weekday}요일"; wk.color = weekC
+                    val wkS = d.weekdayLong; wk.color = weekC
                     val l = 22
                     drawText(wkS, x(wk.measureText(wkS)), y + l / 2 * k + wk.capRatio() * wk.textSize / 2, wk)
                     y += l * k + 6 * k
-                    val dt = "${d.month}월 ${d.day}일"; big.color = ink.ink.toArgb()
+                    val dt = d.dateMd; big.color = ink.ink.toArgb()
                     drawText(dt, x(big.measureText(dt)), y + 68 * 1.15f * k / 2 + big.capRatio() * big.textSize / 2, big)
                     y += 68 * 1.15f * k + 8 * k
                     val dim = ink.ink2.toArgb()
@@ -257,7 +257,7 @@ internal fun CalendarFace(style: ClockStyle, d: FaceData, ink: Ink, inSlot: Bool
         val tallFits = !land && h - 2 * margin >= ph + 120 * k
         if (land && rtW < 0.9f * pw || !land && !tallFits) {
             // compact: the time and one date line
-            val date = "${d.month}월 ${d.day}일 ${d.weekday}요일"
+            val date = d.dateLong
             ui.textSize = max(13.dp.toPx(), min(24 * k, 0.9f * w / ui.measureText(date) * ui.textSize))
             val gap = 16 * k
             val fs = fitSize(p, d, false, (0.8f * h - gap - infoCap) * sizePct, 0.9f * w)
@@ -302,9 +302,9 @@ internal fun CalendarFace(style: ClockStyle, d: FaceData, ink: Ink, inSlot: Bool
                 drawRoundRect(px + 0.75f * kk, py + 0.75f * kk, px + pw - 0.75f * kk, py + ph - 0.75f * kk, 14 * kk, 14 * kk, stroke)
                 drawLine(px, py + 58 * kk, px + pw, py + 58 * kk, stroke)
             }
-            head.color = bandInk; capCentred("${d.month}월", px + pw / 2, py + 29 * kk, head)
+            head.color = bandInk; capCentred(d.monthText, px + pw / 2, py + 29 * kk, head)
             pd.draw(this, day, px + (pw - pd.measure(day, dayFs)) / 2, py + 148 * kk + pd.capEm * dayFs / 2, dayFs, solid(pageInk))
-            wd.color = pageInk; capCentred("${d.weekday}요일", px + pw / 2, py + 236 * kk, wd)
+            wd.color = pageInk; capCentred(d.weekdayLong, px + pw / 2, py + 236 * kk, wd)
             drawTime(p, d, fs, false, 0f, timeCx, timeTop, look)
             if (info.isNotEmpty()) drawSegs(info, timeCx - ui.width(info) / 2, timeTop + p.capEm * fs + gapI + infoCap, ui)
         }
@@ -344,7 +344,7 @@ internal fun HangulFace(style: ClockStyle, d: FaceData, ink: Ink, inSlot: Boolea
         // right column (landscape): "9:41" mono 44, then two dim 20 dp lines on top, two at the bottom
         mono.textSize = 44 * k; ui.textSize = max(13.dp.toPx(), 20 * k)
         val num = "${d.h}:${d.m}"
-        val topLines = listOf(listOf(Seg("${d.weekday}요일", dim)), listOf(Seg("${d.month}월 ${d.day}일", dim)))
+        val topLines = listOf(listOf(Seg(d.weekdayLong, dim)), listOf(Seg(d.dateMd, dim)))
         val botLines = listOfNotNull(d.weatherLine?.let { listOf(Seg(it, dim)) }, d.alarmShort?.let { listOf(alarmSeg(dim), Seg(" $it", dim)) })
         val colW = maxOf(mono.measureText(num), (topLines + botLines).maxOf { ui.width(it) })
         val colX = if (tall) w else w - max(margin, 44 * k) - colW - 22 * k
@@ -353,7 +353,7 @@ internal fun HangulFace(style: ClockStyle, d: FaceData, ink: Ink, inSlot: Boolea
         words.textSize = 100f
         val widest = all.maxOf { words.measureText(it) } / 100f
         val left = if (portrait) 0.05f * w else if (tall) margin else max(margin, 56 * k)
-        val under = if (tall) "$num · ${d.weekday}요일 ${d.month}월 ${d.day}일" else null
+        val under = if (tall) "$num · ${d.dateDowMd}" else null
         val underH = if (under == null) 0f else 24 * k + ui.capRatio() * ui.textSize
         val apH = if (amPm == null) 0f else 24 * k + 10 * k
         val maxW = (if (tall) w - 2 * left else colX - left - 24 * k)

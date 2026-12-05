@@ -1,5 +1,6 @@
 package kr.dot.sb.settings
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
@@ -33,33 +34,46 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
+import kr.dot.sb.R
 import kr.dot.sb.model.AppConfig
 import kr.dot.sb.model.CardType
 
 /** Static pictograms shared by the tips list and the one-time pill. */
 enum class Gesture { PULL_DOWN, UP_DOWN, HOLD, LEFT, UP, PRESS_KEY, TENT }
 
-enum class TipGroup(val ko: String) { SCREEN("스탠드 스크린 화면"), CARD("카드"), FOLD("폴드") }
+enum class TipGroup(@StringRes val label: Int) {
+    SCREEN(R.string.clock_tip_group_screen), CARD(R.string.clock_tip_group_card), FOLD(R.string.clock_tip_group_fold)
+}
 
 /**
- * plan-r15 F10 (mockup tips-mock): the hidden gestures. [title] + [sub] in 설정 › 팁; [pill] = the one-time line on the
+ * plan-r15 F10 (mockup tips-mock): the hidden gestures. [title] + [sub] in settings > Tips; [pill] = the one-time line on the
  * Stand Screen ([Tips.pick] decides when); [line] = the footer under the related setting, the gesture in **bold**.
  * Stored by name in `AppConfig.tipsSeen` (renaming one shows it again once).
  */
-enum class Tip(val group: TipGroup, val title: String, val sub: String, val gesture: Gesture, val pill: String?, val line: String) {
-    PULL_DOWN(TipGroup.SCREEN, "위에서 끌어내리기", "테마·밝기·음량을 바로 바꿔요.", Gesture.PULL_DOWN, "↓ 위에서 끌어내리면 테마·밝기", "쓰는 중에는 화면을 **위에서 끌어내려** 바로 바꿀 수 있어요."),
-    CLOCK_SWIPE(TipGroup.SCREEN, "시계를 위아래로 넘기기", "쓰는 시계가 차례로 바뀌어요.", Gesture.UP_DOWN, "↕ 위아래로 넘기면 다음 시계", "시계 화면을 **위아래로 넘기면** 다음 시계가 나와요."),
-    CLOCK_HOLD(TipGroup.SCREEN, "시계를 길게 누르기", "그 자리에서 바로 꾸며요.", Gesture.HOLD, "길게 누르면 바로 꾸미기", "시계를 **길게 누르면** 그 자리에서 꾸밀 수 있어요."),
-    PHOTOS_SWIPE(TipGroup.SCREEN, "사진을 위아래로 넘기기", "다른 폴더 사진으로 바뀌어요.", Gesture.UP_DOWN, "↕ 위아래로 넘기면 다른 폴더", "사진 화면을 **위아래로 넘기면** 다른 폴더 사진이 나와요."),
-    BOARD_HOLD(TipGroup.SCREEN, "페이지를 길게 누르기", "그 페이지 설정이 열려요.", Gesture.HOLD, "길게 누르면 이 페이지 설정", "페이지를 **길게 누르면** 이 화면이 바로 열려요."),
-    BANNER_UP(TipGroup.SCREEN, "알림을 위로 밀기", "새 알림이 바로 사라져요.", Gesture.UP, null, "새 알림을 **위로 밀면** 바로 사라져요."),
-    SIDE_KEY(TipGroup.SCREEN, "옆 버튼 누르기", "화면이 꺼지고, 다음에 켜면 잠금 화면이 나와요.", Gesture.PRESS_KEY, null, "**옆 버튼**을 누르면 꺼지고, 다음에 켜면 잠금 화면이 나와요."),
-    TIMER_HOLD(TipGroup.CARD, "타이머 가운데 길게 누르기", "집중과 휴식이 바뀌어요.", Gesture.HOLD, "길게 누르면 집중 ↔ 휴식", "스탠드 스크린에서 타이머 카드를 **길게 누르면** 집중과 휴식이 바뀌어요."),
-    NOTIF_SWIPE(TipGroup.CARD, "알림 밀어서 지우기", "'밀어서 지우기'를 누른 뒤 왼쪽으로 밀면 폰에서도 지워져요.", Gesture.LEFT, "← 밀면 폰에서도 지워져요", "알림 카드의 알림을 **왼쪽으로 밀면** 폰에서도 지워져요."),
-    STACK_SWIPE(TipGroup.CARD, "겹친 카드 넘기기", "한 칸에 여러 카드를 쌓아 둘 수 있어요.", Gesture.UP_DOWN, "↕ 위아래로 넘기면 다음 카드", "카드가 여러 장인 칸은 **위아래로 넘겨** 봐요."),
-    CLOCK_CARD(TipGroup.CARD, "시계 카드 넘기기", "누르면 나오는 양옆 화살표로 다른 시계로 바꿔요.", Gesture.LEFT, "누르고 ‹ › 로 다른 시계", "시계 카드를 **누르면 양옆 화살표**가 나와요. 화살표로 쓰는 시계 중 다른 시계로 바꿔요."),
-    TENT(TipGroup.FOLD, "텐트로 세워 무드등", "90° 넘게 펼친 뒤 좁혀서 세워요.", Gesture.TENT, "↓ 무드등 밝기·색", "텐트일 때는 바깥 화면을 **위에서 끌어내려** 밝기·색을 바꿔요."),
+enum class Tip(
+    val group: TipGroup, @StringRes val titleRes: Int, @StringRes val subRes: Int, val gesture: Gesture,
+    @StringRes val pillRes: Int?, @StringRes val lineRes: Int,
+) {
+    PULL_DOWN(TipGroup.SCREEN, R.string.clock_tip_pull_down_title, R.string.clock_tip_pull_down_sub, Gesture.PULL_DOWN, R.string.clock_tip_pull_down_pill, R.string.clock_tip_pull_down_line),
+    CLOCK_SWIPE(TipGroup.SCREEN, R.string.clock_tip_clock_swipe_title, R.string.clock_tip_clock_swipe_sub, Gesture.UP_DOWN, R.string.clock_tip_clock_swipe_pill, R.string.clock_tip_clock_swipe_line),
+    CLOCK_HOLD(TipGroup.SCREEN, R.string.clock_tip_clock_hold_title, R.string.clock_tip_clock_hold_sub, Gesture.HOLD, R.string.clock_tip_clock_hold_pill, R.string.clock_tip_clock_hold_line),
+    PHOTOS_SWIPE(TipGroup.SCREEN, R.string.clock_tip_photos_swipe_title, R.string.clock_tip_photos_swipe_sub, Gesture.UP_DOWN, R.string.clock_tip_photos_swipe_pill, R.string.clock_tip_photos_swipe_line),
+    BOARD_HOLD(TipGroup.SCREEN, R.string.clock_tip_board_hold_title, R.string.clock_tip_board_hold_sub, Gesture.HOLD, R.string.clock_tip_board_hold_pill, R.string.clock_tip_board_hold_line),
+    BANNER_UP(TipGroup.SCREEN, R.string.clock_tip_banner_up_title, R.string.clock_tip_banner_up_sub, Gesture.UP, null, R.string.clock_tip_banner_up_line),
+    SIDE_KEY(TipGroup.SCREEN, R.string.clock_tip_side_key_title, R.string.clock_tip_side_key_sub, Gesture.PRESS_KEY, null, R.string.clock_tip_side_key_line),
+    TIMER_HOLD(TipGroup.CARD, R.string.clock_tip_timer_hold_title, R.string.clock_tip_timer_hold_sub, Gesture.HOLD, R.string.clock_tip_timer_hold_pill, R.string.clock_tip_timer_hold_line),
+    NOTIF_SWIPE(TipGroup.CARD, R.string.clock_tip_notif_swipe_title, R.string.clock_tip_notif_swipe_sub, Gesture.LEFT, R.string.clock_tip_notif_swipe_pill, R.string.clock_tip_notif_swipe_line),
+    STACK_SWIPE(TipGroup.CARD, R.string.clock_tip_stack_swipe_title, R.string.clock_tip_stack_swipe_sub, Gesture.UP_DOWN, R.string.clock_tip_stack_swipe_pill, R.string.clock_tip_stack_swipe_line),
+    CLOCK_CARD(TipGroup.CARD, R.string.clock_tip_clock_card_title, R.string.clock_tip_clock_card_sub, Gesture.LEFT, R.string.clock_tip_clock_card_pill, R.string.clock_tip_clock_card_line),
+    TENT(TipGroup.FOLD, R.string.clock_tip_tent_title, R.string.clock_tip_tent_sub, Gesture.TENT, R.string.clock_tip_tent_pill, R.string.clock_tip_tent_line),
     ;
+
+    // Composable getters keep the old `tip.title` / `.sub` / `.pill` / `.line` call sites compiling.
+    val title: String @Composable get() = stringResource(titleRes)
+    val sub: String @Composable get() = stringResource(subRes)
+    val pill: String? @Composable get() = pillRes?.let { stringResource(it) }
+    val line: String @Composable get() = stringResource(lineRes)
 
     /** The single-card board used by the inline demo. */
     val demoCard: CardType? get() = when (this) { TIMER_HOLD -> CardType.TIMER; NOTIF_SWIPE -> CardType.NOTIF; CLOCK_CARD -> CardType.CLOCK; else -> null }
@@ -90,7 +104,7 @@ object Tips {
                 Tip.BOARD_HOLD,
             )
         }
-        return candidates.firstOrNull { it.fresh() && it.pill != null }
+        return candidates.firstOrNull { it.fresh() && it.pillRes != null }
     }
 }
 
@@ -138,7 +152,9 @@ fun TipsScreen(config: AppConfig, update: Update, back: () -> Unit) {
     var demo by rememberSaveable { mutableStateOf<String?>(null) }
     val fold = LocalSettingsEnv.current.phone == Phone.FOLD
     val acc = LocalAccent.current
-    Page("팁", back) {
+    val expandedDesc = stringResource(R.string.clock_tips_expanded)
+    val collapsedDesc = stringResource(R.string.clock_tips_collapsed)
+    Page(stringResource(R.string.clock_tips_title), back) {
         val first = listOf(Tip.STACK_SWIPE, Tip.CLOCK_CARD, Tip.PULL_DOWN, Tip.PHOTOS_SWIPE, Tip.CLOCK_SWIPE, Tip.TIMER_HOLD)
         val order = (first + Tip.entries.filter { it !in first }).filter { it.group != TipGroup.FOLD || fold }
         run {
@@ -151,7 +167,7 @@ fun TipsScreen(config: AppConfig, update: Update, back: () -> Unit) {
                             Row(
                                 Modifier.fillMaxWidth().heightIn(min = 64.dp)
                                     .background(if (open) SK.surface2 else Color.Transparent)
-                                    .semantics { stateDescription = if (open) "펼침" else "접힘" }
+                                    .semantics { stateDescription = if (open) expandedDesc else collapsedDesc }
                                     .clickable {
                                         demo = if (open) null else t.name
                                         if (new) update { it.copy(tipsSeen = it.tipsSeen + t.name) }
@@ -165,7 +181,7 @@ fun TipsScreen(config: AppConfig, update: Update, back: () -> Unit) {
                                     T(t.title, 16.sp, 500, SK.text, maxLines = 1)
                                     T(t.sub, 13.sp, 400, SK.muted, Modifier.padding(top = 2.dp), lineHeight = 18.sp)
                                 }
-                                if (new) Pill("새", SK.text, Modifier.padding(start = 8.dp))
+                                if (new) Pill(stringResource(R.string.clock_tips_new), SK.text, Modifier.padding(start = 8.dp))
                             }
                             AnimatedVisibility(open, enter = expandVertically(tween(250)), exit = shrinkVertically(tween(250))) {
                                 TipDemo(t, config, active = open, modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp))

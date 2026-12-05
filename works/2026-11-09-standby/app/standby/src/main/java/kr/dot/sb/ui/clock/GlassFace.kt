@@ -106,7 +106,7 @@ private fun GlassCanvas(
     ui: android.text.TextPaint, slotBleed: Dp,
 ) {
     val n = ink.night
-    val date = "${d.month}월 ${d.day}일 ${d.weekday}요일"
+    val date = d.dateLong
     FaceCanvas(Modifier) {
         val w = size.width; val h = size.height; val s = min(w, h); val dp = 1.dp.toPx()
         val bleed = if (inSlot) slotBleed.toPx() else BURN_IN_BLEED.toPx()

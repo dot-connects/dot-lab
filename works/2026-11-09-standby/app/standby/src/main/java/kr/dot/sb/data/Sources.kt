@@ -5,6 +5,7 @@ import android.app.AlarmManager
 import android.content.ComponentName
 import android.content.ContentUris
 import android.content.Context
+import kr.dot.sb.R
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.media.MediaMetadata
@@ -222,11 +223,11 @@ object DeviceSources {
                         if (allDay && !Agenda.allDayLive(c.getLong(1), today)) continue // yesterday's, ended
                         // all-day instances are stored at UTC midnight
                         val at = Instant.ofEpochMilli(c.getLong(0)).atZone(if (allDay) ZoneId.of("UTC") else zone)
-                        val t = if (allDay) "종일" else at.format(HM)
+                        val t = if (allDay) ctx.getString(R.string.sys_all_day) else at.format(HM)
                         val end = if (allDay) null else Instant.ofEpochMilli(c.getLong(1)).atZone(zone).toLocalDateTime()
                         // a multi-day all-day event that began earlier counts as today's
                         val day = if (allDay) maxOf(Agenda.allDayDate(c.getLong(0)), today) else at.toLocalDate()
-                        add(AgendaItem(t, c.getString(2)?.ifBlank { null } ?: "(제목 없음)", c.getInt(3).toLong() and 0xFFFFFFFFL, day, end))
+                        add(AgendaItem(t, c.getString(2)?.ifBlank { null } ?: ctx.getString(R.string.sys_no_title), c.getInt(3).toLong() and 0xFFFFFFFFL, day, end))
                     }
                 }
             }
@@ -250,7 +251,7 @@ object DeviceSources {
                     while (c.moveToNext() && size < 500) {
                         val allDay = c.getInt(3) == 1
                         val at = Instant.ofEpochMilli(c.getLong(1)).atZone(if (allDay) ZoneId.of("UTC") else zone).toLocalDateTime()
-                        add(WeekEvent(c.getLong(0), at, allDay, c.getString(2)?.ifBlank { null } ?: "(제목 없음)"))
+                        add(WeekEvent(c.getLong(0), at, allDay, c.getString(2)?.ifBlank { null } ?: ctx.getString(R.string.sys_no_title)))
                     }
                 }
             }

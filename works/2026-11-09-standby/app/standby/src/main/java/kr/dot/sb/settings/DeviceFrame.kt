@@ -1,5 +1,8 @@
 package kr.dot.sb.settings
 
+import androidx.compose.ui.res.stringResource
+import kr.dot.sb.R
+
 import android.view.WindowManager
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -248,7 +251,7 @@ private fun Puck(bodyW: Dp, portrait: Boolean) {
 @Composable
 private fun RotateChip(portrait: Boolean, onClick: () -> Unit) {
     Row(
-        Modifier.height(30.dp).clip(RoundedCornerShape(50)).background(SK.sel).clickable(onClickLabel = if (portrait) "가로로 보기" else "세로로 보기", onClick = onClick)
+        Modifier.height(30.dp).clip(RoundedCornerShape(50)).background(SK.sel).clickable(onClickLabel = stringResource(if (portrait) R.string.more_rotate_to_landscape else R.string.more_rotate_to_portrait), onClick = onClick)
             .padding(start = 8.dp, end = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -257,6 +260,6 @@ private fun RotateChip(portrait: Boolean, onClick: () -> Unit) {
             val (pw, ph) = if (portrait) s * 0.7f to s * 0.46f else s * 0.46f to s * 0.7f
             drawRoundRect(SK.onSel, Offset((s - pw) / 2, (s - ph) / 2), Size(pw, ph), CornerRadius(s * 0.1f), style = Stroke(s / 11f))
         }
-        T(if (portrait) "가로로" else "세로로", 12.sp, 700, SK.onSel, Modifier.padding(start = 5.dp), maxLines = 1)
+        T(stringResource(if (portrait) R.string.more_landscape else R.string.more_portrait), 12.sp, 700, SK.onSel, Modifier.padding(start = 5.dp), maxLines = 1)
     }
 }

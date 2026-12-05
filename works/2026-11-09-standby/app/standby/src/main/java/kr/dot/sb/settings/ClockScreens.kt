@@ -1,5 +1,7 @@
 package kr.dot.sb.settings
 
+import androidx.compose.ui.res.stringResource
+import kr.dot.sb.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -79,7 +81,7 @@ fun ClockScreen(config: AppConfig, update: Update, nav: Nav, back: () -> Unit) {
     var sel by rememberSaveable { mutableStateOf(config.myClocks.firstOrNull() ?: FaceId.DIGITAL) }
     val own = rememberOwnPhotos(config.photoFolders)
     val state = remember(config, own) { Sample.state(config).withPhotos(own) }
-    val first = Slide(spec(sel).ko) { l -> ClockFace(sel, config.clockStyle(sel), l.state.withPhotos(own), Modifier.fillMaxSize(), analog = config.analogStyle) }
+    val first = Slide(stringResource(spec(sel).label)) { l -> ClockFace(sel, config.clockStyle(sel), l.state.withPhotos(own), Modifier.fillMaxSize(), analog = config.analogStyle) }
     var citySheet by remember { mutableStateOf(false) }
     var weatherSheet by remember { mutableStateOf(false) }
     LaunchedEffect(config.myClocks) {
@@ -88,7 +90,7 @@ fun ClockScreen(config: AppConfig, update: Update, nav: Nav, back: () -> Unit) {
     Box(Modifier.fillMaxSize()) {
     // plan-r15 F2: only this screen's clock (no swipe to the other pages' settings)
     Page(
-        "시계", back, preview = Preview(config, listOf(first)),
+        stringResource(R.string.clock_title), back, preview = Preview(config, listOf(first)),
         miniActions = { ClockActions(compact = true) },
     ) {
         ClockActions(compact = false)
@@ -100,27 +102,27 @@ fun ClockScreen(config: AppConfig, update: Update, nav: Nav, back: () -> Unit) {
             }
         }
         Section(null) {
-            item { NavRow("시계 추가하기", { nav.push(Routes.CLOCKS_ROTATE) }, lead = { T("01", 11.sp, 500, SK.muted, mono = true) }) }
-            item { NavRow("꾸미기", { nav.push(Routes.clock(sel)) }, subtitle = spec(sel).ko, value = "색 · 글꼴 · 크기", lead = { T("02", 11.sp, 500, SK.muted, mono = true) }) }
+            item { NavRow(stringResource(R.string.clock_add), { nav.push(Routes.CLOCKS_ROTATE) }, lead = { T("01", 11.sp, 500, SK.muted, mono = true) }) }
+            item { NavRow(stringResource(R.string.clock_customize), { nav.push(Routes.clock(sel)) }, subtitle = stringResource(spec(sel).label), value = stringResource(R.string.clock_customize_value), lead = { T("02", 11.sp, 500, SK.muted, mono = true) }) }
         }
         // plan-r15 F1b: the global time and place settings (날씨 지역 feeds the info line, 하루 막대 and the weather card)
         Section(null) {
             item {
-                ControlRow("시간 표시") {
+                ControlRow(stringResource(R.string.clock_time_format)) {
                     Segmented(
-                        listOf("폰 설정 따라", "12시간", "24시간"), when (config.use24h) { null -> 0; false -> 1; true -> 2 },
+                        hoursOptions(), when (config.use24h) { null -> 0; false -> 1; true -> 2 },
                         { i -> update { it.copy(use24h = when (i) { 0 -> null; 1 -> false; else -> true }) } },
                     )
                 }
             }
-            item { NavRow("날씨 지역", { weatherSheet = true }, value = config.city.name, subtitle = "날씨 카드와 시계의 날씨 줄에 써요.") }
+            item { NavRow(stringResource(R.string.clock_weather_place), { weatherSheet = true }, value = config.city.name, subtitle = stringResource(R.string.clock_weather_place_sub)) }
         }
         TipLine(Tip.CLOCK_SWIPE.line)
         More { WorldCitiesSection(config, update) { citySheet = true } }
     }
-    if (weatherSheet) CitySheet("날씨 지역", taken = emptySet(), onDismiss = { weatherSheet = false }) { c -> update { it.copy(city = c) }; weatherSheet = false }
+    if (weatherSheet) CitySheet(stringResource(R.string.clock_weather_place), taken = emptySet(), onDismiss = { weatherSheet = false }) { c -> update { it.copy(city = c) }; weatherSheet = false }
     if (citySheet) {
-        CitySheet("세계 시계 도시", taken = config.worldCities.map { it.name }.toSet(), onDismiss = { citySheet = false }) { c ->
+        CitySheet(stringResource(R.string.clock_world_city), taken = config.worldCities.map { it.name }.toSet(), onDismiss = { citySheet = false }) { c ->
             update { s -> if (s.worldCities.any { it.name == c.name }) s else s.copy(worldCities = s.worldCities + c) }
             citySheet = false
         }
@@ -138,15 +140,15 @@ fun RotateClocksScreen(config: AppConfig, update: Update, back: () -> Unit) {
     val my = config.myClocks
     var hint by remember { mutableIntStateOf(0) }
     LaunchedEffect(hint) { if (hint > 0) { kotlinx.coroutines.delay(3_000); hint = 0 } }
-    Page("시계 추가하기", back) {
+    Page(stringResource(R.string.clock_add), back) {
         Column(Modifier.fillMaxWidth().padding(top = 24.dp)) {
-            T("쓰는 시계", 13.sp, 600, SK.muted, Modifier.padding(start = 16.dp, bottom = 8.dp))
+            T(stringResource(R.string.clock_in_use), 13.sp, 600, SK.muted, Modifier.padding(start = 16.dp, bottom = 8.dp))
             MyStrip(my, config, state, update)
-            T("시계 화면에서 위아래로 넘기면 이 순서대로 바뀌어요. 길게 눌러 옆으로 끌면 순서가 바뀌어요.", 13.sp, 400, SK.muted, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), lineHeight = 18.sp)
+            T(stringResource(R.string.clock_in_use_hint), 13.sp, 400, SK.muted, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), lineHeight = 18.sp)
         }
         Column(Modifier.fillMaxWidth().padding(top = 16.dp)) {
-            T("모든 시계", 13.sp, 600, SK.muted, Modifier.padding(start = 16.dp, bottom = 8.dp))
-            if (hint > 0) T("시계는 하나 이상 있어야 해요.", 14.sp, 600, SK.accentText, Modifier.padding(start = 16.dp, bottom = 8.dp))
+            T(stringResource(R.string.clock_all), 13.sp, 600, SK.muted, Modifier.padding(start = 16.dp, bottom = 8.dp))
+            if (hint > 0) T(stringResource(R.string.clock_keep_one), 14.sp, 600, SK.accentText, Modifier.padding(start = 16.dp, bottom = 8.dp))
             ClockRegistry.all.chunked(2).forEach { pair ->
                 Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     pair.forEach { f ->
@@ -169,7 +171,7 @@ fun RotateClocksScreen(config: AppConfig, update: Update, back: () -> Unit) {
 @Composable
 private fun ClockActions(compact: Boolean) {
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(top = if (compact) 0.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        T("내 시계", 18.sp, 800, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
+        T(stringResource(R.string.clock_my_clocks), 18.sp, 800, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
     }
 }
 
@@ -189,6 +191,8 @@ private fun Thumb(face: FaceId, config: AppConfig, state: StandbyState, inSlot: 
 /** 쓰는 시계: long-press + drag sideways reorders ([MyClocks.move]); removing is a tap on the picked tile below. */
 @Composable
 private fun MyStrip(my: List<FaceId>, config: AppConfig, state: StandbyState, update: Update) {
+    val earlier = stringResource(R.string.clock_move_earlier)
+    val later = stringResource(R.string.clock_move_later)
     val step = with(LocalDensity.current) { (TILE_W + TILE_GAP).toPx() }
     var drag by remember { mutableStateOf<Pair<Int, Float>?>(null) } // index, dx px
     fun move(from: Int, to: Int) = update { it.copy(myClocks = MyClocks.move(it.myClocks, from, to)) }
@@ -208,14 +212,14 @@ private fun MyStrip(my: List<FaceId>, config: AppConfig, state: StandbyState, up
                     }
                     .semantics {
                         customActions = listOfNotNull(
-                            if (i > 0) CustomAccessibilityAction("앞으로 옮기기") { move(i, i - 1); true } else null,
-                            if (i < my.lastIndex) CustomAccessibilityAction("뒤로 옮기기") { move(i, i + 1); true } else null,
+                            if (i > 0) CustomAccessibilityAction(earlier) { move(i, i - 1); true } else null,
+                            if (i < my.lastIndex) CustomAccessibilityAction(later) { move(i, i + 1); true } else null,
                         )
                     }
                     .padding(8.dp),
             ) {
                 Thumb(f, config, state, inSlot = false, border = null)
-                T("${i + 1}. ${spec(f).ko}", 13.sp, 500, SK.text, Modifier.padding(top = 8.dp), maxLines = 1)
+                T(stringResource(R.string.clock_numbered, i + 1, stringResource(spec(f).label)), 13.sp, 500, SK.text, Modifier.padding(top = 8.dp), maxLines = 1)
             }
         }
     }
@@ -223,10 +227,10 @@ private fun MyStrip(my: List<FaceId>, config: AppConfig, state: StandbyState, up
 
 @Composable
 internal fun GalleryCard(face: FaceId, on: Boolean, config: AppConfig, state: StandbyState, modifier: Modifier, index: Int? = null, onClick: () -> Unit) {
-    SelectCell(on, modifier, onClick, label = spec(face).ko + " 고르기") {
+    SelectCell(on, modifier, onClick, label = stringResource(R.string.clock_select, stringResource(spec(face).label))) {
         Thumb(face, config, state, inSlot = true, border = null)
         Row(Modifier.fillMaxWidth().padding(start = 2.dp, end = 2.dp, top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            T(spec(face).ko, 12.5.sp, 500, SK.text, Modifier.weight(1f, fill = false), maxLines = 1)
+            T(stringResource(spec(face).label), 12.5.sp, 500, SK.text, Modifier.weight(1f, fill = false), maxLines = 1)
             if (index != null) T("%02d".format(index), 10.5.sp, 500, SK.muted, mono = true)
         }
     }
@@ -238,7 +242,7 @@ private fun PickTile(face: FaceId, picked: Boolean, config: AppConfig, state: St
     val acc = LocalAccent.current
     Column(
         modifier.clip(RoundedCornerShape(6.dp)).background(SK.surface).border(1.dp, SK.line, RoundedCornerShape(6.dp))
-            .clickable(onClickLabel = if (picked) "빼기" else "추가", onClick = onClick).padding(5.dp),
+            .clickable(onClickLabel = stringResource(if (picked) R.string.clock_tile_remove else R.string.clock_tile_add), onClick = onClick).padding(5.dp),
     ) {
         Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(3.dp)).then(if (picked) Modifier.border(2.dp, SK.sel, RoundedCornerShape(3.dp)) else Modifier)) {
             Thumb(face, config, state, inSlot = true, border = null)
@@ -246,7 +250,7 @@ private fun PickTile(face: FaceId, picked: Boolean, config: AppConfig, state: St
                 Box(Modifier.size(46.dp).clip(CircleShape).background(SK.sel), Alignment.Center) { Icon(Ic.CHECK, SK.onSel, 24.dp) }
             }
         }
-        T(spec(face).ko, 13.sp, if (picked) 700 else 500, SK.text, Modifier.padding(top = 8.dp), maxLines = 1)
+        T(stringResource(spec(face).label), 13.sp, if (picked) 700 else 500, SK.text, Modifier.padding(top = 8.dp), maxLines = 1)
     }
 }
 
@@ -254,7 +258,11 @@ private fun PickTile(face: FaceId, picked: Boolean, config: AppConfig, state: St
 
 private val FONT_ORDER = FontId.entries.filter { !it.hangul }
 private val HANGUL_FONTS = FontId.entries.filter { it.hangul }
-private val LED_NAMES = listOf("빨강", "초록", "파랑", "호박빛").zip(FaceDefaults.LEDS)
+@Composable
+private fun ledNames() = listOf(R.string.clock_led_red, R.string.clock_led_green, R.string.clock_led_blue, R.string.clock_led_amber).map { stringResource(it) }.zip(FaceDefaults.LEDS)
+
+@Composable
+private fun hoursOptions() = listOf(stringResource(R.string.clock_hours_auto), stringResource(R.string.clock_hours_12), stringResource(R.string.clock_hours_24))
 /** plan-r15 F11: fonts shown by their "12" sample only (their names are read out, not printed). */
 private val UNNAMED_FONTS = emptySet<FontId>() // operator 2026-11-18: every font tile shows its name
 
@@ -274,24 +282,24 @@ fun ClockStyleScreen(face: FaceId, config: AppConfig, update: Update, back: () -
     }
     val firstColour = sp.rows.firstOrNull { it.part != null || it.preset }
     val own = rememberOwnPhotos(if (face == FaceId.PHOTOS_TIME || face == FaceId.GLASS_PHOTO) config.photoFolders else emptyList())
-    val first = Slide(sp.ko) { l -> ClockFace(face, config.clockStyle(face), l.state.withPhotos(own), Modifier.fillMaxSize(), analog = config.analogStyle) }
+    val first = Slide(stringResource(sp.label)) { l -> ClockFace(face, config.clockStyle(face), l.state.withPhotos(own), Modifier.fillMaxSize(), analog = config.analogStyle) }
 
     // plan-r15 F2: 낮|밤 only where the night look differs (light themes, the 야광 clocks)
     val dayNight = config.baseTheme().tokens.light || face in kr.dot.sb.ui.clock.Relief.FACES || face in kr.dot.sb.ui.clock.Home.FACES
-    Page("${sp.ko} 꾸미기", back, preview = Preview(config, listOf(first), dayNight = dayNight)) {
+    Page(stringResource(R.string.clock_customize_title, stringResource(sp.label)), back, preview = Preview(config, listOf(first), dayNight = dayNight)) {
         // 11-14: one row right under the preview, the same order in every editor: [색 조합 바꾸기] [이전 조합] [기본으로]
         Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (shuffle) {
-                ActionButton("색 조합 바꾸기", {
+                ActionButton(stringResource(R.string.clock_shuffle), {
                     val cur = config.clockStyle(face)
                     prev = ColorShuffle.current(face, cur)
                     // toString, not hashCode: enum hashCodes are identity-based and change every process
                     val seed = cur.toString().hashCode() + presses++
                     edit { ColorShuffle.apply(face, it, ColorShuffle.next(face, it, seed)) }
                 }, Modifier.weight(1.45f), primary = false) // the longest label: full width at 411 dp
-                ActionButton("이전 조합", { prev?.let { p -> edit { ColorShuffle.apply(face, it, p) } }; prev = null }, Modifier.weight(1f), primary = false, enabled = prev != null)
+                ActionButton(stringResource(R.string.clock_previous), { prev?.let { p -> edit { ColorShuffle.apply(face, it, p) } }; prev = null }, Modifier.weight(1f), primary = false, enabled = prev != null)
             }
-            ActionButton("기본으로", { prev = null; update { it.copy(styles = it.styles - face) } }, Modifier.weight(1f), primary = false, enabled = face in config.styles)
+            ActionButton(stringResource(R.string.clock_reset), { prev = null; update { it.copy(styles = it.styles - face) } }, Modifier.weight(1f), primary = false, enabled = face in config.styles)
         }
         Section(null) {
             sp.rows.filter(visible).forEach { r -> item { StyleControl(r, face, style, config, update, ::edit, firstColour = r == firstColour) } }
@@ -307,20 +315,20 @@ private fun StyleControl(r: StyleRow, face: FaceId, style: ClockStyle, config: A
     val part = r.part
     if (r == StyleRow.FACE_COLOR && face in kr.dot.sb.ui.clock.Relief.FACES) {
         // the mockup's eight dials by name, plus 직접 고르기 (a custom dial derives its ink)
-        ControlRow("시계판 색") { NamedSwatches(kr.dot.sb.ui.clock.Relief.DIALS.map { it.ko to it.dial }, kr.dot.sb.ui.clock.Relief.dial(style), showNames = false, onChange = { v -> edit { it.copy(faceColor = v) } }) }
+        ControlRow(stringResource(R.string.clock_dial_color)) { NamedSwatches(kr.dot.sb.ui.clock.Relief.DIALS.map { stringResource(it.label) to it.dial }, kr.dot.sb.ui.clock.Relief.dial(style), showNames = false, onChange = { v -> edit { it.copy(faceColor = v) } }) }
         return
     }
     if (part != null) {
         val c = r.color(style, face)!!
-        if (firstColour) ControlRow(part) { ColorPalette(c, { v -> edit { r.withColor(it, v) } }) }
-        else ColorRow(part, c) { v -> edit { r.withColor(it, v) } }
+        if (firstColour) ControlRow(stringResource(part)) { ColorPalette(c, { v -> edit { r.withColor(it, v) } }) }
+        else ColorRow(stringResource(part), c) { v -> edit { r.withColor(it, v) } }
         return
     }
     when (r) {
-        StyleRow.LED -> ControlRow("불빛 색") { NamedSwatches(LED_NAMES, style.ledColor ?: FaceDefaults.LEDS[0], onChange = { v -> edit { it.copy(ledColor = v) } }) }
-        StyleRow.PAIR -> ControlRow("두 색 조합") { PresetSwatches(FaceDefaults.PAIRS, style.pairPreset ?: 0, { i -> edit { it.copy(pairPreset = i) } }) }
-        StyleRow.TRIO -> ControlRow("색 조합") { PresetSwatches(FaceDefaults.TRIOS, style.trioPreset ?: 0, { i -> edit { it.copy(trioPreset = i) } }) }
-        StyleRow.SOLAR -> ControlRow("색 조합") {
+        StyleRow.LED -> ControlRow(stringResource(R.string.clock_led_color)) { NamedSwatches(ledNames(), style.ledColor ?: FaceDefaults.LEDS[0], onChange = { v -> edit { it.copy(ledColor = v) } }) }
+        StyleRow.PAIR -> ControlRow(stringResource(R.string.clock_pair)) { PresetSwatches(FaceDefaults.PAIRS, style.pairPreset ?: 0, { i -> edit { it.copy(pairPreset = i) } }) }
+        StyleRow.TRIO -> ControlRow(stringResource(R.string.clock_trio)) { PresetSwatches(FaceDefaults.TRIOS, style.trioPreset ?: 0, { i -> edit { it.copy(trioPreset = i) } }) }
+        StyleRow.SOLAR -> ControlRow(stringResource(R.string.clock_trio)) {
             val sets = ClockStyle.SOLAR_SETS
             PresetSwatches(sets.map { it.take(2) }, sets.indexOfFirst { it[0] == style.bgColor && it[1] == style.bgColor2 }, { i ->
                 val set = sets[i]
@@ -328,15 +336,15 @@ private fun StyleControl(r: StyleRow, face: FaceId, style: ClockStyle, config: A
             }, blend = true)
         }
         // plan-r15 F6: words at both ends, no % or weight number
-        StyleRow.SIZE -> WordSlider("크기", "작게", "크게", style.sizePct.toFloat(), { v -> edit { it.copy(sizePct = v.toInt()) } }, range = 60f..130f)
-        StyleRow.WEIGHT -> WordSlider("굵기", "가늘게", "굵게", style.weight.toFloat(), { v -> edit { it.copy(weight = (v / 50).roundToInt() * 50) } }, range = 100f..950f)
+        StyleRow.SIZE -> WordSlider(stringResource(R.string.clock_size), stringResource(R.string.clock_size_small), stringResource(R.string.clock_size_large), style.sizePct.toFloat(), { v -> edit { it.copy(sizePct = v.toInt()) } }, range = 60f..130f)
+        StyleRow.WEIGHT -> WordSlider(stringResource(R.string.clock_weight), stringResource(R.string.clock_weight_thin), stringResource(R.string.clock_weight_bold), style.weight.toFloat(), { v -> edit { it.copy(weight = (v / 50).roundToInt() * 50) } }, range = 100f..950f)
         StyleRow.INFO -> Column {
-            SwitchRow("날짜와 날씨 보기", style.showInfo, { v -> edit { it.copy(showInfo = v) } }, subtitle = "요일·날짜·기온·다음 알람을 같이 보여줘요.")
+            SwitchRow(stringResource(R.string.clock_show_info), style.showInfo, { v -> edit { it.copy(showInfo = v) } }, subtitle = stringResource(R.string.clock_show_info_sub))
             // plan-r15 F3: 하루 막대 and the info line read the calendar
             if (style.showInfo && face == FaceId.DAY_BAR) PermLine(Perm.CALENDAR)
         }
         StyleRow.FONT, StyleRow.DIAL_FONT -> ControlRow(
-            when { r == StyleRow.DIAL_FONT -> "시계판 숫자 글꼴"; face == FaceId.FLIP -> "판 위 숫자 글꼴"; else -> "글꼴" },
+            stringResource(when { r == StyleRow.DIAL_FONT -> R.string.clock_font_dial; face == FaceId.FLIP -> R.string.clock_font_flap; else -> R.string.clock_font }),
         ) {
             FontGrid(FONT_ORDER, style.font, "12") { f, w ->
                 // 11-16: on 디지털, 둥근 굵은 글씨 is one tap to the old look (middle digit in accent + overlap); both stay switchable
@@ -345,60 +353,60 @@ private fun StyleControl(r: StyleRow, face: FaceId, style: ClockStyle, config: A
                 edit { it.copy(font = f, weight = w, accentMiddle = look, overlap = look) }
             }
         }
-        StyleRow.KFONT -> ControlRow("글꼴", note = "한글을 쓸 수 있는 글꼴만 보여요.") { FontGrid(HANGUL_FONTS, style.font, "아홉") { f, w -> edit { it.copy(font = f, weight = w) } } }
-        StyleRow.FX -> ControlRow("효과", note = "밤에는 모든 효과가 꺼져요.") {
-            Segmented(Effect.entries.map { it.ko }, style.effect.ordinal, { i -> edit { it.copy(effect = Effect.entries[i]) } })
+        StyleRow.KFONT -> ControlRow(stringResource(R.string.clock_font), note = stringResource(R.string.clock_font_hangul_note)) { FontGrid(HANGUL_FONTS, style.font, "아홉") { f, w -> edit { it.copy(font = f, weight = w) } } }
+        StyleRow.FX -> ControlRow(stringResource(R.string.clock_effect), note = stringResource(R.string.clock_effect_note)) {
+            Segmented(Effect.entries.map { stringResource(it.label) }, style.effect.ordinal, { i -> edit { it.copy(effect = Effect.entries[i]) } })
             if (style.effect == Effect.TWO_COLOR) {
-                T("두 번째 색", 16.sp, 500, SK.text, Modifier.padding(top = 12.dp, bottom = 4.dp))
+                T(stringResource(R.string.clock_second_color), 16.sp, 500, SK.text, Modifier.padding(top = 12.dp, bottom = 4.dp))
                 ColorPalette(style.color2, { v -> edit { it.copy(color2 = v) } })
             }
         }
-        StyleRow.BG -> ControlRow("시계 배경") {
-            Segmented(Background.entries.map { it.ko }, style.background.ordinal, { i -> edit { it.copy(background = Background.entries[i]) } })
+        StyleRow.BG -> ControlRow(stringResource(R.string.clock_bg)) {
+            Segmented(Background.entries.map { stringResource(it.label) }, style.background.ordinal, { i -> edit { it.copy(background = Background.entries[i]) } })
             if (style.background != Background.BLACK) {
-                T(if (style.background == Background.GRADIENT) "시작 색" else "배경 색", 16.sp, 500, SK.text, Modifier.padding(top = 12.dp, bottom = 4.dp))
+                T(stringResource(if (style.background == Background.GRADIENT) R.string.clock_bg_start else R.string.clock_bg_color), 16.sp, 500, SK.text, Modifier.padding(top = 12.dp, bottom = 4.dp))
                 ColorPalette(style.bgColor, { v -> edit { it.copy(bgColor = v) } })
             }
             if (style.background == Background.GRADIENT) {
-                T("끝 색", 16.sp, 500, SK.text, Modifier.padding(top = 12.dp, bottom = 4.dp))
+                T(stringResource(R.string.clock_bg_end), 16.sp, 500, SK.text, Modifier.padding(top = 12.dp, bottom = 4.dp))
                 ColorPalette(style.bgColor2, { v -> edit { it.copy(bgColor2 = v) } })
             }
         }
         // r14: the iPhone side strip is gone; a stored IPHONE draws (and shows) as 가운데
-        StyleRow.LAYOUT -> ControlRow("배치") {
+        StyleRow.LAYOUT -> ControlRow(stringResource(R.string.clock_layout)) {
             val ls = listOf(ClockLayout.CENTER, ClockLayout.TWO_LINES)
-            Segmented(ls.map { it.ko }, if (style.layout == ClockLayout.TWO_LINES) 1 else 0, { i -> edit { it.copy(layout = ls[i]) } })
+            Segmented(ls.map { stringResource(it.label) }, if (style.layout == ClockLayout.TWO_LINES) 1 else 0, { i -> edit { it.copy(layout = ls[i]) } })
         }
-        StyleRow.ACCENT_MIDDLE -> SwitchRow("가운데 숫자 색", style.accentMiddle, { v -> edit { it.copy(accentMiddle = v) } }, subtitle = "한 줄일 때 가운데 숫자만 다른 색으로 칠해요.")
-        StyleRow.FILL -> SwitchRow("꽉 채우기", style.fill, { v -> edit { it.copy(fill = v) } }, subtitle = "숫자를 화면에 꽉 차게 키워요.")
-        StyleRow.OVERLAP -> SwitchRow("살짝 겹치기", style.overlap, { v -> edit { it.copy(overlap = v) } }, subtitle = "숫자끼리 조금 겹치고 살짝 기울어요.")
-        StyleRow.CLEAR_BG -> SwitchRow("배경 없애기", style.clearBg, { v -> edit { it.copy(clearBg = v) } }, subtitle = "시계 뒤 판을 없애고 카드 배경이 보이게 해요.")
-        StyleRow.SHAPE -> ControlRow("모양") { AnalogStylePicker(config, style, update) }
+        StyleRow.ACCENT_MIDDLE -> SwitchRow(stringResource(R.string.clock_accent_middle), style.accentMiddle, { v -> edit { it.copy(accentMiddle = v) } }, subtitle = stringResource(R.string.clock_accent_middle_sub))
+        StyleRow.FILL -> SwitchRow(stringResource(R.string.clock_fill), style.fill, { v -> edit { it.copy(fill = v) } }, subtitle = stringResource(R.string.clock_fill_sub))
+        StyleRow.OVERLAP -> SwitchRow(stringResource(R.string.clock_overlap), style.overlap, { v -> edit { it.copy(overlap = v) } }, subtitle = stringResource(R.string.clock_overlap_sub))
+        StyleRow.CLEAR_BG -> SwitchRow(stringResource(R.string.clock_clear_bg), style.clearBg, { v -> edit { it.copy(clearBg = v) } }, subtitle = stringResource(R.string.clock_clear_bg_sub))
+        StyleRow.SHAPE -> ControlRow(stringResource(R.string.clock_shape)) { AnalogStylePicker(config, style, update) }
         StyleRow.ANALOG_NUMBERS -> {
             // DUO stays a decode-only alias of TWELVE (D7)
             val nums = AnalogNumbers.entries - AnalogNumbers.DUO
             val cur = if (style.analogNumbers == AnalogNumbers.DUO) AnalogNumbers.TWELVE else style.analogNumbers
-            ControlRow("숫자") { Segmented(nums.map { it.ko }, nums.indexOf(cur), { i -> edit { it.copy(analogNumbers = nums[i]) } }) }
+            ControlRow(stringResource(R.string.clock_numbers)) { Segmented(nums.map { stringResource(it.label) }, nums.indexOf(cur), { i -> edit { it.copy(analogNumbers = nums[i]) } }) }
         }
-        StyleRow.ANALOG_TICKS -> ControlRow("눈금") { Segmented(AnalogTicks.entries.map { it.ko }, style.analogTicks.ordinal, { i -> edit { it.copy(analogTicks = AnalogTicks.entries[i]) } }) }
+        StyleRow.ANALOG_TICKS -> ControlRow(stringResource(R.string.clock_ticks)) { Segmented(AnalogTicks.entries.map { stringResource(it.label) }, style.analogTicks.ordinal, { i -> edit { it.copy(analogTicks = AnalogTicks.entries[i]) } }) }
         // r11 Part C (Relief faces)
-        StyleRow.LUME_VIEW -> ControlRow("보기", note = "밤에는 밤 색으로 바뀌어요.") {
-            Segmented(kr.dot.sb.model.LumeView.entries.map { it.ko }, style.lumeView.ordinal, { i -> edit { it.copy(lumeView = kr.dot.sb.model.LumeView.entries[i]) } })
+        StyleRow.LUME_VIEW -> ControlRow(stringResource(R.string.clock_view), note = stringResource(R.string.clock_view_note)) {
+            Segmented(kr.dot.sb.model.LumeView.entries.map { stringResource(it.label) }, style.lumeView.ordinal, { i -> edit { it.copy(lumeView = kr.dot.sb.model.LumeView.entries[i]) } })
         }
-        StyleRow.MOVEMENT -> ControlRow("초침") { Segmented(listOf("똑딱", "부드럽게"), if (style.sweep) 1 else 0, { i -> edit { it.copy(sweep = i == 1) } }) }
-        StyleRow.INDEX_ONLY -> ControlRow("숫자") {
-            Segmented(listOf("숫자", "눈금만"), if (style.analogNumbers == AnalogNumbers.NONE) 1 else 0, { i -> edit { it.copy(analogNumbers = if (i == 1) AnalogNumbers.NONE else AnalogNumbers.TWELVE) } })
+        StyleRow.MOVEMENT -> ControlRow(stringResource(R.string.clock_second_hand)) { Segmented(listOf(stringResource(R.string.clock_hand_tick), stringResource(R.string.clock_hand_sweep)), if (style.sweep) 1 else 0, { i -> edit { it.copy(sweep = i == 1) } }) }
+        StyleRow.INDEX_ONLY -> ControlRow(stringResource(R.string.clock_numbers)) {
+            Segmented(listOf(stringResource(R.string.clock_numbers), stringResource(R.string.clock_numbers_ticks_only)), if (style.analogNumbers == AnalogNumbers.NONE) 1 else 0, { i -> edit { it.copy(analogNumbers = if (i == 1) AnalogNumbers.NONE else AnalogNumbers.TWELVE) } })
         }
-        StyleRow.SQUARE_NUMERALS -> ControlRow("숫자") {
-            Segmented(kr.dot.sb.model.SquareNumerals.entries.map { it.ko }, style.squareNumerals.ordinal, { i -> edit { it.copy(squareNumerals = kr.dot.sb.model.SquareNumerals.entries[i]) } })
+        StyleRow.SQUARE_NUMERALS -> ControlRow(stringResource(R.string.clock_numbers)) {
+            Segmented(kr.dot.sb.model.SquareNumerals.entries.map { stringResource(it.label) }, style.squareNumerals.ordinal, { i -> edit { it.copy(squareNumerals = kr.dot.sb.model.SquareNumerals.entries[i]) } })
         }
         // plan-r13 B4: named apart from the global 시간 표시, in its order
-        StyleRow.HOURS -> ControlRow("이 시계의 12시간/24시간") {
-            Segmented(listOf("폰 설정 따라", "12시간", "24시간"), when (style.h24) { null -> 0; false -> 1; true -> 2 }, { i -> edit { it.copy(h24 = when (i) { 0 -> null; 1 -> false; else -> true }) } })
+        StyleRow.HOURS -> ControlRow(stringResource(R.string.clock_hours_this)) {
+            Segmented(hoursOptions(), when (style.h24) { null -> 0; false -> 1; true -> 2 }, { i -> edit { it.copy(h24 = when (i) { 0 -> null; 1 -> false; else -> true }) } })
         }
-        StyleRow.GHOST -> SwitchRow("꺼진 획 보이기", style.ghost, { v -> edit { it.copy(ghost = v) } }, subtitle = "켜지지 않은 획이 다이얼에 옅게 새겨져요.")
-        StyleRow.DATE_WINDOW -> SwitchRow("날짜 창", style.showInfo, { v -> edit { it.copy(showInfo = v) } }, subtitle = "오른쪽 위에 요일과 날짜를 보여줘요.")
-        StyleRow.DATE_DAY -> SwitchRow("날짜·요일", style.showInfo, { v -> edit { it.copy(showInfo = v) } }, subtitle = "세워 두면 위아래 빈 곳에 요일과 날짜를 보여줘요.")
+        StyleRow.GHOST -> SwitchRow(stringResource(R.string.clock_ghost), style.ghost, { v -> edit { it.copy(ghost = v) } }, subtitle = stringResource(R.string.clock_ghost_sub))
+        StyleRow.DATE_WINDOW -> SwitchRow(stringResource(R.string.clock_date_window), style.showInfo, { v -> edit { it.copy(showInfo = v) } }, subtitle = stringResource(R.string.clock_date_window_sub))
+        StyleRow.DATE_DAY -> SwitchRow(stringResource(R.string.clock_date_day), style.showInfo, { v -> edit { it.copy(showInfo = v) } }, subtitle = stringResource(R.string.clock_date_day_sub))
         else -> Unit // colour rows are handled above
     }
 }
@@ -424,9 +432,10 @@ private fun FontTile(font: FontId, on: Boolean, sample: String, modifier: Modifi
     val th = kr.dot.sb.ui.theme.LocalTheme.current
     val w = if (font == FontId.THEME) th.tokens.digitWeight else font.defaultWeight
     val unnamed = font in UNNAMED_FONTS
-    SelectCell(on, modifier, onClick, label = font.ko + " 고르기") {
+    val fontName = stringResource(font.label)
+    SelectCell(on, modifier, onClick, label = stringResource(R.string.clock_select, fontName)) {
         Column(
-            Modifier.fillMaxWidth().then(if (unnamed) Modifier.semantics { contentDescription = font.ko } else Modifier).padding(vertical = 5.dp),
+            Modifier.fillMaxWidth().then(if (unnamed) Modifier.semantics { contentDescription = fontName } else Modifier).padding(vertical = 5.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box(Modifier.height(56.dp), Alignment.Center) {
@@ -435,7 +444,7 @@ private fun FontTile(font: FontId, on: Boolean, sample: String, modifier: Modifi
                     fontWeight = FontWeight(w.coerceIn(100, 900)), maxLines = 1,
                 )
             }
-            if (!unnamed) T(font.ko, 12.sp, if (on) 700 else 500, if (on) SK.text else SK.muted, Modifier.padding(top = 2.dp), maxLines = 1, align = TextAlign.Center)
+            if (!unnamed) T(stringResource(font.label), 12.sp, if (on) 700 else 500, if (on) SK.text else SK.muted, Modifier.padding(top = 2.dp), maxLines = 1, align = TextAlign.Center)
         }
     }
 }
@@ -448,11 +457,11 @@ private fun AnalogStylePicker(config: AppConfig, style: ClockStyle, update: Upda
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         AnalogStyle.entries.forEach { k ->
             val on = k == config.analogStyle
-            SelectCell(on, Modifier.width(136.dp), { update { it.copy(analogStyle = k) } }, label = k.ko + " 고르기") {
+            SelectCell(on, Modifier.width(136.dp), { update { it.copy(analogStyle = k) } }, label = stringResource(R.string.clock_select, stringResource(k.label))) {
                 PreviewFrame(PreviewDevice.FOLD_COVER.w, PreviewDevice.FOLD_COVER.h, Modifier.fillMaxWidth(), radius = 8.dp) {
                     ClockFace(FaceId.ANALOG, style, state, Modifier.fillMaxSize(), analog = k)
                 }
-                T(k.ko, 13.sp, if (on) 700 else 500, SK.text, Modifier.padding(top = 6.dp, start = 2.dp), maxLines = 1)
+                T(stringResource(k.label), 13.sp, if (on) 700 else 500, SK.text, Modifier.padding(top = 6.dp, start = 2.dp), maxLines = 1)
             }
         }
     }

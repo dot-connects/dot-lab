@@ -1,5 +1,6 @@
 package kr.dot.sb.platform
 
+import kr.dot.sb.R
 import android.app.NotificationManager
 import android.content.Context
 import android.media.AudioManager
@@ -25,9 +26,9 @@ object Phone {
         val caps = ctx.getSystemService(ConnectivityManager::class.java).let { it.getNetworkCapabilities(it.activeNetwork) }
         val net = when {
             caps == null -> null
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "와이파이"
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "모바일 데이터"
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "유선"
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> ctx.getString(R.string.sys_net_wifi)
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> ctx.getString(R.string.sys_net_mobile)
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> ctx.getString(R.string.sys_net_wired)
             else -> null
         }
         return PhoneControls(

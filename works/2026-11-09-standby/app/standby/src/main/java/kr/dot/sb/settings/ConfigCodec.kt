@@ -448,8 +448,8 @@ object ConfigCodec {
         return read.map { it.first } to read.withIndex().mapNotNull { (j, p) -> p.second?.let { j to it } }.toMap()
     }
 
-    private fun city(c: City) = JSONObject().put("name", c.name).put("lat", c.lat).put("lon", c.lon)
-    private fun city(o: JSONObject) = City(o.getString("name"), o.getDouble("lat"), o.getDouble("lon"))
+    private fun city(c: City) = JSONObject().put("name", c.name).put("lat", c.lat).put("lon", c.lon).apply { c.zone?.let { put("zone", it) } }
+    private fun city(o: JSONObject) = City(o.getString("name"), o.getDouble("lat"), o.getDouble("lon"), o.optString("zone").takeIf { it.isNotEmpty() })
 
     private fun num(o: JSONObject, k: String, def: Float): Float = o.optDouble(k, def.toDouble()).let { if (it.isNaN()) def else it.toFloat() }
 

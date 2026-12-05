@@ -1,14 +1,18 @@
 package kr.dot.sb.data
 
+import android.content.Context
 import android.os.BatteryManager
+import androidx.annotation.StringRes
+import kr.dot.sb.R
 import java.time.LocalDateTime
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** What the battery card says about the charge (mockup battery-card.html round 3, its label line). */
-enum class ChargeKind(val ko: String) {
-    UNPLUGGED("배터리"), CHARGING("충전"), FAST("고속 충전"), SUPER("초고속 충전"), SLOW("느린 충전"),
-    PROTECT("배터리 보호"), FULL("완충");
+enum class ChargeKind(@StringRes val label: Int) {
+    UNPLUGGED(R.string.sys_charge_unplugged), CHARGING(R.string.sys_charge_charging), FAST(R.string.sys_charge_fast),
+    SUPER(R.string.sys_charge_super), SLOW(R.string.sys_charge_slow), PROTECT(R.string.sys_charge_protect),
+    FULL(R.string.sys_charge_full);
 
     val plugged: Boolean get() = this != UNPLUGGED
     /** Still filling (not stopped by protection, not full). */
@@ -54,15 +58,15 @@ object BatteryRules {
     }
 
     /** "1시간 12분", "2시간", "45분" (minutes rounded up); null when the phone does not know (-1, 0). */
-    fun left(ms: Long?): String? {
+    fun left(ctx: Context, ms: Long?): String? {
         if (ms == null || ms <= 0) return null
         val m = ((ms + 59_999) / 60_000).toInt()
         val h = m / 60
         val r = m % 60
         return when {
-            h == 0 -> "${r}분"
-            r == 0 -> "${h}시간"
-            else -> "${h}시간 ${r}분"
+            h == 0 -> ctx.getString(R.string.sys_left_min, r)
+            r == 0 -> ctx.getString(R.string.sys_left_h, h)
+            else -> ctx.getString(R.string.sys_left_hm, h, r)
         }
     }
 

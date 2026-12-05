@@ -46,7 +46,7 @@ class PagePreviewTest {
     }
 
     private fun swipe(route: String, left: Boolean): List<String> {
-        RuntimeEnvironment.setQualifiers("w411dp-h914dp-port-xxhdpi")
+        RuntimeEnvironment.setQualifiers("ko-rKR-w411dp-h914dp-port-xxhdpi")
         val nav = Rec()
         rule.setContent { SettingsTheme(SK.ok) { RouteHost(route, AppConfig(), {}, nav, SettingsEnv()) } }
         rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange)).onFirst()

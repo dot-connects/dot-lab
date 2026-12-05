@@ -42,11 +42,11 @@ object BoardOps {
     }
 
     fun add(c: AppConfig): AppConfig =
-        c.copy(boards = c.boards + Board(freshId(c), "새 페이지", Layout.TWO, listOf(listOf(CardType.CLOCK), listOf(CardType.WEATHER))))
+        c.copy(boards = c.boards + Board(freshId(c), kr.dot.sb.model.NewNames.newPage, Layout.TWO, listOf(listOf(CardType.CLOCK), listOf(CardType.WEATHER))))
 
     fun duplicate(c: AppConfig, i: Int): AppConfig {
         val src = c.boards.getOrNull(i) ?: return c
-        val copy = src.copy(id = freshId(c), name = src.name + " 복사", options = emptyMap())
+        val copy = src.copy(id = freshId(c), name = src.name + kr.dot.sb.model.NewNames.copySuffix, options = emptyMap())
         val start = if (c.startPage > FIRST_BOARD_PAGE + i) c.startPage + 1 else c.startPage
         return c.copy(boards = c.boards.toMutableList().apply { add(i + 1, copy) }, startPage = start)
     }

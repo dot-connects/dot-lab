@@ -1,5 +1,6 @@
 package kr.dot.sb.platform
 
+import kr.dot.sb.R
 import android.animation.ValueAnimator
 import android.app.AlarmManager
 import android.app.Notification
@@ -168,7 +169,7 @@ class GlowReceiver : BroadcastReceiver() {
             )
             val n = Notification.Builder(ctx, Channels.GLOW)
                 .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-                .setContentTitle("무드등")
+                .setContentTitle(ctx.getString(R.string.sys_glow_title))
                 .setCategory(Notification.CATEGORY_ALARM)
                 .setFullScreenIntent(open, true)
                 .setContentIntent(open)
@@ -400,9 +401,9 @@ class GlowActivity : ComponentActivity() {
         val lp = { LinearLayout.LayoutParams(0, 220, 1f).apply { setMargins(16, 0, 16, 0) } }
         // plan-r15 C1: only the actions the clock app's notification has; neither = 닫기
         val a = ListenerBus.alarm.value
-        if (a?.snooze != null) addView(pill("다시 알림", Color.parseColor("#F2A65E"), Color.BLACK) { ListenerBus.snooze(this@GlowActivity) }, lp())
-        if (a?.stop != null) addView(pill("끄기", Color.parseColor("#35508F"), Color.WHITE) { ListenerBus.stop(this@GlowActivity) }, lp())
-        if (a?.snooze == null && a?.stop == null) addView(pill("닫기", Color.parseColor("#35508F"), Color.WHITE) {}, lp())
+        if (a?.snooze != null) addView(pill(getString(R.string.sys_alarm_snooze), Color.parseColor("#F2A65E"), Color.BLACK) { ListenerBus.snooze(this@GlowActivity) }, lp())
+        if (a?.stop != null) addView(pill(getString(R.string.sys_action_off), Color.parseColor("#35508F"), Color.WHITE) { ListenerBus.stop(this@GlowActivity) }, lp())
+        if (a?.snooze == null && a?.stop == null) addView(pill(getString(R.string.sys_alarm_close), Color.parseColor("#35508F"), Color.WHITE) {}, lp())
     }
 
     override fun onStart() {

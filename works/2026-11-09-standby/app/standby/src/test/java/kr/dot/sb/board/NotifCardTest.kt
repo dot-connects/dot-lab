@@ -22,7 +22,7 @@ import org.robolectric.annotation.GraphicsMode
 /** Notification card (spec-r9 §1): a row opens it; 10 s without a touch or "접기" closes it. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w751dp-h475dp-land-xhdpi")
+@Config(sdk = [34], qualifiers = "ko-rKR-w751dp-h475dp-land-xhdpi")
 class NotifCardTest {
     @get:Rule val rule = createComposeRule()
 

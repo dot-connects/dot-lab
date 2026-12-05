@@ -1,5 +1,7 @@
 package kr.dot.sb.ui.clock
 
+import kr.dot.sb.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -49,10 +51,10 @@ internal fun PhotoBackdrop(state: StandbyState, back: PhotoBack, ink: Ink) {
         BoxWithConstraints(Modifier.fillMaxSize().tap(back.onPick), contentAlignment = Alignment.Center) {
             val s = min(maxWidth, maxHeight)
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Txt(if (photos == null) state.photoHint ?: "폴더를 골라 주세요" else "사진이 있는 폴더를 골라 주세요", max(18.dp, s * 0.06f), ink.ink2, weight = 700)
+                Txt(if (photos == null) state.photoHint ?: stringResource(R.string.card_pick_folder) else stringResource(R.string.card_pick_photo_folder), max(18.dp, s * 0.06f), ink.ink2, weight = 700)
                 if (back.onPick != null) {
                     Spacer(Modifier.height(s * 0.03f))
-                    Txt("눌러서 고르기", max(14.dp, s * 0.04f), ink.ink3, weight = 500)
+                    Txt(stringResource(R.string.card_tap_to_pick), max(14.dp, s * 0.04f), ink.ink3, weight = 500)
                 }
             }
         }

@@ -295,7 +295,7 @@ object ChargeStart {
             Notification.Builder(ctx, Channels.CHARGE)
                 .setSmallIcon(android.R.drawable.ic_lock_idle_charging)
                 .setContentTitle(ctx.getString(R.string.app_name))
-                .apply { if (!nm.canUseFullScreenIntent()) setContentText("탭하면 스탠드 스크린이 열려요") }
+                .apply { if (!nm.canUseFullScreenIntent()) setContentText(ctx.getString(R.string.sys_charge_tap_open)) }
                 .setFullScreenIntent(open, true)
                 .setContentIntent(open)
                 .setAutoCancel(true)

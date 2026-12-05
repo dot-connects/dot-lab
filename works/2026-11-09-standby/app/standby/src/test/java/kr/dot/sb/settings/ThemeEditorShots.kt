@@ -62,8 +62,8 @@ class ThemeEditorShots : SettingsShotKit() {
             .let { it[if (pane) it.fetchSemanticsNodes().size - 1 else 0] }
             .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.ScrollBy) { it(0f, px) }
 
-    private val land780 = "w780dp-h360dp-land-xxhdpi"
-    private val land568 = "w568dp-h320dp-land-xxhdpi"
+    private val land780 = "ko-rKR-w780dp-h360dp-land-xxhdpi"
+    private val land568 = "ko-rKR-w568dp-h320dp-land-xxhdpi"
     /** 무드등 edited (glass, lilac glow, linen page, a border), saved as 보라 무드 and then changed: "저장 안 함". */
     private val custom = moodCfg(mood.copy(bgTexture = kr.dot.sb.model.Texture.LINEN, border = kr.dot.sb.model.Border.THIN, borderColor = 0xFFAA88FE))
         .withMyThemes(listOf(MyTheme("보라 무드", Theme.MOODLIGHT, mood))).copy(customFrom = "보라 무드")

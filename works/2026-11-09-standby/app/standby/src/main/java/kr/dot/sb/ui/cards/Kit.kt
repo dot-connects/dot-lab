@@ -32,6 +32,8 @@ import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.LastBaseline
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import kr.dot.sb.R
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -390,7 +392,7 @@ internal fun FeedErrorCard(e: Env, labelRow: @Composable () -> Unit, title: Stri
             Txt(title, e.head, e.ink.ink, weight = 800, maxW = e.cw, lines = 3)
             if (e.atLeastS) {
                 Txt(hint, e.meta, e.readInk2, weight = 500, maxW = e.cw, lines = 4)
-                Pill(e, "다시 시도", e.ink.ink.copy(alpha = 0.12f), Modifier.width(112.dp), onClick = retry)
+                Pill(e, stringResource(R.string.card_retry), e.ink.ink.copy(alpha = 0.12f), Modifier.width(112.dp), onClick = retry)
             }
         }
     }
@@ -408,8 +410,8 @@ internal fun StaleFrame(e: Env, stale: Boolean, fetchedAtSec: Long, retry: () ->
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f).alpha(0.55f)) { content(e.withHeight(e.h - row)) }
         Row(Modifier.fillMaxWidth().height(row).padding(start = e.pad, end = e.pad, bottom = e.pad), verticalAlignment = Alignment.CenterVertically) {
-            Txt("${hhmm(fetchedAtSec)} 기준", e.meta, e.readInk2, Modifier.weight(1f), weight = 500, num = true)
-            Pill(e, "다시 시도", e.ink.ink.copy(alpha = 0.12f), Modifier.width(112.dp), onClick = retry)
+            Txt(stringResource(R.string.card_as_of, hhmm(fetchedAtSec)), e.meta, e.readInk2, Modifier.weight(1f), weight = 500, num = true)
+            Pill(e, stringResource(R.string.card_retry), e.ink.ink.copy(alpha = 0.12f), Modifier.width(112.dp), onClick = retry)
         }
     }
 }
@@ -430,9 +432,22 @@ internal fun nightFilter(n: Float): ColorFilter? {
 
 internal fun Color.argbLong(): Long = toArgb().toLong() and 0xFFFFFFFFL
 
+/** Korean short weekday for the personal flavor's usage card only; shipped UI uses [dowShort] / [dowLong]. */
 private val DOW = arrayOf("월", "화", "수", "목", "금", "토", "일")
 internal fun dowKo(d: LocalDate) = DOW[d.dayOfWeek.value - 1]
-internal fun dateKo(d: LocalDate) = "${d.monthValue}월 ${d.dayOfMonth}일 ${dowKo(d)}요일"
+internal fun android.content.Context.dowShort(d: LocalDate): String = resources.getStringArray(R.array.card_dow_short)[d.dayOfWeek.value - 1]
+internal fun android.content.Context.dowLong(d: LocalDate): String = resources.getStringArray(R.array.card_dow_long)[d.dayOfWeek.value - 1]
+/** Formats [t] with the string resource [pattern] in the app locale (ko keeps today's exact Korean pattern). */
+internal fun android.content.Context.fmt(@androidx.annotation.StringRes pattern: Int, t: java.time.temporal.TemporalAccessor): String =
+    java.time.format.DateTimeFormatter.ofPattern(getString(pattern), resources.configuration.locales[0]).format(t)
+/** "11월 5일" / "Nov 5". */
+internal fun android.content.Context.dateMd(d: LocalDate): String = fmt(R.string.card_fmt_md, d)
+/** "11월" / "Nov". */
+internal fun android.content.Context.dateMonth(d: LocalDate): String = fmt(R.string.card_fmt_month, d)
+/** "11월 5일 목요일" / "Nov 5, Thursday" with the weekday word [dow]. */
+internal fun android.content.Context.dateMdDow(d: LocalDate, dow: String = dowLong(d)): String = getString(R.string.card_date_md_dow, dateMd(d), dow)
+/** "목요일 11월 5일" / "Thursday, Nov 5". */
+internal fun android.content.Context.dateDowMd(d: LocalDate): String = getString(R.string.card_date_dow_md, dowLong(d), dateMd(d))
 internal fun hhmm(epochSec: Long): String {
     val t = java.time.Instant.ofEpochSecond(epochSec).atZone(java.time.ZoneId.systemDefault())
     return "%02d:%02d".format(t.hour, t.minute)

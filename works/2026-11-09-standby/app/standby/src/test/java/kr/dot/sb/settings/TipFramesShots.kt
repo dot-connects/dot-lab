@@ -34,7 +34,7 @@ class TipFramesShots {
     @get:Rule val rule = createComposeRule()
 
     @Test fun frames() {
-        RuntimeEnvironment.setQualifiers("w640dp-h360dp-land-xhdpi")
+        RuntimeEnvironment.setQualifiers("ko-rKR-w640dp-h360dp-land-xhdpi")
         val progress = mutableFloatStateOf(0f)
         var tip by androidx.compose.runtime.mutableStateOf(Tip.PULL_DOWN)
         val config = AppConfig()

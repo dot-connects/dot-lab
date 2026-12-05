@@ -1,0 +1,225 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="card_agenda_left">
+        <item quantity="other">남은 일정 %1$d개</item>
+    </plurals>
+    <string name="card_agenda_more">외 %1$d개</string>
+    <string name="card_agenda_next">다음 %1$s %2$s</string>
+    <string name="card_agenda_none_left">오늘 남은 일정이 없어요</string>
+    <string name="card_agenda_tap_allow">눌러서 캘린더 허용하기</string>
+    <plurals name="card_ago_day">
+        <item quantity="other">%1$d일 전</item>
+    </plurals>
+    <plurals name="card_ago_hour">
+        <item quantity="other">%1$d시간 전</item>
+    </plurals>
+    <plurals name="card_ago_min">
+        <item quantity="other">%1$d분 전</item>
+    </plurals>
+    <string name="card_ago_now">방금</string>
+    <string name="card_alarm_custom">직접 정하기</string>
+    <string name="card_alarm_done">%1$s 알람을 맞췄어요</string>
+    <string name="card_alarm_in">%1$s 뒤</string>
+    <string name="card_alarm_line">%1$s %2$s · %3$s</string>
+    <string name="card_alarm_next">다음 알람</string>
+    <string name="card_alarm_none">켜진 알람이 없어요</string>
+    <string name="card_alarm_open_app">시계 앱 열기</string>
+    <string name="card_alarm_quick">빠른 알람</string>
+    <string name="card_alarm_set">맞추기</string>
+    <string name="card_alarm_set_time">시간 정하기</string>
+    <string name="card_alarm_short">알람 %1$s</string>
+    <string name="card_alarm_snooze">다시 알림</string>
+    <string name="card_alarm_soon">곧 울려요</string>
+    <string name="card_alarm_stop">끄기</string>
+    <string name="card_alarm_word">알람</string>
+    <string name="card_all">전체</string>
+    <string name="card_am">오전</string>
+    <string name="card_apps_label">앱 바로가기</string>
+    <string name="card_apps_need_usage">사용 기록 허용이 필요해요</string>
+    <string name="card_apps_none_recent">최근에 쓴 앱이 없어요</string>
+    <string name="card_apps_pick">앱을 골라 주세요</string>
+    <string name="card_as_of">%1$s 기준</string>
+    <string name="card_battery">배터리</string>
+    <string name="card_clear">지우기</string>
+    <string name="card_close">닫기</string>
+    <string name="card_collapse">접기</string>
+    <string name="card_color">색</string>
+    <string name="card_content_hidden">내용 숨김</string>
+    <string name="card_curve">충전 곡선</string>
+    <string name="card_curve_empty">충전기를 꽂으면 곡선을 그려요</string>
+    <string name="card_curve_plugged">%1$s에 %2$d%%로 꽂음</string>
+    <string name="card_date_dow_md">%1$s %2$s</string>
+    <string name="card_date_md_dow">%1$s %2$s</string>
+    <string name="card_day_pct">하루의 %1$d%%</string>
+    <string name="card_dday_add">D-day를 추가해 주세요</string>
+    <plurals name="card_dday_elapsed">
+        <item quantity="other">%1$d일 지남</item>
+    </plurals>
+    <string name="card_dday_from">시작 %1$s</string>
+    <plurals name="card_dday_left">
+        <item quantity="other">%1$d일 남음</item>
+    </plurals>
+    <string name="card_dial_beige">베이지</string>
+    <string name="card_dial_charcoal">차콜</string>
+    <string name="card_dial_cream">크림</string>
+    <string name="card_dial_ice">아이스</string>
+    <string name="card_dial_lume">야광</string>
+    <string name="card_dial_rose">로즈</string>
+    <string name="card_dial_sky">하늘색</string>
+    <string name="card_dial_tennis">테니스</string>
+    <string name="card_dial_yellow">노랑</string>
+    <string name="card_dnd">방해 금지</string>
+    <string name="card_dnd_needs_access">%1$s · 방해 금지 권한 필요</string>
+    <string name="card_done">완료</string>
+    <plurals name="card_dur_days">
+        <item quantity="other">%1$d일</item>
+    </plurals>
+    <plurals name="card_dur_hours">
+        <item quantity="other">%1$d시간</item>
+    </plurals>
+    <string name="card_dur_min">%1$d분</string>
+    <string name="card_eta_full">가득 참</string>
+    <string name="card_eta_full_at">%1$s 완충</string>
+    <string name="card_eta_full_since">%1$s부터 가득</string>
+    <string name="card_eta_protect">%1$d%%에서 멈춤</string>
+    <string name="card_eta_unplugged">충전기 빠짐</string>
+    <string name="card_ev_done">끝남</string>
+    <string name="card_events">일정</string>
+    <string name="card_events_none">다가오는 일정이 없어요</string>
+    <string name="card_fmt_md">M월 d일</string>
+    <string name="card_fmt_month">M월</string>
+    <string name="card_high">최고 %1$s°</string>
+    <string name="card_hot_dim">폰이 뜨거워서 화면을 어둡게 했어요</string>
+    <string name="card_hour_label">%1$d시</string>
+    <string name="card_live_around">%1$s쯤</string>
+    <string name="card_low">최저 %1$s°</string>
+    <string name="card_media">미디어</string>
+    <string name="card_media_hint">폰에서 재생하면 여기 나와요</string>
+    <string name="card_media_next">다음 곡</string>
+    <string name="card_media_prev">이전 곡</string>
+    <plurals name="card_mem_near">
+        <item quantity="other">%1$d년 전 이맘때</item>
+    </plurals>
+    <string name="card_mem_none">보여줄 사진이 없어요</string>
+    <string name="card_mem_pick">%1$s · 눌러서 고르기</string>
+    <plurals name="card_mem_today">
+        <item quantity="other">%1$d년 전 오늘</item>
+    </plurals>
+    <string name="card_memories">추억</string>
+    <string name="card_mood">무드등</string>
+    <string name="card_mood_brightness">무드등 밝기</string>
+    <string name="card_mood_speed">빠르기</string>
+    <string name="card_music_word">음악</string>
+    <string name="card_next_alarm_day">다음 알람 · %1$s</string>
+    <string name="card_next_what">다음 %1$s</string>
+    <string name="card_no_photos">사진이 없어요</string>
+    <string name="card_no_photos_hint">사진이 있는 폴더를 고르면 여기 나와요</string>
+    <string name="card_none_word">없음</string>
+    <string name="card_nothing_playing">듣는 곡 없음</string>
+    <plurals name="card_notif_count">
+        <item quantity="other">알림 %1$d개</item>
+    </plurals>
+    <string name="card_notif_none">새 알림이 없어요</string>
+    <string name="card_notif_tap_allow">눌러서 알림 허용하기</string>
+    <string name="card_now">지금</string>
+    <string name="card_off">꺼짐</string>
+    <string name="card_on">켜짐</string>
+    <string name="card_page_default">기본 페이지</string>
+    <string name="card_panel_brightness">화면 밝기</string>
+    <string name="card_panel_hot">폰이 뜨거워서 덜 밝게 켜요</string>
+    <string name="card_panel_volume">소리 크기</string>
+    <string name="card_pause">일시정지</string>
+    <string name="card_pick_folder">폴더를 골라 주세요</string>
+    <string name="card_pick_photo_folder">사진이 있는 폴더를 골라 주세요</string>
+    <string name="card_play">재생</string>
+    <string name="card_pm">오후</string>
+    <string name="card_prev_what">이전 %1$s</string>
+    <string name="card_retry">다시 시도</string>
+    <string name="card_ringer_on">%1$s 중</string>
+    <string name="card_sep_after_dow">" "</string>
+    <string name="card_show_content">내용 보기</string>
+    <string name="card_sleep_n">수면 소리 %1$d/%2$d</string>
+    <string name="card_sleep_off_in">%1$d분 뒤 꺼짐</string>
+    <string name="card_stat_brightness">밝기</string>
+    <string name="card_stat_full">완충</string>
+    <string name="card_stat_network">네트워크</string>
+    <string name="card_stat_none">안 함</string>
+    <string name="card_stat_offline">끊김</string>
+    <string name="card_stat_paused">멈춤</string>
+    <string name="card_stat_since_plug">꽂은 뒤</string>
+    <string name="card_stat_sound">소리</string>
+    <string name="card_stat_temp">온도</string>
+    <string name="card_step_arrived">도착</string>
+    <string name="card_step_cook">조리</string>
+    <string name="card_step_n">%1$d단계</string>
+    <string name="card_step_order">주문</string>
+    <string name="card_step_pickup">픽업</string>
+    <string name="card_stopped">멈춤</string>
+    <string name="card_sub_full">충전기를 빼도 돼요</string>
+    <string name="card_sub_left">%1$s 남음</string>
+    <string name="card_sub_protect">갤럭시 배터리 보호 켜짐</string>
+    <string name="card_sub_unplugged">꽂으면 완충 시각 표시</string>
+    <string name="card_sunrise">해 뜸</string>
+    <string name="card_sunset">해 짐</string>
+    <string name="card_swipe_clear">밀어서 지우기</string>
+    <string name="card_swipe_hint">알림을 왼쪽으로 밀면 지워져요 · 버튼을 다시 누르면 끝나요</string>
+    <string name="card_tap_to_pick">눌러서 고르기</string>
+    <string name="card_timer_allow">허용하기</string>
+    <string name="card_timer_allow_lead">"제때 알리려면 "</string>
+    <string name="card_timer_break">휴식</string>
+    <string name="card_timer_focus">집중</string>
+    <string name="card_timer_left">%1$d분 중 %2$02d:%3$02d 남음</string>
+    <string name="card_timer_next">%1$d:%2$02d부터 %3$s</string>
+    <string name="card_timer_now_break">휴식으로 바꿨어요</string>
+    <string name="card_timer_now_focus">집중으로 바꿨어요</string>
+    <string name="card_timer_paused">%1$s · 멈춤</string>
+    <string name="card_timer_reset">타이머 처음으로</string>
+    <string name="card_timer_to_break">휴식으로 바꾸기</string>
+    <string name="card_timer_to_focus">집중으로 바꾸기</string>
+    <string name="card_timer_turn_hint">돌려서 시간 정하기</string>
+    <string name="card_timer_turn_ring">%1$d분 · 원을 돌려 바꾸기</string>
+    <string name="card_to_day">낮 화면으로</string>
+    <string name="card_to_night">밤 화면으로</string>
+    <string name="card_today">오늘</string>
+    <string name="card_today_at">오늘 %1$s</string>
+    <plurals name="card_today_events">
+        <item quantity="other">오늘 일정 %1$d개</item>
+    </plurals>
+    <string name="card_tomorrow">내일</string>
+    <string name="card_undo">되돌리기</string>
+    <string name="card_volume">볼륨</string>
+    <string name="card_weather_word">날씨</string>
+    <string name="card_what_calendar">달력</string>
+    <string name="card_what_clock">시계</string>
+    <string name="card_wx_err_no_net">인터넷 연결을 확인해 주세요. 연결되면 곧 다시 불러와요.</string>
+    <string name="card_wx_err_server">날씨 서버가 답하지 않아요. 잠시 뒤 다시 불러와요.</string>
+    <string name="card_wx_err_title">날씨를 아직 못 불러왔어요</string>
+    <string name="card_wx_hi_lo">최고 %1$s° · 최저 %2$s°</string>
+    <string-array name="card_dow_short">
+        <item>월</item>
+        <item>화</item>
+        <item>수</item>
+        <item>목</item>
+        <item>금</item>
+        <item>토</item>
+        <item>일</item>
+    </string-array>
+    <string-array name="card_dow_long">
+        <item>월요일</item>
+        <item>화요일</item>
+        <item>수요일</item>
+        <item>목요일</item>
+        <item>금요일</item>
+        <item>토요일</item>
+        <item>일요일</item>
+    </string-array>
+    <string-array name="card_dow_narrow">
+        <item>월</item>
+        <item>화</item>
+        <item>수</item>
+        <item>목</item>
+        <item>금</item>
+        <item>토</item>
+        <item>일</item>
+    </string-array>
+</resources>

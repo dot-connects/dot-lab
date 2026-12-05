@@ -74,7 +74,7 @@ class ThemeEditorIndependenceTest : SettingsShotKit() {
         // Card rows are composed under IPHONE first, then the chip switches the theme under them.
         plateAlpha().performScrollTo()
         rule.waitForIdle()
-        rule.onNodeWithText(Theme.MOODLIGHT.ko).performScrollTo().performClick()
+        rule.onNodeWithText(RuntimeEnvironment.getApplication().getString(Theme.MOODLIGHT.label)).performScrollTo().performClick()
         rule.waitForIdle()
         assertEquals(Theme.MOODLIGHT, cfg.theme)
         plateAlpha().performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(0.13f) }

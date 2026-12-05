@@ -244,9 +244,9 @@ internal fun DeskFace(style: ClockStyle, d: FaceData, ink: Ink, inSlot: Boolean,
         val white = ink.ink.toArgb(); val grey = ink.ink2.toArgb()
         // Full form (review X2): "다음 알람 · 내일" over "오전 6:30". Empty rows keep the template with "없음" (§5.4).
         val rows = listOf(
-            if (d.alarm != null) Triple("다음 알람 · ${d.alarmDay}", "${d.alarmAmPm}${d.alarm}", white) else Triple("알람", "없음", grey),
-            if (d.weatherLine != null) Triple(d.city ?: "날씨", d.weatherLine, white) else Triple("날씨", "없음", grey),
-            if (d.mediaLine != null) Triple(d.mediaApp ?: "음악", d.mediaLine, white) else Triple("음악", "듣는 곡 없음", grey),
+            if (d.alarm != null) Triple(d.nextAlarmLabel ?: "", "${d.alarmAmPm}${d.alarm}", white) else Triple(d.alarmWord, d.noneWord, grey),
+            if (d.weatherLine != null) Triple(d.city ?: d.weatherWord, d.weatherLine, white) else Triple(d.weatherWord, d.noneWord, grey),
+            if (d.mediaLine != null) Triple(d.mediaApp ?: d.musicWord, d.mediaLine, white) else Triple(d.musicWord, d.nothingPlayingWord, grey),
         )
         val margin = if (inSlot) Sizes.of(w.toDp(), h.toDp()).pad.toPx() else 0.06f * w
         val labCap = lab.capRatio(); val ttlCap = ttl.capRatio()

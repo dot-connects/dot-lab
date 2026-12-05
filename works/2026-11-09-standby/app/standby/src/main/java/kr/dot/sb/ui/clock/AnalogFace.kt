@@ -1,5 +1,6 @@
 package kr.dot.sb.ui.clock
 
+import androidx.compose.ui.res.stringResource
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
@@ -102,7 +103,7 @@ internal fun AnalogFace(style: ClockStyle, d: FaceData, ink: Ink, inSlot: Boolea
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         ThemedDigits("${d.h}:${d.m}", LocalTheme.current, ink, Modifier.size(fs * 2.3f, fs), color = c.num)
                         if (style.showInfo) {
-                            val line = "${d.weekday}요일 ${d.month}월 ${d.day}일" + (d.temp?.let { " · $it" } ?: "")
+                            val line = d.dateDowMd + (d.temp?.let { " · $it" } ?: "")
                             Txt(line, max(14.dp, fs * 0.16f), c.wk, Modifier.padding(top = 6.dp), weight = 500, family = LocalTheme.current.words(500), num = true, maxW = fs * 2.3f)
                         }
                     }
@@ -124,14 +125,14 @@ internal fun AnalogFace(style: ClockStyle, d: FaceData, ink: Ink, inSlot: Boolea
 /** Weekday (accent text), "11월 9일" big, weather · next alarm; left-aligned beside the dial, centred under it. */
 @Composable
 private fun Info(d: FaceData, c: Hues, ink: Ink, fs: Dp, land: Boolean, room: Dp) {
-    val line = listOfNotNull(d.cond?.let { "${it.ko} ${d.temp}" }, d.alarmShort?.let { "알람 $it" }).joinToString(" · ")
+    val line = listOfNotNull(d.cond?.let { "${stringResource(it.label)} ${d.temp}" }, d.alarmShortLabel).joinToString(" · ")
     Column(
         horizontalAlignment = if (land) Alignment.Start else Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(fs * 0.5f), // cap boxes: Hangul overhangs the cap and the baseline
     ) {
         // weekday and the info line follow 글자 크기; the big date does not
-        Txt("${d.weekday}요일", fs, c.wk, family = LocalTheme.current.words(600), maxW = room)
-        Txt("${d.month}월 ${d.day}일", fs * 1.8f, ink.ink, family = LocalTheme.current.words(600), num = true, maxW = room)
+        Txt(d.weekdayLong, fs, c.wk, family = LocalTheme.current.words(600), maxW = room)
+        Txt(d.dateMd, fs * 1.8f, ink.ink, family = LocalTheme.current.words(600), num = true, maxW = room)
         if (line.isNotEmpty()) Txt(line, fs, ink.ink2, weight = 500, family = LocalTheme.current.words(500), num = true, maxW = room)
     }
 }

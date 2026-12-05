@@ -87,10 +87,10 @@ class SettingsSmallShots(private val label: String, private val q: String) : Set
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
         fun cases(): List<Array<Any>> = listOf(
-            arrayOf("land568", "w568dp-h320dp-land-xxhdpi"),
-            arrayOf("land780", "w780dp-h360dp-land-xxhdpi"),
-            arrayOf("fold-inner-port", "w673dp-h841dp-port-xhdpi"),
-            arrayOf("cover-narrow", "w360dp-h800dp-port-xxhdpi"),
+            arrayOf("land568", "ko-rKR-w568dp-h320dp-land-xxhdpi"),
+            arrayOf("land780", "ko-rKR-w780dp-h360dp-land-xxhdpi"),
+            arrayOf("fold-inner-port", "ko-rKR-w673dp-h841dp-port-xhdpi"),
+            arrayOf("cover-narrow", "ko-rKR-w360dp-h800dp-port-xxhdpi"),
         )
     }
 }

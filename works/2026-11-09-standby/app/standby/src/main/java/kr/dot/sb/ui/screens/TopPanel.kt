@@ -1,5 +1,7 @@
 package kr.dot.sb.ui.screens
 
+import kr.dot.sb.R
+import androidx.compose.ui.res.stringResource
 import android.media.AudioManager
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -131,10 +133,10 @@ internal fun TopPanel(
             },
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        PanelSlider("화면 밝기", level, onLevel) { c -> sun(c) }
+        PanelSlider(stringResource(R.string.card_panel_brightness), level, onLevel) { c -> sun(c) }
         // r14 B7: above Brightness.HOT_MAX the bar moves but the screen does not; say why
-        if (state.brightCapped) Txt("폰이 뜨거워서 덜 밝게 켜요", 13.dp, ink.ink.copy(alpha = 0.75f), Modifier.padding(start = 14.dp), weight = 500, family = t.words(500))
-        PanelSlider("소리 크기", vol, { v ->
+        if (state.brightCapped) Txt(stringResource(R.string.card_panel_hot), 13.dp, ink.ink.copy(alpha = 0.75f), Modifier.padding(start = 14.dp), weight = 500, family = t.words(500))
+        PanelSlider(stringResource(R.string.card_panel_volume), vol, { v ->
             vol = v
             audio.setStreamVolume(AudioManager.STREAM_MUSIC, (v * maxVol).roundToInt(), 0)
         }) { c -> speaker(c) }
@@ -178,10 +180,11 @@ internal fun TopPanel(
 internal fun MoodPanel(m: kr.dot.sb.model.Mood, onMood: (kr.dot.sb.model.Mood) -> Unit) {
     val ink = LocalInk.current
     val t = LocalTheme.current
-    Txt("무드등", 15.dp, ink.ink, Modifier.padding(start = 6.dp, top = 6.dp), weight = 700, family = t.words(700))
-    PanelSlider("무드등 밝기", m.bright, { v -> onMood(m.copy(bright = v)) }) { c -> sun(c) }
+    Txt(stringResource(R.string.card_mood), 15.dp, ink.ink, Modifier.padding(start = 6.dp, top = 6.dp), weight = 700, family = t.words(700))
+    PanelSlider(stringResource(R.string.card_mood_brightness), m.bright, { v -> onMood(m.copy(bright = v)) }) { c -> sun(c) }
     androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        kr.dot.sb.model.MOOD_COLORS.forEach { (name, c) ->
+        kr.dot.sb.model.MOOD_COLORS.forEach { (nameRes, c) ->
+            val name = stringResource(nameRes)
             val on = c == m.color
             Box(
                 Modifier.size(36.dp).clip(CircleShape).then(if (on) Modifier.border(2.dp, ink.ink, CircleShape) else Modifier)
@@ -195,10 +198,10 @@ internal fun MoodPanel(m: kr.dot.sb.model.Mood, onMood: (kr.dot.sb.model.Mood) -
             Box(
                 Modifier.weight(1f).height(40.dp).clip(CircleShape).background(if (on) ink.ink else ink.ink.copy(alpha = 0.16f)).tap { onMood(m.copy(effect = e)) },
                 Alignment.Center,
-            ) { Txt(e.ko, 13.dp, if (on) ink.on(ink.ink) else ink.ink, weight = 600, family = t.words(600)) }
+            ) { Txt(stringResource(e.label), 13.dp, if (on) ink.on(ink.ink) else ink.ink, weight = 600, family = t.words(600)) }
         }
     }
-    if (m.effect != kr.dot.sb.model.MoodEffect.STILL) PanelSlider("빠르기", m.speed, { v -> onMood(m.copy(speed = v)) }) { c -> wave(c) }
+    if (m.effect != kr.dot.sb.model.MoodEffect.STILL) PanelSlider(stringResource(R.string.card_mood_speed), m.speed, { v -> onMood(m.copy(speed = v)) }) { c -> wave(c) }
 }
 
 /** A small sine for 빠르기. */

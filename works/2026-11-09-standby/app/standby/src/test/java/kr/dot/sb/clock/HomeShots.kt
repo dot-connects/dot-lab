@@ -96,7 +96,7 @@ class HomeShots {
      * 배경 없애기 on a dark board and on the paper theme (`.bg-dark` / `.bg-paper`), and night.
      */
     @Test fun mockupFrame() {
-        val q = "w1000dp-h450dp-land-mdpi"
+        val q = "ko-rKR-w1000dp-h450dp-land-mdpi"
         shots(q, "m", faces.flatMap { f ->
             listOf(
                 "${n(f)}-own" to face(f), "${n(f)}-night" to face(f, state = Fixtures.full(night = 1f)),
@@ -177,7 +177,7 @@ class HomeShots {
     private fun calendarSheets(tag: String, sizes: List<Pair<Int, Int>>, state: StandbyState = Fixtures.full()) {
         if (only.isNotEmpty() && "CALENDAR" !in only) return
         val (h, content) = calendarSheet(sizes, 1500, state)
-        shots("w1500dp-h${h}dp-land-mdpi", tag, listOf("calendar-bigdate" to content))
+        shots("ko-rKR-w1500dp-h${h}dp-land-mdpi", tag, listOf("calendar-bigdate" to content))
     }
 
     @Test fun calendarBigA() = calendarSheets("big-a", big.take(4))
@@ -204,7 +204,7 @@ class HomeShots {
                 }
             }
         }
-        shots("w1000dp-h450dp-land-mdpi", "m", listOf(
+        shots("ko-rKR-w1000dp-h450dp-land-mdpi", "m", listOf(
             "calendar-own" to card(theme, paper = true), "calendar-dark" to card(theme), "calendar-paper" to card(Theme.DAYPAPER),
             "calendar-night" to card(theme, night = 1f), "calendar-accent" to card(theme, accent = 0xFF30D158),
         ))

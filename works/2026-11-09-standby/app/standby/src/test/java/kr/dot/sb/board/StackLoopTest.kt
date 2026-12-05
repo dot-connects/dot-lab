@@ -25,7 +25,7 @@ import org.robolectric.annotation.Config
 
 /** Operator 11-25: a card stack loops — past the last card comes the first, before the first comes the last. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], qualifiers = "w751dp-h475dp-land-xhdpi")
+@Config(sdk = [34], qualifiers = "ko-rKR-w751dp-h475dp-land-xhdpi")
 class StackLoopTest {
     @get:Rule val rule = createComposeRule()
     private val cards = listOf(CardType.BATTERY, CardType.ALARM, CardType.CALENDAR)

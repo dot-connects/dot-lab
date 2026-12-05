@@ -323,7 +323,9 @@ class StandbyStateHolder(
                     if (!checkChargeRule()) return@collect
                 }
                 _state.update {
-                    var n = it.copy(use24h = c.use24h ?: DateFormat.is24HourFormat(ctx), worldCity = c.worldCities.firstOrNull() ?: it.worldCity)
+                    var n = it.copy(use24h = c.use24h ?: DateFormat.is24HourFormat(ctx), worldCity = c.worldCities.firstOrNull() ?: it.worldCity,
+                        // the world face shows the city's own time (it showed the phone's time until 12-05: the zone was never set)
+                        worldZoneId = c.worldCities.firstOrNull()?.let { w -> kr.dot.sb.settings.Cities.zoneOf(w) })
                     if (!c.burnInShift) n = n.copy(shiftX = 0, shiftY = 0)
                     n
                 }
@@ -723,7 +725,7 @@ class StandbyStateHolder(
         // plan-r15 B1: picks from the shared index (rebuilt on a folder change or after 6 h), never re-lists
         val (p, s) = withContext(Dispatchers.IO) { PhotoIndex.get(ctx, c.photoFolders).let { s -> PhotoIndex.photos(ctx, s, c.photoFilter, n) to s } }
         if (photosWanted != true) return // the photos page went off while loading
-        val hint = PhotoIndex.hint(c.photoFolders, s)
+        val hint = PhotoIndex.hint(ctx, c.photoFolders, s)
         _state.update { it.copy(photos = p.takeIf { hint == null }, photoFolders = s.list().map { f -> f.uri to f.name }, photoHint = hint) }
     }
 
@@ -731,7 +733,7 @@ class StandbyStateHolder(
         if (memWanted != true) return
         val folders = cfg.photoFolders
         memFolders = folders
-        val (m, hint) = withContext(Dispatchers.IO) { PhotoIndex.get(ctx, folders).let { s -> PhotoIndex.memory(ctx, s, day) to PhotoIndex.hint(folders, s) } }
+        val (m, hint) = withContext(Dispatchers.IO) { PhotoIndex.get(ctx, folders).let { s -> PhotoIndex.memory(ctx, s, day) to PhotoIndex.hint(ctx, folders, s) } }
         if (memWanted != true || cfg.photoFolders != folders) return // switched off or folders changed while loading
         _state.update { it.copy(memory = m, photoHint = hint) }
         reloadPhotos()

@@ -36,10 +36,10 @@ import org.robolectric.annotation.GraphicsMode
 abstract class SettingsShotKit {
     @get:Rule val rule = createComposeRule()
 
-    protected val phone = "w411dp-h914dp-port-xxhdpi"
-    protected val tall = "w411dp-h1700dp-port-xhdpi"
-    protected val fold = "w932dp-h704dp-land-xhdpi"
-    protected val foldTall = "w932dp-h1500dp-land-xhdpi"
+    protected val phone = "ko-rKR-w411dp-h914dp-port-xxhdpi"
+    protected val tall = "ko-rKR-w411dp-h1700dp-port-xhdpi"
+    protected val fold = "ko-rKR-w932dp-h704dp-land-xhdpi"
+    protected val foldTall = "ko-rKR-w932dp-h1500dp-land-xhdpi"
 
     /** The fixtures' day (Sample / Fixtures 2026-11-09), so the D-day rows do not change per run day. */
     protected val day = java.time.LocalDate.of(2026, 11, 9)
@@ -112,7 +112,7 @@ abstract class SettingsShotKit {
     /** Pages on/off: 사진 and 음악 switched off (dimmed, gone from 처음 보이는 페이지 and the preview). */
     protected val someOff = AppConfig().let { c -> c.copy(pagesOff = setOf("photos"), boards = c.boards.map { if (it.id == "music") it.copy(on = false) else it }) }
     protected val folders = AppConfig(photoFolders = listOf("content://t/tree/primary%3ADCIM%2FCamera", "content://t/tree/primary%3APictures%2Ftrip", "content://t/tree/sd%3AKakaoTalk"))
-    protected val tallest = "w411dp-h3000dp-port-xhdpi"
+    protected val tallest = "ko-rKR-w411dp-h3000dp-port-xhdpi"
 
     /** The shared apps-card settings with two picked apps. */
     protected val withApps = AppConfig(appsCard = kr.dot.sb.model.SlotOptions(apps = listOf("app.2", "app.0")))
@@ -134,7 +134,7 @@ class SettingsHomeShots : SettingsShotKit() {
     @Test fun themeFold() = snap("theme-fold", fold, route = Routes.THEME)
     @Test fun homeLook() = snap("home-look", tall, AppConfig(theme = kr.dot.sb.model.Theme.DAYPAPER, boardBg = kr.dot.sb.model.BoardBg.SOLID), route = Routes.THEME)
     /** r10 preview pattern: scrolled past the full preview, the 96 dp mini overlays the top. */
-    @Test fun themeMini() = snap("theme-mini", "w411dp-h560dp-port-xxhdpi", route = Routes.THEME) {
+    @Test fun themeMini() = snap("theme-mini", "ko-rKR-w411dp-h560dp-port-xxhdpi", route = Routes.THEME) {
         onAllNodes(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange))[0]
             .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.ScrollBy) { it(0f, 1400f) }
     }
@@ -181,8 +181,8 @@ class SettingsHomeShots : SettingsShotKit() {
     @Test fun firstRun2() = firstRun("first-run-2", phone, 1)
     @Test fun firstRun3() = firstRun("first-run-3", phone, 2)
     @Test fun firstRun4() = firstRun("first-run-4", phone, 3)
-    @Test fun firstRunFlip() = firstRun("first-run-3-flip", "w400dp-h362dp-land-xhdpi", 2)
-    @Test fun firstRunBar() = firstRun("first-run-1-bar", "w780dp-h360dp-land-xxhdpi", 0)
+    @Test fun firstRunFlip() = firstRun("first-run-3-flip", "ko-rKR-w400dp-h362dp-land-xhdpi", 2)
+    @Test fun firstRunBar() = firstRun("first-run-1-bar", "ko-rKR-w780dp-h360dp-land-xxhdpi", 0)
 }
 
 /** 페이지 구성, the page editors (위젯, 사진, boards, card picker), 밤 화면, 켜짐과 꺼짐. */
@@ -231,7 +231,7 @@ class SettingsPageShots : SettingsShotKit() {
 @Config(sdk = [34])
 class SettingsClockShots : SettingsShotKit() {
     @Test fun clocks() = snap("clocks", tallest, route = Routes.CLOCKS)
-    @Test fun clocksFold() = snap("clocks-fold", "w932dp-h2000dp-port-xhdpi", route = Routes.CLOCKS)
+    @Test fun clocksFold() = snap("clocks-fold", "ko-rKR-w932dp-h2000dp-port-xhdpi", route = Routes.CLOCKS)
     /** Scrolled past the full preview: the mini carries the fixed 내 시계 heading. */
     @Test fun clocksMini() = snap("clocks-mini", phone, route = Routes.CLOCKS) {
         onAllNodes(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange))[0]

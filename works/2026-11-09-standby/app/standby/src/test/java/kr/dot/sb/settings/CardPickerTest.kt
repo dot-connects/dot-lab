@@ -36,7 +36,7 @@ class CardPickerTest {
     private fun sheet(
         current: CardType?, taken: Set<CardType>, picked: MutableList<CardType>, removed: MutableList<CardType>? = null, done: () -> Unit = {},
     ) {
-        RuntimeEnvironment.setQualifiers("w411dp-h914dp-port-xxhdpi")
+        RuntimeEnvironment.setQualifiers("ko-rKR-w411dp-h914dp-port-xxhdpi")
         val c = AppConfig()
         rule.setContent {
             SettingsTheme(SK.ok) {
@@ -56,7 +56,7 @@ class CardPickerTest {
         val picked = mutableListOf<CardType>()
         sheet(null, emptySet(), picked)
         // the media tile (play/skip buttons of its own): tap its picture's middle, not the label under it
-        tile(CardType.MUSIC.ko).performScrollTo().performTouchInput { click(androidx.compose.ui.geometry.Offset(centerX, centerY - 20.dp.toPx())) }
+        tile(RuntimeEnvironment.getApplication().getString(CardType.MUSIC.label)).performScrollTo().performTouchInput { click(androidx.compose.ui.geometry.Offset(centerX, centerY - 20.dp.toPx())) }
         rule.waitForIdle()
         assertEquals(listOf(CardType.MUSIC), picked)
     }
@@ -67,7 +67,7 @@ class CardPickerTest {
         val removed = mutableListOf<CardType>()
         var closed = false
         sheet(null, setOf(CardType.WEATHER, CardType.CLOCK), picked, removed) { closed = true }
-        tile(CardType.WEATHER.ko).performScrollTo().performTouchInput { click(androidx.compose.ui.geometry.Offset(centerX, 30.dp.toPx())) }
+        tile(RuntimeEnvironment.getApplication().getString(CardType.WEATHER.label)).performScrollTo().performTouchInput { click(androidx.compose.ui.geometry.Offset(centerX, 30.dp.toPx())) }
         rule.waitForIdle()
         assertEquals(emptyList<CardType>(), picked)
         assertEquals(listOf(CardType.WEATHER), removed)
@@ -80,7 +80,7 @@ class CardPickerTest {
     fun theSlotsLastCardStays() {
         val picked = mutableListOf<CardType>()
         sheet(null, setOf(CardType.WEATHER), picked, removed = null)
-        tile(CardType.WEATHER.ko).performScrollTo().performTouchInput { click(androidx.compose.ui.geometry.Offset(centerX, 30.dp.toPx())) }
+        tile(RuntimeEnvironment.getApplication().getString(CardType.WEATHER.label)).performScrollTo().performTouchInput { click(androidx.compose.ui.geometry.Offset(centerX, 30.dp.toPx())) }
         rule.waitForIdle()
         assertEquals(emptyList<CardType>(), picked)
     }
@@ -88,6 +88,6 @@ class CardPickerTest {
     @Test
     fun oneClockTile() {
         sheet(null, emptySet(), mutableListOf())
-        rule.onAllNodes(hasClickAction() and hasText(CardType.CLOCK.ko)).assertCountEquals(1)
+        rule.onAllNodes(hasClickAction() and hasText(RuntimeEnvironment.getApplication().getString(CardType.CLOCK.label))).assertCountEquals(1)
     }
 }

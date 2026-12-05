@@ -1,5 +1,7 @@
 package kr.dot.sb.settings
 
+import androidx.compose.ui.res.stringResource
+import kr.dot.sb.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -72,47 +74,48 @@ internal const val PRIVACY_URL = "https://dot-connects.github.io/dot-lab/works/2
 @Composable
 fun HomeScreen(config: AppConfig, nav: Nav, env: SettingsEnv) {
     val missing = env.missing
-    val need = "설정 필요"
+    val need = stringResource(R.string.clock_need_setup)
     Page(
-        "스탠드 스크린", null, preview = Preview(config, pageSlides(config), initial = Pages.start(config)),
-        action = { PlayPill("지금 보기", env.onShowNow) },
+        stringResource(R.string.app_name), null, preview = Preview(config, pageSlides(config), initial = Pages.start(config)),
+        action = { PlayPill(stringResource(R.string.clock_show_now), env.onShowNow) },
     ) {
-        HomeHeading("보이는 모습")
+        HomeHeading(stringResource(R.string.clock_home_look))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ClockCard(config, Modifier.weight(1.12f)) { nav.push(Routes.CLOCKS) }
             ThemeCard(config, Modifier.weight(1f)) { nav.push(Routes.THEME) }
         }
         PagesCard(config, Modifier.padding(top = 10.dp)) { nav.push(Routes.PAGES) }
-        HomeHeading("켜지는 방식")
+        HomeHeading(stringResource(R.string.clock_home_start))
         Group {
             item {
                 val saver = Perm.SCREEN_SAVER in missing
                 val badge = if (config.startOnCharge && Perm.CHARGE_START.any { it in missing }) need else null
-                val v = if (config.startOnCharge) "충전하면 켜짐" else "직접 켤 때만"
+                val v = stringResource(if (config.startOnCharge) R.string.clock_on_charge else R.string.clock_manual)
                 HowRow(
-                    "자동으로 켜기·끄기", if (saver) "화면 보호기를 꺼야 화면이 완전히 꺼져요" else v, Ic.BOLT, { nav.push(Routes.ONOFF) },
+                    stringResource(R.string.clock_auto_onoff), if (saver) stringResource(R.string.clock_saver_warn) else v, Ic.BOLT, { nav.push(Routes.ONOFF) },
                     alert = saver || badge != null,
                 ) {
                     if (saver) AccentPill(Perm.SCREEN_SAVER.button) { env.onPerm(Perm.SCREEN_SAVER) }
                     else if (badge != null) Pill(badge, SK.danger)
                 }
             }
-            item { HowRow("밤 화면", nightValue(config), null, { nav.push(Routes.NIGHT) }, glyph = { HomeIcon(kr.dot.sb.ui.cards.Ic.MOON) }) }
+            item { HowRow(stringResource(R.string.clock_night_screen), nightValue(config), null, { nav.push(Routes.NIGHT) }, glyph = { HomeIcon(kr.dot.sb.ui.cards.Ic.MOON) }) }
             item {
                 // operator 2026-11-18: 사진 (the folders) moved into 카드 › 추억; its "설정 필요" shows on 카드
                 val used = kr.dot.sb.data.Needs.photos(config) || kr.dot.sb.data.Needs.memory(config)
                 // operator 2026-11-19: 알림·알람 live in 카드 now, so their missing permission shows here too
                 val alerts = (config.showNotifications || config.alarmScreen) && Perm.NOTIFICATIONS in missing
                 val badge = alerts || used && config.photoFolders.isEmpty()
-                HowRow("카드", "날씨 · 일정 · 추억 · 알림", Ic.GEAR, { nav.push(Routes.CARD_LIST) }) { if (badge) Pill(need, SK.danger) }
+                HowRow(stringResource(R.string.clock_cards), stringResource(R.string.clock_cards_sub), Ic.GEAR, { nav.push(Routes.CARD_LIST) }) { if (badge) Pill(need, SK.danger) }
             }
         }
         // 팁 and 정보: two quiet links at the foot (operator 2026-11-18: 정보 shows "권한 n개 필요" while one is missing)
         Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val res = androidx.compose.ui.platform.LocalContext.current.resources
             val fresh = Tip.entries.count { it.name !in config.tipsSeen }
-            FootLink(Ic.TIP, "팁", if (fresh > 0) "새 팁 ${fresh}개" else null, false) { nav.push(Routes.TIPS) }
+            FootLink(Ic.TIP, stringResource(R.string.clock_tips_title), if (fresh > 0) res.getQuantityString(R.plurals.clock_new_tips, fresh, fresh) else null, false) { nav.push(Routes.TIPS) }
             val perms = Perms.forConfig(config).count { env.granted[it] != true }
-            FootLink(Ic.INFO, "정보", if (perms > 0) "권한 ${perms}개 필요" else env.versionName.ifEmpty { null }, perms > 0) { nav.push(Routes.ABOUT) }
+            FootLink(Ic.INFO, stringResource(R.string.clock_about), if (perms > 0) res.getQuantityString(R.plurals.clock_perms_needed, perms, perms) else env.versionName.ifEmpty { null }, perms > 0) { nav.push(Routes.ABOUT) }
         }
     }
 }
@@ -147,7 +150,7 @@ private fun AccentPill(text: String, onClick: () -> Unit) {
 /** A white card that opens [onClick]; [title] and [sub] under the picture. */
 @Composable
 private fun LookCard(title: String, sub: String, modifier: Modifier, onClick: () -> Unit, picture: @Composable () -> Unit) {
-    Column(modifier.clip(RoundedCornerShape(26.dp)).background(SK.surface).clickable(onClickLabel = "$title 열기", onClick = onClick).padding(12.dp)) {
+    Column(modifier.clip(RoundedCornerShape(26.dp)).background(SK.surface).clickable(onClickLabel = stringResource(R.string.clock_open, title), onClick = onClick).padding(12.dp)) {
         Box(Modifier.fillMaxWidth()) { picture() }
         T(title, 16.sp, 800, SK.text, Modifier.padding(start = 4.dp, top = 12.dp), maxLines = 1)
         T(sub, 12.5.sp, 500, SK.muted, Modifier.padding(start = 4.dp, top = 2.dp), maxLines = 1)
@@ -167,7 +170,8 @@ private fun ClockCard(config: AppConfig, modifier: Modifier, onClick: () -> Unit
     val face = config.myClocks.firstOrNull() ?: kr.dot.sb.model.FaceId.DIGITAL
     val look = miniLook(config)
     val more = config.myClocks.size - 1
-    LookCard("시계", kr.dot.sb.ui.clock.spec(face).ko + if (more > 0) " 외 ${more}개" else "", modifier, onClick) {
+    val faceName = stringResource(kr.dot.sb.ui.clock.spec(face).label)
+    LookCard(stringResource(R.string.clock_title), if (more > 0) stringResource(R.string.clock_and_more, faceName, more) else faceName, modifier, onClick) {
         PreviewFrame(look.long, look.short, Modifier.fillMaxWidth(), radius = 12.dp) {
             kr.dot.sb.ui.clock.ClockFace(face, config.clockStyle(face), look.state, Modifier.fillMaxSize(), analog = config.analogStyle)
         }
@@ -178,9 +182,9 @@ private fun ClockCard(config: AppConfig, modifier: Modifier, onClick: () -> Unit
 @Composable
 private fun ThemeCard(config: AppConfig, modifier: Modifier, onClick: () -> Unit) {
     val look = miniLook(config)
-    val name = (StripPick.of(config) as? Look.Mine)?.my?.name ?: if (StripPick.of(config) == StripPick.Custom) "직접 만든 테마" else config.theme.ko
+    val name = (StripPick.of(config) as? Look.Mine)?.my?.name ?: if (StripPick.of(config) == StripPick.Custom) stringResource(R.string.clock_custom_theme) else stringResource(config.theme.label)
     val others = Theme.entries.filter { it != config.theme }.take(2)
-    LookCard("테마", name, modifier, onClick) {
+    LookCard(stringResource(R.string.clock_theme), name, modifier, onClick) {
         Box(Modifier.fillMaxWidth().aspectRatio(look.long.toFloat() / look.short / 1.12f)) {
             others.forEachIndexed { i, th ->
                 val cfg = remember(config, th) { config.withTheme(th).withThemeEdit(th, null) }
@@ -212,7 +216,7 @@ private fun PagesCard(config: AppConfig, modifier: Modifier, onClick: () -> Unit
     val look = miniLook(config)
     val slides = pageSlides(config).take(6)
     val all = Pages.all(config).size
-    LookCard("페이지", "${Pages.visible(config).size}개 켜짐 · 모두 ${all}개", modifier.fillMaxWidth(), onClick) {
+    LookCard(stringResource(R.string.clock_pages), stringResource(R.string.clock_pages_on, Pages.visible(config).size, all), modifier.fillMaxWidth(), onClick) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             slides.forEach { s ->
                 Box(Modifier.weight(1f)) {
@@ -263,17 +267,26 @@ private fun androidx.compose.foundation.layout.RowScope.FootLink(ic: Ic, title: 
 }
 
 /** 밤 화면's value on Home and in its own radios: 끔 / 방이 어두워지면 / 밤 10시~아침 7시. */
+@Composable
 internal fun nightValue(c: AppConfig): String = when (c.nightMode) {
-    NightMode.OFF -> "끔"
-    NightMode.AUTO -> "방이 어두워지면"
-    NightMode.SCHEDULE -> hourWords(c.nightStartHour) + "~" + hourWords(c.nightEndHour)
+    NightMode.OFF -> stringResource(R.string.model_off)
+    NightMode.AUTO -> stringResource(R.string.clock_night_dark)
+    NightMode.SCHEDULE -> stringResource(R.string.clock_night_range, hourWords(c.nightStartHour), hourWords(c.nightEndHour))
 }
 
-/** An hour in words (plan-r15 F7: 시간은 말로): 22 → 밤 10시, 7 → 아침 7시, 13 → 낮 1시, 0 → 밤 12시. */
+/** An hour in words (plan-r15 F7): 22 -> night 10, 7 -> morning 7, 13 -> day 1, 0 -> night 12 (Korean day-part words; English AM/PM). */
+@Composable
 internal fun hourWords(h: Int): String {
-    val part = when (h) { in 5..9 -> "아침"; in 10..16 -> "낮"; in 17..19 -> "저녁"; else -> "밤" }
     val twelve = (h % 12).let { if (it == 0) 12 else it }
-    return "$part ${twelve}시"
+    val res = when (h) {
+        in 5..9 -> R.string.clock_hour_morning
+        in 10..11 -> R.string.clock_hour_day_am
+        in 12..16 -> R.string.clock_hour_day_pm
+        in 17..19 -> R.string.clock_hour_evening
+        in 20..23 -> R.string.clock_hour_night_pm
+        else -> R.string.clock_hour_night_am
+    }
+    return stringResource(res, twelve)
 }
 
 /** A cards-set glyph as a settings row icon (outlined, in the accent). */
@@ -287,20 +300,20 @@ private fun HomeIcon(ic: kr.dot.sb.ui.cards.Ic) =
  */
 @Composable
 fun ThemeScreen(config: AppConfig, update: Update, nav: Nav, back: () -> Unit) {
-    Page("테마", back, preview = Preview(config, pageSlides(config), initial = Pages.start(config))) {
+    Page(stringResource(R.string.clock_theme), back, preview = Preview(config, pageSlides(config), initial = Pages.start(config))) {
         ThemePicker(config, update, { nav.push(Routes.THEME_CUSTOM) }) { name -> nav.push(Routes.themeEdit(name)) }
         TipLine(Tip.PULL_DOWN.line)
-        Section("배경", footer = "배경을 고르면 카드가 비쳐 보여요. 밤에는 늘 검정이에요.") {
+        Section(stringResource(R.string.clock_background), footer = stringResource(R.string.clock_background_footer)) {
             item {
                 ControlRow(null) {
                     // 단색 is folded into 직접 만들기's colours: its chip shows only while it is the stored choice
                     val bgs = BoardBg.entries.filter { it != BoardBg.SOLID || it == config.boardBg }
-                    ChipFlow(bgs.map { it.ko }, bgs.indexOf(config.boardBg), { i -> update { it.withBoardBg(bgs[i]) } })
+                    ChipFlow(bgs.map { stringResource(it.label) }, bgs.indexOf(config.boardBg), { i -> update { it.withBoardBg(bgs[i]) } })
                     // plan-r15 B1: 내 사진 흐리게 draws the picked folders' photos; none picked = the plain ground
                     if (config.boardBg == BoardBg.PHOTO_BLUR && config.photoFolders.isEmpty()) {
                         Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            T("폴더를 골라 주세요", 14.sp, 500, SK.muted, Modifier.weight(1f))
-                            ActionButton("고르기", { nav.push(Routes.PHOTOS) }, primary = false)
+                            T(stringResource(R.string.clock_choose_folder), 14.sp, 500, SK.muted, Modifier.weight(1f))
+                            ActionButton(stringResource(R.string.clock_choose), { nav.push(Routes.PHOTOS) }, primary = false)
                         }
                     }
                     if (config.boardBg == BoardBg.SOLID) {
@@ -338,7 +351,7 @@ private fun ThemePicker(config: AppConfig, update: Update, onCustom: () -> Unit,
         if (pick == StripPick.Custom) guard = to else update { it.switchLook(to) }
     }
     Column(Modifier.fillMaxWidth().padding(top = 26.dp)) {
-        T("테마", 18.sp, 800, SK.text, Modifier.padding(start = 6.dp, bottom = 12.dp))
+        T(stringResource(R.string.clock_theme), 18.sp, 800, SK.text, Modifier.padding(start = 6.dp, bottom = 12.dp))
         // r5: every look as a big tile, two to a row (내 테마 first, then the built-ins, then ＋ 직접 만들기)
         val tiles = buildList<@Composable (Modifier) -> Unit> {
             config.myThemes.forEach { m ->
@@ -351,12 +364,12 @@ private fun ThemePicker(config: AppConfig, update: Update, onCustom: () -> Unit,
             Theme.entries.forEach { th ->
                 add { mod ->
                     val cfg = remember(config, th) { config.withTheme(th).withThemeEdit(th, null) }
-                    Box(mod) { ThemeThumb(cfg, board, state, th.ko, pick == Look.Builtin(th), acc, { tap(Look.Builtin(th)) }, wide = true) }
+                    Box(mod) { ThemeThumb(cfg, board, state, stringResource(th.label), pick == Look.Builtin(th), acc, { tap(Look.Builtin(th)) }, wide = true) }
                 }
             }
             add { mod ->
                 val custom = pick == StripPick.Custom
-                Box(mod) { ThemeThumb(if (custom) config else null, board, state, "＋ 직접 만들기", custom, acc, onCustom, badge = if (custom) "저장 전" else null, wide = true) }
+                Box(mod) { ThemeThumb(if (custom) config else null, board, state, stringResource(R.string.clock_create_own), custom, acc, onCustom, badge = if (custom) stringResource(R.string.clock_unsaved) else null, wide = true) }
             }
         }
         tiles.chunked(2).forEachIndexed { r, row ->
@@ -367,16 +380,16 @@ private fun ThemePicker(config: AppConfig, update: Update, onCustom: () -> Unit,
         }
         menu?.let { m ->
             InlineAsk(m.name) {
-                ActionButton("이름 바꾸기", { menu = null; renaming = m }, primary = false)
-                ActionButton("지우기", { menu = null; deleting = m }, primary = false, danger = true)
-                ActionButton("닫기", { menu = null }, primary = false)
+                ActionButton(stringResource(R.string.clock_rename), { menu = null; renaming = m }, primary = false)
+                ActionButton(stringResource(R.string.clock_delete), { menu = null; deleting = m }, primary = false, danger = true)
+                ActionButton(stringResource(R.string.clock_close), { menu = null }, primary = false)
             }
         }
     }
     guard?.let { to -> UnsavedGuard(config, update, to, { guard = null }) }
-    deleting?.let { m -> DeleteDialog("'${m.name}' 테마를 지울까요?", { deleting = null }) { update { c -> c.deleteMyTheme(m) } } }
+    deleting?.let { m -> DeleteDialog(stringResource(R.string.clock_delete_theme, m.name), { deleting = null }) { update { c -> c.deleteMyTheme(m) } } }
     renaming?.let { m ->
-        NameDialog("이름 바꾸기", m.name, { renaming = null }, taken = config.myThemes - m, unique = true) { name ->
+        NameDialog(stringResource(R.string.clock_rename), m.name, { renaming = null }, taken = config.myThemes - m, unique = true) { name ->
             renaming = null
             update { c -> c.renameMyTheme(m, name) }
         }
@@ -395,7 +408,8 @@ internal fun ThemeThumb(
     /** First run: the tile takes its cell's width. */
     wide: Boolean = false,
 ) {
-    SelectCell(on, if (wide) Modifier.fillMaxWidth() else Modifier.width(132.dp), onTap, label = name + " 고르기") {
+    val menuDesc = stringResource(R.string.clock_menu_open, name)
+    SelectCell(on, if (wide) Modifier.fillMaxWidth() else Modifier.width(132.dp), onTap, label = stringResource(R.string.clock_select, name)) {
         Box(Modifier.fillMaxWidth()) {
             // r5: the tile has this phone's own proportions
             val (long, short) = screenDp()
@@ -418,7 +432,7 @@ internal fun ThemeThumb(
         if (onMore == null) StripLabel(name, on, acc)
         else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { StripLabel(name, on, acc) }
-            Box(Modifier.size(36.dp).clip(CircleShape).clickable(onClickLabel = "$name 메뉴 열기", onClick = onMore), Alignment.Center) { Icon(Ic.MORE, SK.muted, 20.dp) }
+            Box(Modifier.size(36.dp).clip(CircleShape).clickable(onClickLabel = menuDesc, onClick = onMore), Alignment.Center) { Icon(Ic.MORE, SK.muted, 20.dp) }
         }
     }
 }

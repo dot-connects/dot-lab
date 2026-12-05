@@ -1,5 +1,7 @@
 package kr.dot.sb.ui.clock
 
+import kr.dot.sb.R
+import androidx.compose.ui.res.stringResource
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.BlendMode
@@ -185,7 +187,7 @@ internal fun BigAnalogFace(style: ClockStyle, d: FaceData, ink: Ink, inSlot: Boo
     val tm = remember(tf) { uiPaint(tf, 700).apply { fontFeatureSettings = "tnum" } }
     val ui = rememberUi(600)
     val second = rememberSecond()
-    val dateText = "${d.month}월 ${d.day}일 ${d.weekday}"
+    val dateText = d.dateShort
 
     fun CacheDrawScope.geo(): BigGeo {
         val w = size.width; val h = size.height; val s = min(w, h)
@@ -340,7 +342,7 @@ internal fun FadeFace(style: ClockStyle, d: FaceData, ink: Ink, inSlot: Boolean,
     val dayP = remember(nunL) { uiPaint(nunL, 300).apply { letterSpacing = -0.02f } }
     val wkP = rememberUi(600)
     val second = rememberSecond()
-    val weekday = "${d.weekday}요일"; val day = d.day.toString()
+    val weekday = d.weekdayLong; val day = d.day.toString()
     val handC = tk.hand
 
     fun CacheDrawScope.geo(): FadeGeo {
@@ -562,6 +564,7 @@ internal class ModForm(val boxes: List<ModBox>, val rules: List<FloatArray>) {
 internal fun ModularFace(
     style: ClockStyle, d: FaceData, ink: Ink, inSlot: Boolean, weather: kr.dot.sb.ui.state.WeatherInfo?, modifier: Modifier, slotBleed: Dp = 0.dp,
 ) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     val pal = homePal(FaceId.MODULAR, style, ink)
     val tk = modTok(style, ink)
     val nun = rememberClockTypeface(kr.dot.sb.model.FontId.ROUNDED, 800)
@@ -600,7 +603,7 @@ internal fun ModularFace(
             }
 
             fun Canvas.date(b: ModBox) {
-                val wk = "${d.weekday}요일"; val mo = " ${d.month}월"; val day = d.day.toString()
+                val wk = d.weekdayLong; val mo = " ${d.monthText}"; val day = d.day.toString()
                 ui.textSize = 100f; big.textSize = 100f
                 val headEm = ui.measureText(wk + mo) / 100f; val wkEm = ui.measureText(wk) / 100f
                 val dayEm = big.measureText("00") / 100f; val bigCap = big.capRatio(); val uiCap = ui.capRatio()
@@ -642,10 +645,10 @@ internal fun ModularFace(
                 var y = b.t
                 if (caption) {
                     grid.textSize = fs * 1.13f; grid.color = accC
-                    drawText("${d.month}월", b.l + (cell - fs) / 2, y + grid.capRatio() * grid.textSize, grid)
+                    drawText(d.monthText, b.l + (cell - fs) / 2, y + grid.capRatio() * grid.textSize, grid)
                     grid.textSize = fs; y += 1.3f * rowH
                 }
-                for ((i, s) in listOf("일", "월", "화", "수", "목", "금", "토").withIndex()) {
+                for ((i, s) in ctx.resources.getStringArray(R.array.card_dow_narrow).let { a -> List(7) { a[(it + 6) % 7] } }.withIndex()) {
                     ui.color = tk.dim
                     drawText(s, b.l + cell * i + (cell - ui.measureText(s)) / 2, y + (rowH + uiCap) / 2, ui)
                 }
@@ -664,8 +667,8 @@ internal fun ModularFace(
             }
 
             fun Canvas.weather(b: ModBox, w: kr.dot.sb.ui.state.WeatherInfo) {
-                val label = "${w.city} · ${w.condition.ko}"; val t = "${w.tempC}°".replace("-", "−")
-                val hi = "최고 ${w.highC}°".replace("-", "−"); val lo = "최저 ${w.lowC}°".replace("-", "−")
+                val label = "${w.city} · ${ctx.getString(w.condition.label)}"; val t = "${w.tempC}°".replace("-", "−")
+                val hi = ctx.getString(R.string.card_high, w.highC).replace("-", "−"); val lo = ctx.getString(R.string.card_low, w.lowC).replace("-", "−")
                 if (b.h >= 1.3f * b.w) {
                     // mockup column: city line on top, the temperature, then the day's range bar over 최저 / 최고
                     val hq = b.h / 82f

@@ -1,5 +1,6 @@
 package kr.dot.sb.platform
 
+import kr.dot.sb.R
 import android.app.KeyguardManager
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -35,6 +36,8 @@ class StandbyActivity : ComponentActivity(), HostCallbacks {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        kr.dot.sb.model.NewNames.load(this)
+        kr.dot.sb.settings.ConfigStore.update(this) { kr.dot.sb.model.NewNames.relocalize(this, it) }
         StandbyPresence.alive = true
         StandbyPresence.session = java.lang.ref.WeakReference(this)
         clearOldWidgetHost(this)
@@ -241,7 +244,7 @@ class StandbyActivity : ComponentActivity(), HostCallbacks {
         /** The low-battery guard with its toast ("충전기에 꽂으면 켤 수 있어요"). */
         fun refused(ctx: Context): Boolean {
             if (!lowBattery(ctx)) return false
-            android.widget.Toast.makeText(ctx, "충전기에 꽂으면 켤 수 있어요.", android.widget.Toast.LENGTH_SHORT).show()
+            android.widget.Toast.makeText(ctx, ctx.getString(R.string.sys_low_battery), android.widget.Toast.LENGTH_SHORT).show()
             return true
         }
 

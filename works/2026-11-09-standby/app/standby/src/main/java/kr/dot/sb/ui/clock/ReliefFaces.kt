@@ -1,5 +1,6 @@
 package kr.dot.sb.ui.clock
 
+import kr.dot.sb.R
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.BlurMaskFilter
@@ -82,17 +83,17 @@ import kotlin.math.sqrt
 /** The three faces' dials, palettes and options. */
 object Relief {
     /** A dial preset (mockup `DIALS`): dial, ink (track, numerals), accent (second hand), lume (capsule fill). */
-    class Dial(val ko: String, val dial: Long, val ink: Long, val acc: Long, val lume: Long)
+    class Dial(@androidx.annotation.StringRes val label: Int, val dial: Long, val ink: Long, val acc: Long, val lume: Long)
 
     val DIALS = listOf(
-        Dial("아이스", 0xFFDDE7E6, 0xFF1D2626, 0xFF3A4040, 0xFFF3F8F2),
-        Dial("베이지", 0xFFE9DCC6, 0xFF25211B, 0xFF3D3A35, 0xFFFBF7EE),
-        Dial("크림", 0xFFF0ECE2, 0xFF1F1E1B, 0xFFC94A1C, 0xFFFBFAF4),
-        Dial("로즈", 0xFFEFD2CB, 0xFF2A1D1A, 0xFF8A2C22, 0xFFFDF3EF),
-        Dial("하늘색", 0xFFCFE2EC, 0xFF14283A, 0xFFC94A1C, 0xFFF3F9FC),
-        Dial("테니스", 0xFF2E6A4F, 0xFFEEF1E8, 0xFFF4C84A, 0xFFE6F1DC),
-        Dial("노랑", 0xFFF0D873, 0xFF2A2410, 0xFF2A2410, 0xFFFFFBE6),
-        Dial("차콜", 0xFF2A2C2F, 0xFFECEDE9, 0xFFF08A3C, 0xFFE3F0DD),
+        Dial(R.string.card_dial_ice, 0xFFDDE7E6, 0xFF1D2626, 0xFF3A4040, 0xFFF3F8F2),
+        Dial(R.string.card_dial_beige, 0xFFE9DCC6, 0xFF25211B, 0xFF3D3A35, 0xFFFBF7EE),
+        Dial(R.string.card_dial_cream, 0xFFF0ECE2, 0xFF1F1E1B, 0xFFC94A1C, 0xFFFBFAF4),
+        Dial(R.string.card_dial_rose, 0xFFEFD2CB, 0xFF2A1D1A, 0xFF8A2C22, 0xFFFDF3EF),
+        Dial(R.string.card_dial_sky, 0xFFCFE2EC, 0xFF14283A, 0xFFC94A1C, 0xFFF3F9FC),
+        Dial(R.string.card_dial_tennis, 0xFF2E6A4F, 0xFFEEF1E8, 0xFFF4C84A, 0xFFE6F1DC),
+        Dial(R.string.card_dial_yellow, 0xFFF0D873, 0xFF2A2410, 0xFF2A2410, 0xFFFFFBE6),
+        Dial(R.string.card_dial_charcoal, 0xFF2A2C2F, 0xFFECEDE9, 0xFFF08A3C, 0xFFE3F0DD),
     )
     val ICE = DIALS[0]
     val COAL = DIALS[7]
@@ -100,7 +101,7 @@ object Relief {
     val FACES = setOf(FaceId.RELIEF, FaceId.RELIEF_SQUARE, FaceId.RELIEF_DIGITAL)
 
     /** The 야광 view by day (mockup `LUME`). */
-    private val LUME = Dial("야광", 0xFF0E1718, 0xFF6FE0CF, 0xFF6FE0CF, 0xFF7FF2DF)
+    private val LUME = Dial(R.string.card_dial_lume, 0xFF0E1718, 0xFF6FE0CF, 0xFF6FE0CF, 0xFF7FF2DF)
 
     fun dial(s: ClockStyle): Long = s.faceColor ?: ICE.dial
 
@@ -109,8 +110,8 @@ object Relief {
         val d = dial(s)
         DIALS.firstOrNull { it.dial == d }?.let { return it }
         val (h, _, _) = kr.dot.sb.ui.theme.Hsl.toHsl(Color(d))
-        return if (Color(d).luminance() < 0.18f) Dial("", d, 0xFFEEEFE9, hsl((h + 180f) % 360f, 0.85f, 0.62f), 0xFFE6F1DC)
-        else Dial("", d, hsl(h, 0.22f, 0.12f), hsl(h, 0.12f, 0.24f), 0xFFFBFAF3)
+        return if (Color(d).luminance() < 0.18f) Dial(0, d, 0xFFEEEFE9, hsl((h + 180f) % 360f, 0.85f, 0.62f), 0xFFE6F1DC)
+        else Dial(0, d, hsl(h, 0.22f, 0.12f), hsl(h, 0.12f, 0.24f), 0xFFFBFAF3)
     }
 
     fun accent(s: ClockStyle): Long = s.accentColor ?: preset(s).acc
@@ -225,7 +226,7 @@ private fun ReliefDial(kind: RlKind, style: ClockStyle, d: FaceData, ink: Ink, i
             // upright screen, pressed into the dial; only where that band has room for it
             val words = rememberUi(500)
             val dates = remember(geo, pal, words, style.showInfo, d.weekday, d.month, d.day) {
-                if (style.showInfo) RlDates.of(geo, pal, words, "${d.weekday}요일", "${d.month}월 ${d.day}일") else null
+                if (style.showInfo) RlDates.of(geo, pal, words, d.weekdayLong, d.dateMd) else null
             }
             Spacer(
                 Modifier.fillMaxSize().drawBehind {

@@ -23,7 +23,7 @@ import org.robolectric.annotation.GraphicsMode
 /** Pull-down panel (spec-r9 §1): closes 4 s after the last touch; a theme preview tap sets the theme. Pull-and-slide: [BrightnessSwipeTest]. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w751dp-h475dp-land-xhdpi")
+@Config(sdk = [34], qualifiers = "ko-rKR-w751dp-h475dp-land-xhdpi")
 class TopPanelTest {
     @get:Rule val rule = createComposeRule()
 

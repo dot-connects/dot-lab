@@ -213,9 +213,9 @@ internal fun SevenSegmentFace(style: ClockStyle, d: FaceData, ink: Ink, inSlot: 
             val hh = d.h.padStart(2, ' ')
             mono.textSize = max(11.dp.toPx(), 16 * k0)
             val items = listOfNotNull(
-                if (d.use24h) null else "오전" to (d.now.hour < 12),
-                if (d.use24h) null else "오후" to (d.now.hour >= 12),
-                "알람" to (d.alarm != null),
+                if (d.use24h) null else d.amWord to (d.now.hour < 12),
+                if (d.use24h) null else d.pmWord to (d.now.hour >= 12),
+                d.alarmWord to (d.alarm != null),
             )
             val lampOn = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = on; if (glow != 0) setShadowLayer(5 * k0, 0f, 0f, glow) }
             val lampOff = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -252,9 +252,9 @@ internal fun SevenSegmentFace(style: ClockStyle, d: FaceData, ink: Ink, inSlot: 
             val x0 = if (lamps) max((w - rowW) / 2 + 30 * k, indX + 60 * k) else (w - rowW) / 2
             mono.textSize = max(11.dp.toPx(), 15 * lk)
             val items = listOfNotNull(
-                if (d.use24h) null else "오전" to (d.now.hour < 12),
-                if (d.use24h) null else "오후" to (d.now.hour >= 12),
-                "알람" to (d.alarm != null),
+                if (d.use24h) null else d.amWord to (d.now.hour < 12),
+                if (d.use24h) null else d.pmWord to (d.now.hour >= 12),
+                d.alarmWord to (d.alarm != null),
             )
             val lampOn = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = on; if (glow != 0) setShadowLayer(5 * lk, 0f, 0f, glow) }
             val lampOff = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -292,7 +292,7 @@ internal fun SevenSegmentFace(style: ClockStyle, d: FaceData, ink: Ink, inSlot: 
         mono.textSize = 22 * pk; mono.letterSpacing = 0.06f
         val topY = pt + 20 * pk + mono.capRatio() * mono.textSize
         val date = "%02d-%02d".format(d.month, d.day)
-        val side = listOfNotNull(if (d.use24h) null else d.ampm, d.alarmShort?.let { "알람 $it" }, d.temp)
+        val side = listOfNotNull(if (d.use24h) null else d.ampm, d.alarmShortLabel, d.temp)
         val sideSize = 20 * pk
         val sidePaint = android.text.TextPaint(mono).apply { textSize = sideSize; letterSpacing = 0f }
         val sideW = side.maxOfOrNull { sidePaint.measureText(it) } ?: 0f
@@ -310,7 +310,7 @@ internal fun SevenSegmentFace(style: ClockStyle, d: FaceData, ink: Ink, inSlot: 
             drawRoundRect(pl, pt, pl + pw, pt + ph, r, r, panel)
             drawRoundRect(pl + pk, pt + pk, pl + pw - pk, pt + ph - pk, r, r, edge)
             mono.color = on
-            drawText("${d.weekday}요일", pl + 30 * pk, topY, mono)
+            drawText(d.weekdayLong, pl + 30 * pk, topY, mono)
             drawText(date, pl + pw - 30 * pk - mono.measureText(date), topY, mono)
             segRow(chars, d.h.length, pl + 46 * pk, rowTop, dh, 20 * dk, 20 * dk, 56 * dk, 0.07f, on, off, 0)
             sidePaint.color = on
@@ -436,7 +436,7 @@ private fun lcdSquare(
         bold.color = on; bold.textSize = ts
         mono.color = on; mono.textSize = ts; mono.letterSpacing = 0f
         val topY = pt + 22 * tk + ts * 0.75f
-        drawText("${d.weekday}요일", pl + 30 * tk, topY, bold)
+        drawText(d.weekdayLong, pl + 30 * tk, topY, bold)
         drawText(date, pl + pw - 30 * tk - mono.measureText(date), topY, mono)
         segRow(d.h + d.m, d.h.length, pl + (pw - rowW) / 2, pt + (ph - dh) / 2, dh, g * dh, g * dh, 56f / 212f * dh, 0.07f, on, off, 0)
         val botY = pt + ph - 24 * tk
@@ -485,7 +485,7 @@ private fun lcdPortrait(
         drawRoundRect(l, t, r, b, 22 * u, 22 * u, panel)
         drawRoundRect(l + u, t + u, r - u, b - u, 22 * u, 22 * u, edge)
         bold.color = on; bold.textSize = 18 * u
-        drawText("${d.weekday}요일", l + side, t + 44 * u, bold)
+        drawText(d.weekdayLong, l + side, t + 44 * u, bold)
         mono.color = on; mono.textSize = 18 * u; mono.letterSpacing = 0f
         drawText(date, r - side - mono.measureText(date), t + 44 * u, mono)
         drawRect(l + side, rule1, r - side, rule1 + 1.5f * u, rule)

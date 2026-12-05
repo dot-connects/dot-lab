@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lang_title">언어</string>
+    <string name="lang_system">폰 설정 따름</string>
+    <string name="city_place_offline">인터넷이 없어서 앱에 들어 있는 도시만 보여요.</string>
+    <string name="names_new_page">새 페이지</string>
+    <string name="names_copy_suffix">" 복사"</string>
+    <string name="names_my_theme">내 테마</string>
+    <string name="names_preset_modular">한눈에</string>
+    <string name="names_preset_desk">작업 책상</string>
+    <string name="names_preset_music">음악</string>
+    <string name="names_preset_bed">잠자리</string>
+    <string name="names_preset_book">펼친 화면</string>
+</resources>

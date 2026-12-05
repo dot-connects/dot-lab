@@ -251,7 +251,7 @@ fun AppConfig.applyMyTheme(m: MyTheme): AppConfig =
 
 /** The next free "내 테마 N". */
 fun nextMyThemeName(list: List<MyTheme>): String =
-    generateSequence(list.size + 1) { it + 1 }.map { "내 테마 $it" }.first { n -> list.none { it.name == n } }
+    generateSequence(list.size + 1) { it + 1 }.map { "${kr.dot.sb.model.NewNames.myTheme} $it" }.first { n -> list.none { it.name == n } }
 
 /** The tile the theme strip marks (plan-r13 A1): a [Look], or [Custom] = an edit saved in no 내 테마 ("저장 안 함"). */
 sealed interface StripPick {

@@ -1,5 +1,6 @@
 package kr.dot.sb.settings
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -46,6 +47,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
+import kr.dot.sb.R
 import kr.dot.sb.model.AppConfig
 import kr.dot.sb.model.Background
 import kr.dot.sb.model.Board
@@ -113,12 +115,13 @@ internal fun TipDemo(tip: Tip, config: AppConfig, active: Boolean, modifier: Mod
     val faces = remember(config.myClocks) {
         ClockRegistry.pages(config.myClocks).takeIf { it.size > 1 } ?: listOf(FaceId.DIGITAL, FaceId.FLIP, FaceId.ANALOG)
     }
+    val previewDesc = stringResource(R.string.clock_tip_preview, tip.title)
     ProvideTheme(config) {
         val ink = Ink.of(0f, null, LocalTheme.current)
         // Sample clocks never tick independently; the demo owns every animated position.
         CompositionLocalProvider(LocalInk provides ink, LocalClockActive provides false) {
             PreviewFrame(device.w, device.h, modifier, radius = 18.dp) {
-                Box(Modifier.fillMaxSize().clipToBounds().clearAndSetSemantics { contentDescription = "${tip.title} 미리보기" }) {
+                Box(Modifier.fillMaxSize().clipToBounds().clearAndSetSemantics { contentDescription = previewDesc }) {
                     Scene(tip, config, state, faces, device, progress * duration(tip))
                     // TopPanel contains a real volume slider. This top sibling takes the hit so the scene never gets touches;
                     // it consumes nothing, so the settings list still scrolls when dragged over the demo.
@@ -171,7 +174,7 @@ private fun BoxScope.Scene(tip: Tip, config: AppConfig, state: StandbyState, fac
                         .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)).background(ink.bg).padding(24.dp),
                     verticalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
-                    Txt(face.ko, 24.dp, ink.ink, weight = 700)
+                    Txt(stringResource(face.label), 24.dp, ink.ink, weight = 700)
                     Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                         listOf(ink.acc, ink.green, ink.blue, ink.ink).forEach { c -> Box(Modifier.size(34.dp).clip(CircleShape).background(c)) }
                     }
@@ -186,7 +189,7 @@ private fun BoxScope.Scene(tip: Tip, config: AppConfig, state: StandbyState, fac
             if (show > 0f) {
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f * show)))
                 Box(Modifier.align(Alignment.Center).alpha(show).clip(RoundedCornerShape(24.dp)).background(LocalInk.current.bg).padding(horizontal = 42.dp, vertical = 28.dp)) {
-                    Txt("페이지 설정", 26.dp, LocalInk.current.ink, weight = 700)
+                    Txt(stringResource(R.string.clock_demo_page_settings), 26.dp, LocalInk.current.ink, weight = 700)
                 }
             }
             Touch(0.5f, 0.5f, visible(t, 0.2f, 1.18f), hold = ramp(t, 0.3f, 1.1f))
@@ -197,8 +200,11 @@ private fun BoxScope.Scene(tip: Tip, config: AppConfig, state: StandbyState, fac
             val swipe = ease(t, 1.4f, 1.95f)
             if (t < 2.2f) Box(Modifier.fillMaxSize().graphicsLayer { translationY = -(1f - enter + swipe) * 100.dp.toPx() }.alpha(1f - swipe)) {
                 // Same sample as AlertsScreen; Overlays keeps the banner floating above the full-size clock.
+                val appName = stringResource(R.string.clock_sample_notif_app)
+                val who = stringResource(R.string.clock_sample_notif_who)
+                val msg = stringResource(R.string.clock_sample_notif_text)
                 val at = state.now.atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
-                val sample = BigNotification("pv", "카카오톡", "엄마", "저녁 먹었어?", null, plateColor = 0xFFF5D000, postedAtEpochMs = at)
+                val sample = BigNotification("pv", appName, who, msg, null, plateColor = 0xFFF5D000, postedAtEpochMs = at)
                 Overlays(state.copy(notification = sample), config.copy(showNotifications = true, previewOnTapOnly = false), StandbyActions.NONE, Layer.NONE, false, {})
             }
             Touch(0.5f, 48f / h - 0.3f * swipe, visible(t, 1.15f, 1.95f))
@@ -210,7 +216,7 @@ private fun BoxScope.Scene(tip: Tip, config: AppConfig, state: StandbyState, fac
             val lock = visible(t, 1.65f, 2.8f)
             Column(Modifier.align(Alignment.Center).alpha(lock), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 IconView(Ic.LOCK, Color.White, Modifier.size(42.dp))
-                Txt("잠금 화면", 24.dp, Color.White, weight = 600)
+                Txt(stringResource(R.string.clock_demo_lock_screen), 24.dp, Color.White, weight = 600)
             }
             val pulse = visible(t, 0.35f, 1f)
             Canvas(Modifier.fillMaxSize()) {
@@ -281,24 +287,27 @@ private fun Dots(count: Int, selected: Int, modifier: Modifier) {
 
 @Composable
 private fun BoxScope.PhotoDemo(config: AppConfig, state: StandbyState, device: PreviewDevice, t: Float) {
-    val photos = remember(state) {
-        state.photos.orEmpty().take(1) + listOfNotNull(state.media?.art?.let { Photo(it, "바다", "2026년 8월 16일") })
+    val beach = stringResource(R.string.clock_sample_beach)
+    val beachDate = stringResource(R.string.clock_sample_beach_date)
+    val photos = remember(state, beach, beachDate) {
+        state.photos.orEmpty().take(1) + listOfNotNull(state.media?.art?.let { Photo(it, beach, beachDate) })
     }
-    val slide = remember(config) { pageSlides(config, include = 1).first { it.name == "사진" } }
+    val slide = remember(config) { pageSlides(config, include = 1).first { it.route == Routes.PHOTOS } }
     val move = ease(t, 0.5f, 1.15f)
     VerticalSwap(move) { i ->
         Box(Modifier.fillMaxSize().alpha(if (i == 0) 1f - move else move)) {
             slide.draw(this, PreviewLook(device, false, 0f, state.copy(photos = listOf(photos[i % photos.size]))))
         }
     }
-    val folders = remember(config.photoFolders) { folderNames(config.photoFolders) }
+    val fallback = listOf(stringResource(R.string.clock_sample_travel), beach)
+    val folders = remember(config.photoFolders, fallback) { folderNames(config.photoFolders, fallback) }
     Box(Modifier.align(Alignment.CenterEnd).padding(end = 26.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 18.dp, vertical = 10.dp)) {
         Txt(folders[if (move < 0.5f) 0 else 1], 18.dp, Color.White, weight = 600)
     }
     Touch(0.5f, 0.77f - 0.52f * move, visible(t, 0.2f, 1.2f))
 }
 
-private fun folderNames(folders: List<String>): List<String> = if (folders.isEmpty()) listOf("여행", "바다") else
+private fun folderNames(folders: List<String>, fallback: List<String>): List<String> = if (folders.isEmpty()) fallback else
     List(2) { i -> kr.dot.sb.data.PhotoIndex.fallbackName(folders[i % folders.size]) }
 
 @Composable
@@ -355,9 +364,9 @@ private fun BoxScope.NotificationDemo(config: AppConfig, state: StandbyState, de
     // The live notification row owns gesture state privately. Use its themed plate and sample content for the demo.
     Column(Modifier.offset(r.x.dp, r.y.dp).size(r.w.dp, r.h.dp).clip(shape).background(ink.bg).themedSurface(theme, ink, shape).padding(14.dp)) {
         Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
-            Txt("알림 ${if (close < 1f) 3 else 2}개", 20.dp, ink.ink, Modifier.weight(1f), weight = 600)
+            Txt(stringResource(R.string.clock_demo_notif_count, if (close < 1f) 3 else 2), 20.dp, ink.ink, Modifier.weight(1f), weight = 600)
             Box(Modifier.clip(RoundedCornerShape(50)).background(if (armed) ink.acc else Color.Transparent).padding(horizontal = 12.dp, vertical = 6.dp)) {
-                Txt(if (armed) "지우는 중" else "밀어서 지우기", 16.dp, if (armed) ink.on(ink.acc) else ink.accText, weight = 600)
+                Txt(stringResource(if (armed) R.string.clock_demo_clearing else R.string.clock_demo_swipe_to_clear), 16.dp, if (armed) ink.on(ink.acc) else ink.accText, weight = 600)
             }
         }
         state.notifications.take(3).forEachIndexed { i, n ->

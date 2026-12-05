@@ -1,5 +1,7 @@
 package kr.dot.sb.ui.screens
 
+import kr.dot.sb.R
+import androidx.compose.ui.res.stringResource
 import kr.dot.sb.ui.theme.clockStyle
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -61,7 +63,6 @@ import kr.dot.sb.ui.theme.burnInBleed
 import kotlin.math.abs
 
 /** plan-r15 B1: the first chip, every picked folder; the others are the picked folders by name. */
-private const val ALL = "전체"
 
 /**
  * Photos page (design §4.4): photo fills, 1 s crossfade every `photoIntervalSec` (r10, default 15 s), Ken Burns to
@@ -74,7 +75,8 @@ internal fun PhotosPage(state: StandbyState, config: AppConfig, actions: Standby
     val ink = LocalInk.current
     val act by rememberUpdatedState(actions)
     // plan-r15 B1: the chips are a view filter over the picked folders (config.photoFilter); the folder list stays
-    val themes = remember(state.photoFolders) { listOf<Pair<String?, String>>(null to ALL) + state.photoFolders }
+    val allLabel = stringResource(R.string.card_all)
+    val themes = remember(state.photoFolders, allLabel) { listOf<Pair<String?, String>>(null to allLabel) + state.photoFolders }
     val theme = themes.indexOfFirst { it.first == config.photoFilter }.coerceAtLeast(0)
     val cur by rememberUpdatedState(theme to themes)
     var pillKey by remember { mutableIntStateOf(0) }
@@ -100,8 +102,8 @@ internal fun PhotosPage(state: StandbyState, config: AppConfig, actions: Standby
         val s = min(w, h)
         val photos = state.photos
         when {
-            photos == null -> Placeholder(Ic.PHOTO, state.photoHint ?: "폴더를 골라 주세요", "눌러서 고르기") { actions.openSettings("photos") }
-            photos.isEmpty() -> Placeholder(Ic.PHOTO, "사진이 없어요", "사진이 있는 폴더를 고르면 여기 나와요") { actions.openSettings("photos") }
+            photos == null -> Placeholder(Ic.PHOTO, state.photoHint ?: stringResource(R.string.card_pick_folder), stringResource(R.string.card_tap_to_pick)) { actions.openSettings("photos") }
+            photos.isEmpty() -> Placeholder(Ic.PHOTO, stringResource(R.string.card_no_photos), stringResource(R.string.card_no_photos_hint)) { actions.openSettings("photos") }
             else -> {
                 var idx by remember { mutableIntStateOf(0) }
                 val shuffleMs = config.photoIntervalSec * 1000L

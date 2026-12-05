@@ -1,5 +1,7 @@
 package kr.dot.sb.ui.cards
 
+import kr.dot.sb.R
+import androidx.compose.ui.res.stringResource
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.Image
@@ -116,11 +118,11 @@ internal fun AppsCard(e: Env, o: SlotOptions?, actions: StandbyActions, menu: St
     val (granted, apps) = loaded ?: return // first lookup still running: a bare plate for a moment
     if (apps.isEmpty()) {
         TextCard(e, Modifier.tap(menu?.let { m -> { actions.openSettings(m) } })) {
-            LabelRow(e, null, "앱 바로가기")
+            LabelRow(e, null, stringResource(R.string.card_apps_label))
             val text = when {
-                source == AppSource.PICKED -> "앱을 골라 주세요"
-                !granted -> "사용 기록 허용이 필요해요"
-                else -> "최근에 쓴 앱이 없어요"
+                source == AppSource.PICKED -> stringResource(R.string.card_apps_pick)
+                !granted -> stringResource(R.string.card_apps_need_usage)
+                else -> stringResource(R.string.card_apps_none_recent)
             }
             Txt(text, e.sz.title, e.ink.ink2, weight = 700, maxW = e.cw, lines = 2)
         }

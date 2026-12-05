@@ -1,5 +1,8 @@
 package kr.dot.sb.ui.cards
 
+import kr.dot.sb.R
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import kr.dot.sb.ui.theme.clockStyle
 import androidx.compose.animation.core.tween
 import kotlinx.coroutines.delay
@@ -188,13 +191,14 @@ fun CardView(
                     CardType.ALARM -> AlarmCard(g, state, config, actions)
                     CardType.BATTERY -> BatteryCard(e, state, config, actions)
                 }
+                val ctx = androidx.compose.ui.platform.LocalContext.current
                 if (arrows && sw.face != null) {
                     // a face on its own dial may be pale under a dark theme: the arrows wear a scrim there
                     val own = sw.face?.let { kr.dot.sb.ui.clock.ownBg(it, config.clockStyle(it)) } == true && state.night < 0.5f
-                    FaceArrows(e, kr.dot.sb.ui.clock.ClockRegistry.boardPages(config.myClocks), sw, "시계", own) { kr.dot.sb.ui.clock.spec(it).ko }
+                    FaceArrows(e, kr.dot.sb.ui.clock.ClockRegistry.boardPages(config.myClocks), sw, stringResource(R.string.card_what_clock), own) { ctx.getString(kr.dot.sb.ui.clock.spec(it).label) }
                 }
                 if (calArrows && calSw.face != null) {
-                    FaceArrows(e, kr.dot.sb.model.CalendarStyle.entries, calSw, "달력", calSw.face == kr.dot.sb.model.CalendarStyle.BIG_DATE && state.night < 0.5f) { it.ko }
+                    FaceArrows(e, kr.dot.sb.model.CalendarStyle.entries, calSw, stringResource(R.string.card_what_calendar), calSw.face == kr.dot.sb.model.CalendarStyle.BIG_DATE && state.night < 0.5f) { ctx.getString(it.label) }
                 }
             }
         }
@@ -262,7 +266,7 @@ private fun <T : Any> FaceArrows(e: Env, faces: List<T>, sw: FaceSwitch<T>, what
         }
         listOf(-1 to Alignment.CenterStart, 1 to Alignment.CenterEnd).forEach { (dir, at) ->
             // 48 dp to the finger, [d] to the eye
-            Box(Modifier.align(at).padding(horizontal = inset).size(max(d, 48.dp)).clickable(onClickLabel = if (dir < 0) "이전 $what" else "다음 $what") { sw.step(faces, dir) }, Alignment.Center) {
+            Box(Modifier.align(at).padding(horizontal = inset).size(max(d, 48.dp)).clickable(onClickLabel = stringResource(if (dir < 0) R.string.card_prev_what else R.string.card_next_what, what)) { sw.step(faces, dir) }, Alignment.Center) {
                 Box(Modifier.size(d).clip(CircleShape).background(plate))
                 Canvas(Modifier.size(d * 0.5f)) {
                     val w = size.width; val h = size.height
@@ -305,9 +309,10 @@ private val Env.short: Dp get() = min(w, h)
 @Composable
 private fun DateLine(e: Env, state: StandbyState, size: Dp) {
     val d = e.today
-    val rest = " ${d.monthValue}월 ${d.dayOfMonth}일" + (state.weather?.let { " · ${it.tempC}°" } ?: "")
+    val ctx = LocalContext.current
+    val rest = ctx.getString(R.string.card_sep_after_dow) + ctx.dateMd(d) + (state.weather?.let { " · ${it.tempC}°" } ?: "")
     val text = buildAnnotatedString {
-        withStyle(SpanStyle(color = if (e.look.hero) e.ink.accText else e.ink.ink)) { append("${dowKo(d)}요일") }
+        withStyle(SpanStyle(color = if (e.look.hero) e.ink.accText else e.ink.ink)) { append(ctx.dowLong(d)) }
         append(rest)
     }
     Txt(text, size, e.readInk2, weight = 500, align = TextAlign.Center, maxW = e.w)
@@ -329,12 +334,12 @@ private fun AnalogCard(e: Env, state: StandbyState) {
             val tw = e.w - d - pad * 3
             val big = min(e.h * 0.2f, tw * 0.2f).coerceIn(18.dp, 44.dp)
             Column {
-                Txt("${dowKo(e.today)}요일", big * 0.55f, if (e.look.hero) e.ink.accText else e.ink.ink, maxW = tw)
+                Txt(LocalContext.current.dowLong(e.today), big * 0.55f, if (e.look.hero) e.ink.accText else e.ink.ink, maxW = tw)
                 Spacer(Modifier.height(big * 0.28f))
-                Txt("${e.today.monthValue}월 ${e.today.dayOfMonth}일", big, e.ink.ink, weight = 700, maxW = tw)
+                Txt(LocalContext.current.dateMd(e.today), big, e.ink.ink, weight = 700, maxW = tw)
                 state.weather?.let {
                     Spacer(Modifier.height(big * 0.3f))
-                    Txt("${it.condition.ko} · ${it.tempC}°", big * 0.5f, e.readInk2, weight = 500, maxW = tw)
+                    Txt("${stringResource(it.condition.label)} · ${it.tempC}°", big * 0.5f, e.readInk2, weight = 500, maxW = tw)
                 }
             }
         }
@@ -397,7 +402,7 @@ private fun MediaCard(e: Env, state: StandbyState, actions: StandbyActions, clos
     // r8 (operator "음악이랑 유튜브를 하나로"): one media card shows whatever plays
     val m = state.media
     if (m == null) {
-        StateCard(e, Ic.NOTE, "미디어", Ic.NOTE, null, "폰에서 재생하면 여기 나와요", actions::openMediaApp)
+        StateCard(e, Ic.NOTE, stringResource(R.string.card_media), Ic.NOTE, null, stringResource(R.string.card_media_hint), actions::openMediaApp)
         return
     }
     // r9 (operator, YouTube Music / YouTube refs): one look for music and video in every theme, picked by the slot's shape
@@ -433,7 +438,7 @@ private val scrimDisc = Color.Black.copy(alpha = 0.42f)
 @Composable
 private fun MediaBtn(ic: Ic, d: Dp, fill: Color, fg: Color, enabled: Boolean, label: String? = null, onClick: () -> Unit) {
     // r11 a11y: a named button, disabled when it cannot act (no previous / next track); [label] overrides the glyph's name
-    @Suppress("NAME_SHADOWING") val label = label ?: when (ic) { Ic.PREV -> "이전 곡"; Ic.NEXT -> "다음 곡"; Ic.PAUSE -> "일시정지"; Ic.CLOSE -> "닫기"; else -> "재생" }
+    @Suppress("NAME_SHADOWING") val label = label ?: stringResource(when (ic) { Ic.PREV -> R.string.card_media_prev; Ic.NEXT -> R.string.card_media_next; Ic.PAUSE -> R.string.card_pause; Ic.CLOSE -> R.string.card_close; else -> R.string.card_play })
     Box(
         Modifier.size(d).clip(CircleShape).background(fill)
             .semantics { contentDescription = label; role = Role.Button; if (!enabled) disabled() }
@@ -578,9 +583,9 @@ internal const val MEDIA_CONTROLS_MS = 3_000L
 private fun TimerCard(e: Env, state: StandbyState, config: AppConfig, actions: StandbyActions) {
     val total0 = config.focusMinutes * 60
     val t = state.timers[e.slotId] ?: TimerState(leftSec = total0, totalSec = total0)
-    val mode = if (t.mode == TimerMode.FOCUS) "집중" else "휴식"
+    val mode = stringResource(if (t.mode == TimerMode.FOCUS) R.string.card_timer_focus else R.string.card_timer_break)
     val paused = !t.running && t.leftSec < t.totalSec
-    val label = if (paused) "$mode · 멈춤" else mode
+    val label = if (paused) stringResource(R.string.card_timer_paused, mode) else mode
     // r15 §4: focus = accent, break = the theme's green (arc and label)
     val modeColor = if (t.mode == TimerMode.FOCUS) e.ink.acc else e.ink.green
     val modeText = if (t.mode == TimerMode.FOCUS) e.ink.accText else e.ink.green
@@ -588,7 +593,7 @@ private fun TimerCard(e: Env, state: StandbyState, config: AppConfig, actions: S
     var flash by remember(e.slotId) { mutableIntStateOf(0) }
     LaunchedEffect(flash) { if (flash != 0) { delay(1_500); flash = 0 } }
     val hold = if (t.running || (t.leftSec in 1 until t.totalSec)) null else // not while paused mid-session: it would wipe the time left
-         RingHold(if (t.mode == TimerMode.FOCUS) "휴식으로 바꾸기" else "집중으로 바꾸기") {
+         RingHold(stringResource(if (t.mode == TimerMode.FOCUS) R.string.card_timer_to_break else R.string.card_timer_to_focus)) {
         flash = if (t.mode == TimerMode.FOCUS) 1 else 2 // 1 = now break, 2 = now focus
         actions.timerSwitch(e.slotId)
     }
@@ -597,7 +602,7 @@ private fun TimerCard(e: Env, state: StandbyState, config: AppConfig, actions: S
         else {
             val c = if (flash == 1) e.ink.green else e.ink.acc
             Box(Modifier.clip(CircleShape).background(c).padding(horizontal = size * 0.6f, vertical = size * 0.2f)) {
-                Txt(if (flash == 1) "휴식으로 바꿨어요" else "집중으로 바꿨어요", size * 0.9f, e.ink.on(c), weight = 700, maxW = maxW - size * 1.2f)
+                Txt(stringResource(if (flash == 1) R.string.card_timer_now_break else R.string.card_timer_now_focus), size * 0.9f, e.ink.on(c), weight = 700, maxW = maxW - size * 1.2f)
             }
         }
     }
@@ -618,13 +623,14 @@ private fun TimerCard(e: Env, state: StandbyState, config: AppConfig, actions: S
     val ih = e.h - p * 2 - hintH
     val sh = e.short
     val ratio = e.w / e.h
-    val toggleLabel = if (t.running) "일시정지" else "재생"
+    val toggleLabel = stringResource(if (t.running) R.string.card_pause else R.string.card_play)
+    val resetLabel = stringResource(R.string.card_timer_reset)
     val toggle = { actions.timerToggle(e.slotId) }
     val bh = (sh * 0.13f).coerceIn(36.dp, 56.dp)
     val buttons = @Composable {
         Row(horizontalArrangement = Arrangement.spacedBy(bh * 0.25f), verticalAlignment = Alignment.CenterVertically) {
             TimerBtn(if (t.running) Ic.PAUSE else Ic.PLAY, bh * 1.6f, bh, e.ink.acc, e.onAcc, toggleLabel, onClick = toggle)
-            TimerBtn(Ic.CLOSE, bh, bh, e.ink.ink4, e.ink.ink, "타이머 처음으로") { actions.timerReset(e.slotId) }
+            TimerBtn(Ic.CLOSE, bh, bh, e.ink.ink4, e.ink.ink, resetLabel) { actions.timerReset(e.slotId) }
         }
     }
     val inDigits = @Composable { d: Dp -> Hero(e, digits, d * 0.26f * e.t.tokens.digitCap, dc, d * 0.78f) }
@@ -644,8 +650,8 @@ private fun TimerCard(e: Env, state: StandbyState, config: AppConfig, actions: S
             }
             // reset: a 24 dp chip 4 dp in from the corner, its 48 dp target inside the card
             Box(Modifier.align(Alignment.TopEnd).size(48.dp), contentAlignment = Alignment.TopEnd) {
-                Box(Modifier.padding(4.dp)) { TimerBtn(Ic.CLOSE, 24.dp, 24.dp, e.ink.ink4, e.ink.ink, "타이머 처음으로", target = false) { actions.timerReset(e.slotId) } }
-                Box(Modifier.matchParentSize().semantics { contentDescription = "타이머 처음으로"; role = Role.Button }.tap { actions.timerReset(e.slotId) })
+                Box(Modifier.padding(4.dp)) { TimerBtn(Ic.CLOSE, 24.dp, 24.dp, e.ink.ink4, e.ink.ink, resetLabel, target = false) { actions.timerReset(e.slotId) } }
+                Box(Modifier.matchParentSize().semantics { contentDescription = resetLabel; role = Role.Button }.tap { actions.timerReset(e.slotId) })
             }
         }
         // ring left (as tall as the slot, at most half its width), state · next time · buttons right; the group centred
@@ -653,9 +659,10 @@ private fun TimerCard(e: Env, state: StandbyState, config: AppConfig, actions: S
             val d = min(ih, iw * 0.5f)
             val gap = sh * 0.07f
             val tw = iw - d - gap
-            val sub = if (t.running) state.now.plusSeconds(t.leftSec.toLong()).let { "%d:%02d부터 %s".format(it.hour, it.minute, if (t.mode == TimerMode.FOCUS) "휴식" else "집중") }
-            else if (t.leftSec >= t.totalSec) "${t.totalSec / 60}분 · 원을 돌려 바꾸기" // not started yet
-            else "${t.totalSec / 60}분 중 %02d:%02d 남음".format(t.leftSec / 60, t.leftSec % 60)
+            val nextMode = stringResource(if (t.mode == TimerMode.FOCUS) R.string.card_timer_break else R.string.card_timer_focus)
+            val sub = if (t.running) state.now.plusSeconds(t.leftSec.toLong()).let { stringResource(R.string.card_timer_next, it.hour, it.minute, nextMode) }
+            else if (t.leftSec >= t.totalSec) stringResource(R.string.card_timer_turn_ring, t.totalSec / 60) // not started yet
+            else stringResource(R.string.card_timer_left, t.totalSec / 60, t.leftSec / 60, t.leftSec % 60)
             val subSize = max(11.dp, d * 0.06f)
             Row(
                 Modifier.fillMaxSize().padding(p), verticalAlignment = Alignment.CenterVertically,
@@ -693,9 +700,11 @@ private fun TimerCard(e: Env, state: StandbyState, config: AppConfig, actions: S
         Modifier.fillMaxWidth().height(hintH).padding(horizontal = p).semantics { role = Role.Button }.tap(actions::openExactAlarm),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.Top,
     ) {
+        val allowLead = stringResource(R.string.card_timer_allow_lead)
+        val allowText = stringResource(R.string.card_timer_allow)
         val line = buildAnnotatedString {
-            withStyle(SpanStyle(color = e.readInk2)) { append("제때 알리려면 ") }
-            append("허용하기")
+            withStyle(SpanStyle(color = e.readInk2)) { append(allowLead) }
+            append(allowText)
         }
         Txt(line, hintSize, e.ink.accText, weight = 700, maxW = iw) // shrinks to fit a narrow card
     }
@@ -835,7 +844,7 @@ private fun TimerRing(
             g.onDone(m)
         }
     }
-    val hint = if (drag?.on == true) "돌려서 시간 정하기" else null
+    val hint = if (drag?.on == true) stringResource(R.string.card_timer_turn_hint) else null
     val label = when {
         tap != null -> Modifier.semantics {
             contentDescription = listOfNotNull(tap.label, hint).joinToString(" · "); role = Role.Button
@@ -893,19 +902,19 @@ private fun SleepCard(e: Env, state: StandbyState, config: AppConfig, actions: S
                             verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
                         ) {
                             SoundDisc(e, s, t * if (named && !fill) 0.5f else 0.6f, lit)
-                            if (named) Txt(s.ko, e.meta, if (s == cur) e.ink.ink else e.readInk2, weight = if (lit) 700 else 500, maxW = g.tileW.dp - 8.dp)
+                            if (named) Txt(stringResource(s.label), e.meta, if (s == cur) e.ink.ink else e.readInk2, weight = if (lit) 700 else 500, maxW = g.tileW.dp - 8.dp)
                         }
                     }
                 }
             }
         }
         Row(Modifier.fillMaxWidth().height(foot), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (fill) TimerBtn(if (on) Ic.PAUSE else Ic.PLAY, foot * 1.6f, foot, e.ink.ink, e.ink.bg, if (on) "일시정지" else "재생", onClick = actions::sleepToggle)
+            if (fill) TimerBtn(if (on) Ic.PAUSE else Ic.PLAY, foot * 1.6f, foot, e.ink.ink, e.ink.bg, stringResource(if (on) R.string.card_pause else R.string.card_play), onClick = actions::sleepToggle)
             else MediaBtn(if (on) Ic.PAUSE else Ic.PLAY, foot, e.ink.ink, e.ink.bg, true, onClick = actions::sleepToggle)
-            Txt(sleepLine(state, config, iw >= 320.dp), e.meta, e.readInk2, Modifier.weight(1f), weight = 500, num = true)
+            Txt(sleepLine(androidx.compose.ui.platform.LocalContext.current, state, config, iw >= 320.dp), e.meta, e.readInk2, Modifier.weight(1f), weight = 500, num = true)
             Box(Modifier.height(foot).tap(actions::sleepMinutesNext), contentAlignment = Alignment.Center) {
                 Box(Modifier.clip(RoundedCornerShape(if (e.plateRadius == 0.dp) 0 else 50)).background(e.ink.plate2).padding(horizontal = 12.dp, vertical = 8.dp)) {
-                    Txt("${config.sleepMinutes}분", e.meta, e.ink.ink, weight = 600, num = true)
+                    Txt(stringResource(R.string.card_dur_min, config.sleepMinutes), e.meta, e.ink.ink, weight = 600, num = true)
                 }
             }
         }
@@ -913,9 +922,9 @@ private fun SleepCard(e: Env, state: StandbyState, config: AppConfig, actions: S
 }
 
 /** "빗소리 · 45분 뒤 꺼짐" while playing (the name only when [named]), "멈춤" when stopped. */
-private fun sleepLine(state: StandbyState, config: AppConfig, named: Boolean): String {
-    val tail = if (state.sleep.playing) "${state.sleep.minutesLeft ?: config.sleepMinutes}분 뒤 꺼짐" else "멈춤"
-    return if (named) "${config.sleepSound.ko} · $tail" else tail
+private fun sleepLine(ctx: android.content.Context, state: StandbyState, config: AppConfig, named: Boolean): String {
+    val tail = if (state.sleep.playing) ctx.getString(R.string.card_sleep_off_in, state.sleep.minutesLeft ?: config.sleepMinutes) else ctx.getString(R.string.card_stopped)
+    return if (named) "${ctx.getString(config.sleepSound.label)} · $tail" else tail
 }
 
 /** Glyph disc [d] wide: ink glyph on ink3, or the accent with an [Env.onAcc] glyph when [lit]. */
@@ -940,16 +949,16 @@ private fun SleepOne(e: Env, state: StandbyState, config: AppConfig, actions: St
         Box(Modifier.size(48.dp).tap { actions.sleepPick(to, false) }, contentAlignment = Alignment.Center) { IconView(ic, e.ink.ink2, Modifier.size(16.dp)) }
     }
     Column(Modifier.fillMaxSize().padding(p), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween) {
-        if (ih >= 110.dp) Txt("수면 소리 ${i + 1}/${all.size}", e.meta, e.readInk2, weight = 500, num = true)
+        if (ih >= 110.dp) Txt(stringResource(R.string.card_sleep_n, i + 1, all.size), e.meta, e.readInk2, weight = 500, num = true)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = if (arrows) Arrangement.SpaceBetween else Arrangement.Center) {
             if (arrows) arrow(Ic.PREV, all[(i + all.size - 1) % all.size])
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 SoundDisc(e, cur, min(56.dp, max(48.dp, ih * 0.4f)), state.sleep.playing, Modifier.tap { actions.sleepPick(cur, true) })
-                Txt(cur.ko, e.meta, e.ink.ink, weight = 600, maxW = e.w - p * 2 - if (arrows) 96.dp else 0.dp)
+                Txt(stringResource(cur.label), e.meta, e.ink.ink, weight = 600, maxW = e.w - p * 2 - if (arrows) 96.dp else 0.dp)
             }
             if (arrows) arrow(Ic.NEXT, all[(i + 1) % all.size])
         }
-        Txt(sleepLine(state, config, false), e.meta, e.readInk2, weight = 500, num = true)
+        Txt(sleepLine(androidx.compose.ui.platform.LocalContext.current, state, config, false), e.meta, e.readInk2, weight = 500, num = true)
     }
 }
 
@@ -959,9 +968,10 @@ private fun SleepOne(e: Env, state: StandbyState, config: AppConfig, actions: St
  */
 @Composable
 private fun DdayCard(e: Env, config: AppConfig) {
+    val ctx = LocalContext.current
     val dd = config.ddays.filter { !it.date.isBefore(e.today) }.minByOrNull { it.date } ?: config.ddays.firstOrNull()
     if (dd == null) {
-        StateCard(e, Ic.CALENDAR, "D-day", null, "D-day를 추가해 주세요", null, null)
+        StateCard(e, Ic.CALENDAR, "D-day", null, stringResource(R.string.card_dday_add), null, null)
         return
     }
     val n = ChronoUnit.DAYS.between(e.today, dd.date)
@@ -987,13 +997,15 @@ private fun DdayCard(e: Env, config: AppConfig) {
         Hero(e, AnnotatedString(txt), cap, e.ink.ink, iw)
         if (showDate) {
             Spacer(Modifier.height(LG * 2))
-            Txt(dateKo(dd.date), words, e.readInk2, weight = 500)
+            Txt(ctx.dateMdDow(dd.date), words, e.readInk2, weight = 500)
         }
         if (showBar) {
             // ponytail: a fixed 100-day countdown window (DDay has no start date); store one if the operator wants it
             val start = dd.date.minusDays(100)
-            val left = if (n > 0) "${(100 - n).coerceAtLeast(0)}일 지남 · ${n}일 남음" else if (n == 0L) "오늘" else "${-n}일 지남"
-            val from = "시작 ${start.monthValue}월 ${start.dayOfMonth}일"
+            fun days(plural: Int, v: Long) = ctx.resources.getQuantityString(plural, v.toInt(), v.toInt())
+            val left = if (n > 0) days(R.plurals.card_dday_elapsed, (100 - n).coerceAtLeast(0)) + " · " + days(R.plurals.card_dday_left, n)
+                else if (n == 0L) ctx.getString(R.string.card_today) else days(R.plurals.card_dday_elapsed, -n)
+            val from = ctx.getString(R.string.card_dday_from, ctx.dateMd(start))
             Spacer(Modifier.height(p * 0.8f))
             Bar(e, (100 - n) / 100f, e.ink.acc, Modifier.height(barH))
             Spacer(Modifier.height(LG))
@@ -1024,10 +1036,11 @@ private fun AgendaCard(e: Env, state: StandbyState, actions: StandbyActions) {
     if (items != null && items.size > rows * cols) rows = ((room - e.metaCap - LG) / e.evStep).toInt().coerceAtLeast(1)
     val shown = items.orEmpty().take(rows * cols)
     val more = items.orEmpty().size - shown.size
+    val ctx = LocalContext.current
     val head = buildAnnotatedString {
-        withStyle(SpanStyle(color = e.ink.accText)) { append("${dowKo(e.today)}요일") }
+        withStyle(SpanStyle(color = e.ink.accText)) { append(ctx.dowLong(e.today)) }
         append(" ${e.today.dayOfMonth}")
-        if (!items.isNullOrEmpty()) withStyle(SpanStyle(color = e.readInk2, fontWeight = FontWeight.Medium)) { append(" · 남은 일정 ${items.size}개") }
+        if (!items.isNullOrEmpty()) withStyle(SpanStyle(color = e.readInk2, fontWeight = FontWeight.Medium)) { append(" · " + ctx.resources.getQuantityString(R.plurals.card_agenda_left, items.size, items.size)) }
     }
     if (!items.isNullOrEmpty() && e.h < 220.dp) return AgendaOne(e, items, head)
     if (items != null && items.size >= 2 && e.w >= 400.dp && e.w / e.h >= 1.2f) return AgendaWide(e, items, head)
@@ -1035,8 +1048,8 @@ private fun AgendaCard(e: Env, state: StandbyState, actions: StandbyActions) {
         Txt(head, e.meta, e.ink.ink, weight = 700)
         Spacer(Modifier.height(LG * 2))
         when {
-            items == null -> Txt("눌러서 캘린더 허용하기", e.read, e.readInk2, weight = 500, lines = 2)
-            items.isEmpty() -> Txt("오늘 남은 일정이 없어요", e.read, e.readInk2, weight = 500)
+            items == null -> Txt(stringResource(R.string.card_agenda_tap_allow), e.read, e.readInk2, weight = 500, lines = 2)
+            items.isEmpty() -> Txt(stringResource(R.string.card_agenda_none_left), e.read, e.readInk2, weight = 500)
             // r15 §2: the rows spread over the height instead of piling up at the top
             else -> Column(Modifier.weight(1f), verticalArrangement = Arrangement.SpaceEvenly) {
                 shown.chunked(cols).forEach { row ->
@@ -1047,7 +1060,7 @@ private fun AgendaCard(e: Env, state: StandbyState, actions: StandbyActions) {
                 }
             }
         }
-        if (more > 0) Txt("외 ${more}개", e.meta, e.readInk2, weight = 500)
+        if (more > 0) Txt(stringResource(R.string.card_agenda_more, more), e.meta, e.readInk2, weight = 500)
     }
 }
 
@@ -1085,7 +1098,7 @@ private fun AgendaWide(e: Env, items: List<AgendaItem>, head: AnnotatedString) {
             Spacer(Modifier.width(p))
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceEvenly) {
                 rest.take(n).forEach { EventRow(e, it, it.start) }
-                if (rest.size > n) Txt("외 ${rest.size - n}개", e.meta, e.readInk2, weight = 500)
+                if (rest.size > n) Txt(stringResource(R.string.card_agenda_more, rest.size - n), e.meta, e.readInk2, weight = 500)
             }
         }
     }
@@ -1101,7 +1114,7 @@ private fun AgendaOne(e: Env, items: List<AgendaItem>, head: AnnotatedString) {
     val ev = items.first()
     val ih = e.h - p * 2
     val title = min(26.dp, ih * 0.15f)
-    val foot = items.getOrNull(1)?.let { n -> "다음 ${n.start} ${n.title}" + if (items.size > 2) " · 외 ${items.size - 2}개" else "" }
+    val foot = items.getOrNull(1)?.let { n -> stringResource(R.string.card_agenda_next, n.start, n.title) + if (items.size > 2) " · " + stringResource(R.string.card_agenda_more, items.size - 2) else "" }
     val cap = min(ih - e.metaCap * (if (foot != null) 2 else 1) - LG * 4 - title * 1.4f - 8.dp, ih * 0.3f)
     val maxW = e.w - p * 2 - 16.dp
     Column(Modifier.fillMaxSize().padding(p)) {
@@ -1157,8 +1170,8 @@ private fun WeatherCard(e: Env, state: StandbyState, config: AppConfig, actions:
     if (wx == null) {
         if (err == null) LoadingCard(e, Ic.ARROW, config.city.name) { WeatherLabel(e, config.city.name) }
         else FeedErrorCard(
-            e, { WeatherLabel(e, config.city.name) }, "날씨를 아직 못 불러왔어요",
-            if (err == FeedError.NO_NETWORK) "인터넷 연결을 확인해 주세요. 연결되면 곧 다시 불러와요." else "날씨 서버가 답하지 않아요. 잠시 뒤 다시 불러와요.",
+            e, { WeatherLabel(e, config.city.name) }, stringResource(R.string.card_wx_err_title),
+            stringResource(if (err == FeedError.NO_NETWORK) R.string.card_wx_err_no_net else R.string.card_wx_err_server),
             actions::retryFeeds,
         )
         return
@@ -1182,7 +1195,7 @@ private fun WeatherBody(e: Env, wx: WeatherInfo, actions: StandbyActions) {
             Spacer(Modifier.height(LG))
             TempRow(e, wx, cap, maxW, tc)
             Spacer(Modifier.height(LG))
-            Txt("최고 ${wx.highC}° · 최저 ${wx.lowC}°", e.meta, e.readInk2, weight = 500, num = true)
+            Txt(stringResource(R.string.card_wx_hi_lo, wx.highC, wx.lowC), e.meta, e.readInk2, weight = 500, num = true)
         }
     }
     when (weatherShape(e.w.value, e.h.value)) {
@@ -1224,7 +1237,7 @@ private fun WeatherBody(e: Env, wx: WeatherInfo, actions: StandbyActions) {
                     CityLine(e, wx, true)
                     // r15 §2: the number from the height (0.28 h cap ≈ 40 % font), so the icon and ring fit beside it
                     TempRow(e, wx, minOf(ih - head, lw * 0.75f, e.h * 0.28f), lw, tc)
-                    Txt("최고 ${wx.highC}° · 최저 ${wx.lowC}°", e.meta, e.readInk2, weight = 500, num = true)
+                    Txt(stringResource(R.string.card_wx_hi_lo, wx.highC, wx.lowC), e.meta, e.readInk2, weight = 500, num = true)
                 }
                 Spacer(Modifier.width(p))
                 // r15 §2: hours on top, the days spread down to the bottom
@@ -1270,7 +1283,7 @@ private fun WeatherBody(e: Env, wx: WeatherInfo, actions: StandbyActions) {
 /** "서울 · 대체로 흐림" (stale data says "HH:MM 기준" in [StaleFrame]), city bold, the rest in the secondary ink. */
 @Composable
 private fun CityLine(e: Env, wx: WeatherInfo, sky: Boolean) {
-    val rest = if (sky) " · ${wx.condition.ko}" else ""
+    val rest = if (sky) " · ${stringResource(wx.condition.label)}" else ""
     val text = buildAnnotatedString {
         append(wx.city)
         withStyle(SpanStyle(color = e.readInk2, fontWeight = FontWeight.Medium)) { append(rest) }
@@ -1311,7 +1324,7 @@ private fun HourRow(e: Env, hours: List<HourTemp>) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         hours.forEach { hr ->
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Txt("${hr.hour}시", e.meta, e.readInk2, weight = 500, num = true)
+                Txt(stringResource(R.string.card_hour_label, hr.hour), e.meta, e.readInk2, weight = 500, num = true)
                 WxIcon(e, weatherIc(hr.condition), Modifier.size(e.read * 1.6f))
                 Txt(temp(hr.tempC), e.read, e.ink.ink, weight = 700, family = e.num, cap = e.numCap, tnum = true)
             }
@@ -1325,7 +1338,7 @@ private fun HourList(e: Env, hours: List<HourTemp>) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         hours.forEach { hr ->
             Row(Modifier.fillMaxWidth().height(e.read * 1.4f), verticalAlignment = Alignment.CenterVertically) {
-                Txt("${hr.hour}시", e.meta, e.readInk2, Modifier.weight(1f), weight = 500, num = true)
+                Txt(stringResource(R.string.card_hour_label, hr.hour), e.meta, e.readInk2, Modifier.weight(1f), weight = 500, num = true)
                 WxIcon(e, weatherIc(hr.condition), Modifier.size(e.read * 1.3f))
                 Txt(temp(hr.tempC), e.read, e.ink.ink, Modifier.width(e.read * 2.2f), weight = 700, family = e.num, cap = e.numCap, tnum = true, align = TextAlign.End)
             }
@@ -1345,7 +1358,7 @@ private fun DayRows(e: Env, wx: WeatherInfo, n: Int, modifier: Modifier = Modifi
     Column(modifier, verticalArrangement = arrangement) {
         days.forEach { d ->
             Row(Modifier.fillMaxWidth().height(e.read * 1.4f), verticalAlignment = Alignment.CenterVertically) {
-                Txt(if (d.date == e.today) "오늘" else dowKo(d.date), e.read, e.ink.ink, Modifier.width(e.read * 2.6f), weight = 600)
+                Txt(if (d.date == e.today) stringResource(R.string.card_today) else LocalContext.current.dowShort(d.date), e.read, e.ink.ink, Modifier.width(e.read * 2.6f), weight = 600)
                 WxIcon(e, weatherIc(d.condition), Modifier.size(e.read * 1.3f))
                 Txt("${d.lowC}°", e.read, e.readInk2, Modifier.width(numW), weight = 500, num = true, align = TextAlign.End)
                 Spacer(Modifier.width(8.dp))
@@ -1425,7 +1438,7 @@ private fun CalendarCard(e: Env, state: StandbyState, actions: StandbyActions) {
             val n = if (events.isEmpty() && !denied) 0 else ((left - 10.dp) / e.evStep).toInt().coerceIn(0, 5)
             Column(mod) {
                 val text = buildAnnotatedString {
-                    withStyle(SpanStyle(color = e.ink.accText)) { append("${e.today.monthValue}월") }
+                    withStyle(SpanStyle(color = e.ink.accText)) { append(LocalContext.current.dateMonth(e.today)) }
                     withStyle(SpanStyle(color = e.readInk2)) { append(" ${e.today.year}") }
                 }
                 Txt(text, e.head, e.ink.ink, weight = 700)
@@ -1433,7 +1446,7 @@ private fun CalendarCard(e: Env, state: StandbyState, actions: StandbyActions) {
                 MonthGrid(e, events, Modifier.fillMaxWidth().weight(1f))
                 if (n > 0) {
                     Spacer(Modifier.height(LG * 2))
-                    Txt("일정", e.meta, e.readInk2, weight = 600)
+                    Txt(stringResource(R.string.card_events), e.meta, e.readInk2, weight = 600)
                     Spacer(Modifier.height(10.dp))
                     EventList(e, events, n, denied)
                 }
@@ -1445,9 +1458,10 @@ private fun CalendarCard(e: Env, state: StandbyState, actions: StandbyActions) {
 /** "월요일 11월": weekday in the text accent, month in the secondary ink. */
 @Composable
 private fun CalHead(e: Env, size: Dp) {
+    val ctx = LocalContext.current
     val text = buildAnnotatedString {
-        withStyle(SpanStyle(color = e.ink.accText)) { append("${dowKo(e.today)}요일") }
-        withStyle(SpanStyle(color = e.readInk2)) { append(" ${e.today.monthValue}월") }
+        withStyle(SpanStyle(color = e.ink.accText)) { append(ctx.dowLong(e.today)) }
+        withStyle(SpanStyle(color = e.readInk2)) { append(" " + ctx.dateMonth(e.today)) }
     }
     Txt(text, size, e.ink.ink, weight = 700)
 }
@@ -1472,8 +1486,9 @@ private fun ColumnScope.DayAndEvents(e: Env, w: Dp, h: Dp, events: List<AgendaIt
  */
 @Composable
 private fun EventList(e: Env, events: List<AgendaItem>, n: Int, denied: Boolean) {
+    val ctx = LocalContext.current
     if (denied || events.isEmpty()) {
-        Txt(if (denied) "눌러서 캘린더 허용하기" else "다가오는 일정이 없어요", e.meta, e.readInk2, weight = 500)
+        Txt(stringResource(if (denied) R.string.card_agenda_tap_allow else R.string.card_events_none), e.meta, e.readInk2, weight = 500)
         return
     }
     val isToday = { ev: AgendaItem -> (ev.date ?: e.today) == e.today }
@@ -1481,9 +1496,9 @@ private fun EventList(e: Env, events: List<AgendaItem>, n: Int, denied: Boolean)
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ordered.take(n).forEach { ev ->
             when {
-                !isToday(ev) -> EventRow(e, ev, whenKo(e, ev))
-                ev.done -> EventRow(e, ev, "끝남 · ${ev.start}", strikeFrom = "끝남 · ".length)
-                else -> EventRow(e, ev, "오늘 ${ev.start}", e.ink.accText, 700)
+                !isToday(ev) -> EventRow(e, ev, whenKo(ctx, e, ev))
+                ev.done -> ctx.getString(R.string.card_ev_done).let { w -> EventRow(e, ev, "$w · ${ev.start}", strikeFrom = "$w · ".length) }
+                else -> EventRow(e, ev, ctx.getString(R.string.card_today_at, ev.start), e.ink.accText, 700)
             }
         }
     }
@@ -1515,12 +1530,12 @@ private fun eventInk(e: Env, argb: Long): Color {
     return lerp(Contrast.fit(Color(argb), listOf(e.ink.bg, e.ink.plate.compositeOver(e.ink.bg)), light), Ink.NIGHT_DIM, e.ink.night)
 }
 
-private fun whenKo(e: Env, ev: AgendaItem): String {
+private fun whenKo(ctx: android.content.Context, e: Env, ev: AgendaItem): String {
     val d = ev.date ?: e.today
-    if (d == e.today) return "오늘 ${ev.start}"
+    if (d == e.today) return ctx.getString(R.string.card_today_at, ev.start)
     // inside a week the weekday is enough ("화 08:00"): shorter rows read on narrow phones
-    if (java.time.temporal.ChronoUnit.DAYS.between(e.today, d) < 7) return "${dowKo(d)} ${ev.start}"
-    return "${d.monthValue}/${d.dayOfMonth} (${dowKo(d)})" + if (ev.start != "종일") " ${ev.start}" else ""
+    if (java.time.temporal.ChronoUnit.DAYS.between(e.today, d) < 7) return "${ctx.dowShort(d)} ${ev.start}"
+    return "${d.monthValue}/${d.dayOfMonth} (${ctx.dowShort(d)})" + if (ev.start != ctx.getString(R.string.sys_all_day)) " ${ev.start}" else ""
 }
 
 /** This month, Sunday first, inside its own box. */
@@ -1534,14 +1549,14 @@ private fun MonthGrid(e: Env, events: List<AgendaItem>, modifier: Modifier) {
 /** Ink or page colour, whichever reads better on an accent disc. */
 private val Env.onAcc: Color get() = ink.onAcc
 
-private val DOW_SUN = listOf("일", "월", "화", "수", "목", "금", "토")
-
 /**
  * [weeks] rows of days from [start] (a Sunday) under a weekday header: today on an accent disc, Sundays in the red
  * role, a dot in the event colour under days with events. [month] blanks days outside it. Numbers fit the cell.
  */
 @Composable
 private fun DayGrid(e: Env, start: LocalDate, weeks: Int, events: List<AgendaItem>, modifier: Modifier, month: Int? = null) {
+    // Sunday first: the Monday-first narrow names rotated
+    val dowSun = LocalContext.current.resources.getStringArray(R.array.card_dow_narrow).let { a -> List(7) { a[(it + 6) % 7] } }
     val dots = remember(events, e.ink) { events.filter { it.date != null }.groupBy { it.date!! }.mapValues { eventInk(e, it.value.first().color) } }
     val onAcc = e.onAcc
     BoxWithConstraints(modifier) {
@@ -1551,7 +1566,7 @@ private fun DayGrid(e: Env, start: LocalDate, weeks: Int, events: List<AgendaIte
         val fs = (d * 0.5f).coerceIn(11.dp, 20.dp)
         Column(Modifier.fillMaxWidth().align(Alignment.Center)) {
             Row(Modifier.fillMaxWidth().height(rowH * 0.8f), verticalAlignment = Alignment.CenterVertically) {
-                DOW_SUN.forEachIndexed { i, s ->
+                dowSun.forEachIndexed { i, s ->
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                         Txt(s, fs * 0.85f, if (i == 0) e.ink.weekday else e.readInk2, weight = 600) // weekday header = a label
                     }
@@ -1588,12 +1603,13 @@ private fun DayGrid(e: Env, start: LocalDate, weeks: Int, events: List<AgendaIte
 @Composable
 private fun MemoriesCard(e: Env, state: StandbyState, actions: StandbyActions) {
     val p = state.memory
+    val ctx = LocalContext.current
     if (p == null) {
         val hint = state.photoHint
         if (hint != null) {
-            StateCard(e, Ic.PHOTO, "추억", null, null, "$hint · 눌러서 고르기") { actions.openSettings("photos") }
+            StateCard(e, Ic.PHOTO, stringResource(R.string.card_memories), null, null, stringResource(R.string.card_mem_pick, hint)) { actions.openSettings("photos") }
         } else {
-            StateCard(e, Ic.PHOTO, "추억", null, "보여줄 사진이 없어요", null, null)
+            StateCard(e, Ic.PHOTO, stringResource(R.string.card_memories), null, stringResource(R.string.card_mem_none), null, null)
         }
         return
     }
@@ -1605,8 +1621,8 @@ private fun MemoriesCard(e: Env, state: StandbyState, actions: StandbyActions) {
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.6f)))) // scrim
         Column(Modifier.align(Alignment.BottomStart).padding(pad)) {
             val label = when (p.memoryKind) {
-                kr.dot.sb.data.MemoryKind.TODAY -> "${p.yearsAgo}년 전 오늘"
-                kr.dot.sb.data.MemoryKind.NEAR -> "${p.yearsAgo}년 전 이맘때"
+                kr.dot.sb.data.MemoryKind.TODAY -> ctx.resources.getQuantityString(R.plurals.card_mem_today, p.yearsAgo ?: 0, p.yearsAgo ?: 0)
+                kr.dot.sb.data.MemoryKind.NEAR -> ctx.resources.getQuantityString(R.plurals.card_mem_near, p.yearsAgo ?: 0, p.yearsAgo ?: 0)
                 kr.dot.sb.data.MemoryKind.ANY -> p.date
             }
             Txt(label, e.head, fg, weight = 700, maxW = cw, num = true)

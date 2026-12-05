@@ -1,0 +1,195 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="more_sample_app">Messages</string>
+    <string name="more_sample_sender">Mom</string>
+    <string name="more_sample_text">Coming home for dinner?</string>
+    <string name="more_alarm_stand">The Clock app\'s alarm screen</string>
+    <string name="more_notif_caption">The screen stays the same when a notification arrives.</string>
+    <string name="more_notif_show">Show notifications</string>
+    <string name="more_notif_show_sub">A new notification appears briefly at the top of the screen.</string>
+    <string name="more_notif_tap_only">Show content only on tap</string>
+    <string name="more_notif_tap_only_sub">Until you tap, only the app icon shows.</string>
+    <string name="more_notif_tap_only_why">Turn on Show notifications to use this.</string>
+    <string name="more_alarm_footer">Set alarm times and sounds in the Clock app.</string>
+    <string name="more_alarm_when">When the alarm rings</string>
+    <string name="more_alarm_when_big">While Stand Screen is on, it shows a big clock with Stop and Snooze buttons.</string>
+    <string name="more_alarm_when_orig">The Clock app\'s own alarm screen appears.</string>
+    <string name="more_alarm_opt_big">Big alarm screen</string>
+    <string name="more_alarm_opt_orig">Original alarm screen</string>
+    <string name="more_alarm_glow">Inner screen mood light</string>
+    <string name="more_alarm_glow_sub">When the alarm rings, the unfolded inner screen glows softly.</string>
+    <string name="more_alarm_early">Light up early</string>
+    <string name="more_alarm_early_note">The screen slowly brightens before the alarm rings.</string>
+    <string name="more_alarm_ramp">Brightening time</string>
+    <string name="more_alarm_glow_color">Mood light color</string>
+    <string name="more_alarm_glow_color_note">The inner screen lights up in this color when the alarm rings.</string>
+    <string name="more_night_title">Night screen</string>
+    <string name="more_night_never_why">Not available while the screen is set to never turn off.</string>
+    <string name="more_night_footer">At night the screen turns dark and red so it\'s easy on the eyes.</string>
+    <string name="more_night_off_sub">The screen looks the same at night as during the day.</string>
+    <string name="more_night_light_why">The %1$s theme is bright, so it always switches to a dark screen at night.</string>
+    <string name="more_night_auto_sub">When you turn off the lights, it switches to the night screen on its own.</string>
+    <string name="more_time_range">%1$s to %2$s</string>
+    <string name="more_time">Time</string>
+    <string name="more_start">Start</string>
+    <string name="more_end">End</string>
+    <string name="more_night_brightness">Night brightness</string>
+    <string name="more_dimmer">Dimmer</string>
+    <string name="more_brighter">Brighter</string>
+    <string name="more_night_brightness_note">At night the screen never gets brighter than this.</string>
+    <string name="more_night_threshold">How dark counts as night</string>
+    <string name="more_night_threshold_lo">Slightly dark</string>
+    <string name="more_night_threshold_hi">Pitch dark only</string>
+    <string name="more_night_banner_title">Night screen is unavailable</string>
+    <string name="more_night_banner_body">The screen is set to never turn off · Change it in Auto start and screen off</string>
+    <string name="more_lux_now">Room brightness now</string>
+    <string name="more_lux_night">Night</string>
+    <string name="more_lux_day">Day</string>
+    <string name="more_lux_mid">In between</string>
+    <string name="more_onoff_title">Auto start and screen off</string>
+    <string name="more_onoff_wake">To wake a screen that is off, double-tap it or press the side button. The lock screen comes up first.</string>
+    <string name="more_onoff_note_dark">While charging, the screen stays on and switches to the night screen if the room is dark. Without a charger, it turns off after 20 seconds in a dark room, or after 10 minutes untouched in a bright one.</string>
+    <string name="more_onoff_note_20s">While charging, the screen stays on. Without a charger, it turns off after 20 seconds untouched.</string>
+    <string name="more_onoff_note_never">The screen never turns off while Stand Screen is on. The night screen isn\'t available then.</string>
+    <string name="more_onoff_charge">Start when charging</string>
+    <string name="more_onoff_charge_sub">Even with the screen off, Stand Screen starts when charging begins.</string>
+    <string name="more_onoff_wireless">Wireless charging only</string>
+    <string name="more_onoff_wireless_sub">It doesn\'t start when you charge with a cable.</string>
+    <string name="more_onoff_wireless_why">Turn on Start when charging to use this.</string>
+    <string name="more_onoff_landscape">Start only in landscape</string>
+    <string name="more_onoff_landscape_sub">It doesn\'t start when the phone is upright.</string>
+    <string name="more_onoff_landscape_why">Turn on Wireless charging only to use this.</string>
+    <string name="more_screen_off">Screen off</string>
+    <string name="more_onoff_notif_wake">Wake for notifications at night</string>
+    <string name="more_onoff_notif_wake_sub">If off, notifications stay quiet at night.</string>
+    <string name="more_onoff_notif_wake_why">Not needed when the screen never turns off.</string>
+    <string name="more_unfold_title">When unfolded</string>
+    <string name="more_heat_dim">Dim when hot</string>
+    <string name="more_heat_dim_sub">It brightens again when the phone cools down.</string>
+    <string name="more_burn_in">Prevent burn-in</string>
+    <string name="more_burn_in_sub">The picture shifts slightly so it doesn\'t stay in one place.</string>
+    <string name="more_unfold_when">When you unfold</string>
+    <string name="more_unfold_note_mood">Open past 90° and the inner screen turns on as a mood light. It stays on even if you fold it back and stand it like a tent.</string>
+    <string name="more_unfold_note_board">If you unfold while Stand Screen is on, it shows the \"Unfolded screen\" page.</string>
+    <string name="more_brightness">Brightness</string>
+    <string name="more_color">Color</string>
+    <string name="more_effect">Effect</string>
+    <string name="more_speed">Speed</string>
+    <string name="more_slow">Slow</string>
+    <string name="more_fast">Fast</string>
+    <string name="more_mood_tent_clock">Clock on the outer screen</string>
+    <string name="more_mood_tent_clock_sub">Stand it like a tent and the outer screen shows a clock.</string>
+    <string name="more_mood_auto_off">Mood light auto-off</string>
+    <string name="more_mood_auto_off_note">At the set time it slowly dims and turns off.</string>
+    <string name="more_never">Never</string>
+    <string name="more_mood_try">Try the mood light</string>
+    <string name="more_mood_try_note">Lights the inner screen briefly with the current settings.</string>
+    <string name="more_sound_footer">Applies to all Sleep sounds cards.</string>
+    <string name="more_sound">Sound</string>
+    <string name="more_sound_playing">♪ Playing %1$s</string>
+    <string name="more_sound_tap">Tap to hear a short sample.</string>
+    <string name="more_sleep_after">Turns off after</string>
+    <string name="more_world_cities">World clock cities</string>
+    <string name="more_world_cities_footer">Cities shown on the world clock.</string>
+    <string name="more_remove_item">Remove %1$s</string>
+    <string name="more_add_city">Add city</string>
+    <string name="more_city_search">Search by city name</string>
+    <string name="more_city_none">That city isn\'t on the list. Try a larger city nearby.</string>
+    <string name="more_city_taken">%1$s (already added)</string>
+    <string name="more_dday_footer">After the date passes it counts up as D+. Applies to all Countdown cards.</string>
+    <string name="more_delete_item">Delete %1$s</string>
+    <string name="more_dday_delete_q">Delete the countdown \"%1$s\"?</string>
+    <string name="more_focus_title">Focus and break</string>
+    <string name="more_focus_footer">How long each focus and break lasts. Applies to all Focus timer cards.</string>
+    <string name="more_focus">Focus</string>
+    <string name="more_break">Break</string>
+    <string name="more_alert_title">When time is up</string>
+    <string name="more_alert_footer">The timer alerts you with a sound when it ends. In silent or vibrate mode, or Do Not Disturb, it only vibrates. Tap to preview.</string>
+    <string name="more_alert_two_tone">Ding-dong · two short vibrations</string>
+    <string name="more_alert_bell">Long bell · one long vibration</string>
+    <string name="more_alert_rising">Rising chime · falling chime when the break ends</string>
+    <string name="more_alert_vibrate">Vibration only, no sound</string>
+    <string name="more_cal_subscribed">Subscribed calendars</string>
+    <string name="more_cal_phone">This phone</string>
+    <string name="more_cal_title">Calendars</string>
+    <string name="more_cal_need_perm">Allow access to read your calendars.</string>
+    <string name="more_cal_none">There are no calendars on this phone.</string>
+    <string name="more_cal_all_off">Turn all off</string>
+    <string name="more_cal_all_on">Turn all on</string>
+    <string name="more_cal_show_week">Show this week\'s events for %1$s</string>
+    <string name="more_cal_no_events">No events this week.</string>
+    <string name="more_cal_footer">Events from calendars that are off don\'t appear on the Today\'s events and Calendar cards. Applies to all of those cards.</string>
+    <string name="more_dday_name_hint">New countdown name</string>
+    <string name="more_add">Add</string>
+    <string name="more_dday_date_title">Countdown date</string>
+    <string name="more_year_fmt">%1$d</string>
+    <string name="more_day_fmt">%1$d</string>
+    <string name="more_date_full">MMM d, yyyy</string>
+    <string name="more_date_day">EEE, MMM d</string>
+    <string name="more_ok">OK</string>
+    <string name="more_cancel">Cancel</string>
+    <string name="more_delete">Delete</string>
+    <string name="more_perms_title">Permissions</string>
+    <string name="more_perms_all_ok">Everything is allowed.</string>
+    <string name="more_perms_need">Allow the items below to use every feature.</string>
+    <string name="more_perms_walk">Allow one by one</string>
+    <string name="more_perms_walk_note">We open them one at a time. Allow it and come back to move on to the next.</string>
+    <string name="more_perms_allowed">Allowed</string>
+    <string name="more_perms_badge_ok">All allowed</string>
+    <string name="more_about_title">About</string>
+    <string name="more_about_footer">Notification content never leaves your phone.</string>
+    <string name="more_privacy">Privacy policy</string>
+    <string name="more_version">Version</string>
+    <string name="more_fonts_title">Font licenses</string>
+    <string name="more_fonts_footer">Stand Screen uses the open fonts below. Tap one to read its full license.</string>
+    <string name="more_reset">Reset to first-run setup</string>
+    <string name="more_reset_q">Go back to first-run setup?</string>
+    <string name="more_reset_body">You\'ll need to choose your photo folders and allow permissions again.</string>
+    <string name="more_reset_go">Reset</string>
+    <string name="more_details">More</string>
+    <string name="more_color_set">Choose color set %1$d</string>
+    <string name="more_custom_color">Custom</string>
+    <string name="more_undo">Undo</string>
+    <string name="more_perm_allow">Allow</string>
+    <string name="more_perm_allow_label">Allow %1$s</string>
+    <string name="more_rotate_to_landscape">View in landscape</string>
+    <string name="more_rotate_to_portrait">View in portrait</string>
+    <string name="more_landscape">Landscape</string>
+    <string name="more_portrait">Portrait</string>
+    <string name="more_folder_not_allowed">You can\'t choose this folder. Please pick another one.</string>
+    <string name="more_glow_failed">The mood light couldn\'t start. Try again in a moment.</string>
+    <plurals name="more_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <plurals name="more_seconds">
+        <item quantity="one">%1$d second</item>
+        <item quantity="other">%1$d seconds</item>
+    </plurals>
+    <plurals name="more_cal_on_count">
+        <item quantity="one">%1$d event this week in the calendars that are on</item>
+        <item quantity="other">%1$d events this week in the calendars that are on</item>
+    </plurals>
+    <plurals name="more_cal_week_count">
+        <item quantity="one">%1$d event this week</item>
+        <item quantity="other">%1$d events this week</item>
+    </plurals>
+    <plurals name="more_perms_needed">
+        <item quantity="one">%1$d needed</item>
+        <item quantity="other">%1$d needed</item>
+    </plurals>
+    <string-array name="more_months">
+        <item>Jan</item>
+        <item>Feb</item>
+        <item>Mar</item>
+        <item>Apr</item>
+        <item>May</item>
+        <item>Jun</item>
+        <item>Jul</item>
+        <item>Aug</item>
+        <item>Sep</item>
+        <item>Oct</item>
+        <item>Nov</item>
+        <item>Dec</item>
+    </string-array>
+</resources>

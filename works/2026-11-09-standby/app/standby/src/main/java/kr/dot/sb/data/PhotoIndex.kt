@@ -2,6 +2,7 @@ package kr.dot.sb.data
 
 import android.content.ContentResolver
 import android.content.Context
+import kr.dot.sb.R
 import android.graphics.ImageDecoder
 import android.media.ExifInterface
 import android.net.Uri
@@ -88,9 +89,9 @@ object PhotoIndex {
             ?: build(ctx, folders).also { snap = it }
 
     /** What the photos page / 추억 show instead of photos; null = photos are there (or the folders are just empty). */
-    fun hint(folders: List<String>, s: Snap): String? = when {
-        folders.isEmpty() || s.folders.isEmpty() -> "폴더를 골라 주세요"
-        s.failed.isNotEmpty() && s.slides.values.all { it.isEmpty() } -> "다시 골라 주세요"
+    fun hint(ctx: Context, folders: List<String>, s: Snap): String? = when {
+        folders.isEmpty() || s.folders.isEmpty() -> ctx.getString(R.string.sys_photos_pick_folder)
+        s.failed.isNotEmpty() && s.slides.values.all { it.isEmpty() } -> ctx.getString(R.string.sys_photos_pick_again)
         else -> null
     }
 

@@ -1,5 +1,7 @@
 package kr.dot.sb.ui.clock
 
+import androidx.annotation.StringRes
+import kr.dot.sb.R
 import kr.dot.sb.model.ClockStyle
 import kr.dot.sb.model.FaceId
 import kr.dot.sb.ui.clock.StyleRow.ACCENT_COLOR
@@ -37,18 +39,21 @@ import kr.dot.sb.ui.clock.StyleRow.TRIO
 import kr.dot.sb.ui.clock.StyleRow.WEIGHT
 
 /** Gallery families (consensus); declaration order = gallery order. */
-enum class Family(val ko: String) { SIMPLE("심플"), POP("팝"), RETRO("레트로"), CLASSIC("클래식"), GAUGE("눈금") }
+enum class Family(@StringRes val label: Int) {
+    SIMPLE(R.string.model_family_simple), POP(R.string.model_family_pop), RETRO(R.string.model_family_retro),
+    CLASSIC(R.string.model_family_classic), GAUGE(R.string.model_family_gauge),
+}
 
 /**
  * One 꾸미기 row (mockup `STYLE` keys 1:1). [part] = a colour row's label (mockup `PART`); null for the other rows.
  * Preset rows ([LED], [PAIR], [TRIO], [SOLAR]) pick from a fixed list instead of a free colour.
  */
-enum class StyleRow(val part: String? = null) {
-    TEXT_COLOR("글자 색"), HOUR_COLOR("시 숫자 색"), MINUTE_COLOR("분 숫자 색"), CITY_COLOR("도시 색"), LIT_COLOR("밝은 점 색"),
-    PLATE_COLOR("판 색"), DIGIT_COLOR("숫자 색"), PANEL_COLOR("판 색"), INK_COLOR("글자 색"), DOT_COLOR("점 색"),
-    HAND_COLOR("바늘 색"), SECOND_COLOR("초침 색"), FACE_COLOR("판 색"), TICK_COLOR("눈금 색"), NUMERAL_COLOR("숫자 색"),
-    DAY_COLOR("요일 색"), CALENDAR_COLOR("달력 색"), ACCENT_COLOR("강조 색"), BAR_COLOR("막대 색"), RIM_COLOR("점 색"),
-    PAPER_COLOR("바탕 색"),
+enum class StyleRow(@StringRes val part: Int? = null) {
+    TEXT_COLOR(R.string.model_part_text), HOUR_COLOR(R.string.model_part_hour), MINUTE_COLOR(R.string.model_part_minute), CITY_COLOR(R.string.model_part_city), LIT_COLOR(R.string.model_part_lit),
+    PLATE_COLOR(R.string.model_part_plate), DIGIT_COLOR(R.string.model_part_digit), PANEL_COLOR(R.string.model_part_panel), INK_COLOR(R.string.model_part_ink), DOT_COLOR(R.string.model_part_dot),
+    HAND_COLOR(R.string.model_part_hand), SECOND_COLOR(R.string.model_part_second), FACE_COLOR(R.string.model_part_face), TICK_COLOR(R.string.model_part_tick), NUMERAL_COLOR(R.string.model_part_numeral),
+    DAY_COLOR(R.string.model_part_day), CALENDAR_COLOR(R.string.model_part_calendar), ACCENT_COLOR(R.string.model_part_accent), BAR_COLOR(R.string.model_part_bar), RIM_COLOR(R.string.model_part_rim),
+    PAPER_COLOR(R.string.model_part_paper),
     LED, PAIR, TRIO, SOLAR,
     SIZE, FONT, KFONT, INFO, WEIGHT, FX, BG, LAYOUT, SHAPE, ANALOG_NUMBERS, ANALOG_TICKS, DIAL_FONT,
     // r11 Part C (Relief faces)
@@ -118,7 +123,7 @@ enum class StyleRow(val part: String? = null) {
  * [built] = its renderer exists (an unbuilt face is skipped by the clocks page and the board chips).
  */
 data class ClockSpec(
-    val id: FaceId, val family: Family, val ko: String,
+    val id: FaceId, val family: Family, @StringRes val label: Int,
     val rows: List<StyleRow>, val more: List<StyleRow>, val built: Boolean,
 ) {
     /** What the clocks-page long-press sheet edits: the first colour or preset row (plan-r10 Decisions). */
@@ -130,44 +135,44 @@ private val DT = listOf(WEIGHT, StyleRow.FX, StyleRow.BG)
 
 /** The registry: one exhaustive `when`, so a new [FaceId] does not compile without its spec. */
 fun spec(id: FaceId): ClockSpec {
-    fun c(f: Family, ko: String, rows: List<StyleRow>, more: List<StyleRow>, built: Boolean = false) =
-        ClockSpec(id, f, ko, rows, more, built)
+    fun c(f: Family, @StringRes label: Int, rows: List<StyleRow>, more: List<StyleRow>, built: Boolean = false) =
+        ClockSpec(id, f, label, rows, more, built)
     return when (id) {
-        FaceId.DIGITAL -> c(Family.SIMPLE, "디지털", listOf(TEXT_COLOR, SIZE, FONT, INFO, StyleRow.ACCENT_MIDDLE, StyleRow.FILL, StyleRow.OVERLAP), DT + LAYOUT, built = true)
-        FaceId.THIN -> c(Family.SIMPLE, "가는 선", listOf(TEXT_COLOR, SIZE, FONT, INFO), DT, built = true)
-        FaceId.SPLIT -> c(Family.SIMPLE, "시·분 나눔", listOf(HOUR_COLOR, MINUTE_COLOR, SIZE, FONT, INFO), DT, built = true)
-        FaceId.DESK -> c(Family.SIMPLE, "책상", listOf(TEXT_COLOR, SIZE, FONT), DT, built = true)
-        FaceId.COLOR_BLOCK -> c(Family.POP, "색 블록", listOf(PAIR, SIZE, FONT, INFO, StyleRow.CLEAR_BG), emptyList(), built = true)
-        FaceId.STICKER -> c(Family.POP, "스티커", listOf(TRIO, SIZE, FONT, INFO, StyleRow.CLEAR_BG), listOf(PAPER_COLOR), built = true)
-        FaceId.BALLS -> c(Family.POP, "공 숫자", listOf(TRIO, SIZE, FONT, INFO), listOf(DIGIT_COLOR), built = true)
-        FaceId.SOLAR -> c(Family.POP, "파스텔", listOf(StyleRow.SOLAR, TEXT_COLOR, SIZE, FONT, INFO), listOf(WEIGHT, StyleRow.FX, LAYOUT), built = true)
+        FaceId.DIGITAL -> c(Family.SIMPLE, id.label, listOf(TEXT_COLOR, SIZE, FONT, INFO, StyleRow.ACCENT_MIDDLE, StyleRow.FILL, StyleRow.OVERLAP), DT + LAYOUT, built = true)
+        FaceId.THIN -> c(Family.SIMPLE, id.label, listOf(TEXT_COLOR, SIZE, FONT, INFO), DT, built = true)
+        FaceId.SPLIT -> c(Family.SIMPLE, id.label, listOf(HOUR_COLOR, MINUTE_COLOR, SIZE, FONT, INFO), DT, built = true)
+        FaceId.DESK -> c(Family.SIMPLE, id.label, listOf(TEXT_COLOR, SIZE, FONT), DT, built = true)
+        FaceId.COLOR_BLOCK -> c(Family.POP, id.label, listOf(PAIR, SIZE, FONT, INFO, StyleRow.CLEAR_BG), emptyList(), built = true)
+        FaceId.STICKER -> c(Family.POP, id.label, listOf(TRIO, SIZE, FONT, INFO, StyleRow.CLEAR_BG), listOf(PAPER_COLOR), built = true)
+        FaceId.BALLS -> c(Family.POP, id.label, listOf(TRIO, SIZE, FONT, INFO), listOf(DIGIT_COLOR), built = true)
+        FaceId.SOLAR -> c(Family.POP, id.label, listOf(StyleRow.SOLAR, TEXT_COLOR, SIZE, FONT, INFO), listOf(WEIGHT, StyleRow.FX, LAYOUT), built = true)
         // r14: legacy id only (old saves read it as DIGITAL); never listed
-        FaceId.FLOAT -> c(Family.POP, "둥근 굵은 글씨", emptyList(), emptyList())
-        FaceId.FLIP -> c(Family.RETRO, "플립", listOf(PLATE_COLOR, DIGIT_COLOR, SIZE, FONT, INFO), emptyList(), built = true)
-        FaceId.LED -> c(Family.RETRO, "LED", listOf(StyleRow.LED, SIZE), emptyList(), built = true)
-        FaceId.LCD -> c(Family.RETRO, "액정", listOf(PANEL_COLOR, INK_COLOR, SIZE), emptyList(), built = true)
-        FaceId.DOT_MATRIX -> c(Family.RETRO, "전광판", listOf(DOT_COLOR, SIZE), emptyList(), built = true)
+        FaceId.FLOAT -> c(Family.POP, R.string.model_font_rounded_heavy, emptyList(), emptyList())
+        FaceId.FLIP -> c(Family.RETRO, id.label, listOf(PLATE_COLOR, DIGIT_COLOR, SIZE, FONT, INFO), emptyList(), built = true)
+        FaceId.LED -> c(Family.RETRO, id.label, listOf(StyleRow.LED, SIZE), emptyList(), built = true)
+        FaceId.LCD -> c(Family.RETRO, id.label, listOf(PANEL_COLOR, INK_COLOR, SIZE), emptyList(), built = true)
+        FaceId.DOT_MATRIX -> c(Family.RETRO, id.label, listOf(DOT_COLOR, SIZE), emptyList(), built = true)
         FaceId.WALL -> c(
-            Family.CLASSIC, "벽시계", listOf(HAND_COLOR, SECOND_COLOR, ANALOG_NUMBERS, INFO),
+            Family.CLASSIC, id.label, listOf(HAND_COLOR, SECOND_COLOR, ANALOG_NUMBERS, INFO),
             listOf(FACE_COLOR, TICK_COLOR, NUMERAL_COLOR, ANALOG_TICKS, DIAL_FONT, SIZE), built = true,
         )
-        FaceId.CALENDAR -> c(Family.CLASSIC, "달력과 시계", listOf(TEXT_COLOR, CALENDAR_COLOR, SIZE, FONT), listOf(WEIGHT), built = true)
-        FaceId.HANGUL -> c(Family.CLASSIC, "한글 시계", listOf(TEXT_COLOR, ACCENT_COLOR, SIZE, KFONT), emptyList(), built = true)
+        FaceId.CALENDAR -> c(Family.CLASSIC, id.label, listOf(TEXT_COLOR, CALENDAR_COLOR, SIZE, FONT), listOf(WEIGHT), built = true)
+        FaceId.HANGUL -> c(Family.CLASSIC, id.label, listOf(TEXT_COLOR, ACCENT_COLOR, SIZE, KFONT), emptyList(), built = true)
         FaceId.ANALOG -> c(
-            Family.CLASSIC, "아날로그", listOf(SHAPE, HAND_COLOR, SECOND_COLOR, ANALOG_NUMBERS),
+            Family.CLASSIC, id.label, listOf(SHAPE, HAND_COLOR, SECOND_COLOR, ANALOG_NUMBERS),
             listOf(TICK_COLOR, NUMERAL_COLOR, DAY_COLOR, ANALOG_TICKS, DIAL_FONT, SIZE), built = true,
         )
-        FaceId.PHOTOS_TIME -> c(Family.CLASSIC, "사진 위 시간", listOf(TEXT_COLOR, SIZE, FONT), listOf(WEIGHT, StyleRow.FX), built = true)
-        FaceId.DAY_BAR -> c(Family.GAUGE, "하루 막대", listOf(TEXT_COLOR, BAR_COLOR, SIZE, FONT), listOf(WEIGHT), built = true)
-        FaceId.RIM -> c(Family.GAUGE, "테두리 초", listOf(TEXT_COLOR, RIM_COLOR, SIZE, FONT, INFO), listOf(WEIGHT), built = true)
-        FaceId.WORLD -> c(Family.GAUGE, "세계", listOf(CITY_COLOR, LIT_COLOR, SIZE, FONT), DT, built = true)
-        FaceId.RELIEF -> c(Family.CLASSIC, "입체 시계", listOf(FACE_COLOR, ACCENT_COLOR, StyleRow.LUME_VIEW, StyleRow.MOVEMENT, StyleRow.INDEX_ONLY, StyleRow.DATE_DAY, StyleRow.CLEAR_BG), emptyList(), built = true)
-        FaceId.RELIEF_SQUARE -> c(Family.CLASSIC, "입체 네모", listOf(FACE_COLOR, ACCENT_COLOR, StyleRow.LUME_VIEW, StyleRow.MOVEMENT, StyleRow.SQUARE_NUMERALS, StyleRow.DATE_DAY, StyleRow.CLEAR_BG), emptyList(), built = true)
-        FaceId.RELIEF_DIGITAL -> c(Family.RETRO, "입체 디지털", listOf(FACE_COLOR, ACCENT_COLOR, StyleRow.LUME_VIEW, StyleRow.HOURS, StyleRow.GHOST, StyleRow.DATE_WINDOW, StyleRow.CLEAR_BG), emptyList(), built = true)
-        FaceId.MODULAR -> c(Family.GAUGE, "모듈", listOf(FACE_COLOR, ACCENT_COLOR, StyleRow.CLEAR_BG), emptyList(), built = true)
-        FaceId.FADE -> c(Family.CLASSIC, "흐려지는 숫자", listOf(FACE_COLOR, ACCENT_COLOR, StyleRow.CLEAR_BG), emptyList(), built = true)
-        FaceId.GLASS_PHOTO -> c(Family.CLASSIC, "사진 위 유리 시계", listOf(SIZE, FONT, ACCENT_COLOR), emptyList(), built = true)
-        FaceId.BIG_ANALOG -> c(Family.CLASSIC, "큰 숫자 아날로그", listOf(FACE_COLOR, ACCENT_COLOR, FONT, StyleRow.CLEAR_BG), emptyList(), built = true)
+        FaceId.PHOTOS_TIME -> c(Family.CLASSIC, id.label, listOf(TEXT_COLOR, SIZE, FONT), listOf(WEIGHT, StyleRow.FX), built = true)
+        FaceId.DAY_BAR -> c(Family.GAUGE, id.label, listOf(TEXT_COLOR, BAR_COLOR, SIZE, FONT), listOf(WEIGHT), built = true)
+        FaceId.RIM -> c(Family.GAUGE, id.label, listOf(TEXT_COLOR, RIM_COLOR, SIZE, FONT, INFO), listOf(WEIGHT), built = true)
+        FaceId.WORLD -> c(Family.GAUGE, id.label, listOf(CITY_COLOR, LIT_COLOR, SIZE, FONT), DT, built = true)
+        FaceId.RELIEF -> c(Family.CLASSIC, id.label, listOf(FACE_COLOR, ACCENT_COLOR, StyleRow.LUME_VIEW, StyleRow.MOVEMENT, StyleRow.INDEX_ONLY, StyleRow.DATE_DAY, StyleRow.CLEAR_BG), emptyList(), built = true)
+        FaceId.RELIEF_SQUARE -> c(Family.CLASSIC, id.label, listOf(FACE_COLOR, ACCENT_COLOR, StyleRow.LUME_VIEW, StyleRow.MOVEMENT, StyleRow.SQUARE_NUMERALS, StyleRow.DATE_DAY, StyleRow.CLEAR_BG), emptyList(), built = true)
+        FaceId.RELIEF_DIGITAL -> c(Family.RETRO, id.label, listOf(FACE_COLOR, ACCENT_COLOR, StyleRow.LUME_VIEW, StyleRow.HOURS, StyleRow.GHOST, StyleRow.DATE_WINDOW, StyleRow.CLEAR_BG), emptyList(), built = true)
+        FaceId.MODULAR -> c(Family.GAUGE, id.label, listOf(FACE_COLOR, ACCENT_COLOR, StyleRow.CLEAR_BG), emptyList(), built = true)
+        FaceId.FADE -> c(Family.CLASSIC, id.label, listOf(FACE_COLOR, ACCENT_COLOR, StyleRow.CLEAR_BG), emptyList(), built = true)
+        FaceId.GLASS_PHOTO -> c(Family.CLASSIC, id.label, listOf(SIZE, FONT, ACCENT_COLOR), emptyList(), built = true)
+        FaceId.BIG_ANALOG -> c(Family.CLASSIC, id.label, listOf(FACE_COLOR, ACCENT_COLOR, FONT, StyleRow.CLEAR_BG), emptyList(), built = true)
     }
 }
 

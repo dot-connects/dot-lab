@@ -2,6 +2,9 @@
 
 package kr.dot.sb.settings
 
+import androidx.compose.ui.res.stringResource
+import kr.dot.sb.R
+
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.Canvas
@@ -451,7 +454,7 @@ fun PermLine(perms: List<Perm>, modifier: Modifier = Modifier) {
 @Composable
 private fun PermLineRow(perm: Perm, modifier: Modifier, onClick: () -> Unit) {
     Row(
-        modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClickLabel = perm.ko + " 허용하기", onClick = onClick).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 10.dp),
+        modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClickLabel = stringResource(R.string.more_perm_allow_label, perm.ko), onClick = onClick).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(8.dp).clip(CircleShape).background(SK.danger))
@@ -460,7 +463,7 @@ private fun PermLineRow(perm: Perm, modifier: Modifier, onClick: () -> Unit) {
                 // plan-r15 F7: the line names what the grant is for
                 append(perm.need + " · ")
                 // plan-r16 T9: the screen saver line is a warning ("끄러 가기"), not a grant
-                withStyle(SpanStyle(fontFamily = Fonts.ui(700), fontWeight = FontWeight.Bold, textDecoration = TextDecoration.Underline)) { append(if (perm == Perm.SCREEN_SAVER) perm.button else "허용하기") }
+                withStyle(SpanStyle(fontFamily = Fonts.ui(700), fontWeight = FontWeight.Bold, textDecoration = TextDecoration.Underline)) { append(if (perm == Perm.SCREEN_SAVER) perm.button else stringResource(R.string.more_perm_allow)) }
             },
             color = SK.danger, fontSize = 13.sp, fontFamily = Fonts.ui(500), fontWeight = FontWeight(500),
         )
@@ -535,7 +538,7 @@ fun RadioRow(title: String, subtitle: String?, selected: Boolean, onClick: () ->
 
 /** "자세히" (mockup `more()`): folded rows; open from the start on a two-pane page. [label]: 더 꾸미기 in the theme editor (F9). */
 @Composable
-fun More(label: String = "자세히", content: @Composable ColumnScope.() -> Unit) {
+fun More(label: String = stringResource(R.string.more_details), content: @Composable ColumnScope.() -> Unit) {
     var open by rememberSaveable { mutableStateOf<Boolean?>(null) }
     val shown = open ?: LocalTwoPane.current
     Column(Modifier.fillMaxWidth()) {
@@ -555,7 +558,7 @@ fun More(label: String = "자세히", content: @Composable ColumnScope.() -> Uni
 fun PresetSwatches(sets: List<List<Long>>, selected: Int, onSelect: (Int) -> Unit, blend: Boolean = false) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         sets.forEachIndexed { i, set ->
-            Box(Modifier.size(48.dp).clip(CircleShape).clickable(onClickLabel = "색 조합 ${i + 1} 고르기") { onSelect(i) }, Alignment.Center) {
+            Box(Modifier.size(48.dp).clip(CircleShape).clickable(onClickLabel = stringResource(R.string.more_color_set, i + 1)) { onSelect(i) }, Alignment.Center) {
                 if (i == selected) Box(Modifier.size(46.dp).border(2.dp, SK.text, CircleShape))
                 Canvas(Modifier.size(36.dp).clip(CircleShape)) {
                     if (blend) drawRect(Brush.linearGradient(set.map { it.c() }))
@@ -577,7 +580,7 @@ fun NamedSwatches(names: List<Pair<String, Long>>, color: Long, onChangeFinished
     Column(Modifier.fillMaxWidth()) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             names.forEach { (n, c) -> NamedDot(n, c.c(), c == color, showNames) { onChange(c); onChangeFinished?.invoke() } }
-            NamedDot("직접 고르기", null, custom || open) { open = !open }
+            NamedDot(stringResource(R.string.more_custom_color), null, custom || open) { open = !open }
         }
         if (open) HsvPicker(color, onChange, Modifier.padding(top = 8.dp), onChangeFinished)
     }
@@ -824,8 +827,8 @@ fun DeleteDialog(title: String, onDismiss: () -> Unit, onDelete: () -> Unit) {
         onDismissRequest = onDismiss,
         containerColor = SK.surface,
         title = { T(title, 18.sp, 700) },
-        confirmButton = { ActionButton("지우기", { onDismiss(); onDelete() }, danger = true) },
-        dismissButton = { ActionButton("취소", onDismiss, primary = false) },
+        confirmButton = { ActionButton(stringResource(R.string.more_delete), { onDismiss(); onDelete() }, danger = true) },
+        dismissButton = { ActionButton(stringResource(R.string.more_cancel), onDismiss, primary = false) },
     )
 }
 
@@ -840,7 +843,7 @@ fun UndoBar(text: String, key: Any, onUndo: () -> Unit, onGone: () -> Unit) {
     ) {
         T(text, 14.sp, 500, SK.text, Modifier.weight(1f), maxLines = 1)
         Box(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable { onUndo(); gone() }.padding(horizontal = 14.dp), Alignment.Center) {
-            T("되돌리기", 14.sp, 700, SK.accentText)
+            T(stringResource(R.string.more_undo), 14.sp, 700, SK.accentText)
         }
     }
 }

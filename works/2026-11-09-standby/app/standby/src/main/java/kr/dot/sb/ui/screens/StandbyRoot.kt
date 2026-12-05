@@ -1,5 +1,7 @@
 package kr.dot.sb.ui.screens
 
+import kr.dot.sb.R
+import androidx.compose.ui.res.stringResource
 import kr.dot.sb.settings.Pages
 import kr.dot.sb.ui.theme.BURN_IN_BLEED
 import kr.dot.sb.ui.theme.ThemeBackground
@@ -228,8 +230,11 @@ internal fun RootImpl(
         val th = LocalTheme.current
         val ink = remember(state.night, th) { Ink.of(state.night, null, th) }
         val layer = topLayer(state, npOpen)
-        val widgets = remember(config.widgetLeft, config.widgetRight) {
-            Board("widgets", "기본 페이지", Layout.TWO, listOf(config.widgetLeft, config.widgetRight))
+        val toDay = stringResource(R.string.card_to_day)
+        val toNight = stringResource(R.string.card_to_night)
+        val widgetsName = stringResource(R.string.card_page_default)
+        val widgets = remember(config.widgetLeft, config.widgetRight, widgetsName) {
+            Board("widgets", widgetsName, Layout.TWO, listOf(config.widgetLeft, config.widgetRight))
         }
         // plan-r15 D2: a banner or live pill over a short screen shrinks the pages (pinned at the bottom) below it
         val band = if (h > w) 0.dp else overlayBand(state, config, layer, editing, w, h)
@@ -282,7 +287,7 @@ internal fun RootImpl(
                     Box(
                         Modifier.align(Alignment.TopEnd).padding(Grid.margin(s) / 2).size(d).clip(CircleShape)
                             .background(ink.ink.copy(alpha = 0.16f)).tap { act.toggleNight() }
-                            .semantics { contentDescription = if (nightNow) "낮 화면으로" else "밤 화면으로" },
+                            .semantics { contentDescription = if (nightNow) toDay else toNight },
                         Alignment.Center,
                     ) { kr.dot.sb.ui.cards.IconView(if (nightNow) kr.dot.sb.ui.cards.Ic.SUN else kr.dot.sb.ui.cards.Ic.MOON, ink.ink2, Modifier.size(d * 0.55f)) }
                 }

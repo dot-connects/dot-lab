@@ -1,5 +1,7 @@
 package kr.dot.sb.model
 
+import androidx.annotation.StringRes
+import kr.dot.sb.R
 import java.time.LocalDate
 
 /**
@@ -9,44 +11,44 @@ import java.time.LocalDate
 
 /** The 11 iPhone clock fonts mapped to bundled open fonts (design-system.md §4.3, spec C10). */
 /** [hangul] = a font with Hangul, offered only to 한글 시계 (plan-r10); the others are digit fonts. */
-enum class FontId(val ko: String, val ios: String, val defaultWeight: Int, val hangul: Boolean = false) {
+enum class FontId(@StringRes val label: Int, val ios: String, val defaultWeight: Int, val hangul: Boolean = false) {
     /** The theme's digit font + weight + digit style (r9 D4b); resolved by [kr.dot.sb.ui.theme.StandbyTheme.digits]. */
-    THEME("테마 글꼴", "Theme", 600),
-    BOLD("굵게", "Bold", 800),
-    LIGHT("가늘게", "Light", 250),
-    ROUNDED("둥글게", "Rounded", 800),
-    STENCIL("끊어진 글씨", "Stencil", 800),
-    SERIF("명조", "Serif", 500),
-    SERIF_HEAVY("굵은 명조", "Serif Heavy", 900),
-    SLAB("네모 받침", "Slab", 700),
-    RAILS("줄무늬", "Rails", 800),
-    CONDENSED("좁게", "디지털", 600),
-    ROUNDED_HEAVY("둥근 굵은 글씨", "풍선", 950),
-    THIN("얇게", "파스텔", 350),
+    THEME(R.string.model_font_theme, "Theme", 600),
+    BOLD(R.string.model_font_bold, "Bold", 800),
+    LIGHT(R.string.model_font_light, "Light", 250),
+    ROUNDED(R.string.model_font_rounded, "Rounded", 800),
+    STENCIL(R.string.model_font_stencil, "Stencil", 800),
+    SERIF(R.string.model_font_serif, "Serif", 500),
+    SERIF_HEAVY(R.string.model_font_serif_heavy, "Serif Heavy", 900),
+    SLAB(R.string.model_font_slab, "Slab", 700),
+    RAILS(R.string.model_font_rails, "Rails", 800),
+    CONDENSED(R.string.model_font_condensed, "디지털", 600),
+    ROUNDED_HEAVY(R.string.model_font_rounded_heavy, "풍선", 950),
+    THIN(R.string.model_font_thin, "파스텔", 350),
     // r10 face fonts (plan-r10 Global Constraints: default font per new face)
-    OUTFIT("아주 가늘게", "Outfit", 100),
-    BIG_SHOULDERS("좁고 굵게", "Big Shoulders", 900),
-    BAGEL("통통하게", "Bagel Fat One", 400),
-    TITAN("스티커", "Titan One", 400),
-    FREDOKA("동글게", "Fredoka", 700),
-    OSWALD("길쭉하게", "Oswald", 600),
-    PLEX_MONO("타자기", "IBM Plex Mono", 500),
-    BARLOW("반듯하게", "Barlow Condensed", 600),
-    JOST("동그란 글씨", "Jost", 500),
-    PLAYFAIR("멋 낸 명조", "Playfair Display", 800),
+    OUTFIT(R.string.model_font_outfit, "Outfit", 100),
+    BIG_SHOULDERS(R.string.model_font_big_shoulders, "Big Shoulders", 900),
+    BAGEL(R.string.model_font_bagel, "Bagel Fat One", 400),
+    TITAN(R.string.model_font_titan, "Titan One", 400),
+    FREDOKA(R.string.model_font_fredoka, "Fredoka", 700),
+    OSWALD(R.string.model_font_oswald, "Oswald", 600),
+    PLEX_MONO(R.string.model_font_plex_mono, "IBM Plex Mono", 500),
+    BARLOW(R.string.model_font_barlow, "Barlow Condensed", 600),
+    JOST(R.string.model_font_jost, "Jost", 500),
+    PLAYFAIR(R.string.model_font_playfair, "Playfair Display", 800),
     // 한글 시계 fonts (mockup KFONTS)
-    HANGUL_SERIF("명조", "Gowun Batang", 700, hangul = true),
-    HANGUL_GOTHIC("고딕", "Pretendard", 700, hangul = true),
-    HANGUL_ROUND("둥근 고딕", "Jua", 400, hangul = true),
-    HANGUL_PEN("손글씨", "Nanum Pen Script", 400, hangul = true),
+    HANGUL_SERIF(R.string.model_font_hangul_serif, "Gowun Batang", 700, hangul = true),
+    HANGUL_GOTHIC(R.string.model_font_hangul_gothic, "Pretendard", 700, hangul = true),
+    HANGUL_ROUND(R.string.model_font_hangul_round, "Jua", 400, hangul = true),
+    HANGUL_PEN(R.string.model_font_hangul_pen, "Nanum Pen Script", 400, hangul = true),
 }
 
 /** r10 dropped RAINBOW and GLASS; [kr.dot.sb.settings.ConfigCodec] reads them as SOLID. */
-enum class Effect(val ko: String) { SOLID("단색"), TWO_COLOR("두 색"), GLOW("빛 번짐") }
-enum class Background(val ko: String) { BLACK("검정"), COLOR("단색"), GRADIENT("그라데이션") }
+enum class Effect(@StringRes val label: Int) { SOLID(R.string.model_effect_solid), TWO_COLOR(R.string.model_effect_two_color), GLOW(R.string.model_effect_glow) }
+enum class Background(@StringRes val label: Int) { BLACK(R.string.model_bg_black), COLOR(R.string.model_bg_color), GRADIENT(R.string.model_bg_gradient) }
 /** r10: Latin digits only (the other numeral systems and their UI are gone; stored values read as LATN). */
-enum class Numerals(val ko: String) {
-    LATN("서양 (0123)");
+enum class Numerals(@StringRes val label: Int) {
+    LATN(R.string.model_numerals_latn);
 
     fun convert(s: String): String = s
 }
@@ -55,20 +57,26 @@ enum class Numerals(val ko: String) {
  * [kr.dot.sb.settings.ConfigCodec] reads them as DAYPAPER, MOODLIGHT (+ the candle edit) and IPHONE. [ko] is for
  * logs and settings rows only — pickers show previews, never names.
  */
-enum class Theme(val ko: String) {
-    IPHONE("기본"), DAYPAPER("종이"), RADIO("라디오"), MOODLIGHT("무드등"), SKY("하늘"), NEON("네온"), TERMINAL("터미널"),
+enum class Theme(@StringRes val label: Int) {
+    IPHONE(R.string.model_theme_iphone), DAYPAPER(R.string.model_theme_daypaper), RADIO(R.string.model_theme_radio),
+    MOODLIGHT(R.string.model_theme_moodlight), SKY(R.string.model_theme_sky), NEON(R.string.model_theme_neon),
+    TERMINAL(R.string.model_theme_terminal),
 }
 
 /** Board background (r9): the theme's own, or one of eight presets laid under translucent plates. */
-enum class BoardBg(val ko: String) {
-    THEME("테마 기본"), BLACK("검정"), GRAPHITE("진회색"), MIDNIGHT("남색빛"), AMBER("호박빛"), AURORA("오로라"),
-    TIME_OF_DAY("시간에 따라"), PHOTO_BLUR("내 사진 흐리게"), SOLID("색 직접 고르기"),
+enum class BoardBg(@StringRes val label: Int) {
+    THEME(R.string.model_boardbg_theme), BLACK(R.string.model_boardbg_black), GRAPHITE(R.string.model_boardbg_graphite),
+    MIDNIGHT(R.string.model_boardbg_midnight), AMBER(R.string.model_boardbg_amber), AURORA(R.string.model_boardbg_aurora),
+    TIME_OF_DAY(R.string.model_boardbg_time_of_day), PHOTO_BLUR(R.string.model_boardbg_photo_blur), SOLID(R.string.model_boardbg_solid),
 }
 
 /** Reading text size (r9): message / sender / meta only; hero numbers are slot-sized and never scaled. */
 
 /** Full-screen analog dial layout (r9): round dial, edge-following square, four big numerals, bars only, half digital. */
-enum class AnalogStyle(val ko: String) { ROUND("둥근 판"), RECT("네모 판"), BIG4("큰 숫자 4개"), MINIMAL("미니멀"), DUO("시계 둘") }
+enum class AnalogStyle(@StringRes val label: Int) {
+    ROUND(R.string.model_analog_round), RECT(R.string.model_analog_rect), BIG4(R.string.model_analog_big4),
+    MINIMAL(R.string.model_analog_minimal), DUO(R.string.model_analog_duo),
+}
 
 /** 앱 바로가기: the most apps one card holds. */
 const val MAX_APPS = 8
@@ -92,7 +100,9 @@ enum class AppSource { PICKED, RECENT, FREQUENT }
 enum class IconStyle { ORIGINAL, THEMED }
 
 /** plan-r15 E8: the unfold mood light's motion. */
-enum class MoodEffect(val ko: String) { STILL("그대로"), CYCLE("색 바뀜"), BREATHE("숨쉬기"), CANDLE("촛불") }
+enum class MoodEffect(@StringRes val label: Int) {
+    STILL(R.string.model_mood_still), CYCLE(R.string.model_mood_cycle), BREATHE(R.string.model_mood_breathe), CANDLE(R.string.model_mood_candle),
+}
 
 /**
  * plan-r15 E8 mood light: [bright] = bar position 0..1 (perceptual, [kr.dot.sb.platform.Brightness.fromBar]) up to the
@@ -101,13 +111,15 @@ enum class MoodEffect(val ko: String) { STILL("그대로"), CYCLE("색 바뀜"),
 data class Mood(val bright: Float = 0.6f, val color: Long = 0xFFFFB36B, val effect: MoodEffect = MoodEffect.STILL, val speed: Float = 0.5f)
 
 /** Mood light colours: the glow colours + 분홍/보라/하늘 (E8). */
-val MOOD_COLORS = listOf(
-    "주황" to 0xFFFFB36BL, "호박빛" to 0xFFFFA81FL, "빨강" to 0xFFFF453AL, "민트" to 0xFF85D4BAL, "흰색" to 0xFFFFFFFFL,
-    "분홍" to 0xFFFF8FB8L, "보라" to 0xFFB48CFFL, "하늘" to 0xFF7CC8FFL,
+val MOOD_COLORS: List<Pair<Int, Long>> = listOf(
+    R.string.model_moodcolor_orange to 0xFFFFB36BL, R.string.model_moodcolor_amber to 0xFFFFA81FL,
+    R.string.model_moodcolor_red to 0xFFFF453AL, R.string.model_moodcolor_mint to 0xFF85D4BAL,
+    R.string.model_moodcolor_white to 0xFFFFFFFFL, R.string.model_moodcolor_pink to 0xFFFF8FB8L,
+    R.string.model_moodcolor_purple to 0xFFB48CFFL, R.string.model_moodcolor_sky to 0xFF7CC8FFL,
 )
 
 /** r11 theme editor: the glow's shape (무드등). */
-enum class GlowShape(val ko: String) { ROUND("둥글게"), SUNSET("노을"), TWIN("두 곳") }
+enum class GlowShape(@StringRes val label: Int) { ROUND(R.string.model_glow_round), SUNSET(R.string.model_glow_sunset), TWIN(R.string.model_glow_twin) }
 
 /** r13 사용자 지정 (plan-r13 A2): 배경 종류, 테두리, 질감, 카드 글꼴, 글자 두께. */
 enum class BgKind { SOLID, GRADIENT, GLOW }
@@ -200,26 +212,37 @@ data class ThemeEdit(
 /** 내 테마로 저장: a theme plus its edit under a name; listed first in the theme strip. */
 data class MyTheme(val name: String, val base: Theme, val edit: ThemeEdit)
 
-enum class ClockLayout(val ko: String) { IPHONE("기본"), CENTER("가운데"), TWO_LINES("두 줄") }
-enum class AnalogNumbers(val ko: String) { FOUR("12·3·6·9"), TWELVE("1~12 모두"), ROMAN("로마 숫자"), NONE("없음"), DUO("Duo") }
-enum class AnalogTicks(val ko: String) { IPHONE("기본"), SHORT("짧게"), HOURS("정시만"), NONE("없음") }
+enum class ClockLayout(@StringRes val label: Int) { IPHONE(R.string.model_layout_default), CENTER(R.string.model_layout_center), TWO_LINES(R.string.model_layout_two_lines) }
+enum class AnalogNumbers(@StringRes val label: Int) {
+    FOUR(R.string.model_numbers_four), TWELVE(R.string.model_numbers_twelve), ROMAN(R.string.model_numbers_roman),
+    NONE(R.string.model_numbers_none), DUO(R.string.model_numbers_duo),
+}
+enum class AnalogTicks(@StringRes val label: Int) {
+    IPHONE(R.string.model_ticks_default), SHORT(R.string.model_ticks_short), HOURS(R.string.model_ticks_hours), NONE(R.string.model_ticks_none),
+}
 
 /** Relief faces' 보기 (r11 Part C): the day dial, the 야광 dial always, or 야광 only at night. */
-enum class LumeView(val ko: String) { DAY("낮"), LUME("야광"), NIGHT("밤에만 야광") }
+enum class LumeView(@StringRes val label: Int) { DAY(R.string.model_lume_day), LUME(R.string.model_lume_lume), NIGHT(R.string.model_lume_night) }
 
 /** 입체 네모 hour numerals (12/3/6/9). */
-enum class SquareNumerals(val ko: String) { THIN("가는 숫자"), SANDWICH("새긴 숫자"), NONE("숫자 없음") }
+enum class SquareNumerals(@StringRes val label: Int) { THIN(R.string.model_sqnum_thin), SANDWICH(R.string.model_sqnum_sandwich), NONE(R.string.model_sqnum_none) }
 
 /** Full-screen clock faces in vertical-swipe order (spec C1), plus the two other places a styled time appears. */
-enum class FaceId(val ko: String) {
-    DIGITAL("디지털"), ANALOG("아날로그"), WORLD("세계"), SOLAR("파스텔"), FLOAT("풍선"), DESK("책상"), PHOTOS_TIME("사진 위 시간"),
+enum class FaceId(@StringRes val label: Int) {
+    DIGITAL(R.string.model_face_digital), ANALOG(R.string.model_face_analog), WORLD(R.string.model_face_world),
+    SOLAR(R.string.model_face_solar), FLOAT(R.string.model_face_float), DESK(R.string.model_face_desk),
+    PHOTOS_TIME(R.string.model_face_photos_time),
     // r10 clock gallery (plan-r10 Tasks 6-9); until their renderer lands they draw as DIGITAL
-    THIN("가는 선"), SPLIT("시·분 나눔"), COLOR_BLOCK("색 블록"), STICKER("스티커"), BALLS("공 숫자"), FLIP("플립"), LED("LED"),
-    LCD("액정"), DOT_MATRIX("전광판"), WALL("벽시계"), CALENDAR("달력과 시계"), HANGUL("한글 시계"), DAY_BAR("하루 막대"), RIM("테두리 초"),
+    THIN(R.string.model_face_thin), SPLIT(R.string.model_face_split), COLOR_BLOCK(R.string.model_face_color_block),
+    STICKER(R.string.model_face_sticker), BALLS(R.string.model_face_balls), FLIP(R.string.model_face_flip), LED(R.string.model_face_led),
+    LCD(R.string.model_face_lcd), DOT_MATRIX(R.string.model_face_dot_matrix), WALL(R.string.model_face_wall),
+    CALENDAR(R.string.model_face_calendar), HANGUL(R.string.model_face_hangul), DAY_BAR(R.string.model_face_day_bar),
+    RIM(R.string.model_face_rim),
     // r11 Part C (spec-relief-clocks.md): watch-dial faces with applied lume capsules
-    RELIEF("입체 시계"), RELIEF_SQUARE("입체 네모"), RELIEF_DIGITAL("입체 디지털"),
+    RELIEF(R.string.model_face_relief), RELIEF_SQUARE(R.string.model_face_relief_square), RELIEF_DIGITAL(R.string.model_face_relief_digital),
     // 11-30 (mockups/homeview-faces.src.html): faces on their own coloured dial
-    BIG_ANALOG("큰 숫자 아날로그"), FADE("흐려지는 숫자"), MODULAR("모듈"), GLASS_PHOTO("사진 위 유리 시계"),
+    BIG_ANALOG(R.string.model_face_big_analog), FADE(R.string.model_face_fade), MODULAR(R.string.model_face_modular),
+    GLASS_PHOTO(R.string.model_face_glass_photo),
 }
 
 data class ClockStyle(
@@ -324,25 +347,27 @@ data class ClockStyle(
     }
 }
 
-enum class Layout(val ko: String, val slots: Int) {
-    ONE("한 칸", 1), TWO("두 칸", 2), BIG2("큰 칸 + 작은 칸 2", 3), TWO2("작은 칸 2 + 큰 칸", 3), FOUR("네 칸", 4), THREE("세 칸", 3)
+enum class Layout(@StringRes val label: Int, val slots: Int) {
+    ONE(R.string.model_slots_one, 1), TWO(R.string.model_slots_two, 2), BIG2(R.string.model_slots_big2, 3),
+    TWO2(R.string.model_slots_two2, 3), FOUR(R.string.model_slots_four, 4), THREE(R.string.model_slots_three, 3)
 }
 
 /** 달력 card looks (11-30): the theme's month / events card, or the paper month over a huge day number. Card arrows switch them. */
-enum class CalendarStyle(val ko: String) { BASIC("기본"), BIG_DATE("큰 날짜") }
+enum class CalendarStyle(@StringRes val label: Int) { BASIC(R.string.model_calstyle_basic), BIG_DATE(R.string.model_calstyle_big_date) }
 
-enum class CardType(val ko: String) {
+enum class CardType(@StringRes val label: Int) {
     /** Any of 내 시계: every clock card uses [AppConfig.clockCardFace]. */
-    CLOCK("시계"), MUSIC("미디어"), TIMER("집중 타이머"), SLEEP("수면 소리"),
-    DDAY("D-day"), AGENDA("오늘 일정"), USAGE("Claude·Codex 사용량"), WEATHER("날씨"), CALENDAR("달력"), MEMORIES("추억"),
+    CLOCK(R.string.model_card_clock), MUSIC(R.string.model_card_music), TIMER(R.string.model_card_timer), SLEEP(R.string.model_card_sleep),
+    DDAY(R.string.model_card_dday), AGENDA(R.string.model_card_agenda), USAGE(R.string.model_card_usage),
+    WEATHER(R.string.model_card_weather), CALENDAR(R.string.model_card_calendar), MEMORIES(R.string.model_card_memories),
     /** Launcher shortcuts (plan-r14 C1, replaced the r9 phone widget); the packages live in [SlotOptions.apps]. Boards only. */
-    APPS("앱 바로가기"),
+    APPS(R.string.model_card_apps),
     /** The phone's notifications (r9: the old stack and list cards decode to this, D3). */
-    NOTIF("알림"),
+    NOTIF(R.string.model_card_notif),
     /** 다음 알람 + [빠른 알람] [알람 앱 열기] (11-14 #8). */
-    ALARM("알람"),
+    ALARM(R.string.model_card_alarm),
     /** Charge %, time to full, charge curve; the big slots add sound mode, ring volume, brightness, 방해 금지. */
-    BATTERY("배터리");
+    BATTERY(R.string.model_card_battery);
 
     val isNotif: Boolean get() = this == NOTIF
 }
@@ -365,20 +390,26 @@ data class Board(
     val on: Boolean = true,
 )
 
-enum class NightMode(val ko: String) { AUTO("방이 어두워지면"), SCHEDULE("정한 시간에"), OFF("끔") }
-enum class DisplayOff(val ko: String) { AUTO("방이 어두우면"), AFTER_20S("20초 뒤"), NEVER("끄지 않기") }
-enum class UnfoldAction(val ko: String) { BOOK_BOARD("펼친 화면"), MOOD_LIGHT("무드등") }
+enum class NightMode(@StringRes val label: Int) { AUTO(R.string.model_night_auto), SCHEDULE(R.string.model_night_schedule), OFF(R.string.model_off) }
+enum class DisplayOff(@StringRes val label: Int) { AUTO(R.string.model_displayoff_auto), AFTER_20S(R.string.model_displayoff_20s), NEVER(R.string.model_displayoff_never) }
+enum class UnfoldAction(@StringRes val label: Int) { BOOK_BOARD(R.string.model_unfold_board), MOOD_LIGHT(R.string.model_unfold_mood) }
 /** r10: one "백색소음" (the old brown-noise generator); stored PINK/BROWN read as WHITE. */
-enum class SleepSound(val ko: String) { RAIN("빗소리"), WAVES("파도"), FIRE("장작불"), WHITE("백색소음") }
+enum class SleepSound(@StringRes val label: Int) {
+    RAIN(R.string.model_sound_rain), WAVES(R.string.model_sound_waves), FIRE(R.string.model_sound_fire), WHITE(R.string.model_sound_white),
+}
 
 /** Timer end alert (r15 §5): played 3 times when a countdown ends; tones in platform/TimerSound. */
-enum class TimerAlert(val ko: String) { TWO_TONE("맑은 두 음"), BELL("부드러운 종"), RISING("오르는 세 음"), VIBRATE("진동만"), OFF("끔") }
+enum class TimerAlert(@StringRes val label: Int) {
+    TWO_TONE(R.string.model_alert_two_tone), BELL(R.string.model_alert_bell), RISING(R.string.model_alert_rising),
+    VIBRATE(R.string.model_alert_vibrate), OFF(R.string.model_off),
+}
 
 /** Sleep timer choices (settings chips, the sleep card's minutes chip). */
 val SLEEP_MINUTES = listOf(15, 30, 45, 60, 90)
 
 data class DDay(val name: String, val date: LocalDate)
-data class City(val name: String, val lat: Double, val lon: Double)
+/** [zone] = IANA zone ("Europe/London") for the world clock; null = saved before zones were stored (see Cities.zoneOf). */
+data class City(val name: String, val lat: Double, val lon: Double, val zone: String? = null)
 
 data class AppConfig(
     /**
@@ -506,9 +537,12 @@ object Presets {
 
 /** A [빠른 알람] choice: [minutes] from now, or the next [at] (the "직접 정하기" time). */
 data class QuickAlarm(val minutes: Int? = null, val at: java.time.LocalTime? = null) {
-    val label: String get() = when {
-        minutes != null -> "+" + listOfNotNull((minutes / 60).takeIf { it > 0 }?.let { "${it}시간" }, (minutes % 60).takeIf { it > 0 }?.let { "${it}분" }).joinToString(" ")
-        else -> "내일 ${at!!.hour}:%02d".format(at.minute)
+    fun label(ctx: android.content.Context): String = when {
+        minutes != null -> "+" + listOfNotNull(
+            (minutes / 60).takeIf { it > 0 }?.let { ctx.getString(R.string.model_quick_hours, it) },
+            (minutes % 60).takeIf { it > 0 }?.let { ctx.getString(R.string.model_quick_minutes, it) },
+        ).joinToString(" ")
+        else -> ctx.getString(R.string.model_quick_tomorrow, at!!.hour, at.minute)
     }
 
     /** When it rings, from [now] (seconds dropped): a clock time is its next occurrence. */

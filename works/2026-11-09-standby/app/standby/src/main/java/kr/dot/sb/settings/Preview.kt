@@ -1,5 +1,7 @@
 package kr.dot.sb.settings
 
+import androidx.compose.ui.res.stringResource
+import kr.dot.sb.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -140,6 +142,10 @@ fun PreviewFrame(
 
 /** A fixed, fully-populated state for previews (the real feeds are not needed in settings). */
 object Sample {
+    // Sample data is built outside composition (no Context), so it follows the default locale: Korean text is the
+    // original literal, anything else gets the English one.
+    private fun loc(ko: String, en: String) = if (java.util.Locale.getDefault().language == "ko") ko else en
+
     private val now: LocalDateTime = LocalDateTime.of(2026, 11, 9, 21, 41)
 
     private fun gradient(w: Int, h: Int, top: Int, bottom: Int, ridge: Int) = run {
@@ -174,14 +180,14 @@ object Sample {
             days = listOf(kr.dot.sb.ui.state.DayTemp(now.toLocalDate().plusDays(2), 8, 3, WeatherCondition.RAIN)),
             sunrise = java.time.LocalTime.of(7, 5), sunset = java.time.LocalTime.of(17, 25),
         ),
-        agenda = listOf(AgendaItem("09:30", "팀 회의", 0xFF4D9BEF), AgendaItem("13:00", "병원 예약", 0xFFFF9C56), AgendaItem("19:00", "헬스", 0xFF6FDC86)),
+        agenda = listOf(AgendaItem("09:30", loc("팀 회의", "Team meeting"), 0xFF4D9BEF), AgendaItem("13:00", loc("병원 예약", "Doctor appointment"), 0xFFFF9C56), AgendaItem("19:00", loc("헬스", "Gym"), 0xFF6FDC86)),
         nextAlarm = LocalDateTime.of(2026, 11, 10, 6, 30),
         timers = mapOf("desk-1" to TimerState(leftSec = 18 * 60 + 24, running = true)),
-        photos = listOf(Photo(photo, "설악산", "2025년 10월 18일")),
-        memory = Photo(photo, "설악산", "2023년 11월 9일", yearsAgo = 3),
+        photos = listOf(Photo(photo, loc("설악산", "Mountains"), loc("2025년 10월 18일", "Oct 18, 2025"))),
+        memory = Photo(photo, loc("설악산", "Mountains"), loc("2023년 11월 9일", "Nov 9, 2023"), yearsAgo = 3),
         notifications = sampleNotifs(),
         battery = sampleBattery(),
-        phone = kr.dot.sb.ui.state.PhoneControls(kr.dot.sb.ui.state.Ringer.VIBRATE, 0.55f, dnd = false, dndAccess = true, network = "와이파이"),
+        phone = kr.dot.sb.ui.state.PhoneControls(kr.dot.sb.ui.state.Ringer.VIBRATE, 0.55f, dnd = false, dndAccess = true, network = loc("와이파이", "Wi-Fi")),
     )
 
     /** 배터리 card preview: 68 % on a 15 W charger since 14:02 (23 %), full in 1 h 12 min (mockup round 3 "충전 중"). */
@@ -196,9 +202,9 @@ object Sample {
     private fun sampleNotifs(): List<kr.dot.sb.ui.state.NotifItem> {
         val t = now.atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
         return listOf(
-            kr.dot.sb.ui.state.NotifItem("p1", "카카오톡", "com.kakao.talk", "엄마", "저녁 먹었어?", t, plateColor = 0xFFF5D000),
-            kr.dot.sb.ui.state.NotifItem("p2", "쿠팡", "com.coupang.mobile", "배송 완료", "문 앞에 도착했습니다", t - 12 * 60_000, plateColor = 0xFFE1393B),
-            kr.dot.sb.ui.state.NotifItem("p3", "캘린더", "com.samsung.android.calendar", "팀 회의", "10:30 · 3층 회의실", t - 20 * 60_000, plateColor = 0xFF3478F6),
+            kr.dot.sb.ui.state.NotifItem("p1", loc("카카오톡", "Messages"), "com.kakao.talk", loc("엄마", "Mom"), loc("저녁 먹었어?", "Dinner at 7?"), t, plateColor = 0xFFF5D000),
+            kr.dot.sb.ui.state.NotifItem("p2", loc("쿠팡", "Shopping"), "com.coupang.mobile", loc("배송 완료", "Delivered"), loc("문 앞에 도착했습니다", "Left at your door"), t - 12 * 60_000, plateColor = 0xFFE1393B),
+            kr.dot.sb.ui.state.NotifItem("p3", loc("캘린더", "Calendar"), "com.samsung.android.calendar", loc("팀 회의", "Team meeting"), loc("10:30 · 3층 회의실", "10:30 · Room 3F"), t - 20 * 60_000, plateColor = 0xFF3478F6),
         )
     }
 }
@@ -304,7 +310,7 @@ private fun Pick(a: String, b: String, second: Boolean, onPick: (Boolean) -> Uni
 }
 
 @Composable
-private fun DayNight(st: PreviewState) = Pick("낮", "밤", st.night) { st.night = it }
+private fun DayNight(st: PreviewState) = Pick(stringResource(R.string.clock_day), stringResource(R.string.clock_night), st.night) { st.night = it }
 
 /**
  * One slide in its frame. In the phone list: landscape up to 250 dp tall, portrait 300 dp (mockup `.pv`), and never more
@@ -338,6 +344,7 @@ internal fun FullPreview(p: Preview, st: PreviewState, pager: PagerState, phone:
         if (p.dayNight && p.fixed == null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { DayNight(st) }
         // r5: the preview is this phone on a stand; 세로로/가로로 sits on its frame
         val cap = min(if (look.portrait) 340.dp else 290.dp, LocalConfiguration.current.screenHeightDp.dp * 0.56f)
+        val fullDesc = stringResource(R.string.clock_view_full)
         HorizontalPager(pager, Modifier.fillMaxWidth(), pageSpacing = 10.dp, verticalAlignment = Alignment.Top) { i ->
             DeviceStand(
                 look.width(), look.height(), Modifier.fillMaxWidth(), maxHeight = cap, portrait = look.portrait, night = look.night,
@@ -345,7 +352,7 @@ internal fun FullPreview(p: Preview, st: PreviewState, pager: PagerState, phone:
                 overlay = { if (look.dim > 0f) Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = look.dim))) /* literal-ok: dims the preview */ },
             ) {
                 p.slides[i].draw(this, look)
-                if (p.full) Box(Modifier.matchParentSize().clickable(onClickLabel = "전체 화면으로 보기") { onFull(i) })
+                if (p.full) Box(Modifier.matchParentSize().clickable(onClickLabel = fullDesc) { onFull(i) })
             }
         }
         if (p.slides.size > 1) PageDots(p.slides.size, pager.currentPage, Modifier.padding(top = 6.dp))
@@ -370,7 +377,7 @@ internal fun MiniPreview(p: Preview, st: PreviewState, pager: PagerState, phone:
     Row(
         Modifier.fillMaxWidth().shadow(8.dp).background(SK.bg)
             .drawBehind { drawLine(SK.line, Offset(0f, this.size.height), Offset(this.size.width, this.size.height), 1.dp.toPx()) }
-            .clickable(interactionSource = none, indication = null, onClickLabel = "미리보기로 올라가기", onClick = onTop)
+            .clickable(interactionSource = none, indication = null, onClickLabel = stringResource(R.string.clock_scroll_to_preview), onClick = onTop)
             .padding(horizontal = 16.dp, vertical = if (size < 96.dp) 4.dp else 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -397,7 +404,7 @@ internal fun FullScreenPreview(p: Preview, st: PreviewState, phone: Phone, index
     ) {
         SlideFrame(p.slides[index.coerceIn(0, p.slides.lastIndex)], look, Modifier.fillMaxWidth(), maxHeight = maxHeight, radius = 0.dp)
         Box(Modifier.align(Alignment.BottomCenter).systemBarsPadding().padding(bottom = 16.dp).clip(RoundedCornerShape(50)).background(SK.scrim).padding(horizontal = 14.dp, vertical = 8.dp)) {
-            T("화면을 누르면 닫혀요.", 13.sp, 500, SK.text)
+            T(stringResource(R.string.clock_tap_close), 13.sp, 500, SK.text)
         }
     }
 }

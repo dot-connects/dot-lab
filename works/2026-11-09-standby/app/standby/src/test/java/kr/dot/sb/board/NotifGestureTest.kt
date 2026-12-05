@@ -49,7 +49,7 @@ import org.robolectric.annotation.GraphicsMode
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w751dp-h475dp-land-xhdpi")
+@Config(sdk = [34], qualifiers = "ko-rKR-w751dp-h475dp-land-xhdpi")
 class NotifGestureTest {
     @get:Rule val rule = createComposeRule()
 

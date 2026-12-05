@@ -1,5 +1,6 @@
 package kr.dot.sb.platform
 
+import kr.dot.sb.R
 import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationManager
@@ -45,7 +46,7 @@ class DeviceTimerEffects(ctx: Context) : TimerEffects {
         if (!s.running && s.leftSec >= s.totalSec) { nm.cancel(id, ONGOING); return }
         Channels.ensure(app)
         val focus = s.mode == TimerMode.FOCUS
-        val word = if (focus) "집중" else "휴식"
+        val word = app.getString(if (focus) R.string.sys_timer_focus else R.string.sys_timer_break)
         val b = base(id, Channels.TIMER, focus)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -58,21 +59,21 @@ class DeviceTimerEffects(ctx: Context) : TimerEffects {
         if (s.running && left > 0) {
             val end = LocalTime.now().plusSeconds(s.leftSec.toLong())
             b.setContentTitle(word)
-                .setContentText("%d:%02d부터 %s".format(end.hour, end.minute, if (focus) "휴식" else "집중"))
+                .setContentText(app.getString(R.string.sys_timer_next, end.hour, end.minute, app.getString(if (focus) R.string.sys_timer_break else R.string.sys_timer_focus)))
                 .setWhen(System.currentTimeMillis() + left).setShowWhen(true)
                 .setUsesChronometer(true).setChronometerCountDown(true)
                 // gone at 0 instead of counting below it while a late (inexact) end alarm is still on its way
                 .setTimeoutAfter(left)
-                .addAction(action(id, TimerAction.PAUSE, "멈추기"))
+                .addAction(action(id, TimerAction.PAUSE, app.getString(R.string.sys_timer_pause)))
         } else if (s.running) {
-            b.setContentTitle(word).setContentText("시간이 다 됐어요").setShowWhen(false) // the end alarm has not fired yet
+            b.setContentTitle(word).setContentText(app.getString(R.string.sys_timer_done)).setShowWhen(false) // the end alarm has not fired yet
         } else {
-            b.setContentTitle("멈춤 · %02d:%02d 남음".format(s.leftSec / 60, s.leftSec % 60))
-                .setContentText("$word ${s.totalSec / 60}분")
+            b.setContentTitle(app.getString(R.string.sys_timer_paused_left, s.leftSec / 60, s.leftSec % 60))
+                .setContentText(app.getString(R.string.sys_timer_word_min, word, s.totalSec / 60))
                 .setShowWhen(false)
-                .addAction(action(id, TimerAction.START, "계속하기"))
+                .addAction(action(id, TimerAction.START, app.getString(R.string.sys_timer_resume)))
         }
-        nm.notify(id, ONGOING, b.addAction(action(id, TimerAction.RESET, "처음으로")).build())
+        nm.notify(id, ONGOING, b.addAction(action(id, TimerAction.RESET, app.getString(R.string.sys_timer_reset))).build())
     }
 
     override fun ended(id: String, t: PomodoroTimer) {
@@ -84,10 +85,10 @@ class DeviceTimerEffects(ctx: Context) : TimerEffects {
             .setCategory(Notification.CATEGORY_ALARM)
             .setAutoCancel(true)
             .setDeleteIntent(TimerReceiver.pi(app, id, TimerAction.OFF.name))
-        if (breakNext) b.setContentTitle("집중 ${snap.focusSec / 60}분이 끝났어요").setContentText("잠깐 쉬어요 · 휴식 ${snap.breakSec / 60}분")
-            .addAction(action(id, TimerAction.START, "휴식 시작"))
-        else b.setContentTitle("휴식 끝 · 다시 집중할까요?").addAction(action(id, TimerAction.START, "집중 시작"))
-        nm.notify(id, END, b.addAction(action(id, TimerAction.OFF, "끄기")).build())
+        if (breakNext) b.setContentTitle(app.getString(R.string.sys_timer_focus_done, snap.focusSec / 60)).setContentText(app.getString(R.string.sys_timer_rest_msg, snap.breakSec / 60))
+            .addAction(action(id, TimerAction.START, app.getString(R.string.sys_timer_start_break)))
+        else b.setContentTitle(app.getString(R.string.sys_timer_break_done)).addAction(action(id, TimerAction.START, app.getString(R.string.sys_timer_start_focus)))
+        nm.notify(id, END, b.addAction(action(id, TimerAction.OFF, app.getString(R.string.sys_action_off))).build())
         // the sound comes from the player (the channel is silent): same tones as the card, same silent/vibrate/DND rules
         DeviceTimerAlerts.shared(app).play(c.timerAlert, falling = !breakNext, times = 3)
     }
@@ -101,7 +102,7 @@ class DeviceTimerEffects(ctx: Context) : TimerEffects {
         val th = ConfigStore.flow(app).value.baseTheme().tokens
         return Notification.Builder(app, channel)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setSubText("집중 타이머")
+            .setSubText(app.getString(R.string.sys_timer_subtext))
             .setColor((if (focus) th.accent else th.roles.green).toArgb())
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setContentIntent(open())

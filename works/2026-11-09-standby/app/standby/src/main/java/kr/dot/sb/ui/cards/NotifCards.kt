@@ -1,5 +1,8 @@
 package kr.dot.sb.ui.cards
 
+import kr.dot.sb.R
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
@@ -200,7 +203,7 @@ private fun SwipeRow(
                 }
             },
             contentAlignment = Alignment.CenterEnd,
-        ) { Txt("지우기", e.meta, e.on(warn), Modifier.padding(end = 14.dp), weight = 800) }
+        ) { Txt(stringResource(R.string.card_clear), e.meta, e.on(warn), Modifier.padding(end = 14.dp), weight = 800) }
         content(
             Modifier.fillMaxSize()
                 .draggable(
@@ -238,9 +241,11 @@ private fun SwipeRow(
 private fun SwipeToggle(e: Env, on: Boolean, iconOnly: Boolean, onClick: () -> Unit) {
     val fg = if (on) e.on(e.ink.acc) else e.ink.ink2
     val shape = RoundedCornerShape(50)
+    val swipeName = stringResource(R.string.card_swipe_clear)
+    val stateDesc = stringResource(if (on) R.string.card_on else R.string.card_off)
     Box(
         Modifier.requiredHeight(48.dp).widthIn(min = 48.dp)
-            .semantics { contentDescription = "밀어서 지우기"; stateDescription = if (on) "켜짐" else "꺼짐"; role = Role.Switch }
+            .semantics { contentDescription = swipeName; stateDescription = stateDesc; role = Role.Switch }
             .tap(onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -250,7 +255,7 @@ private fun SwipeToggle(e: Env, on: Boolean, iconOnly: Boolean, onClick: () -> U
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             DashArrow(fg, Modifier.size(e.meta * 1.1f, e.meta))
-            if (!iconOnly) Txt("밀어서 지우기", e.meta, fg, weight = 700)
+            if (!iconOnly) Txt(swipeName, e.meta, fg, weight = 700)
         }
     }
 }
@@ -275,7 +280,11 @@ private fun DashArrow(color: Color, modifier: Modifier) = androidx.compose.found
 /** "알림을 왼쪽으로 밀면 지워져요 · 버튼을 다시 누르면 끝" under the rows while 밀어서 지우기 is on. */
 @Composable
 private fun SwipeHint(e: Env, modifier: Modifier = Modifier) =
-    Txt("알림을 왼쪽으로 밀면 지워져요 · 버튼을 다시 누르면 끝나요", e.meta * 0.85f, e.ink.ink2, modifier.fillMaxWidth(), weight = 500, align = TextAlign.Center)
+    Txt(stringResource(R.string.card_swipe_hint), e.meta * 0.85f, e.ink.ink2, modifier.fillMaxWidth(), weight = 500, align = TextAlign.Center)
+
+/** "3 notifications" / "알림 3개". */
+@Composable
+private fun notifCount(n: Int): String = LocalContext.current.resources.getQuantityString(R.plurals.card_notif_count, n, n)
 
 /** Empty / no-access state: bell (or lock) and one line, centred on the card plate. */
 @Composable
@@ -310,8 +319,8 @@ internal fun NotifCard(e: Env, state: StandbyState, actions: StandbyActions, pla
     val req = LocalNotifOpen.current
     LaunchedEffect(req?.value) { if (req?.value == true) { req.value = false; open = true; touched++ } }
     when {
-        !state.permissions.notifications -> return NotifEmpty(e, plate, Ic.LOCK, "눌러서 알림 허용하기") { actions.openSettings("notifications") }
-        state.notifications.isEmpty() -> return NotifEmpty(e, plate, Ic.BELL, "새 알림이 없어요", null)
+        !state.permissions.notifications -> return NotifEmpty(e, plate, Ic.LOCK, stringResource(R.string.card_notif_tap_allow)) { actions.openSettings("notifications") }
+        state.notifications.isEmpty() -> return NotifEmpty(e, plate, Ic.BELL, stringResource(R.string.card_notif_none), null)
     }
     val groups = remember(state.notifications) { notifGroups(state.notifications) }
     // r15 §3 밀어서 지우기: off after 30 s without a dismiss, when the screen goes off (stop) or the card leaves the screen
@@ -376,9 +385,9 @@ private fun NotifClosed(
             else -> Column(Modifier.fillMaxSize()) {
                 val headH = if (low) 32.dp else 40.dp
                 Row(Modifier.fillMaxWidth().height(headH), verticalAlignment = Alignment.CenterVertically) {
-                    Txt("알림 ${total}개", e.meta, e.ink.ink, Modifier.weight(1f), weight = 600, num = true)
+                    Txt(notifCount(total), e.meta, e.ink.ink, Modifier.weight(1f), weight = 600, num = true)
                     if (tier == NotifTier.D || tier == NotifTier.E) {
-                        TextBtn(e, "내용 보기", e.ink.accText, onOpen)
+                        TextBtn(e, stringResource(R.string.card_show_content), e.ink.accText, onOpen)
                         SwipeToggle(e, swipe.on, iconOnly = false, swipe.toggle)
                     } else SwipeToggle(e, swipe.on, iconOnly = true, swipe.toggle)
                 }
@@ -458,7 +467,7 @@ private fun Cluster(e: Env, rest: List<NotifGroup>) {
 private fun IconGrid(e: Env, groups: List<NotifGroup>, total: Int, ih: Dp) {
     val cell = 44.dp
     Column(Modifier.fillMaxSize()) {
-        Box(Modifier.height(24.dp), contentAlignment = Alignment.CenterStart) { Txt("알림 ${total}개", e.meta, e.ink.ink, weight = 600, num = true) } // plan-r15 D3: never a bare number
+        Box(Modifier.height(24.dp), contentAlignment = Alignment.CenterStart) { Txt(notifCount(total), e.meta, e.ink.ink, weight = 600, num = true) } // plan-r15 D3: never a bare number
         val rows = floor((ih - 24.dp) / cell).toInt().coerceAtLeast(1)
         val slots = rows * 2
         val many = groups.size > slots
@@ -489,13 +498,13 @@ private fun NotifOpen(e: Env, state: StandbyState, actions: StandbyActions, swip
     val shape = RoundedCornerShape(max(e.plateRadius * 0.85f, if (e.plateRadius == 0.dp) 0.dp else 10.dp))
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().height(40.dp).padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Txt("알림 ${list.size}개", e.head, e.ink.ink, Modifier.weight(1f), weight = 700, num = true)
-            TextBtn(e, "접기", e.ink.accText, onClose)
+            Txt(notifCount(list.size), e.head, e.ink.ink, Modifier.weight(1f), weight = 700, num = true)
+            TextBtn(e, stringResource(R.string.card_collapse), e.ink.accText, onClose)
             SwipeToggle(e, swipe.on, iconOnly = e.w < 300.dp, swipe.toggle)
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth().fadeBottom(36.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             itemsIndexed(list, key = { _, n -> n.key }) { i, n ->
-                val text = if (n.hidden) "내용 숨김" else n.text
+                val text = if (n.hidden) stringResource(R.string.card_content_hidden) else n.text
                 val time = @Composable { if (e.w >= 200.dp) Txt(ago(n.postedAtEpochMs, state), e.meta, e.ink.ink2, weight = 500, num = true) }
                 SwipeRow(e, n.key, swipe.on, n.clearable, { swipe.clear(listOf(n.key)) }, Modifier.animateItem().fillMaxWidth().then(if (swipe.on) Modifier.clip(shape) else Modifier)) { m ->
                 Column(

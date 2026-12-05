@@ -112,7 +112,7 @@ internal fun DayBarFace(
             }
             // the info column ends where the time (and its 오전/오후) ends
             val infoW = w * 0.951f - (leftTime + painter.measureHm(d.h, d.m, fs) + ampmW) - 16 * k
-            val dateFull = "${d.weekday}요일 · ${d.month}월 ${d.day}일"
+            val dateFull = "${d.weekdayLong} · ${d.dateMd}"
             val tooNarrow = label.measureText(dateFull) > infoW || d.weatherLine?.let { label.measureText(it) > infoW } == true
             // near-square boxes (Flip cover): the right column would cut both lines, so they go under the time
             val lineH = label.capRatio() * label.textSize
@@ -134,7 +134,7 @@ internal fun DayBarFace(
             }
             val x0 = w * 0.049f; val length = w * 0.902f; val y = 266 * k; val thick = 16 * k
             small.textSize = 16 * k; small.color = bar // on the bar, beside the alarm glyph: stays (LARGE ran into it)
-            drawText("하루의 ${(now * 100).toInt()}%", x0, 238 * k + small.capRatio() * small.textSize, small)
+            drawText(d.dayPct, x0, 238 * k + small.capRatio() * small.textSize, small)
             drawRoundRect(x0, y, x0 + length, y + thick, thick / 2, thick / 2, base)
             if (rise != null && set != null && set > rise) drawRect(x0 + length * rise, y, x0 + length * set, y + thick, pale)
             drawRoundRect(x0, y, x0 + length * now, y + thick, thick / 2, thick / 2, fill)
@@ -154,8 +154,8 @@ internal fun DayBarFace(
                 val s = "$word ${t.hour}:%02d".format(t.minute)
                 drawText(s, x0 + length * at - small.measureText(s) / 2, scaleY + 22 * k, small)
             }
-            sun("해 뜸", weather?.sunrise, rise)
-            sun("해 짐", weather?.sunset, set)
+            sun(d.sunriseWord, weather?.sunrise, rise)
+            sun(d.sunsetWord, weather?.sunset, set)
         }
     }
 }
@@ -231,7 +231,7 @@ internal fun RimFace(style: ClockStyle, d: FaceData, ink: Ink, inSlot: Boolean, 
 internal data class NextEvent(val time: String, val title: String, val color: Long)
 
 /** The next timed item still to come today, else the first upcoming one on a later day; null = none. */
-internal fun nextEvent(s: kr.dot.sb.ui.state.StandbyState): NextEvent? {
+internal fun nextEvent(s: kr.dot.sb.ui.state.StandbyState, ctx: android.content.Context): NextEvent? {
     val now = s.now.toLocalTime()
     val today = s.now.toLocalDate()
     fun at(a: kr.dot.sb.ui.state.AgendaItem) = runCatching { LocalTime.parse(a.start) }.getOrNull()
@@ -239,8 +239,8 @@ internal fun nextEvent(s: kr.dot.sb.ui.state.StandbyState): NextEvent? {
         ?.let { return NextEvent(it.start, it.title, it.color) }
     val later = s.upcoming.firstOrNull { it.date?.isAfter(today) == true } ?: return null
     val date = later.date!!
-    val day = if (date == today.plusDays(1)) "내일" else "${date.monthValue}/${date.dayOfMonth}"
-    return NextEvent(if (later.start == "종일") day else "$day ${later.start}", later.title, later.color)
+    val day = if (date == today.plusDays(1)) ctx.getString(kr.dot.sb.R.string.card_tomorrow) else "${date.monthValue}/${date.dayOfMonth}"
+    return NextEvent(if (later.start == ctx.getString(kr.dot.sb.R.string.sys_all_day)) day else "$day ${later.start}", later.title, later.color)
 }
 
 /**
@@ -261,14 +261,14 @@ private fun CacheDrawScope.dayBarPortrait(
     val bar = ink.accent(Color(style.barColor ?: FaceDefaults.BAR)).toArgb()
     val text = ink.ink.toArgb(); val dim = ink.ink2.toArgb()
     val now = barPosition(d.now.toLocalTime())
-    val info = listOfNotNull("${d.weekday}요일 ${d.month}월 ${d.day}일", d.weatherLine).joinToString(" · ")
+    val info = listOfNotNull(d.dateDowMd, d.weatherLine).joinToString(" · ")
     val rows = listOfNotNull(
         next?.let { Triple(it.time, it.title, ink.mapped(Color(it.color)).toArgb()) },
-        d.alarm?.let { Triple("${d.alarmDay} ${d.alarmAmPm}$it", "알람", ink.orange.toArgb()) },
+        d.alarm?.let { Triple("${d.alarmDay} ${d.alarmAmPm}$it", d.alarmWord, ink.orange.toArgb()) },
     )
     val sunLine = weather?.let { wi ->
         val r = wi.sunrise; val st = wi.sunset
-        if (r == null || st == null) null else "해 뜸 ${r.hour}:%02d · 해 짐 ${st.hour}:%02d".format(r.minute, st.minute)
+        if (r == null || st == null) null else "${d.sunriseWord} ${r.hour}:%02d · ${d.sunsetWord} ${st.hour}:%02d".format(r.minute, st.minute)
     }
     val plate = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ink.plate.compositeOver(ink.bg).toArgb() }
     val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = bar }
@@ -293,7 +293,7 @@ private fun CacheDrawScope.dayBarPortrait(
         }
         val by = y(470f); val len = x1 - x0; val thick = 10 * u
         small.textSize = 11 * u; small.color = bar
-        drawText("하루의 ${(now * 100).toInt()}%", x0, by - 12 * u, small)
+        drawText(d.dayPct, x0, by - 12 * u, small)
         drawRoundRect(x0, by, x1, by + thick, thick / 2, thick / 2, base)
         drawRoundRect(x0, by, x0 + len * now, by + thick, thick / 2, thick / 2, fill)
         val xm = x0 + len * now

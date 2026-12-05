@@ -12,7 +12,11 @@ import android.net.Uri
 import android.os.PowerManager
 import android.provider.Settings
 import android.widget.Toast
+import androidx.annotation.StringRes
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import androidx.core.app.NotificationManagerCompat
+import kr.dot.sb.R
 import kr.dot.sb.data.UsageApps
 import kr.dot.sb.model.AppConfig
 import kr.dot.sb.model.AppSource
@@ -22,17 +26,23 @@ import kr.dot.sb.model.CardType
  * The things StandBy needs the user to grant, mockup `PERMS` order (r10 checklist). Photos need none (plan-r15
  * B1). plan-r15 F3/F7: [ko] names the effect, [why] says what you get, [need] is the [PermLine] at the feature.
  */
-enum class Perm(val ko: String, val why: String, val button: String, val need: String) {
+enum class Perm(@StringRes val koRes: Int, @StringRes val whyRes: Int, @StringRes val buttonRes: Int, @StringRes val needRes: Int) {
     /** plan-r16 T9: a warning, not a grant: "missing" while the system screen saver is on and set to ours. */
-    SCREEN_SAVER("화면 보호기 끄기", "화면 보호기가 켜져 있으면 화면이 완전히 꺼지지 않아요. '없음'으로 바꿔 주세요.", "끄러 가기", "화면이 완전히 꺼지려면 화면 보호기를 꺼야 해요"),
-    NOTIFICATIONS("알림 읽기", "알림, 듣는 음악, 알람을 화면에 보여줘요. 알림 내용은 폰 밖으로 나가지 않아요.", "허용하기", "알림을 보려면 허용이 필요해요"),
-    POST("알람 화면 보여주기", "알람이 울릴 때 큰 화면을 띄워요.", "허용하기", "알람 화면을 띄우려면 허용이 필요해요"),
-    FULL_SCREEN("화면이 꺼져 있을 때도 바로 켜기", "화면이 꺼져 있어도 알람 화면과 무드등이 바로 켜져요.", "허용하기", "화면이 꺼져 있을 때 켜지려면 허용이 필요해요"),
-    EXACT_ALARM("타이머가 제때 끝나게", "집중 타이머와 미리 밝히기가 정한 시간에 딱 맞춰 움직여요.", "허용하기", "제때 알리려면 허용이 필요해요"),
-    CALENDAR("캘린더", "오늘 일정과 달력 카드에 일정을 보여줘요.", "허용하기", "일정을 보려면 허용이 필요해요"),
-    BATTERY("밤새 꺼지지 않게 하기", "밤새 켜 두어도 앱이 멈추지 않아요.", "켜러 가기", "밤새 켜 두려면 허용이 필요해요"),
-    USAGE("최근 쓴 앱 보기", "앱 바로가기 카드에 최근에 쓰거나 자주 쓴 앱을 보여줘요. 사용 기록은 폰 밖으로 나가지 않아요.", "허용하기", "최근 쓴 앱을 보려면 허용이 필요해요"),
+    SCREEN_SAVER(R.string.clock_perm_saver, R.string.clock_perm_saver_why, R.string.clock_perm_open_settings, R.string.clock_perm_saver_need),
+    NOTIFICATIONS(R.string.clock_perm_notif, R.string.clock_perm_notif_why, R.string.clock_perm_allow, R.string.clock_perm_notif_need),
+    POST(R.string.clock_perm_post, R.string.clock_perm_post_why, R.string.clock_perm_allow, R.string.clock_perm_post_need),
+    FULL_SCREEN(R.string.clock_perm_fullscreen, R.string.clock_perm_fullscreen_why, R.string.clock_perm_allow, R.string.clock_perm_fullscreen_need),
+    EXACT_ALARM(R.string.clock_perm_alarms, R.string.clock_perm_alarms_why, R.string.clock_perm_allow, R.string.clock_perm_alarms_need),
+    CALENDAR(R.string.clock_perm_calendar, R.string.clock_perm_calendar_why, R.string.clock_perm_allow, R.string.clock_perm_calendar_need),
+    BATTERY(R.string.clock_perm_battery, R.string.clock_perm_battery_why, R.string.clock_perm_open_settings_on, R.string.clock_perm_battery_need),
+    USAGE(R.string.clock_perm_usage, R.string.clock_perm_usage_why, R.string.clock_perm_allow, R.string.clock_perm_usage_need),
     ;
+
+    // Composable getters keep the old `perm.ko` / `.why` / `.button` / `.need` call sites compiling.
+    val ko: String @Composable get() = stringResource(koRes)
+    val why: String @Composable get() = stringResource(whyRes)
+    val button: String @Composable get() = stringResource(buttonRes)
+    val need: String @Composable get() = stringResource(needRes)
 
     companion object {
         /**
@@ -109,7 +119,7 @@ object Perms {
     /** The system page for [p]; false (after a toast) when none opens. */
     fun open(activity: Activity, p: Perm): Boolean {
         for (i in intents(activity, p)) if (runCatching { activity.startActivity(i) }.isSuccess) return true
-        Toast.makeText(activity, "설정 화면이 안 열려요. 폰 설정에서 스탠드 스크린을 찾아 주세요.", Toast.LENGTH_LONG).show()
+        Toast.makeText(activity, activity.getString(R.string.clock_perm_open_failed), Toast.LENGTH_LONG).show()
         return false
     }
 

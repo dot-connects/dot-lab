@@ -1,0 +1,223 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Shared labels (model/Config.kt, ClockRegistry, State.kt) -->
+    <string name="model_off">Off</string>
+
+    <!-- FontId -->
+    <string name="model_font_theme">Theme font</string>
+    <string name="model_font_bold">Bold</string>
+    <string name="model_font_light">Light</string>
+    <string name="model_font_rounded">Rounded</string>
+    <string name="model_font_stencil">Stencil</string>
+    <string name="model_font_serif">Serif</string>
+    <string name="model_font_serif_heavy">Heavy serif</string>
+    <string name="model_font_slab">Slab</string>
+    <string name="model_font_rails">Striped</string>
+    <string name="model_font_condensed">Narrow</string>
+    <string name="model_font_rounded_heavy">Heavy rounded</string>
+    <string name="model_font_thin">Thin</string>
+    <string name="model_font_outfit">Extra light</string>
+    <string name="model_font_big_shoulders">Narrow bold</string>
+    <string name="model_font_bagel">Chunky</string>
+    <string name="model_font_titan">Sticker</string>
+    <string name="model_font_fredoka">Round</string>
+    <string name="model_font_oswald">Tall</string>
+    <string name="model_font_plex_mono">Typewriter</string>
+    <string name="model_font_barlow">Upright</string>
+    <string name="model_font_jost">Circular</string>
+    <string name="model_font_playfair">Elegant serif</string>
+    <string name="model_font_hangul_serif">Serif</string>
+    <string name="model_font_hangul_gothic">Sans</string>
+    <string name="model_font_hangul_round">Rounded sans</string>
+    <string name="model_font_hangul_pen">Handwriting</string>
+
+    <!-- Effect / Background / Numerals -->
+    <string name="model_effect_solid">Solid</string>
+    <string name="model_effect_two_color">Two colors</string>
+    <string name="model_effect_glow">Glow</string>
+    <string name="model_bg_black">Black</string>
+    <string name="model_bg_color">Solid</string>
+    <string name="model_bg_gradient">Gradient</string>
+    <string name="model_numerals_latn">Western (0123)</string>
+
+    <!-- Theme -->
+    <string name="model_theme_iphone">Default</string>
+    <string name="model_theme_daypaper">Paper</string>
+    <string name="model_theme_radio">Radio</string>
+    <string name="model_theme_moodlight">Mood light</string>
+    <string name="model_theme_sky">Sky</string>
+    <string name="model_theme_neon">Neon</string>
+    <string name="model_theme_terminal">Terminal</string>
+
+    <!-- BoardBg -->
+    <string name="model_boardbg_theme">Theme default</string>
+    <string name="model_boardbg_black">Black</string>
+    <string name="model_boardbg_graphite">Graphite</string>
+    <string name="model_boardbg_midnight">Midnight</string>
+    <string name="model_boardbg_amber">Amber</string>
+    <string name="model_boardbg_aurora">Aurora</string>
+    <string name="model_boardbg_time_of_day">By time of day</string>
+    <string name="model_boardbg_photo_blur">My photo, blurred</string>
+    <string name="model_boardbg_solid">Pick a color</string>
+
+    <!-- AnalogStyle -->
+    <string name="model_analog_round">Round dial</string>
+    <string name="model_analog_rect">Square dial</string>
+    <string name="model_analog_big4">Four big numerals</string>
+    <string name="model_analog_minimal">Minimal</string>
+    <string name="model_analog_duo">Two clocks</string>
+
+    <!-- MoodEffect / mood colors / glow shape -->
+    <string name="model_mood_still">Steady</string>
+    <string name="model_mood_cycle">Color shift</string>
+    <string name="model_mood_breathe">Breathing</string>
+    <string name="model_mood_candle">Candle</string>
+    <string name="model_moodcolor_orange">Orange</string>
+    <string name="model_moodcolor_amber">Amber</string>
+    <string name="model_moodcolor_red">Red</string>
+    <string name="model_moodcolor_mint">Mint</string>
+    <string name="model_moodcolor_white">White</string>
+    <string name="model_moodcolor_pink">Pink</string>
+    <string name="model_moodcolor_purple">Purple</string>
+    <string name="model_moodcolor_sky">Sky blue</string>
+    <string name="model_glow_round">Round</string>
+    <string name="model_glow_sunset">Sunset</string>
+    <string name="model_glow_twin">Two spots</string>
+
+    <!-- ClockLayout / AnalogNumbers / AnalogTicks / LumeView / SquareNumerals -->
+    <string name="model_layout_default">Default</string>
+    <string name="model_layout_center">Centered</string>
+    <string name="model_layout_two_lines">Two lines</string>
+    <string name="model_numbers_four">12·3·6·9</string>
+    <string name="model_numbers_twelve">All 1–12</string>
+    <string name="model_numbers_roman">Roman numerals</string>
+    <string name="model_numbers_none">None</string>
+    <string name="model_numbers_duo">Duo</string>
+    <string name="model_ticks_default">Default</string>
+    <string name="model_ticks_short">Short</string>
+    <string name="model_ticks_hours">Hours only</string>
+    <string name="model_ticks_none">None</string>
+    <string name="model_lume_day">Day</string>
+    <string name="model_lume_lume">Lume</string>
+    <string name="model_lume_night">Lume at night only</string>
+    <string name="model_sqnum_thin">Thin numerals</string>
+    <string name="model_sqnum_sandwich">Engraved numerals</string>
+    <string name="model_sqnum_none">No numerals</string>
+
+    <!-- FaceId -->
+    <string name="model_face_digital">Digital</string>
+    <string name="model_face_analog">Analog</string>
+    <string name="model_face_world">World</string>
+    <string name="model_face_solar">Pastel</string>
+    <string name="model_face_float">Balloon</string>
+    <string name="model_face_desk">Desk</string>
+    <string name="model_face_photos_time">Time on photo</string>
+    <string name="model_face_thin">Thin line</string>
+    <string name="model_face_split">Split time</string>
+    <string name="model_face_color_block">Color blocks</string>
+    <string name="model_face_sticker">Stickers</string>
+    <string name="model_face_balls">Ball digits</string>
+    <string name="model_face_flip">Flip</string>
+    <string name="model_face_led">LED</string>
+    <string name="model_face_lcd">LCD</string>
+    <string name="model_face_dot_matrix">Dot matrix</string>
+    <string name="model_face_wall">Wall clock</string>
+    <string name="model_face_calendar">Calendar clock</string>
+    <string name="model_face_hangul">Korean word clock</string>
+    <string name="model_face_day_bar">Day bar</string>
+    <string name="model_face_rim">Rim seconds</string>
+    <string name="model_face_relief">Relief</string>
+    <string name="model_face_relief_square">Relief square</string>
+    <string name="model_face_relief_digital">Relief digital</string>
+    <string name="model_face_big_analog">Big numeral analog</string>
+    <string name="model_face_fade">Fading digits</string>
+    <string name="model_face_modular">Modular</string>
+    <string name="model_face_glass_photo">Glass clock on photo</string>
+
+    <!-- Clock families and style-row part labels -->
+    <string name="model_family_simple">Simple</string>
+    <string name="model_family_pop">Pop</string>
+    <string name="model_family_retro">Retro</string>
+    <string name="model_family_classic">Classic</string>
+    <string name="model_family_gauge">Gauge</string>
+    <string name="model_part_text">Text color</string>
+    <string name="model_part_hour">Hour digit color</string>
+    <string name="model_part_minute">Minute digit color</string>
+    <string name="model_part_city">City color</string>
+    <string name="model_part_lit">Lit dot color</string>
+    <string name="model_part_plate">Plate color</string>
+    <string name="model_part_digit">Digit color</string>
+    <string name="model_part_panel">Panel color</string>
+    <string name="model_part_ink">Ink color</string>
+    <string name="model_part_dot">Dot color</string>
+    <string name="model_part_hand">Hand color</string>
+    <string name="model_part_second">Second hand color</string>
+    <string name="model_part_face">Dial color</string>
+    <string name="model_part_tick">Tick color</string>
+    <string name="model_part_numeral">Numeral color</string>
+    <string name="model_part_day">Weekday color</string>
+    <string name="model_part_calendar">Calendar color</string>
+    <string name="model_part_accent">Accent color</string>
+    <string name="model_part_bar">Bar color</string>
+    <string name="model_part_rim">Rim dot color</string>
+    <string name="model_part_paper">Background color</string>
+
+    <!-- Layout / CalendarStyle / CardType -->
+    <string name="model_slots_one">One slot</string>
+    <string name="model_slots_two">Two slots</string>
+    <string name="model_slots_big2">Large + 2 small</string>
+    <string name="model_slots_two2">2 small + large</string>
+    <string name="model_slots_four">Four slots</string>
+    <string name="model_slots_three">Three slots</string>
+    <string name="model_calstyle_basic">Default</string>
+    <string name="model_calstyle_big_date">Big date</string>
+    <string name="model_card_clock">Clock</string>
+    <string name="model_card_music">Media</string>
+    <string name="model_card_timer">Focus timer</string>
+    <string name="model_card_sleep">Sleep sounds</string>
+    <string name="model_card_dday">Countdown</string>
+    <string name="model_card_agenda">Today\'s events</string>
+    <string name="model_card_usage">Claude·Codex usage</string>
+    <string name="model_card_weather">Weather</string>
+    <string name="model_card_calendar">Calendar</string>
+    <string name="model_card_memories">Memories</string>
+    <string name="model_card_apps">App shortcuts</string>
+    <string name="model_card_notif">Notifications</string>
+    <string name="model_card_alarm">Alarm</string>
+    <string name="model_card_battery">Battery</string>
+
+    <!-- NightMode / DisplayOff / UnfoldAction / SleepSound / TimerAlert -->
+    <string name="model_night_auto">When the room gets dark</string>
+    <string name="model_night_schedule">At set times</string>
+    <string name="model_displayoff_auto">When the room is dark</string>
+    <string name="model_displayoff_20s">After 20 seconds</string>
+    <string name="model_displayoff_never">Never</string>
+    <string name="model_unfold_board">Unfolded screen</string>
+    <string name="model_unfold_mood">Mood light</string>
+    <string name="model_sound_rain">Rain</string>
+    <string name="model_sound_waves">Waves</string>
+    <string name="model_sound_fire">Fireplace</string>
+    <string name="model_sound_white">White noise</string>
+    <string name="model_alert_two_tone">Two clear tones</string>
+    <string name="model_alert_bell">Soft bell</string>
+    <string name="model_alert_rising">Three rising tones</string>
+    <string name="model_alert_vibrate">Vibration only</string>
+
+    <!-- QuickAlarm label parts -->
+    <string name="model_quick_hours">%1$d hr</string>
+    <string name="model_quick_minutes">%1$d min</string>
+    <string name="model_quick_tomorrow">Tomorrow %1$d:%2$02d</string>
+
+    <!-- Ringer / WeatherCondition -->
+    <string name="model_ringer_sound">Sound</string>
+    <string name="model_ringer_vibrate">Vibrate</string>
+    <string name="model_ringer_silent">Silent</string>
+    <string name="model_wx_clear">Clear</string>
+    <string name="model_wx_partly">Partly cloudy</string>
+    <string name="model_wx_cloudy">Mostly cloudy</string>
+    <string name="model_wx_rain">Rain</string>
+    <string name="model_wx_snow">Snow</string>
+    <string name="model_wx_fog">Fog</string>
+    <string name="model_wx_thunder">Thunderstorm</string>
+    <string name="model_wx_night_clear">Clear night</string>
+</resources>

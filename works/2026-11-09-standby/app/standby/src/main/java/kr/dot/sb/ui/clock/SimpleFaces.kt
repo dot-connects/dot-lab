@@ -37,7 +37,7 @@ internal val COMPACT_MIN = 120.dp
 
 /** "월요일 · 11월 9일 · 7°" (the one-line info of 가는 선 / 공 숫자). */
 internal fun FaceData.infoLine(date: Boolean = true): String =
-    listOfNotNull("${weekday}요일", if (date) "${month}월 ${day}일" else null, temp).joinToString(" · ")
+    listOfNotNull(weekdayLong, if (date) dateMd else null, temp).joinToString(" · ")
 
 /* ------------------------------------------------------------------ 가는 선 */
 

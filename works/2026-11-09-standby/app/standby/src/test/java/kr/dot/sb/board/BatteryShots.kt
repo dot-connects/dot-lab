@@ -58,7 +58,7 @@ class BatteryShots {
 
     private fun sheet(name: String, theme: Theme, night: Float = 0f) {
         if (!groupOn("battery")) return
-        RuntimeEnvironment.setQualifiers("w1100dp-h900dp-land-mdpi")
+        RuntimeEnvironment.setQualifiers("ko-rKR-w1100dp-h900dp-land-mdpi")
         val state = Fixtures.full(night).copy(battery = states.getValue(name))
         val config = AppConfig(theme = theme)
         rule.setContent {

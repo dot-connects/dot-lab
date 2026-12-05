@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sys_left_min">%1$d분</string>
+    <string name="sys_left_h">%1$d시간</string>
+    <string name="sys_left_hm">%1$d시간 %2$d분</string>
+    <string name="sys_charge_unplugged">배터리</string>
+    <string name="sys_charge_charging">충전</string>
+    <string name="sys_charge_fast">고속 충전</string>
+    <string name="sys_charge_super">초고속 충전</string>
+    <string name="sys_charge_slow">느린 충전</string>
+    <string name="sys_charge_protect">배터리 보호</string>
+    <string name="sys_charge_full">완충</string>
+    <string name="sys_all_day">종일</string>
+    <string name="sys_no_title">(제목 없음)</string>
+    <string name="sys_photos_pick_folder">폴더를 골라 주세요</string>
+    <string name="sys_photos_pick_again">다시 골라 주세요</string>
+    <string name="sys_charge_tap_open">탭하면 스탠드 스크린이 열려요</string>
+    <string name="sys_glow_title">무드등</string>
+    <string name="sys_alarm_snooze">다시 알림</string>
+    <string name="sys_action_off">끄기</string>
+    <string name="sys_alarm_close">닫기</string>
+    <string name="sys_alarm_default">알람</string>
+    <string name="sys_ch_charge">충전하면 자동으로 켜기</string>
+    <string name="sys_ch_sleep">수면 소리</string>
+    <string name="sys_ch_timer">집중 타이머 진행 중</string>
+    <string name="sys_ch_timer_end">집중 타이머 끝남</string>
+    <string name="sys_net_wifi">와이파이</string>
+    <string name="sys_net_mobile">모바일 데이터</string>
+    <string name="sys_net_wired">유선</string>
+    <string name="sys_sleep_title">수면 소리 · %1$s</string>
+    <string name="sys_low_battery">충전기에 꽂으면 켤 수 있어요.</string>
+    <string name="sys_timer_focus">집중</string>
+    <string name="sys_timer_break">휴식</string>
+    <string name="sys_timer_next">%1$d:%2$02d부터 %3$s</string>
+    <string name="sys_timer_pause">멈추기</string>
+    <string name="sys_timer_done">시간이 다 됐어요</string>
+    <string name="sys_timer_paused_left">멈춤 · %1$02d:%2$02d 남음</string>
+    <string name="sys_timer_word_min">%1$s %2$d분</string>
+    <string name="sys_timer_resume">계속하기</string>
+    <string name="sys_timer_reset">처음으로</string>
+    <string name="sys_timer_focus_done">집중 %1$d분이 끝났어요</string>
+    <string name="sys_timer_rest_msg">잠깐 쉬어요 · 휴식 %1$d분</string>
+    <string name="sys_timer_start_break">휴식 시작</string>
+    <string name="sys_timer_break_done">휴식 끝 · 다시 집중할까요?</string>
+    <string name="sys_timer_start_focus">집중 시작</string>
+    <string name="sys_timer_subtext">집중 타이머</string>
+</resources>

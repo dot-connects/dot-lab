@@ -47,7 +47,7 @@ class CalendarStyleTest {
     }
 
     @Test fun arrowsStepToBigDateAndSaveAfterThreeSeconds() {
-        RuntimeEnvironment.setQualifiers("w751dp-h475dp-land-xhdpi")
+        RuntimeEnvironment.setQualifiers("ko-rKR-w751dp-h475dp-land-xhdpi")
         val saved = mutableListOf<CalendarStyle>()
         val actions = object : StandbyActions {
             override fun setCalendarStyle(style: CalendarStyle) { saved += style }
@@ -69,7 +69,7 @@ class CalendarStyleTest {
     }
 
     @Test fun previewsHaveNoArrows() {
-        RuntimeEnvironment.setQualifiers("w751dp-h475dp-land-xhdpi")
+        RuntimeEnvironment.setQualifiers("ko-rKR-w751dp-h475dp-land-xhdpi")
         val b = Board("b1", "b", Layout.ONE, listOf(listOf(CardType.CALENDAR)))
         rule.mainClock.autoAdvance = false
         rule.setContent { BoardView(b, Fixtures.full(), AppConfig(), StandbyActions.NONE) }

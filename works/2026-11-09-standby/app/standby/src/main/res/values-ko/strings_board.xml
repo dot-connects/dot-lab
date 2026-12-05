@@ -1,0 +1,215 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- shared -->
+    <string name="board_off">끔</string>
+    <string name="board_done">완료</string>
+    <string name="board_edit">편집</string>
+    <string name="board_save">저장</string>
+    <string name="board_cancel">취소</string>
+    <string name="board_delete">지우기</string>
+    <string name="board_revert">되돌리기</string>
+    <string name="board_name">이름</string>
+    <string name="board_accent_color">강조 색</string>
+    <string name="board_weather_region">날씨 지역</string>
+    <string name="board_pick_folder">폴더를 골라 주세요</string>
+
+    <!-- page names and slot names -->
+    <string name="board_page_widgets">기본 페이지</string>
+    <string name="board_page_photos">사진</string>
+    <string name="board_page_clock">시계</string>
+    <string name="board_slot_plain">칸</string>
+    <string name="board_slot_left">왼쪽</string>
+    <string name="board_slot_right">오른쪽</string>
+    <string name="board_slot_center">가운데</string>
+    <string name="board_slot_top">위</string>
+    <string name="board_slot_bottom">아래</string>
+    <string name="board_slot_one">%1$s 칸</string>
+    <string name="board_slot_two">%1$s %2$s 칸</string>
+    <string name="board_widget_left">왼쪽 칸</string>
+    <string name="board_widget_right">오른쪽 칸</string>
+    <plurals name="board_stack_title">
+        <item quantity="other">%1$s · %2$d장</item>
+    </plurals>
+    <string name="board_pick_card_title">%1$s · 카드 고르기</string>
+    <string name="board_pick_card_for">%1$s 카드 고르기</string>
+
+    <!-- pages screen -->
+    <string name="board_pages">페이지</string>
+    <string name="board_start_page">처음 보이는 페이지</string>
+    <string name="board_start_page_note">스탠드 스크린이 켜질 때 처음 보이는 페이지예요. 끈 페이지는 여기에 없어요.</string>
+    <string name="board_pages_off_note">끈 페이지는 보이지 않아요.</string>
+    <string name="board_add_page">페이지 추가</string>
+    <string name="board_blank_page">빈 페이지</string>
+    <string name="board_blank_page_sub">칸 나누기와 카드를 직접 골라요.</string>
+    <string name="board_recommended">추천 · %1$s</string>
+    <string name="board_open_page">%1$s 열기</string>
+    <string name="board_start_pill">처음</string>
+    <string name="board_reorder">%1$s 순서 바꾸기</string>
+    <string name="board_move_up">위로 옮기기</string>
+    <string name="board_move_down">아래로 옮기기</string>
+    <plurals name="board_cards_count">
+        <item quantity="other">카드 %1$d장</item>
+    </plurals>
+    <plurals name="board_folders_count">
+        <item quantity="other">폴더 %1$d개</item>
+    </plurals>
+    <plurals name="board_clocks_in_use">
+        <item quantity="other">쓰는 시계 %1$d개</item>
+    </plurals>
+    <string name="board_removed">%1$s 뺐어요</string>
+    <string name="board_stack_footer">카드가 여러 장이면 위아래로 넘겨 봐요. 맨 위 카드가 먼저 보여요.</string>
+
+    <!-- photos screen -->
+    <string name="board_photos_folders">폴더</string>
+    <string name="board_photos_footer">고른 폴더의 사진이 사진 페이지, 추억 카드, 흐린 사진 배경에 나와요. 카메라로 찍은 사진은 DCIM 안의 Camera 폴더에 있어요. 맨 위 폴더와 Download 폴더는 고를 수 없어요.</string>
+    <string name="board_folder_broken">폴더를 못 읽었어요 · 다시 골라 주세요</string>
+    <plurals name="board_photos_count">
+        <item quantity="other">사진 %1$d장</item>
+    </plurals>
+    <string name="board_remove">빼기</string>
+    <string name="board_choose">고르기</string>
+    <string name="board_add_folder">폴더 추가</string>
+    <string name="board_photo_interval">사진 넘김 간격</string>
+    <plurals name="board_seconds">
+        <item quantity="other">%1$d초</item>
+    </plurals>
+    <plurals name="board_minutes">
+        <item quantity="other">%1$d분</item>
+    </plurals>
+
+    <!-- board editor -->
+    <string name="board_tap_slot_caption">칸을 누르면 카드를 고를 수 있어요</string>
+    <string name="board_split">칸 나누기</string>
+    <string name="board_layout_warn">%1$s: 이 폰에서는 칸이 작아서 잘 안 보여요. 칸 수를 줄여 보세요.</string>
+    <string name="board_page_name_hint">페이지 이름</string>
+    <string name="board_accent_note">\"시계 따라\"로 두면 이 페이지 시계와 같은 색을 써요.</string>
+    <string name="board_accent_follow">시계 따라</string>
+    <string name="board_accent_pick">직접 고르기</string>
+    <string name="board_duplicate">복사</string>
+    <string name="board_delete_page">이 페이지 지우기</string>
+    <string name="board_delete_page_q">\'%1$s\' 페이지를 지울까요?</string>
+    <string name="board_pick_layout">%1$s 고르기</string>
+    <string name="board_remove_card">%1$s 빼기</string>
+    <string name="board_change">바꾸기</string>
+    <string name="board_add_card">카드 추가</string>
+
+    <!-- app card -->
+    <string name="board_apps_how">앱 고르는 방법</string>
+    <string name="board_apps_recent">최근 사용</string>
+    <string name="board_apps_frequent">자주 사용</string>
+    <string name="board_apps_manual">직접 선택</string>
+    <string name="board_apps_count">앱 개수</string>
+    <string name="board_apps_n">%1$d개</string>
+    <string name="board_apps_note_recent">마지막으로 쓴 순서대로 보여줘요. 스탠드 스크린을 다시 켤 때마다 바뀌어요.</string>
+    <string name="board_apps_note_frequent">최근 일주일 동안 오래 쓴 순서대로 보여줘요.</string>
+    <string name="board_apps_icon_color">아이콘 색</string>
+    <string name="board_apps_icon_original">원래 색</string>
+    <string name="board_apps_icon_theme">테마 색</string>
+    <string name="board_apps_icon_note">테마 색을 지원하지 않는 앱은 원래 색으로 보여요.</string>
+    <string name="board_apps_search_hint">앱 이름</string>
+    <string name="board_apps_loading">앱 목록을 불러오는 중이에요.</string>
+    <string name="board_apps_none">그런 이름의 앱이 없어요. 다른 이름으로 찾아보세요.</string>
+    <string name="board_apps_full">%1$d개까지 고를 수 있어요.</string>
+    <string name="board_apps_picked">고른 앱 %1$d/%2$d · 누르면 빼요</string>
+
+    <!-- card list and card settings -->
+    <string name="board_cards">카드</string>
+    <string name="board_memories_photos">추억 · 사진 폴더</string>
+    <string name="board_agenda_calendar">오늘 일정 · 달력</string>
+    <string name="board_nothing_to_set">설정할 게 없어요</string>
+    <string name="board_memories_sub">사진 페이지와 사진 위 시간도 이 폴더를 써요</string>
+    <string name="board_setup_needed">설정 필요</string>
+    <string name="board_clock_footer">모든 시계 카드에 적용돼요.</string>
+    <string name="board_clock_style">시계 모양</string>
+    <string name="board_clock_customize">시계 꾸미기</string>
+    <string name="board_calendar_footer">화면에서 달력을 누르면 나오는 화살표로도 바꿀 수 있어요.</string>
+    <string name="board_calendar_style">달력 모양</string>
+    <string name="board_calendar_paper">종이 바탕</string>
+    <string name="board_calendar_paper_sub">카드 배경 대신 밝은 종이 위에 그려요</string>
+    <string name="board_weather_footer">시계의 날씨 줄과 하루 막대의 해 뜨는 시간에도 쓰여요.</string>
+    <string name="board_music_footer">음악이나 영상을 틀면 이 카드에 나와요.</string>
+    <string name="board_card_ready">이 카드는 바로 쓰면 돼요.</string>
+
+    <!-- theme editor -->
+    <string name="board_te_tab_bg">배경</string>
+    <string name="board_te_tab_card">카드</string>
+    <string name="board_te_tab_text">글자</string>
+    <string name="board_te_bg_kind">배경 종류</string>
+    <string name="board_te_bg_solid">단색</string>
+    <string name="board_te_bg_gradient">그라데이션</string>
+    <string name="board_te_bg_glow">불빛</string>
+    <string name="board_te_bg_color">배경 색</string>
+    <string name="board_te_base_color">바탕 색</string>
+    <string name="board_te_grad_top">위쪽 색</string>
+    <string name="board_te_grad_mid">가운데 색</string>
+    <string name="board_te_grad_bottom">아래쪽 색</string>
+    <string name="board_te_glow_color">불빛 색</string>
+    <string name="board_te_glow_strength">불빛 세기</string>
+    <string name="board_te_glow_shape">불빛 모양</string>
+    <string name="board_te_glow_at">불빛 위치</string>
+    <string name="board_te_flow">시간에 따라 색 바뀜</string>
+    <string name="board_te_bg_texture">배경 질감</string>
+    <string name="board_te_plate_style">카드 모양</string>
+    <string name="board_te_plate_fill">채움</string>
+    <string name="board_te_plate_glass">유리</string>
+    <string name="board_te_plate_outline">테두리만</string>
+    <string name="board_te_plate_rule">줄만</string>
+    <string name="board_te_plate">카드 색</string>
+    <string name="board_te_plate_alpha">카드 진하기</string>
+    <string name="board_te_radius">모서리</string>
+    <string name="board_te_border">테두리</string>
+    <string name="board_te_border_none">없음</string>
+    <string name="board_te_border_thin">얇게</string>
+    <string name="board_te_border_thick">굵게</string>
+    <string name="board_te_border_color">테두리 색</string>
+    <string name="board_te_rule">줄 색</string>
+    <string name="board_te_card_texture">카드 질감</string>
+    <string name="board_te_ink">글자 색</string>
+    <string name="board_te_text_glow">글자 빛 번짐</string>
+    <string name="board_te_tex_none">없음</string>
+    <string name="board_te_tex_paper">종이결</string>
+    <string name="board_te_tex_grain">모래알</string>
+    <string name="board_te_tex_linen">린넨</string>
+    <string name="board_te_tex_metal">금속결</string>
+    <string name="board_te_tex_frost">뿌연 유리</string>
+    <string name="board_te_warn_ink">글자가 잘 안 보여요. 글자 색을 바꿔 보세요.</string>
+    <string name="board_te_warn_ink2">작은 글자가 잘 안 보여요.</string>
+    <string name="board_te_warn_accent">강조 색이 잘 안 보여요.</string>
+    <string name="board_te_morning">아침</string>
+    <string name="board_te_day">낮</string>
+    <string name="board_te_evening">저녁</string>
+    <string name="board_te_end_see_through">비치게</string>
+    <string name="board_te_end_solid">진하게</string>
+    <string name="board_te_end_square">각지게</string>
+    <string name="board_te_end_round">둥글게</string>
+    <string name="board_te_end_none">없이</string>
+    <string name="board_te_end_heavy">많이 번지게</string>
+    <string name="board_te_end_weak">약하게</string>
+    <string name="board_te_end_strong">세게</string>
+    <string name="board_te_default">기본</string>
+    <string name="board_te_glass_note">유리는 뒤가 비쳐 보여야 해서 끝까지 진해지지 않아요.</string>
+    <string name="board_te_sunset_note">노을은 늘 아래에서 올라와서 자리를 옮길 수 없어요.</string>
+    <string name="board_te_flow_note_glow">불빛 색이 아침 → 낮 → 저녁으로 천천히 바뀌어요. 밤에는 밤 화면이에요.</string>
+    <string name="board_te_flow_note_bg">배경 위쪽 색이 아침 → 낮 → 저녁으로 천천히 바뀌어요. 밤에는 밤 화면이에요.</string>
+    <string name="board_te_preview">미리보기</string>
+    <string name="board_te_texture_amount">질감 정도</string>
+    <string name="board_te_light">옅게</string>
+    <string name="board_te_heavy">짙게</string>
+    <string name="board_te_title_mine">%1$s 꾸미기</string>
+    <string name="board_te_title_new">직접 만들기</string>
+    <string name="board_te_not_themed">배경을 \'테마 기본\'으로 두면 꾸민 색·글꼴이 보여요.</string>
+    <string name="board_te_to_theme_default">테마 기본으로 바꾸기</string>
+    <string name="board_te_save_hint">바꾼 내용은 저장을 눌러야 \'%1$s\'에 남아요.</string>
+    <string name="board_te_save_as">다른 이름으로 저장</string>
+    <string name="board_te_rename">이름 바꾸기</string>
+    <string name="board_te_start_from">바탕이 될 테마</string>
+    <string name="board_te_start_note">고른 테마의 색과 모양에서 시작해요. 아래에서 마음대로 바꿔 보세요.</string>
+    <string name="board_te_shuffle">색 조합 바꾸기</string>
+    <string name="board_te_undo_combo">이전 조합</string>
+    <string name="board_te_save_my_theme">내 테마로 저장</string>
+    <string name="board_te_delete_q">\'%1$s\' 테마를 지울까요?</string>
+    <string name="board_te_guard_title">저장하지 않은 꾸미기가 사라져요. 저장할까요?</string>
+    <string name="board_te_discard">버리기</string>
+    <string name="board_te_name_taken">같은 이름이 있어요. 다른 이름을 써 주세요.</string>
+    <string name="board_te_overwrite">덮어쓰기</string>
+</resources>

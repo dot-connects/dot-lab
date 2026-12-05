@@ -75,7 +75,7 @@ internal fun ColorBlockFace(style: ClockStyle, d: FaceData, ink: Ink, inSlot: Bo
         val cap = p.capEm * fs
         ui.textSize = max(13.dp.toPx(), 20 * k)
         val c1 = if (d.use24h) null else d.ampm
-        val c2 = if (style.showInfo) listOfNotNull("${d.weekday}요일", d.temp).joinToString(" · ") else null
+        val c2 = if (style.showInfo) listOfNotNull(d.weekdayLong, d.temp).joinToString(" · ") else null
         val bleed = if (inSlot) slotBleed.toPx() else BURN_IN_BLEED.toPx()
         val r = if (inSlot && bleed == 0f) max(0.05f * min(w, h), 12.dp.toPx()) else 0f
         val fill = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -159,7 +159,7 @@ internal fun StickerFace(style: ClockStyle, d: FaceData, ink: Ink, inSlot: Boole
         val bleed = if (inSlot) slotBleed.toPx() else BURN_IN_BLEED.toPx()
         val rr = if (inSlot && bleed == 0f) max(0.05f * min(w, h), 12.dp.toPx()) else 0f
         val bg = Paint().apply { color = paper }
-        val pill = if (inSlot || !style.showInfo) null else listOfNotNull("${d.weekday}요일", d.temp).joinToString(" · ")
+        val pill = if (inSlot || !style.showInfo) null else listOfNotNull(d.weekdayLong, d.temp).joinToString(" · ")
         ui.textSize = max(13.dp.toPx(), 19 * k)
         val pillBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = dark.toArgb() }
         fun glyph(c: Canvas, s: String, gx: Float, base: Float, color: Int) {

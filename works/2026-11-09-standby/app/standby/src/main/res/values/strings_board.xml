@@ -1,0 +1,222 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- shared -->
+    <string name="board_off">Off</string>
+    <string name="board_done">Done</string>
+    <string name="board_edit">Edit</string>
+    <string name="board_save">Save</string>
+    <string name="board_cancel">Cancel</string>
+    <string name="board_delete">Delete</string>
+    <string name="board_revert">Revert</string>
+    <string name="board_name">Name</string>
+    <string name="board_accent_color">Accent color</string>
+    <string name="board_weather_region">Weather location</string>
+    <string name="board_pick_folder">Choose a folder</string>
+
+    <!-- page names and slot names (parts are lowercase: the code capitalizes the first letter) -->
+    <string name="board_page_widgets">Default page</string>
+    <string name="board_page_photos">Photos</string>
+    <string name="board_page_clock">Clock</string>
+    <string name="board_slot_plain">Slot</string>
+    <string name="board_slot_left">left</string>
+    <string name="board_slot_right">right</string>
+    <string name="board_slot_center">center</string>
+    <string name="board_slot_top">top</string>
+    <string name="board_slot_bottom">bottom</string>
+    <string name="board_slot_one">%1$s slot</string>
+    <string name="board_slot_two">%2$s %1$s slot</string>
+    <string name="board_widget_left">Left slot</string>
+    <string name="board_widget_right">Right slot</string>
+    <plurals name="board_stack_title">
+        <item quantity="one">%1$s · %2$d card</item>
+        <item quantity="other">%1$s · %2$d cards</item>
+    </plurals>
+    <string name="board_pick_card_title">%1$s · Choose a card</string>
+    <string name="board_pick_card_for">Choose card for %1$s</string>
+
+    <!-- pages screen -->
+    <string name="board_pages">Pages</string>
+    <string name="board_start_page">Start page</string>
+    <string name="board_start_page_note">This is the first page you see when Stand Screen turns on. Pages that are off are not listed here.</string>
+    <string name="board_pages_off_note">Pages that are off are hidden.</string>
+    <string name="board_add_page">Add page</string>
+    <string name="board_blank_page">Blank page</string>
+    <string name="board_blank_page_sub">Pick the layout and cards yourself.</string>
+    <string name="board_recommended">Suggested · %1$s</string>
+    <string name="board_open_page">Open %1$s</string>
+    <string name="board_start_pill">Start</string>
+    <string name="board_reorder">Reorder %1$s</string>
+    <string name="board_move_up">Move up</string>
+    <string name="board_move_down">Move down</string>
+    <plurals name="board_cards_count">
+        <item quantity="one">%1$d card</item>
+        <item quantity="other">%1$d cards</item>
+    </plurals>
+    <plurals name="board_folders_count">
+        <item quantity="one">%1$d folder</item>
+        <item quantity="other">%1$d folders</item>
+    </plurals>
+    <plurals name="board_clocks_in_use">
+        <item quantity="one">%1$d clock in use</item>
+        <item quantity="other">%1$d clocks in use</item>
+    </plurals>
+    <string name="board_removed">%1$s removed</string>
+    <string name="board_stack_footer">With several cards, swipe up or down to switch. The top card shows first.</string>
+
+    <!-- photos screen -->
+    <string name="board_photos_folders">Folders</string>
+    <string name="board_photos_footer">Photos from the folders you pick appear on the Photos page, the Memories card and the blurred photo background. Camera photos are in the Camera folder inside DCIM. The top-level folder and the Download folder can\'t be chosen.</string>
+    <string name="board_folder_broken">Couldn\'t read this folder · Choose it again</string>
+    <plurals name="board_photos_count">
+        <item quantity="one">%1$d photo</item>
+        <item quantity="other">%1$d photos</item>
+    </plurals>
+    <string name="board_remove">Remove</string>
+    <string name="board_choose">Choose</string>
+    <string name="board_add_folder">Add folder</string>
+    <string name="board_photo_interval">Time between photos</string>
+    <plurals name="board_seconds">
+        <item quantity="one">%1$d sec</item>
+        <item quantity="other">%1$d sec</item>
+    </plurals>
+    <plurals name="board_minutes">
+        <item quantity="one">%1$d min</item>
+        <item quantity="other">%1$d min</item>
+    </plurals>
+
+    <!-- board editor -->
+    <string name="board_tap_slot_caption">Tap a slot to choose its card</string>
+    <string name="board_split">Layout</string>
+    <string name="board_layout_warn">%1$s: The slots are too small to read on this phone. Try fewer slots.</string>
+    <string name="board_page_name_hint">Page name</string>
+    <string name="board_accent_note">Choose \"Match clock\" to use the same color as this page\'s clock.</string>
+    <string name="board_accent_follow">Match clock</string>
+    <string name="board_accent_pick">Choose</string>
+    <string name="board_duplicate">Duplicate</string>
+    <string name="board_delete_page">Delete this page</string>
+    <string name="board_delete_page_q">Delete \'%1$s\'?</string>
+    <string name="board_pick_layout">Choose %1$s</string>
+    <string name="board_remove_card">Remove %1$s</string>
+    <string name="board_change">Change</string>
+    <string name="board_add_card">Add card</string>
+
+    <!-- app card -->
+    <string name="board_apps_how">How to choose apps</string>
+    <string name="board_apps_recent">Recently used</string>
+    <string name="board_apps_frequent">Most used</string>
+    <string name="board_apps_manual">Pick manually</string>
+    <string name="board_apps_count">Number of apps</string>
+    <string name="board_apps_n">%1$d</string>
+    <string name="board_apps_note_recent">Shown in the order you last used them. Updates each time Stand Screen turns on.</string>
+    <string name="board_apps_note_frequent">Shown by how long you used them over the past week.</string>
+    <string name="board_apps_icon_color">Icon color</string>
+    <string name="board_apps_icon_original">Original</string>
+    <string name="board_apps_icon_theme">Theme</string>
+    <string name="board_apps_icon_note">Apps that don\'t support theme colors show their original colors.</string>
+    <string name="board_apps_search_hint">App name</string>
+    <string name="board_apps_loading">Loading apps…</string>
+    <string name="board_apps_none">No apps match that name. Try another name.</string>
+    <string name="board_apps_full">You can pick up to %1$d apps.</string>
+    <string name="board_apps_picked">%1$d of %2$d apps picked · Tap to remove</string>
+
+    <!-- card list and card settings -->
+    <string name="board_cards">Cards</string>
+    <string name="board_memories_photos">Memories · Photo folders</string>
+    <string name="board_agenda_calendar">Agenda · Calendar</string>
+    <string name="board_nothing_to_set">Nothing to set up</string>
+    <string name="board_memories_sub">The Photos page and photo clock use these folders too</string>
+    <string name="board_setup_needed">Setup needed</string>
+    <string name="board_clock_footer">Applies to all clock cards.</string>
+    <string name="board_clock_style">Clock style</string>
+    <string name="board_clock_customize">Customize clock</string>
+    <string name="board_calendar_footer">You can also switch it with the arrows that appear when you tap the calendar on the screen.</string>
+    <string name="board_calendar_style">Calendar style</string>
+    <string name="board_calendar_paper">Paper background</string>
+    <string name="board_calendar_paper_sub">Draws on light paper instead of the card background</string>
+    <string name="board_weather_footer">Also used for the clock\'s weather line and the sunrise time on the day bar.</string>
+    <string name="board_music_footer">Shows on this card when music or video is playing.</string>
+    <string name="board_card_ready">This card works as is.</string>
+
+    <!-- theme editor -->
+    <string name="board_te_tab_bg">Background</string>
+    <string name="board_te_tab_card">Card</string>
+    <string name="board_te_tab_text">Text</string>
+    <string name="board_te_bg_kind">Background type</string>
+    <string name="board_te_bg_solid">Solid</string>
+    <string name="board_te_bg_gradient">Gradient</string>
+    <string name="board_te_bg_glow">Glow</string>
+    <string name="board_te_bg_color">Background color</string>
+    <string name="board_te_base_color">Base color</string>
+    <string name="board_te_grad_top">Top color</string>
+    <string name="board_te_grad_mid">Middle color</string>
+    <string name="board_te_grad_bottom">Bottom color</string>
+    <string name="board_te_glow_color">Glow color</string>
+    <string name="board_te_glow_strength">Glow strength</string>
+    <string name="board_te_glow_shape">Glow shape</string>
+    <string name="board_te_glow_at">Glow position</string>
+    <string name="board_te_flow">Change color through the day</string>
+    <string name="board_te_bg_texture">Background texture</string>
+    <string name="board_te_plate_style">Card style</string>
+    <string name="board_te_plate_fill">Filled</string>
+    <string name="board_te_plate_glass">Glass</string>
+    <string name="board_te_plate_outline">Outline only</string>
+    <string name="board_te_plate_rule">Line only</string>
+    <string name="board_te_plate">Card color</string>
+    <string name="board_te_plate_alpha">Card opacity</string>
+    <string name="board_te_radius">Corners</string>
+    <string name="board_te_border">Border</string>
+    <string name="board_te_border_none">None</string>
+    <string name="board_te_border_thin">Thin</string>
+    <string name="board_te_border_thick">Thick</string>
+    <string name="board_te_border_color">Border color</string>
+    <string name="board_te_rule">Line color</string>
+    <string name="board_te_card_texture">Card texture</string>
+    <string name="board_te_ink">Text color</string>
+    <string name="board_te_text_glow">Text glow</string>
+    <string name="board_te_tex_none">None</string>
+    <string name="board_te_tex_paper">Paper</string>
+    <string name="board_te_tex_grain">Grain</string>
+    <string name="board_te_tex_linen">Linen</string>
+    <string name="board_te_tex_metal">Metal</string>
+    <string name="board_te_tex_frost">Frosted glass</string>
+    <string name="board_te_warn_ink">The text is hard to read. Try changing the text color.</string>
+    <string name="board_te_warn_ink2">The small text is hard to read.</string>
+    <string name="board_te_warn_accent">The accent color is hard to see.</string>
+    <string name="board_te_morning">Morning</string>
+    <string name="board_te_day">Day</string>
+    <string name="board_te_evening">Evening</string>
+    <string name="board_te_end_see_through">See-through</string>
+    <string name="board_te_end_solid">Solid</string>
+    <string name="board_te_end_square">Square</string>
+    <string name="board_te_end_round">Round</string>
+    <string name="board_te_end_none">None</string>
+    <string name="board_te_end_heavy">Strong</string>
+    <string name="board_te_end_weak">Weak</string>
+    <string name="board_te_end_strong">Strong</string>
+    <string name="board_te_default">Default</string>
+    <string name="board_te_glass_note">Glass has to stay see-through, so it can\'t get fully opaque.</string>
+    <string name="board_te_sunset_note">Sunset always rises from the bottom, so it can\'t be moved.</string>
+    <string name="board_te_flow_note_glow">The glow color slowly shifts from morning to day to evening. At night it uses the night screen.</string>
+    <string name="board_te_flow_note_bg">The top background color slowly shifts from morning to day to evening. At night it uses the night screen.</string>
+    <string name="board_te_preview">Preview</string>
+    <string name="board_te_texture_amount">Texture amount</string>
+    <string name="board_te_light">Light</string>
+    <string name="board_te_heavy">Heavy</string>
+    <string name="board_te_title_mine">Customize %1$s</string>
+    <string name="board_te_title_new">Create your own</string>
+    <string name="board_te_not_themed">Set the background to \'Theme default\' to see your colors and fonts.</string>
+    <string name="board_te_to_theme_default">Switch to theme default</string>
+    <string name="board_te_save_hint">Changes are kept in \'%1$s\' only after you tap Save.</string>
+    <string name="board_te_save_as">Save as</string>
+    <string name="board_te_rename">Rename</string>
+    <string name="board_te_start_from">Start from theme</string>
+    <string name="board_te_start_note">Starts from the colors and shapes of the theme you pick. Change anything below.</string>
+    <string name="board_te_shuffle">Shuffle colors</string>
+    <string name="board_te_undo_combo">Previous colors</string>
+    <string name="board_te_save_my_theme">Save as my theme</string>
+    <string name="board_te_delete_q">Delete \'%1$s\'?</string>
+    <string name="board_te_guard_title">Your unsaved changes will be lost. Save them?</string>
+    <string name="board_te_discard">Discard</string>
+    <string name="board_te_name_taken">That name is taken. Use a different name.</string>
+    <string name="board_te_overwrite">Overwrite</string>
+</resources>

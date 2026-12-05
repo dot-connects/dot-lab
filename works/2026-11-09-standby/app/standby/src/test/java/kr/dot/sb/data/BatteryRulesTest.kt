@@ -4,10 +4,15 @@ import android.os.BatteryManager
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 import java.time.LocalDateTime
 
 /** 배터리 card: power units, the speed label thresholds, protection, the time-to-full text. */
+@RunWith(RobolectricTestRunner::class)
+@org.robolectric.annotation.Config(sdk = [34])
 class BatteryRulesTest {
+    private val ctx get() = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
     private val charging = BatteryManager.BATTERY_STATUS_CHARGING
     private val notCharging = BatteryManager.BATTERY_STATUS_NOT_CHARGING
 
@@ -54,14 +59,14 @@ class BatteryRulesTest {
     }
 
     @Test fun leftText() {
-        assertEquals("1시간 12분", BatteryRules.left(72 * 60_000L))
-        assertEquals("2시간", BatteryRules.left(120 * 60_000L))
-        assertEquals("45분", BatteryRules.left(45 * 60_000L))
-        assertEquals("1분", BatteryRules.left(10_000L)) // rounded up, never "0분"
-        assertEquals("1시간", BatteryRules.left(59 * 60_000L + 30_000L))
-        assertNull(BatteryRules.left(-1))
-        assertNull(BatteryRules.left(0))
-        assertNull(BatteryRules.left(null))
+        assertEquals("1시간 12분", BatteryRules.left(ctx, 72 * 60_000L))
+        assertEquals("2시간", BatteryRules.left(ctx, 120 * 60_000L))
+        assertEquals("45분", BatteryRules.left(ctx, 45 * 60_000L))
+        assertEquals("1분", BatteryRules.left(ctx, 10_000L)) // rounded up, never "0분"
+        assertEquals("1시간", BatteryRules.left(ctx, 59 * 60_000L + 30_000L))
+        assertNull(BatteryRules.left(ctx, -1))
+        assertNull(BatteryRules.left(ctx, 0))
+        assertNull(BatteryRules.left(ctx, null))
     }
 
     @Test fun fullAtClock() {

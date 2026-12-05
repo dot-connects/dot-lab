@@ -1,5 +1,6 @@
 package kr.dot.sb.ui.cards
 
+import kr.dot.sb.R
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
@@ -45,6 +46,9 @@ internal fun BigDateCalendar(e: Env, state: StandbyState, accent: Long? = null, 
     val big = remember(nun) { uiPaint(nun, 900).apply { letterSpacing = -0.045f } }
     val ui = rememberUi(700)
     val today = e.today
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    // Sunday first: the Monday-first narrow names rotated
+    val DOW = ctx.resources.getStringArray(R.array.card_dow_narrow).let { a -> List(7) { a[(it + 6) % 7] } }
     val first = today.withDayOfMonth(1)
     val lead = first.dayOfWeek.value % 7
     val days = today.lengthOfMonth()
@@ -64,7 +68,7 @@ internal fun BigDateCalendar(e: Env, state: StandbyState, accent: Long? = null, 
         }
         val grid = bigDateGrid(iw / dp, ih / dp, weeks)
         val dayText = today.dayOfMonth.toString()
-        val wk = "${dowKo(today)}요일"; val month = "${today.monthValue}월"; val year = " ${today.year}"
+        val wk = ctx.dowLong(today); val month = ctx.dateMonth(today); val year = " ${today.year}"
 
         // ---- sizes
         // rows: head 1.25, weekday letters 0.85, then the weeks
@@ -183,6 +187,4 @@ internal fun BigDateCalendar(e: Env, state: StandbyState, accent: Long? = null, 
         }
     }
 }
-
-private val DOW = listOf("일", "월", "화", "수", "목", "금", "토")
 

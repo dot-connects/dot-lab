@@ -1,5 +1,7 @@
 package kr.dot.sb.settings
 
+import kr.dot.sb.R
+
 import kr.dot.sb.ui.theme.drawnTheme
 import kr.dot.sb.ui.theme.clockStyle
 import android.content.Intent
@@ -60,6 +62,8 @@ class SettingsActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        kr.dot.sb.model.NewNames.load(this)
+        kr.dot.sb.settings.ConfigStore.update(this) { kr.dot.sb.model.NewNames.relocalize(this, it) }
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT), navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT))
         granted.value = Perms.granted(this)
         val fresh = runCatching { packageManager.getPackageInfo(packageName, 0).let { it.firstInstallTime == it.lastUpdateTime } }.getOrDefault(false)
@@ -145,7 +149,7 @@ class SettingsActivity : ComponentActivity() {
         if (uri == null) return@registerForActivityResult
         // without a persisted grant the folder is unreadable after a restart (PhotoIndex would drop it)
         if (runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }.isFailure) {
-            Toast.makeText(this, "이 폴더는 고를 수 없어요. 다른 폴더를 골라 주세요.", Toast.LENGTH_SHORT).show(); return@registerForActivityResult
+            Toast.makeText(this, getString(R.string.more_folder_not_allowed), Toast.LENGTH_SHORT).show(); return@registerForActivityResult
 
         }
         update { it.withPhotoFolders(it.photoFolders + uri.toString()) }
@@ -265,7 +269,7 @@ class SettingsActivity : ComponentActivity() {
 
     private fun testGlow() {
         val i = Intent().setClassName(packageName, "kr.dot.sb.platform.GlowActivity").putExtra("source", "TEST").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        if (runCatching { startActivity(i) }.isFailure) Toast.makeText(this, "무드등이 안 켜져요. 잠시 뒤 다시 눌러 주세요.", Toast.LENGTH_SHORT).show()
+        if (runCatching { startActivity(i) }.isFailure) Toast.makeText(this, getString(R.string.more_glow_failed), Toast.LENGTH_SHORT).show()
     }
 
     /** Ambient light only while the night screen is open (the sensor costs battery). */

@@ -1,5 +1,8 @@
 package kr.dot.sb.settings
 
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.stringResource
+import kr.dot.sb.R
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -77,20 +80,20 @@ enum class EditField {
     INK, ACCENT, TEXT_GLOW,
 }
 
-enum class EditTab(val ko: String) { BG("배경"), CARD("카드"), TEXT("글자") }
+enum class EditTab(@StringRes val label: Int) { BG(R.string.board_te_tab_bg), CARD(R.string.board_te_tab_card), TEXT(R.string.board_te_tab_text) }
 
 /** A row of the editor. [label] is what the row says; [field] what it writes; [tab] where it lives. */
-sealed class Control(val field: EditField, val label: String, val tab: EditTab) {
+sealed class Control(val field: EditField, @StringRes val label: Int, val tab: EditTab) {
     /** Swatches + 직접 고르기. */
-    class Colour(field: EditField, label: String, tab: EditTab, val swatches: List<Long>) : Control(field, label, tab)
-    class Slider(field: EditField, label: String, tab: EditTab, val range: ClosedFloatingPointRange<Float>) : Control(field, label, tab)
+    class Colour(field: EditField, @StringRes label: Int, tab: EditTab, val swatches: List<Long>) : Control(field, label, tab)
+    class Slider(field: EditField, @StringRes label: Int, tab: EditTab, val range: ClosedFloatingPointRange<Float>) : Control(field, label, tab)
     /** One of a few named options ([ThemeEditor.choice] reads, [ThemeEditor.withChoice] writes). */
-    class Choice(field: EditField, label: String, tab: EditTab, val options: List<String>) : Control(field, label, tab)
+    class Choice(field: EditField, @StringRes label: Int, tab: EditTab, val options: List<String> = emptyList(), @androidx.annotation.StringRes val optionRes: List<Int> = emptyList()) : Control(field, label, tab)
     /** A texture's chips, then 질감 정도 while it is not 없음 (one amount for both textures). */
-    class Grain(field: EditField, label: String, tab: EditTab) : Control(field, label, tab)
-    class Flow : Control(EditField.FLOW, "시간에 따라 색 바뀜", EditTab.BG)
+    class Grain(field: EditField, @StringRes label: Int, tab: EditTab) : Control(field, label, tab)
+    class Flow : Control(EditField.FLOW, R.string.board_te_flow, EditTab.BG)
     /** 불빛 위치: a small square pad (plan round 3), off with 노을. */
-    class GlowPad : Control(EditField.GLOW_AT, "불빛 위치", EditTab.BG)
+    class GlowPad : Control(EditField.GLOW_AT, R.string.board_te_glow_at, EditTab.BG)
 }
 
 /**
@@ -126,7 +129,7 @@ object ThemeEditor {
     val PLATES = listOf(PlateStyle.FILL, PlateStyle.GLASS, PlateStyle.OUTLINE, PlateStyle.RULE)
     /** The textures the editor offers (SCANLINE is a token-only texture). */
     val TEXTURES = listOf(Texture.NONE, Texture.PAPER, Texture.GRAIN, Texture.LINEN, Texture.METAL, Texture.FROST)
-    val TEXTURE_KO = listOf("없음", "종이결", "모래알", "린넨", "금속결", "뿌연 유리")
+    val TEXTURE_RES = listOf(R.string.board_te_tex_none, R.string.board_te_tex_paper, R.string.board_te_tex_grain, R.string.board_te_tex_linen, R.string.board_te_tex_metal, R.string.board_te_tex_frost)
 
     internal fun Color.long(): Long = toArgb().toLong() and 0xFFFFFFFFL
     private fun opaque(c: Color) = c.copy(alpha = 1f).long()
@@ -145,28 +148,28 @@ object ThemeEditor {
         fun stop(i: Int) = with(tk.bg.stops.getOrElse(i) { tk.bg.base }.long(), pages)
         val bg = EditTab.BG; val card = EditTab.CARD; val text = EditTab.TEXT
         return listOf(
-            Control.Choice(EditField.BG_KIND, "배경 종류", bg, listOf("단색", "그라데이션", "불빛")),
-            Control.Colour(EditField.BG, "배경 색", bg, with(tk.bg.base.long(), pages)),
-            Control.Colour(EditField.GRAD_TOP, "위쪽 색", bg, stop(0)),
-            Control.Colour(EditField.GRAD_MID, "가운데 색", bg, stop(1)),
-            Control.Colour(EditField.GRAD_BOTTOM, "아래쪽 색", bg, stop(2)),
-            Control.Colour(EditField.GLOW, "불빛 색", bg, with(opaque(tk.bg.glow ?: tk.accent), sw)),
-            Control.Slider(EditField.GLOW_STRENGTH, "불빛 세기", bg, 0f..1f),
-            Control.Choice(EditField.GLOW_SHAPE, "불빛 모양", bg, GlowShape.entries.map { it.ko }),
+            Control.Choice(EditField.BG_KIND, R.string.board_te_bg_kind, bg, optionRes = listOf(R.string.board_te_bg_solid, R.string.board_te_bg_gradient, R.string.board_te_bg_glow)),
+            Control.Colour(EditField.BG, R.string.board_te_bg_color, bg, with(tk.bg.base.long(), pages)),
+            Control.Colour(EditField.GRAD_TOP, R.string.board_te_grad_top, bg, stop(0)),
+            Control.Colour(EditField.GRAD_MID, R.string.board_te_grad_mid, bg, stop(1)),
+            Control.Colour(EditField.GRAD_BOTTOM, R.string.board_te_grad_bottom, bg, stop(2)),
+            Control.Colour(EditField.GLOW, R.string.board_te_glow_color, bg, with(opaque(tk.bg.glow ?: tk.accent), sw)),
+            Control.Slider(EditField.GLOW_STRENGTH, R.string.board_te_glow_strength, bg, 0f..1f),
+            Control.Choice(EditField.GLOW_SHAPE, R.string.board_te_glow_shape, bg, optionRes = GlowShape.entries.map { it.label }),
             Control.GlowPad(),
             Control.Flow(),
-            Control.Grain(EditField.BG_TEXTURE, "배경 질감", bg),
-            Control.Choice(EditField.PLATE_STYLE, "카드 모양", card, listOf("채움", "유리", "테두리만", "줄만")),
-            Control.Colour(EditField.PLATE, "카드 색", card, plates),
-            Control.Slider(EditField.PLATE_ALPHA, "카드 진하기", card, ThemeEdit.PLATE_ALPHA),
-            Control.Slider(EditField.RADIUS, "모서리", card, 0f..0.2f),
-            Control.Choice(EditField.BORDER, "테두리", card, listOf("없음", "얇게", "굵게")),
-            Control.Colour(EditField.BORDER_COLOR, "테두리 색", card, with(opaque(tk.borderColor ?: tk.ink), listOf(0xFFFFFFFF, 0xFF000000) + sw)),
-            Control.Colour(EditField.RULE, "줄 색", card, with(opaque(tk.rule ?: tk.ink), sw)),
-            Control.Grain(EditField.CARD_TEXTURE, "카드 질감", card),
-            Control.Colour(EditField.INK, "글자 색", text, inks),
-            Control.Colour(EditField.ACCENT, "강조 색", text, with(tk.accent.long(), sw)),
-            Control.Slider(EditField.TEXT_GLOW, "글자 빛 번짐", text, 0f..1f),
+            Control.Grain(EditField.BG_TEXTURE, R.string.board_te_bg_texture, bg),
+            Control.Choice(EditField.PLATE_STYLE, R.string.board_te_plate_style, card, optionRes = listOf(R.string.board_te_plate_fill, R.string.board_te_plate_glass, R.string.board_te_plate_outline, R.string.board_te_plate_rule)),
+            Control.Colour(EditField.PLATE, R.string.board_te_plate, card, plates),
+            Control.Slider(EditField.PLATE_ALPHA, R.string.board_te_plate_alpha, card, ThemeEdit.PLATE_ALPHA),
+            Control.Slider(EditField.RADIUS, R.string.board_te_radius, card, 0f..0.2f),
+            Control.Choice(EditField.BORDER, R.string.board_te_border, card, optionRes = listOf(R.string.board_te_border_none, R.string.board_te_border_thin, R.string.board_te_border_thick)),
+            Control.Colour(EditField.BORDER_COLOR, R.string.board_te_border_color, card, with(opaque(tk.borderColor ?: tk.ink), listOf(0xFFFFFFFF, 0xFF000000) + sw)),
+            Control.Colour(EditField.RULE, R.string.board_te_rule, card, with(opaque(tk.rule ?: tk.ink), sw)),
+            Control.Grain(EditField.CARD_TEXTURE, R.string.board_te_card_texture, card),
+            Control.Colour(EditField.INK, R.string.board_te_ink, text, inks),
+            Control.Colour(EditField.ACCENT, R.string.board_accent_color, text, with(tk.accent.long(), sw)),
+            Control.Slider(EditField.TEXT_GLOW, R.string.board_te_text_glow, text, 0f..1f),
         )
     }
 
@@ -385,14 +388,15 @@ object ThemeShuffle {
 
 // ---- UI -------------------------------------------------------------------------------------------------------------
 
-/** Korean for the editor's warnings (amber under the tabs). */
-private fun Contrast.Warning.ko(): String = when (this) {
-    Contrast.Warning.INK -> "글자가 잘 안 보여요. 글자 색을 바꿔 보세요."
-    Contrast.Warning.INK2 -> "작은 글자가 잘 안 보여요."
-    Contrast.Warning.ACCENT -> "강조 색이 잘 안 보여요."
+/** Text for the editor's warnings (amber under the tabs). */
+@StringRes
+private fun Contrast.Warning.res(): Int = when (this) {
+    Contrast.Warning.INK -> R.string.board_te_warn_ink
+    Contrast.Warning.INK2 -> R.string.board_te_warn_ink2
+    Contrast.Warning.ACCENT -> R.string.board_te_warn_accent
 }
 
-private val FLOW_KO = listOf("아침", "낮", "저녁")
+private val FLOW_RES = listOf(R.string.board_te_morning, R.string.board_te_day, R.string.board_te_evening)
 /** Preview chips 아침 · 낮 · 저녁 (plan round 3), minutes of the day. */
 private val FLOW_AT = listOf(7 * 60, 13 * 60, 19 * 60)
 
@@ -444,74 +448,74 @@ fun CustomThemeScreen(config: AppConfig, update: Update, back: () -> Unit, editi
             androidx.compose.runtime.key(theme, c.field) { ControlView(c, theme, tk, drawn, cur, { draft = it }, commit, previewAt.takeIf { flowOn }, { previewAt = it }) }
         }
         Page(
-            mine?.let { "${it.name} 꾸미기" } ?: "직접 만들기", back,
+            mine?.let { stringResource(R.string.board_te_title_mine, it.name) } ?: stringResource(R.string.board_te_title_new), back,
             preview = Preview(shown, pageSlides(shown), dayNight = tk.light, initial = Pages.start(shown)),
             after = if (!themed) null else { {
                 val warn = Contrast.warnings(drawn, tk)
-                if (warn.isNotEmpty()) T(warn.joinToString(" · ") { it.ko() }, 13.sp, 500, SK.why, Modifier.padding(horizontal = 16.dp).padding(top = 8.dp), lineHeight = 18.sp)
+                if (warn.isNotEmpty()) T(warn.map { stringResource(it.res()) }.joinToString(" · "), 13.sp, 500, SK.why, Modifier.padding(horizontal = 16.dp).padding(top = 8.dp), lineHeight = 18.sp)
                 EditTab.entries.forEach { group ->
-                    Section(group.ko) { rows.filter { it.tab == group }.forEach { c -> item { row(c) } } }
+                    Section(stringResource(group.label)) { rows.filter { it.tab == group }.forEach { c -> item { row(c) } } }
                 }
             } },
         ) {
             if (!themed) {
                 Section(null) {
                     item {
-                        ControlRow(null, note = "배경을 '테마 기본'으로 두면 꾸민 색·글꼴이 보여요.") {
-                            ActionButton("테마 기본으로 바꾸기", { update { it.withBoardBg(BoardBg.THEME) } }, primary = false)
+                        ControlRow(null, note = stringResource(R.string.board_te_not_themed)) {
+                            ActionButton(stringResource(R.string.board_te_to_theme_default), { update { it.withBoardBg(BoardBg.THEME) } }, primary = false)
                         }
                     }
                 }
             } else if (mine != null) {
                 val changed = StripPick.of(config) != Look.Mine(mine)
-                T("바꾼 내용은 저장을 눌러야 '${mine.name}'에 남아요.", 13.sp, 400, SK.muted, Modifier.padding(start = 4.dp, end = 4.dp, top = 16.dp), lineHeight = 18.sp)
+                T(stringResource(R.string.board_te_save_hint, mine.name), 13.sp, 400, SK.muted, Modifier.padding(start = 4.dp, end = 4.dp, top = 16.dp), lineHeight = 18.sp)
                 Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ActionButton("되돌리기", { update { it.switchLook(Look.Mine(mine)) } }, Modifier.weight(1f), primary = false, enabled = changed, padH = 8.dp)
-                    ActionButton("다른 이름으로 저장", { naming = nextMyThemeName(config.myThemes) }, Modifier.weight(1.6f), primary = false, padH = 8.dp)
-                    ActionButton("저장", { update { it.saveMyTheme(mine.name) } }, Modifier.weight(1f), enabled = changed, padH = 8.dp)
+                    ActionButton(stringResource(R.string.board_revert), { update { it.switchLook(Look.Mine(mine)) } }, Modifier.weight(1f), primary = false, enabled = changed, padH = 8.dp)
+                    ActionButton(stringResource(R.string.board_te_save_as), { naming = nextMyThemeName(config.myThemes) }, Modifier.weight(1.6f), primary = false, padH = 8.dp)
+                    ActionButton(stringResource(R.string.board_save), { update { it.saveMyTheme(mine.name) } }, Modifier.weight(1f), enabled = changed, padH = 8.dp)
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ActionButton("이름 바꾸기", { renaming = true }, Modifier.weight(1f), primary = false, padH = 8.dp)
-                    ActionButton("지우기", { deleting = true }, Modifier.weight(1f), primary = false, danger = true, padH = 8.dp)
+                    ActionButton(stringResource(R.string.board_te_rename), { renaming = true }, Modifier.weight(1f), primary = false, padH = 8.dp)
+                    ActionButton(stringResource(R.string.board_delete), { deleting = true }, Modifier.weight(1f), primary = false, danger = true, padH = 8.dp)
                 }
             } else {
                 Column(Modifier.fillMaxWidth().padding(top = 24.dp)) {
-                    T("바탕이 될 테마", 13.sp, 600, SK.muted, Modifier.padding(start = 16.dp, bottom = 8.dp))
-                    ChipFlow(Theme.entries.map { it.ko }, Theme.entries.indexOf(theme), { i -> start(Theme.entries[i]) })
-                    T("고른 테마의 색과 모양에서 시작해요. 아래에서 마음대로 바꿔 보세요.", 13.sp, 400, SK.muted, Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp), lineHeight = 18.sp)
+                    T(stringResource(R.string.board_te_start_from), 13.sp, 600, SK.muted, Modifier.padding(start = 16.dp, bottom = 8.dp))
+                    ChipFlow(Theme.entries.map { stringResource(it.label) }, Theme.entries.indexOf(theme), { i -> start(Theme.entries[i]) })
+                    T(stringResource(R.string.board_te_start_note), 13.sp, 400, SK.muted, Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp), lineHeight = 18.sp)
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ActionButton("색 조합 바꾸기", {
+                    ActionButton(stringResource(R.string.board_te_shuffle), {
                         // toString, not hashCode: enum hashCodes change every process (ColorShuffle)
                         val e = ThemeShuffle.next(theme, tk, cur, Random(cur.toString().hashCode() + presses++))
                         if (e != cur) { keepUndo(); commit(e) }
                     }, Modifier.weight(1.3f), primary = false, padH = 8.dp)
-                    ActionButton("이전 조합", {
+                    ActionButton(stringResource(R.string.board_te_undo_combo), {
                         val u = undo
                         undo = UndoSlot.NONE
                         if (u.has) update { it.restoreLook(u.theme, u.edit, u.customFrom) }
                     }, Modifier.weight(1f), primary = false, enabled = undo.has, padH = 8.dp)
-                    ActionButton("저장", { naming = config.customFrom ?: nextMyThemeName(config.myThemes) }, Modifier.weight(1f), enabled = saved != null, padH = 8.dp)
+                    ActionButton(stringResource(R.string.board_save), { naming = config.customFrom ?: nextMyThemeName(config.myThemes) }, Modifier.weight(1f), enabled = saved != null, padH = 8.dp)
                 }
             }
         }
     }
     naming?.let { n ->
-        NameDialog("내 테마로 저장", n, { naming = null }, taken = config.myThemes) { name ->
+        NameDialog(stringResource(R.string.board_te_save_my_theme), n, { naming = null }, taken = config.myThemes) { name ->
             naming = null
             update { it.saveMyTheme(name) }
             if (mine != null) mineName = name
         }
     }
     if (renaming && mine != null) {
-        NameDialog("이름 바꾸기", mine.name, { renaming = false }, taken = config.myThemes - mine, unique = true) { name ->
+        NameDialog(stringResource(R.string.board_te_rename), mine.name, { renaming = false }, taken = config.myThemes - mine, unique = true) { name ->
             renaming = false
             update { c -> c.renameMyTheme(mine, name) }
             mineName = name
         }
     }
     // back to 테마 on 기본
-    if (deleting && mine != null) DeleteDialog("'${mine.name}' 테마를 지울까요?", { deleting = false }) { update { c -> c.deleteMyTheme(mine).switchLook(Look.Builtin(Theme.IPHONE)) }; back() }
+    if (deleting && mine != null) DeleteDialog(stringResource(R.string.board_te_delete_q, mine.name), { deleting = false }) { update { c -> c.deleteMyTheme(mine).switchLook(Look.Builtin(Theme.IPHONE)) }; back() }
     guard?.let { to -> UnsavedGuard(config, update, to, { guardKey = null }, onSwitch = keepUndo) }
 }
 
@@ -528,15 +532,16 @@ private fun EditTitle(label: String, set: Boolean, reset: () -> Unit, value: Str
 @Composable
 private fun ResetChip(set: Boolean, reset: () -> Unit) =
     Box(Modifier.heightIn(min = 36.dp).clip(RoundedCornerShape(50)).clickable(enabled = set, onClick = reset).padding(horizontal = 12.dp), Alignment.Center) {
-        T("기본", 13.sp, 600, if (set) SK.muted else SK.line)
+        T(stringResource(R.string.board_te_default), 13.sp, 600, if (set) SK.muted else SK.line)
     }
 
 /** plan-r15 F6: the words at a slider's ends. */
+@Composable
 private fun ends(f: EditField): Pair<String, String> = when (f) {
-    EditField.PLATE_ALPHA -> "비치게" to "진하게"
-    EditField.RADIUS -> "각지게" to "둥글게"
-    EditField.TEXT_GLOW -> "없이" to "많이 번지게"
-    else -> "약하게" to "세게"
+    EditField.PLATE_ALPHA -> stringResource(R.string.board_te_end_see_through) to stringResource(R.string.board_te_end_solid)
+    EditField.RADIUS -> stringResource(R.string.board_te_end_square) to stringResource(R.string.board_te_end_round)
+    EditField.TEXT_GLOW -> stringResource(R.string.board_te_end_none) to stringResource(R.string.board_te_end_heavy)
+    else -> stringResource(R.string.board_te_end_weak) to stringResource(R.string.board_te_end_strong)
 }
 
 @Composable
@@ -558,7 +563,7 @@ private fun ControlView(
     val pad = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)
     when (c) {
         is Control.Colour -> Column(pad) {
-            val label = if (f == EditField.BG && ThemeEditor.kindOf(drawn) == BgKind.GLOW) "바탕 색" else c.label
+            val label = stringResource(if (f == EditField.BG && ThemeEditor.kindOf(drawn) == BgKind.GLOW) R.string.board_te_base_color else c.label)
             EditTitle(label, ThemeEditor.isSet(f, cur), reset)
             val v = ThemeEditor.colour(f, cur) ?: ThemeEditor.token(f, drawn)
             val page = f == EditField.BG || f == EditField.GRAD_TOP || f == EditField.GRAD_MID || f == EditField.GRAD_BOTTOM
@@ -572,53 +577,53 @@ private fun ControlView(
             val v = ThemeEditor.slider(f, cur, drawn).coerceIn(range)
             val (low, high) = ends(f)
             WordSlider(
-                c.label, low, high, v, { x -> hold(ThemeEditor.withSlider(f, cur, x)) }, range = range,
-                note = if (glass) "유리는 뒤가 비쳐 보여야 해서 끝까지 진해지지 않아요." else null,
+                stringResource(c.label), low, high, v, { x -> hold(ThemeEditor.withSlider(f, cur, x)) }, range = range,
+                note = if (glass) stringResource(R.string.board_te_glass_note) else null,
                 onChangeFinished = release, trailing = { ResetChip(ThemeEditor.isSet(f, cur), reset) },
             )
         }
         is Control.Choice -> Column(pad) {
-            EditTitle(c.label, ThemeEditor.isSet(f, cur), reset)
-            Segmented(c.options, ThemeEditor.choice(f, drawn), { i -> commit(ThemeEditor.withChoice(f, cur, i)) })
+            EditTitle(stringResource(c.label), ThemeEditor.isSet(f, cur), reset)
+            Segmented(c.options.ifEmpty { c.optionRes.map { stringResource(it) } }, ThemeEditor.choice(f, drawn), { i -> commit(ThemeEditor.withChoice(f, cur, i)) })
         }
         is Control.Grain -> Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
             Column(Modifier.padding(horizontal = 16.dp)) {
-                EditTitle(c.label, ThemeEditor.isSet(f, cur), reset)
-                ChipFlow(ThemeEditor.TEXTURE_KO, ThemeEditor.choice(f, drawn), { i -> commit(ThemeEditor.withChoice(f, cur, i)) })
+                EditTitle(stringResource(c.label), ThemeEditor.isSet(f, cur), reset)
+                ChipFlow(ThemeEditor.TEXTURE_RES.map { stringResource(it) }, ThemeEditor.choice(f, drawn), { i -> commit(ThemeEditor.withChoice(f, cur, i)) })
             }
             val on = (if (f == EditField.BG_TEXTURE) drawn.bgTexture else drawn.cardTexture) != Texture.NONE
             if (on) {
                 val v = ThemeEditor.textureAmt(f, cur, drawn)
                 WordSlider(
-                    "질감 정도", "옅게", "짙게", v, { x -> hold(cur.copy(textureAmt = x)) }, range = ThemeEdit.TEXTURE_AMT,
+                    stringResource(R.string.board_te_texture_amount), stringResource(R.string.board_te_light), stringResource(R.string.board_te_heavy), v, { x -> hold(cur.copy(textureAmt = x)) }, range = ThemeEdit.TEXTURE_AMT,
                     onChangeFinished = release, trailing = { ResetChip(cur.textureAmt != null) { commit(cur.copy(textureAmt = null)) } },
                 )
             }
         }
         is Control.GlowPad -> Column(pad) {
-            EditTitle(c.label, ThemeEditor.isSet(f, cur), reset)
+            EditTitle(stringResource(c.label), ThemeEditor.isSet(f, cur), reset)
             val sunset = ThemeEditor.choice(EditField.GLOW_SHAPE, drawn) == GlowShape.SUNSET.ordinal
             val at = cur.glowAt ?: drawn.bg.glowAt.let { it.x to it.y }
             GlowPad(at, enabled = !sunset, glow = Color(ThemeEditor.colour(EditField.GLOW, cur) ?: ThemeEditor.token(EditField.GLOW, drawn)),
                 onMove = { p -> hold(cur.copy(glowAt = p)) }, onEnd = release)
-            if (sunset) T("노을은 늘 아래에서 올라와서 자리를 옮길 수 없어요.", 13.sp, 400, SK.why, Modifier.padding(top = 8.dp))
+            if (sunset) T(stringResource(R.string.board_te_sunset_note), 13.sp, 400, SK.why, Modifier.padding(top = 8.dp))
         }
         // the stop rows (ColorRow) carry their own 16 dp, so only the text rows are padded here
         is Control.Flow -> Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
             val on = cur.flow != null
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                T(c.label, 16.sp, 500, SK.text, Modifier.weight(1f))
+                T(stringResource(c.label), 16.sp, 500, SK.text, Modifier.weight(1f))
                 androidx.compose.material3.Switch(on, { v -> commit(cur.copy(flow = if (v) ThemeEditor.defaultFlow(drawn) else null)); if (!v) setPreviewAt(null) }, colors = accentSwitch())
             }
-            T(if (drawn.bg.glow != null) "불빛 색이 아침 → 낮 → 저녁으로 천천히 바뀌어요. 밤에는 밤 화면이에요." else "배경 위쪽 색이 아침 → 낮 → 저녁으로 천천히 바뀌어요. 밤에는 밤 화면이에요.",
+            T(stringResource(if (drawn.bg.glow != null) R.string.board_te_flow_note_glow else R.string.board_te_flow_note_bg),
                 13.sp, 400, SK.muted, Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp), lineHeight = 18.sp)
             val flow = cur.flow
             if (flow != null) {
                 flow.forEachIndexed { i, col ->
-                    ColorRow(FLOW_KO.getOrElse(i) { "저녁" }, col, onChangeFinished = release) { x -> hold(cur.copy(flow = flow.toMutableList().also { it[i] = x })) }
+                    ColorRow(stringResource(FLOW_RES.getOrElse(i) { FLOW_RES.last() }), col, onChangeFinished = release) { x -> hold(cur.copy(flow = flow.toMutableList().also { it[i] = x })) }
                 }
-                T("미리보기", 13.sp, 600, SK.muted, Modifier.padding(start = 16.dp, top = 8.dp, bottom = 6.dp))
-                Box(Modifier.padding(horizontal = 16.dp)) { ChipFlow(FLOW_KO, FLOW_AT.indexOf(previewAt), { i -> setPreviewAt(FLOW_AT[i]) }) }
+                T(stringResource(R.string.board_te_preview), 13.sp, 600, SK.muted, Modifier.padding(start = 16.dp, top = 8.dp, bottom = 6.dp))
+                Box(Modifier.padding(horizontal = 16.dp)) { ChipFlow(FLOW_RES.map { stringResource(it) }, FLOW_AT.indexOf(previewAt), { i -> setPreviewAt(FLOW_AT[i]) }) }
             }
         }
     }
@@ -664,19 +669,19 @@ internal fun UnsavedGuard(config: AppConfig, update: Update, to: Look, done: () 
     var naming by rememberSaveable { mutableStateOf<String?>(null) }
     val n = naming
     if (n != null) {
-        NameDialog("내 테마로 저장", n, done, taken = config.myThemes) { name -> onSwitch(); update { it.saveMyTheme(name).switchLook(to) }; done() }
+        NameDialog(stringResource(R.string.board_te_save_my_theme), n, done, taken = config.myThemes) { name -> onSwitch(); update { it.saveMyTheme(name).switchLook(to) }; done() }
         return
     }
     androidx.compose.material3.AlertDialog(
         shape = RoundedCornerShape(8.dp),
         onDismissRequest = done,
         containerColor = SK.surface,
-        title = { T("저장하지 않은 꾸미기가 사라져요. 저장할까요?", 18.sp, 700, lineHeight = 24.sp) },
+        title = { T(stringResource(R.string.board_te_guard_title), 18.sp, 700, lineHeight = 24.sp) },
         confirmButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ActionButton("저장", { naming = config.customFrom ?: nextMyThemeName(config.myThemes) }, padH = 14.dp)
-                ActionButton("버리기", { onSwitch(); update { it.switchLook(to) }; done() }, primary = false, padH = 14.dp)
-                ActionButton("취소", done, primary = false, padH = 14.dp)
+                ActionButton(stringResource(R.string.board_save), { naming = config.customFrom ?: nextMyThemeName(config.myThemes) }, padH = 14.dp)
+                ActionButton(stringResource(R.string.board_te_discard), { onSwitch(); update { it.switchLook(to) }; done() }, primary = false, padH = 14.dp)
+                ActionButton(stringResource(R.string.board_cancel), done, primary = false, padH = 14.dp)
             }
         },
     )
@@ -697,15 +702,15 @@ internal fun NameDialog(title: String, initial: String, dismiss: () -> Unit, tak
         title = { T(title, 18.sp, 700) },
         text = {
             Column {
-                Field(name, { name = it.take(20) }, "이름")
-                if (unique && over) T("같은 이름이 있어요. 다른 이름을 써 주세요.", 13.sp, 400, SK.why, Modifier.padding(top = 8.dp))
+                Field(name, { name = it.take(20) }, stringResource(R.string.board_name))
+                if (unique && over) T(stringResource(R.string.board_te_name_taken), 13.sp, 400, SK.why, Modifier.padding(top = 8.dp))
 
             }
         },
         confirmButton = {
-            ActionButton(if (over && !unique) "덮어쓰기" else "저장", { name.trim().takeIf { it.isNotEmpty() }?.let(done) }, enabled = name.isNotBlank() && !(unique && over))
+            ActionButton(stringResource(if (over && !unique) R.string.board_te_overwrite else R.string.board_save), { name.trim().takeIf { it.isNotEmpty() }?.let(done) }, enabled = name.isNotBlank() && !(unique && over))
         },
-        dismissButton = { ActionButton("취소", dismiss, primary = false) },
+        dismissButton = { ActionButton(stringResource(R.string.board_cancel), dismiss, primary = false) },
     )
 }
 

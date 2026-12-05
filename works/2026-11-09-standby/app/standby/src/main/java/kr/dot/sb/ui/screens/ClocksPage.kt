@@ -1,5 +1,7 @@
 package kr.dot.sb.ui.screens
 
+import kr.dot.sb.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -151,11 +153,11 @@ internal fun ClocksPage(
             val cap = max(16.dp, s * 0.04f)
             // Neighbour names above / below the card.
             faces.getOrNull(cur - 1)?.let {
-                Box(Modifier.fillMaxWidth().height(band).alpha(k), contentAlignment = Alignment.Center) { Txt(spec(it).ko, cap, ink.ink, weight = 600, family = LocalTheme.current.words(600)) }
+                Box(Modifier.fillMaxWidth().height(band).alpha(k), contentAlignment = Alignment.Center) { Txt(stringResource(spec(it).label), cap, ink.ink, weight = 600, family = LocalTheme.current.words(600)) }
             }
             faces.getOrNull(cur + 1)?.let {
                 Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(band).alpha(k), contentAlignment = Alignment.Center) {
-                    Txt(spec(it).ko, cap, ink.ink, weight = 600, family = LocalTheme.current.words(600))
+                    Txt(stringResource(spec(it).label), cap, ink.ink, weight = 600, family = LocalTheme.current.words(600))
                 }
             }
             // 완료 pill, centred in the top band, right edge on the margin.
@@ -165,7 +167,7 @@ internal fun ClocksPage(
                     .alpha(k).height(pillH).clip(RoundedCornerShape(50)).background(ink.ink3).tap { edit(false) }
                     .padding(horizontal = pillH * 0.5f),
                 contentAlignment = Alignment.Center,
-            ) { Txt("완료", pillH * 0.42f, ink.ink, weight = 700, family = LocalTheme.current.words(700)) }
+            ) { Txt(stringResource(R.string.card_done), pillH * 0.42f, ink.ink, weight = 700, family = LocalTheme.current.words(700)) }
             // Face dots right of the card.
             val dot = max(6.dp, s * 0.018f)
             AutoHideDots(
@@ -218,8 +220,8 @@ private fun ColorSheet(face: FaceId, row: StyleRow, style: ClockStyle, ink: Ink,
             if (style != opened) Box(
                 Modifier.align(Alignment.CenterStart).clip(RoundedCornerShape(50)).background(ink.ink4).tap { onPick(opened) }
                     .padding(horizontal = d * 0.4f, vertical = d * 0.18f),
-            ) { Txt("되돌리기", max(14.dp, s * 0.035f), ink.ink, weight = 600, family = LocalTheme.current.words(600)) }
-            Txt("색", max(20.dp, s * 0.05f), ink.ink, Modifier.align(Alignment.Center), weight = 700, family = LocalTheme.current.words(700))
+            ) { Txt(stringResource(R.string.card_undo), max(14.dp, s * 0.035f), ink.ink, weight = 600, family = LocalTheme.current.words(600)) }
+            Txt(stringResource(R.string.card_color), max(20.dp, s * 0.05f), ink.ink, Modifier.align(Alignment.Center), weight = 700, family = LocalTheme.current.words(700))
             Box(
                 Modifier.align(Alignment.CenterEnd).size(d * 0.8f).clip(CircleShape).background(ink.ink4).tap(onClose),
                 contentAlignment = Alignment.Center,

@@ -23,7 +23,7 @@ import org.robolectric.annotation.GraphicsMode
 /** r8: the swipe that pulls the brightness bar down keeps sliding it, without lifting the finger. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w751dp-h475dp-land-xhdpi")
+@Config(sdk = [34], qualifiers = "ko-rKR-w751dp-h475dp-land-xhdpi")
 class BrightnessSwipeTest {
     @get:Rule val rule = createComposeRule()
 

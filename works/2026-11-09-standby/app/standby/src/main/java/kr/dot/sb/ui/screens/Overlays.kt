@@ -1,5 +1,9 @@
 package kr.dot.sb.ui.screens
 
+import kr.dot.sb.ui.cards.dowLong
+import androidx.compose.ui.platform.LocalContext
+import kr.dot.sb.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -83,8 +87,6 @@ import kotlin.math.roundToInt
 /** New-notification banner (spec-r9 §1): on screen this long, then it slides away. */
 internal const val BANNER_MS = 5_000L
 private val BANNER_H = 64.dp
-
-private val WEEK = arrayOf("월", "화", "수", "목", "금", "토", "일")
 
 /**
  * Full-screen layers over the pages (spec-r9 §3) by priority ([topLayer]), the Live Activity pill, and the
@@ -211,7 +213,7 @@ private fun HeatPill() {
             IconView(Ic.THERMO, fg, Modifier.size(20.dp))
             if (msg) {
                 Spacer(Modifier.width(8.dp))
-                Txt("폰이 뜨거워서 화면을 어둡게 했어요", 17.dp, fg, weight = 700)
+                Txt(stringResource(R.string.card_hot_dim), 17.dp, fg, weight = 700)
             }
         }
     }
@@ -239,11 +241,12 @@ private fun AlarmScreen(a: AlarmRinging, state: StandbyState, actions: StandbyAc
             val lab = (s * 0.045f).coerceIn(14.dp, 20.dp)
             val bh = (s * 0.14f).coerceIn(56.dp, 84.dp)
             val bw = if (land) min(w * 0.3f, 300.dp) else w - s * 0.16f
-            val title = if (a.label.isBlank() || a.label == "알람") "알람" else a.label
+            val defaultLabel = stringResource(R.string.sys_alarm_default)
+            val title = if (a.label.isBlank() || a.label == defaultLabel || a.label == "알람") defaultLabel else a.label
             val events = state.agenda?.size ?: 0
             val info = listOfNotNull(
-                state.weather?.let { "${it.condition.ko} · ${it.tempC}°" },
-                if (events > 0) "오늘 일정 ${events}개" else null,
+                state.weather?.let { "${stringResource(it.condition.label)} · ${it.tempC}°" },
+                if (events > 0) LocalContext.current.resources.getQuantityString(R.plurals.card_today_events, events, events) else null,
             ).joinToString(" · ")
             Column(
                 Modifier.fillMaxSize().padding(screenPadding(w, h, s * 0.07f)),
@@ -254,16 +257,16 @@ private fun AlarmScreen(a: AlarmRinging, state: StandbyState, actions: StandbyAc
                     Modifier.fillMaxWidth().weight(1f).padding(top = if (land) 0.dp else s * 0.08f, bottom = s * 0.03f),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(s * 0.03f),
                 ) {
-                    HeaderRow(Ic.ALARM, "$title · ${WEEK[state.now.dayOfWeek.value - 1]}요일", lab, ink.accText)
+                    HeaderRow(Ic.ALARM, "$title · ${LocalContext.current.dowLong(state.now.toLocalDate())}", lab, ink.accText)
                     val th = min(if (land) h * 0.36f else w * 0.3f, 220.dp)
                     ThemedDigits(clockText(state.now, state.use24h), t, ink, Modifier.fillMaxWidth(0.86f).weight(1f, fill = false).height(th), color = ink.ink)
                     if (info.isNotEmpty()) Txt(info, lab, ink.ink2, weight = 500, family = t.words(500), num = true)
                 }
-                val snooze = @Composable { m: Modifier -> AlarmPill("다시 알림", ink.acc, ink.onAcc, bh, m, actions::alarmSnooze) }
+                val snooze = @Composable { m: Modifier -> AlarmPill(stringResource(R.string.card_alarm_snooze), ink.acc, ink.onAcc, bh, m, actions::alarmSnooze) }
                 // plan-r15 C1: a button only for an action the clock app's notification has; neither = 닫기 (hides this screen)
                 val none = !a.canSnooze && !a.canStop
                 val stop = @Composable { m: Modifier ->
-                    AlarmPill(if (none) "닫기" else "끄기", ink.ink.copy(alpha = 0.16f), ink.ink, bh, m, if (none) actions::alarmClose else actions::alarmStop, outline = ink.ink.copy(alpha = 0.75f))
+                    AlarmPill(stringResource(if (none) R.string.card_close else R.string.card_alarm_stop), ink.ink.copy(alpha = 0.16f), ink.ink, bh, m, if (none) actions::alarmClose else actions::alarmStop, outline = ink.ink.copy(alpha = 0.75f))
                 }
                 if (land) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (a.canSnooze) snooze(Modifier.size(bw, bh))
@@ -307,8 +310,6 @@ private fun LivePill(l: LiveActivity, actions: StandbyActions) {
         ) { HeaderRow(Ic.TIMER, l.value, t, ink.amber, weight = 700) }
     }
 }
-
-private val STEPS = listOf("주문", "조리", "픽업", "도착")
 
 /**
  * Live Activity full screen (spec-r9 §3, mockup 화면 전체 → 실시간 활동; r10 cleanup B3): app + detail header, the value
@@ -364,11 +365,12 @@ private fun LiveScreen(l: LiveActivity, actions: StandbyActions) {
             }
             val timeline = @Composable { rowH: Dp, sfs: Dp ->
                 if (on != null) Column {
-                    val steps = if (l.steps == STEPS.size) STEPS else List(l.steps) { "${it + 1}단계" }
+                    val steps = if (l.steps == 4) listOf(R.string.card_step_order, R.string.card_step_cook, R.string.card_step_pickup, R.string.card_step_arrived).map { stringResource(it) }
+                    else List(l.steps) { stringResource(R.string.card_step_n, it + 1) }
                     steps.forEachIndexed { i, name ->
                         // a reached step shows when it was seen; the last one, not reached yet, the expected arrival
                         val time = if (i < on) l.stepTimes.getOrNull(i)?.let(::hm)
-                        else if (i == steps.size - 1) l.etaAt?.let { hm(it) + "쯤" } else null
+                        else if (i == steps.size - 1) l.etaAt?.let { stringResource(R.string.card_live_around, hm(it)) } else null
                         StepRow(name, i < on, i == on - 1, i < steps.size - 1, i + 1 < on, rowH, sfs, time, bright = i == on - 1 || i >= on)
                     }
                 }
@@ -532,13 +534,15 @@ private fun BannerIcon(n: BigNotification, ink: Ink) {
 }
 
 /** "방금", "12분 전", "2시간 전", "3일 전" at the state's minute (the notification cards use it too). */
+@androidx.compose.runtime.Composable
 internal fun ago(epochMs: Long, state: StandbyState): String {
+    val res = androidx.compose.ui.platform.LocalContext.current.resources
     val now = state.now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
     val min = ((now - epochMs) / 60_000).coerceAtLeast(0)
     return when {
-        min < 1 -> "방금"
-        min < 60 -> "${min}분 전"
-        min < 24 * 60 -> "${min / 60}시간 전"
-        else -> "${min / (24 * 60)}일 전"
+        min < 1 -> res.getString(R.string.card_ago_now)
+        min < 60 -> res.getQuantityString(R.plurals.card_ago_min, min.toInt(), min.toInt())
+        min < 24 * 60 -> (min / 60).toInt().let { res.getQuantityString(R.plurals.card_ago_hour, it, it) }
+        else -> (min / (24 * 60)).toInt().let { res.getQuantityString(R.plurals.card_ago_day, it, it) }
     }
 }

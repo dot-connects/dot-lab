@@ -1,5 +1,7 @@
 package kr.dot.sb.ui.state
 
+import androidx.annotation.StringRes
+import kr.dot.sb.R
 import java.time.LocalDate
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.State
@@ -86,7 +88,7 @@ data class BatteryInfo(
     val curve: List<Pair<Long, Int>> = emptyList(),
 )
 
-enum class Ringer(val ko: String) { SOUND("소리"), VIBRATE("진동"), SILENT("무음") }
+enum class Ringer(@StringRes val label: Int) { SOUND(R.string.model_ringer_sound), VIBRATE(R.string.model_ringer_vibrate), SILENT(R.string.model_ringer_silent) }
 
 /** [volume] = ring stream 0..1; [dndAccess] = this app may turn 방해 금지 / 무음 on (notification policy access). */
 @Immutable
@@ -146,8 +148,9 @@ interface UsageFeed {
     suspend fun fetch(): UsageInfo?
 }
 
-enum class WeatherCondition(val ko: String) {
-    CLEAR("맑음"), PARTLY("구름 조금"), CLOUDY("대체로 흐림"), RAIN("비"), SNOW("눈"), FOG("안개"), THUNDER("뇌우"), NIGHT_CLEAR("맑은 밤")
+enum class WeatherCondition(@StringRes val label: Int) {
+    CLEAR(R.string.model_wx_clear), PARTLY(R.string.model_wx_partly), CLOUDY(R.string.model_wx_cloudy), RAIN(R.string.model_wx_rain),
+    SNOW(R.string.model_wx_snow), FOG(R.string.model_wx_fog), THUNDER(R.string.model_wx_thunder), NIGHT_CLEAR(R.string.model_wx_night_clear)
 }
 
 @Immutable

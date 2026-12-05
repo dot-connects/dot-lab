@@ -1,5 +1,8 @@
 package kr.dot.sb.settings
 
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import kr.dot.sb.R
 import kr.dot.sb.data.UsageFeature
 import kr.dot.sb.ui.theme.clockStyle
 import androidx.compose.foundation.Canvas
@@ -75,25 +78,41 @@ private fun <T> List<T>.moved(i: Int, d: Int): List<T> {
 
 // ---- 페이지와 카드 --------------------------------------------------------------------------------------------------
 
-/** "기본 페이지 · 사진 · 시계" + one line per kind of page (mockup `pages()`). */
-internal fun pageName(p: PageRef) = p.board?.name ?: listOf(WIDGETS_PAGE, "사진", "시계")[p.index]
+/** The three fixed pages by name, then my boards' own (stored) names. Index: 0 default page, 1 photos, 2 clock. */
+@Composable
+internal fun pageName(p: PageRef): String = p.board?.name ?: stringResource(when (p.index) { 0 -> R.string.board_page_widgets; 1 -> R.string.board_page_photos; else -> R.string.board_page_clock })
 
-/** The fixed first page as settings names it (plan-r15 F7: 위젯 only for home-screen widgets). */
+/**
+ * The fixed first page's Korean name, kept as a plain constant for non-composable callers (Preview.kt pageSlides, tests).
+ * Screens in this file show [R.string.board_page_widgets] instead.
+ */
 internal const val WIDGETS_PAGE = "기본 페이지"
 
 /**
  * plan-r15 F5 slot names by place instead of number ("왼쪽 칸", "오른쪽 위 칸"), read off the layout's landscape
  * rectangles: a slot narrower than the screen is 왼쪽 / 가운데 / 오른쪽, one shorter than it 위 / 아래.
  */
+@Composable
 internal fun slotNames(layout: Layout): List<String> {
+    val left = stringResource(R.string.board_slot_left)
+    val right = stringResource(R.string.board_slot_right)
+    val center = stringResource(R.string.board_slot_center)
+    val top = stringResource(R.string.board_slot_top)
+    val bottom = stringResource(R.string.board_slot_bottom)
+    val plain = stringResource(R.string.board_slot_plain)
     val w = 800f
     val h = 480f
     return LayoutGeo.slots(layout, w, h).map { r ->
         val cx = r.x + r.w / 2
         val cy = r.y + r.h / 2
-        val across = if (r.w > w * 0.7f) null else if (cx < w * 0.4f) "왼쪽" else if (cx > w * 0.6f) "오른쪽" else "가운데"
-        val up = if (r.h > h * 0.7f) null else if (cy < h / 2) "위" else "아래"
-        (listOfNotNull(across, up) + "칸").joinToString(" ")
+        val across = if (r.w > w * 0.7f) null else if (cx < w * 0.4f) left else if (cx > w * 0.6f) right else center
+        val up = if (r.h > h * 0.7f) null else if (cy < h / 2) top else bottom
+        val name = when {
+            across != null && up != null -> stringResource(R.string.board_slot_two, across, up)
+            across != null || up != null -> stringResource(R.string.board_slot_one, across ?: up!!)
+            else -> plain
+        }
+        name.replaceFirstChar { it.uppercase() }
     }
 }
 
@@ -112,29 +131,29 @@ fun PagesScreen(config: AppConfig, update: Update, nav: Nav, back: () -> Unit) {
     val start = visible.getOrNull(Pages.start(config))
     val face = kr.dot.sb.ui.clock.ClockRegistry.pages(config.myClocks).first()
     Box(Modifier.fillMaxSize()) {
-        Page("페이지", back) {
-            Section(null) { item { NavRow("처음 보이는 페이지", { starting = true }, value = start?.let(::pageName)) } }
+        Page(stringResource(R.string.board_pages), back) {
+            Section(null) { item { NavRow(stringResource(R.string.board_start_page), { starting = true }, value = start?.let { pageName(it) }) } }
             Row(Modifier.fillMaxWidth().padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                T("페이지", 18.sp, 800, SK.text, Modifier.weight(1f).padding(start = 6.dp))
+                T(stringResource(R.string.board_pages), 18.sp, 800, SK.text, Modifier.weight(1f).padding(start = 6.dp))
                 Box(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable { editing = !editing }.padding(horizontal = 14.dp), Alignment.Center) {
-                    T(if (editing) "완료" else "편집", 15.sp, 700, SK.accentText)
+                    T(stringResource(if (editing) R.string.board_done else R.string.board_edit), 15.sp, 700, SK.accentText)
                 }
             }
             val rowPx = with(androidx.compose.ui.platform.LocalDensity.current) { 88.dp.toPx() }
             val thumbOf: @Composable (PageRef) -> Unit = { p ->
                 when (p.index) {
                     0 -> BoardView(widgetsBoard(config), state, config, StandbyActions.NONE, Modifier.fillMaxSize())
-                    1 -> Box(Modifier.fillMaxSize().background(SK.surface2), Alignment.Center) { T("사진", 40.sp, 700, SK.muted) }
+                    1 -> Box(Modifier.fillMaxSize().background(SK.surface2), Alignment.Center) { T(stringResource(R.string.board_page_photos), 40.sp, 700, SK.muted) }
                     Pages.CLOCK -> kr.dot.sb.ui.clock.ClockFace(face, config.clockStyle(face), state, Modifier.fillMaxSize(), analog = config.analogStyle)
                     else -> BoardView(p.board!!, state, config, StandbyActions.NONE, Modifier.fillMaxSize())
                 }
             }
-            val subOf: (PageRef) -> String = { p ->
+            val subOf: @Composable (PageRef) -> String = { p ->
                 when (p.index) {
-                    0 -> "카드 ${config.widgetLeft.size + config.widgetRight.size}장"
-                    1 -> if (config.photoFolders.isEmpty()) "폴더를 골라 주세요" else "폴더 ${config.photoFolders.size}개"
-                    Pages.CLOCK -> "쓰는 시계 ${config.myClocks.size}개"
-                    else -> "카드 ${p.board!!.slots.sumOf { it.size }}장"
+                    0 -> (config.widgetLeft.size + config.widgetRight.size).let { pluralStringResource(R.plurals.board_cards_count, it, it) }
+                    1 -> if (config.photoFolders.isEmpty()) stringResource(R.string.board_pick_folder) else pluralStringResource(R.plurals.board_folders_count, config.photoFolders.size, config.photoFolders.size)
+                    Pages.CLOCK -> pluralStringResource(R.plurals.board_clocks_in_use, config.myClocks.size, config.myClocks.size)
+                    else -> p.board!!.slots.sumOf { it.size }.let { pluralStringResource(R.plurals.board_cards_count, it, it) }
                 }
             }
             // r5: at rest every page is a big tile (two to a row); 편집 turns them into the reorderable rows
@@ -157,18 +176,13 @@ fun PagesScreen(config: AppConfig, update: Update, nav: Nav, back: () -> Unit) {
                             thumb = {
                                 when (p.index) {
                                     0 -> BoardView(widgetsBoard(config), state, config, StandbyActions.NONE, Modifier.fillMaxSize())
-                                    1 -> Box(Modifier.fillMaxSize().background(SK.surface2), Alignment.Center) { T("사진", 40.sp, 700, SK.muted) }
+                                    1 -> Box(Modifier.fillMaxSize().background(SK.surface2), Alignment.Center) { T(stringResource(R.string.board_page_photos), 40.sp, 700, SK.muted) }
                                     Pages.CLOCK -> kr.dot.sb.ui.clock.ClockFace(face, config.clockStyle(face), state, Modifier.fillMaxSize(), analog = config.analogStyle)
                                     else -> BoardView(b!!, state, config, StandbyActions.NONE, Modifier.fillMaxSize())
                                 }
                             },
                             title = pageName(p),
-                            subtitle = when (p.index) {
-                                0 -> "카드 ${config.widgetLeft.size + config.widgetRight.size}장"
-                                1 -> if (config.photoFolders.isEmpty()) "폴더를 골라 주세요" else "폴더 ${config.photoFolders.size}개"
-                                Pages.CLOCK -> "쓰는 시계 ${config.myClocks.size}개"
-                                else -> "카드 ${b!!.slots.sumOf { it.size }}장"
-                            },
+                            subtitle = subOf(p),
                             start = p == start,
                             on = Pages.isOn(config, p),
                             editing = editing,
@@ -181,24 +195,24 @@ fun PagesScreen(config: AppConfig, update: Update, nav: Nav, back: () -> Unit) {
                     }
                 }
             }
-            T("끈 페이지는 보이지 않아요.", 13.sp, 400, SK.muted, Modifier.padding(horizontal = 8.dp, vertical = 10.dp), lineHeight = 18.sp)
+            T(stringResource(R.string.board_pages_off_note), 13.sp, 400, SK.muted, Modifier.padding(horizontal = 8.dp, vertical = 10.dp), lineHeight = 18.sp)
             TipLine(Tip.BOARD_HOLD.line)
             Gap(8.dp)
-            ActionButton("페이지 추가", { adding = true }, Modifier.fillMaxWidth())
+            ActionButton(stringResource(R.string.board_add_page), { adding = true }, Modifier.fillMaxWidth())
         }
         if (starting) StartPageSheet(config, update) { starting = false }
-        if (adding) Sheet("페이지 추가", { adding = false }) {
+        if (adding) Sheet(stringResource(R.string.board_add_page), { adding = false }) {
             Group {
                 item {
-                    NavRow("빈 페이지", {
+                    NavRow(stringResource(R.string.board_blank_page), {
                         val id = BoardOps.add(config).boards.last().id
                         update { BoardOps.add(it) }
                         adding = false
                         nav.push(Routes.board(id))
-                    }, subtitle = "칸 나누기와 카드를 직접 골라요.")
+                    }, subtitle = stringResource(R.string.board_blank_page_sub))
                 }
                 BoardOps.missingPresets(config).forEach { b ->
-                    item { NavRow(b.name, { update { BoardOps.addPreset(it, b) }; adding = false }, subtitle = "추천 · ${b.layout.ko}") }
+                    item { NavRow(b.name, { update { BoardOps.addPreset(it, b) }; adding = false }, subtitle = stringResource(R.string.board_recommended, stringResource(b.layout.label))) }
                 }
             }
         }
@@ -208,15 +222,15 @@ fun PagesScreen(config: AppConfig, update: Update, nav: Nav, back: () -> Unit) {
 /** r5: one page at rest: its picture at this phone's proportions, name (+ 처음), what it holds; off = faded, "끔". */
 @Composable
 private fun PageTile(long: Int, short: Int, thumb: @Composable () -> Unit, title: String, subtitle: String, start: Boolean, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    Column(modifier.clip(RoundedCornerShape(16.dp)).clickable(onClickLabel = "$title 열기", onClick = onClick)) {
+    Column(modifier.clip(RoundedCornerShape(16.dp)).clickable(onClickLabel = stringResource(R.string.board_open_page, title), onClick = onClick)) {
         Box {
             Box(Modifier.alpha(if (on) 1f else 0.4f)) { PreviewFrame(long, short, Modifier.fillMaxWidth(), radius = 12.dp) { thumb() } }
             if (start && on) Box(Modifier.padding(8.dp).clip(RoundedCornerShape(50)).background(SK.accent).padding(horizontal = 9.dp, vertical = 3.dp)) {
-                T("처음", 11.5.sp, 800, SK.onAccent, maxLines = 1)
+                T(stringResource(R.string.board_start_pill), 11.5.sp, 800, SK.onAccent, maxLines = 1)
             }
         }
         T(title, 14.5.sp, 700, if (on) SK.text else SK.muted, Modifier.padding(start = 4.dp, top = 8.dp), maxLines = 1)
-        T(if (on) subtitle else "끔", 12.5.sp, 500, SK.muted, Modifier.padding(start = 4.dp, top = 1.dp), maxLines = 1)
+        T(if (on) subtitle else stringResource(R.string.board_off), 12.5.sp, 500, SK.muted, Modifier.padding(start = 4.dp, top = 1.dp), maxLines = 1)
     }
 }
 
@@ -251,6 +265,9 @@ internal fun PageRow(
     val dim = if (on) 1f else 0.4f
     var dy by remember { mutableStateOf(0f) }
     val move by androidx.compose.runtime.rememberUpdatedState(onMove)
+    val reorderLabel = stringResource(R.string.board_reorder, title)
+    val upLabel = stringResource(R.string.board_move_up)
+    val downLabel = stringResource(R.string.board_move_down)
     Row(
         Modifier.fillMaxWidth().heightIn(min = 72.dp).zIndex(if (dy != 0f) 1f else 0f).graphicsLayer { translationY = dy }
             .then(if (dy != 0f) Modifier.background(SK.surface2) else Modifier)
@@ -262,9 +279,9 @@ internal fun PageRow(
             Column(Modifier.weight(1f).padding(start = 12.dp, end = 4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     T(title, 16.sp, 600, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
-                    if (start && on) Pill("처음", SK.text, Modifier.padding(start = 6.dp))
+                    if (start && on) Pill(stringResource(R.string.board_start_pill), SK.text, Modifier.padding(start = 6.dp))
                 }
-                T(if (on) subtitle else "끔", 13.sp, 400, SK.muted, Modifier.padding(top = 2.dp), maxLines = 1)
+                T(if (on) subtitle else stringResource(R.string.board_off), 13.sp, 400, SK.muted, Modifier.padding(top = 2.dp), maxLines = 1)
             }
         }
         if (!editing) Icon(Ic.CHEVRON, SK.muted.copy(alpha = 0.7f), 20.dp, Modifier.padding(end = 8.dp))
@@ -279,10 +296,10 @@ internal fun PageRow(
                         ) { c, d -> c.consume(); dy += d.y }
                     }
                     .semantics {
-                        contentDescription = "$title 순서 바꾸기"
+                        contentDescription = reorderLabel
                         customActions = listOfNotNull(
-                            if (canUp) CustomAccessibilityAction("위로 옮기기") { move?.invoke(-1); true } else null,
-                            if (canDown) CustomAccessibilityAction("아래로 옮기기") { move?.invoke(1); true } else null,
+                            if (canUp) CustomAccessibilityAction(upLabel) { move?.invoke(-1); true } else null,
+                            if (canDown) CustomAccessibilityAction(downLabel) { move?.invoke(1); true } else null,
                         )
                     },
                 Alignment.Center,
@@ -297,7 +314,7 @@ internal fun PageRow(
 private fun StartPageSheet(config: AppConfig, update: Update, onDismiss: () -> Unit) {
     val visible = Pages.visible(config)
     val start = visible.getOrNull(Pages.start(config))
-    Sheet("처음 보이는 페이지", onDismiss) {
+    Sheet(stringResource(R.string.board_start_page), onDismiss) {
         Group {
             visible.forEach { p ->
                 item {
@@ -311,13 +328,18 @@ private fun StartPageSheet(config: AppConfig, update: Update, onDismiss: () -> U
                 }
             }
         }
-        T("스탠드 스크린이 켜질 때 처음 보이는 페이지예요. 끈 페이지는 여기에 없어요.", 13.sp, 400, SK.muted, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), lineHeight = 18.sp)
+        T(stringResource(R.string.board_start_page_note), 13.sp, 400, SK.muted, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), lineHeight = 18.sp)
     }
 }
 
 // ---- 기본 페이지 (the widgets page stacks) ----------------------------------------------------------------------------
 
 private fun <T> List<T>.swap(i: Int, d: Int): List<T> = moved(i, d)
+
+/** A slot's section title: its name, plus how many cards it stacks when more than one. */
+@Composable
+private fun stackTitle(name: String, count: Int): String =
+    if (count > 1) pluralStringResource(R.plurals.board_stack_title, count, name, count) else name
 
 @Composable
 fun WidgetsScreen(config: AppConfig, update: Update, nav: Nav, back: () -> Unit) {
@@ -332,23 +354,25 @@ fun WidgetsScreen(config: AppConfig, update: Update, nav: Nav, back: () -> Unit)
     fun editSide(left: Boolean, cards: (List<CardType>) -> List<CardType>) = update { c ->
         if (left) c.copy(widgetLeft = cards(c.widgetLeft)) else c.copy(widgetRight = cards(c.widgetRight))
     }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     fun removeAt(left: Boolean, j: Int) {
         val card = (if (left) config.widgetLeft else config.widgetRight).getOrNull(j)
-        if (card != null) { undo = "${card.ko} 뺐어요" to config; undoEdits = 0 }
+        if (card != null) { undo = ctx.getString(R.string.board_removed, ctx.getString(card.label)) to config; undoEdits = 0 }
         editSide(left) { l -> l.filterIndexed { k, _ -> k != j } }
     }
-    val first = Slide(WIDGETS_PAGE) { l -> BoardView(widgetsBoard(config), l.state, config, StandbyActions.NONE, Modifier.fillMaxSize()) }
+    val widgetsName = stringResource(R.string.board_page_widgets)
+    val first = Slide(widgetsName) { l -> BoardView(widgetsBoard(config), l.state, config, StandbyActions.NONE, Modifier.fillMaxSize()) }
     Box(Modifier.fillMaxSize()) {
-        Page(WIDGETS_PAGE, back, preview = pagePreview(config, 0, first, nav)) {
+        Page(widgetsName, back, preview = pagePreview(config, 0, first, nav)) {
             listOf(true to config.widgetLeft, false to config.widgetRight).forEach { (left, cards) ->
                 CardStackSection(
-                    title = (if (left) "왼쪽 칸" else "오른쪽 칸") + if (cards.size > 1) " · ${cards.size}장" else "",
+                    title = stackTitle(stringResource(if (left) R.string.board_widget_left else R.string.board_widget_right), cards.size),
                     cards = cards,
                     onReplace = { j -> pick = left to j },
                     onAdd = { pick = left to null },
                     onMove = { j, d -> editSide(left) { it.swap(j, d) } },
                     onRemove = { j -> removeAt(left, j) },
-                    footer = if (left) null else "카드가 여러 장이면 위아래로 넘겨 봐요. 맨 위 카드가 먼저 보여요.",
+                    footer = if (left) null else stringResource(R.string.board_stack_footer),
                 )
             }
         }
@@ -359,7 +383,7 @@ fun WidgetsScreen(config: AppConfig, update: Update, nav: Nav, back: () -> Unit)
             val r = rects[if (left) 0 else 1]
             val stack = if (left) config.widgetLeft else config.widgetRight
             CardPickerSheet(
-                title = (if (left) "왼쪽 칸" else "오른쪽 칸") + " · 카드 고르기",
+                title = stringResource(R.string.board_pick_card_title, stringResource(if (left) R.string.board_widget_left else R.string.board_widget_right)),
                 slotW = r.w.toInt(), slotH = r.h.toInt(), config = config, state = state, accent = null, face = FaceId.DIGITAL,
                 current = index?.let { stack.getOrNull(it) }, taken = stack.toSet(), onDismiss = { pick = null },
                 onRemove = if (stack.size > 1) { t -> removeAt(left, stack.indexOf(t)) } else null,
@@ -382,30 +406,30 @@ fun PhotosScreen(config: AppConfig, update: Update, nav: Nav, env: SettingsEnv, 
     val folders by androidx.compose.runtime.produceState(config.photoFolders.map { kr.dot.sb.data.PhotoFolder(it, kr.dot.sb.data.PhotoIndex.fallbackName(it), null, false) }, config.photoFolders) {
         value = kotlinx.coroutines.withContext(env.io) { env.photoFolders(config.photoFolders) }
     }
-    val first = pageSlides(config, include = 1).first { it.name == "사진" }
+    val first = pageSlides(config, include = 1).first { it.route == Routes.PHOTOS }
     // plan-r15 F2: only the photos page (no swipe to the other pages' settings)
-    Page("사진", back, preview = Preview(config, listOf(first))) {
-        Section("폴더", footer = "고른 폴더의 사진이 사진 페이지, 추억 카드, 흐린 사진 배경에 나와요. 카메라로 찍은 사진은 DCIM 안의 Camera 폴더에 있어요. 맨 위 폴더와 Download 폴더는 고를 수 없어요.") {
-            if (folders.isEmpty()) item { T("폴더를 골라 주세요", 15.sp, 500, SK.muted, Modifier.padding(16.dp)) }
+    Page(stringResource(R.string.board_page_photos), back, preview = Preview(config, listOf(first))) {
+        Section(stringResource(R.string.board_photos_folders), footer = stringResource(R.string.board_photos_footer)) {
+            if (folders.isEmpty()) item { T(stringResource(R.string.board_pick_folder), 15.sp, 500, SK.muted, Modifier.padding(16.dp)) }
             folders.forEach { f ->
                 item {
                     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             T(f.name, 16.sp, 500, SK.text, maxLines = 1)
-                            val sub = if (f.broken) "폴더를 못 읽었어요 · 다시 골라 주세요" else f.count?.let { "사진 ${it}장" }
+                            val sub = if (f.broken) stringResource(R.string.board_folder_broken) else f.count?.let { pluralStringResource(R.plurals.board_photos_count, it, it) }
                             if (sub != null) T(sub, 13.sp, 400, if (f.broken) SK.danger else SK.muted)
                         }
-                        ActionButton("빼기", { env.removeFolder(f.uri) }, primary = false)
+                        ActionButton(stringResource(R.string.board_remove), { env.removeFolder(f.uri) }, primary = false)
                     }
                 }
             }
-            item { ActionButton(if (folders.isEmpty()) "고르기" else "폴더 추가", env.pickFolder, Modifier.padding(16.dp)) }
+            item { ActionButton(stringResource(if (folders.isEmpty()) R.string.board_choose else R.string.board_add_folder), env.pickFolder, Modifier.padding(16.dp)) }
         }
         TipLine(Tip.PHOTOS_SWIPE.line)
         Section(null) {
             item {
-                ControlRow("사진 넘김 간격") {
-                    Segmented(PHOTO_INTERVAL_SEC.map { if (it < 60) "${it}초" else "${it / 60}분" }, PHOTO_INTERVAL_SEC.indexOf(config.photoIntervalSec), { i -> update { it.copy(photoIntervalSec = PHOTO_INTERVAL_SEC[i]) } })
+                ControlRow(stringResource(R.string.board_photo_interval)) {
+                    Segmented(PHOTO_INTERVAL_SEC.map { if (it < 60) pluralStringResource(R.plurals.board_seconds, it, it) else (it / 60).let { m -> pluralStringResource(R.plurals.board_minutes, m, m) } }, PHOTO_INTERVAL_SEC.indexOf(config.photoIntervalSec), { i -> update { it.copy(photoIntervalSec = PHOTO_INTERVAL_SEC[i]) } })
                 }
             }
         }
@@ -432,6 +456,7 @@ fun BoardEditorScreen(id: String, config: AppConfig, update: Update, nav: Nav, e
     var undoEdits by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     androidx.compose.runtime.LaunchedEffect(config) { if (undo != null && ++undoEdits > 1) undo = null }
     val names = slotNames(board.layout)
+    val slotWord = stringResource(R.string.board_slot_plain)
     // layouts too small for this phone's main screen are disabled (the preview's own toggles only change the picture)
     val dev = PreviewDevice.of(env.phone, inner = false)
     val dw = dev.w.toFloat()
@@ -442,8 +467,9 @@ fun BoardEditorScreen(id: String, config: AppConfig, update: Update, nav: Nav, e
     fun editSlot(slot: Int, f: (List<CardType>) -> List<CardType>) = edit { b ->
         BoardOps.editStack(b, slot, f(b.slots.getOrElse(slot) { emptyList() }))
     }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     fun removeAt(slot: Int, j: Int) {
-        board.slots.getOrNull(slot)?.getOrNull(j)?.let { undo = "${it.ko} 뺐어요" to config; undoEdits = 0 }
+        board.slots.getOrNull(slot)?.getOrNull(j)?.let { undo = ctx.getString(R.string.board_removed, ctx.getString(it.label)) to config; undoEdits = 0 }
         editSlot(slot) { l -> l.filterIndexed { k, _ -> k != j } }
     }
     val first = Slide(board.name) { l ->
@@ -455,19 +481,19 @@ fun BoardEditorScreen(id: String, config: AppConfig, update: Update, nav: Nav, e
             Box(
                 Modifier.offset(r.x.dp, r.y.dp).size(r.w.dp, r.h.dp)
                     .border(if (on) 4.dp else 2.dp, if (on) acc else Color.White.copy(alpha = 0.25f), RoundedCornerShape(12.dp))
-                    .clickable(onClickLabel = "${names.getOrElse(i) { "칸" }} 카드 고르기") { selected = i; pick = PickTarget(i, 0) },
+                    .clickable(onClickLabel = stringResource(R.string.board_pick_card_for, names.getOrElse(i) { slotWord })) { selected = i; pick = PickTarget(i, 0) },
             ) {
                 // plan-r15 D5: the badge straddles the slot's top edge (centred), clear of the card's own header
                 Box(Modifier.align(Alignment.TopCenter).offset(y = (-17).dp).clip(RoundedCornerShape(50)).background(if (on) acc else SK.scrim).padding(horizontal = 16.dp, vertical = 4.dp)) {
-                    T(names.getOrElse(i) { "칸" }, 22.sp, 700, if (on) SK.onAccent else SK.onScrim, maxLines = 1)
+                    T(names.getOrElse(i) { slotWord }, 22.sp, 700, if (on) SK.onAccent else SK.onScrim, maxLines = 1)
                 }
             }
         }
     }
 
     Box(Modifier.fillMaxSize()) {
-        Page(board.name, back, preview = pagePreview(config, BoardOps.FIRST_BOARD_PAGE + idx, first, nav, caption = "칸을 누르면 카드를 고를 수 있어요", full = false)) {
-            Section("칸 나누기") {
+        Page(board.name, back, preview = pagePreview(config, BoardOps.FIRST_BOARD_PAGE + idx, first, nav, caption = stringResource(R.string.board_tap_slot_caption), full = false)) {
+            Section(stringResource(R.string.board_split)) {
                 item {
                     ControlRow(null) {
                         val bad = Layout.entries.filter { LayoutGeo.disabled(it, dw, dh) }
@@ -484,7 +510,8 @@ fun BoardEditorScreen(id: String, config: AppConfig, update: Update, nav: Nav, e
                             }
                         }
                         if (bad.isNotEmpty()) {
-                            T(bad.joinToString(" · ") { it.ko } + ": 이 폰에서는 칸이 작아서 잘 안 보여요. 칸 수를 줄여 보세요.", 13.sp, 400, SK.muted, Modifier.padding(top = 10.dp), lineHeight = 18.sp)
+                            val badNames = bad.map { stringResource(it.label) }.joinToString(" · ")
+                            T(stringResource(R.string.board_layout_warn, badNames), 13.sp, 400, SK.muted, Modifier.padding(top = 10.dp), lineHeight = 18.sp)
                         }
                     }
                 }
@@ -492,7 +519,7 @@ fun BoardEditorScreen(id: String, config: AppConfig, update: Update, nav: Nav, e
 
             board.slots.forEachIndexed { s, stack ->
                 CardStackSection(
-                    title = names.getOrElse(s) { "칸" } + if (stack.size > 1) " · ${stack.size}장" else "",
+                    title = stackTitle(names.getOrElse(s) { slotWord }, stack.size),
                     cards = stack,
                     onReplace = { j -> selected = s; pick = PickTarget(s, j) },
                     onAdd = { selected = s; pick = PickTarget(s, null) },
@@ -506,11 +533,11 @@ fun BoardEditorScreen(id: String, config: AppConfig, update: Update, nav: Nav, e
                 Section(null) {
                     item {
                         var name by remember(id) { mutableStateOf(board.name) }
-                        ControlRow("이름") { Field(name, { name = it; edit { b -> b.copy(name = it) } }, "페이지 이름") }
+                        ControlRow(stringResource(R.string.board_name)) { Field(name, { name = it; edit { b -> b.copy(name = it) } }, stringResource(R.string.board_page_name_hint)) }
                     }
                     item {
-                        ControlRow("강조 색", note = "\"시계 따라\"로 두면 이 페이지 시계와 같은 색을 써요.") {
-                            Segmented(listOf("시계 따라", "직접 고르기"), if (board.accent == null) 0 else 1, { i ->
+                        ControlRow(stringResource(R.string.board_accent_color), note = stringResource(R.string.board_accent_note)) {
+                            Segmented(listOf(stringResource(R.string.board_accent_follow), stringResource(R.string.board_accent_pick)), if (board.accent == null) 0 else 1, { i ->
                                 edit { b -> b.copy(accent = if (i == 0) null else (b.accent ?: ClockStyle.SWATCHES[0])) }
                             })
                             if (board.accent != null) ColorPalette(board.accent, { c -> edit { b -> b.copy(accent = c) } }, modifier = Modifier.padding(top = 8.dp))
@@ -519,14 +546,14 @@ fun BoardEditorScreen(id: String, config: AppConfig, update: Update, nav: Nav, e
 
                 }
                 Gap(16.dp)
-                ActionButton("복사", { update { BoardOps.duplicate(it, idx) }; back() }, Modifier.fillMaxWidth(), primary = false)
+                ActionButton(stringResource(R.string.board_duplicate), { update { BoardOps.duplicate(it, idx) }; back() }, Modifier.fillMaxWidth(), primary = false)
                 if (BoardOps.deletable(board)) {
                     Gap(10.dp)
-                    ActionButton("이 페이지 지우기", { deleting = true }, Modifier.fillMaxWidth(), danger = true)
+                    ActionButton(stringResource(R.string.board_delete_page), { deleting = true }, Modifier.fillMaxWidth(), danger = true)
                 }
             }
         }
-        if (deleting) DeleteDialog("'${board.name}' 페이지를 지울까요?", { deleting = false }) { back(); update { BoardOps.delete(it, idx) } }
+        if (deleting) DeleteDialog(stringResource(R.string.board_delete_page_q, board.name), { deleting = false }) { back(); update { BoardOps.delete(it, idx) } }
         undo?.let { (text, prev) -> Box(Modifier.align(Alignment.BottomCenter).padding(16.dp)) { UndoBar(text, prev, { update { prev } }) { undo = null } } }
 
         val p = pick
@@ -534,7 +561,7 @@ fun BoardEditorScreen(id: String, config: AppConfig, update: Update, nav: Nav, e
             val r = LayoutGeo.slots(board.layout, dw, dh).getOrNull(p.slot)
             val stack = board.slots.getOrNull(p.slot).orEmpty()
             CardPickerSheet(
-                title = "${names.getOrElse(p.slot) { "칸" }} · 카드 고르기",
+                title = stringResource(R.string.board_pick_card_title, names.getOrElse(p.slot) { slotWord }),
                 slotW = (r?.w ?: 300f).toInt(), slotH = (r?.h ?: 300f).toInt(),
                 config = config, state = state, accent = board.accent, face = board.clockFace,
                 current = p.index?.let { stack.getOrNull(it) },
@@ -555,7 +582,7 @@ fun BoardEditorScreen(id: String, config: AppConfig, update: Update, nav: Nav, e
 private fun LayoutThumb(layout: Layout, on: Boolean, disabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val acc = LocalAccent.current
     val fill = if (disabled) SK.line else if (on) SK.sel else SK.muted
-    SelectCell(on, modifier, if (disabled) null else onClick, label = layout.ko + " 고르기") {
+    SelectCell(on, modifier, if (disabled) null else onClick, label = stringResource(R.string.board_pick_layout, stringResource(layout.label))) {
       Column(Modifier.fillMaxWidth().padding(5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Canvas(Modifier.fillMaxWidth().aspectRatio(1.6f)) {
             val rects = LayoutGeo.slots(layout, 200f, 125f)
@@ -563,7 +590,7 @@ private fun LayoutThumb(layout: Layout, on: Boolean, disabled: Boolean, modifier
                 drawRoundRect(fill.copy(alpha = if (disabled) 0.5f else 0.9f), Offset(r.x / 200f * size.width, r.y / 125f * size.height), Size(r.w / 200f * size.width, r.h / 125f * size.height), CornerRadius(4.dp.toPx()))
             }
         }
-        T(layout.ko, 12.sp, if (on) 700 else 500, if (disabled) SK.line else if (on) SK.text else SK.muted, Modifier.padding(top = 8.dp).heightIn(min = 32.dp), maxLines = 2, align = TextAlign.Center)
+        T(stringResource(layout.label), 12.sp, if (on) 700 else 500, if (disabled) SK.line else if (on) SK.text else SK.muted, Modifier.padding(top = 8.dp).heightIn(min = 32.dp), maxLines = 2, align = TextAlign.Center)
       }
     }
 }
@@ -587,13 +614,13 @@ fun CardStackSection(
         cards.forEachIndexed { j, card ->
             item {
                 Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable { onReplace(j) }.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    T(card.ko, 16.sp, 500, SK.text, Modifier.weight(1f), maxLines = 1)
+                    T(stringResource(card.label), 16.sp, 500, SK.text, Modifier.weight(1f), maxLines = 1)
                     if (cards.size > 1) {
                         Box(Modifier.size(48.dp).clickable(enabled = j > 0) { onMove(j, -1) }, Alignment.Center) { Icon(Ic.UP, if (j > 0) SK.muted else SK.line) }
                         Box(Modifier.size(48.dp).clickable(enabled = j < cards.lastIndex) { onMove(j, 1) }, Alignment.Center) { Icon(Ic.DOWN, if (j < cards.lastIndex) SK.muted else SK.line) }
-                        Box(Modifier.size(48.dp).clickable(onClickLabel = "${card.ko} 빼기") { onRemove(j) }, Alignment.Center) { Icon(Ic.CLOSE, SK.muted) }
+                        Box(Modifier.size(48.dp).clickable(onClickLabel = stringResource(R.string.board_remove_card, stringResource(card.label))) { onRemove(j) }, Alignment.Center) { Icon(Ic.CLOSE, SK.muted) }
                     } else {
-                        T("바꾸기", 13.sp, 500, SK.muted, Modifier.padding(end = 12.dp))
+                        T(stringResource(R.string.board_change), 13.sp, 500, SK.muted, Modifier.padding(end = 12.dp))
                     }
                 }
             }
@@ -601,7 +628,7 @@ fun CardStackSection(
         item {
             Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClick = onAdd).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Ic.PLUS, SK.text, 20.dp)
-                T("카드 추가", 16.sp, 600, SK.accentText, Modifier.padding(start = 10.dp))
+                T(stringResource(R.string.board_add_card), 16.sp, 600, SK.accentText, Modifier.padding(start = 10.dp))
             }
         }
     }
@@ -656,7 +683,7 @@ fun CardPickerSheet(
                                     Box(Modifier.size(46.dp).clip(CircleShape).background(acc), Alignment.Center) { Icon(Ic.CHECK, SK.onAccent, 24.dp) }
                                 }
                             }
-                            T(card.ko, 14.sp, if (card == current) 700 else 500, SK.text, Modifier.padding(start = 2.dp), maxLines = 1)
+                            T(stringResource(card.label), 14.sp, if (card == current) 700 else 500, SK.text, Modifier.padding(start = 2.dp), maxLines = 1)
                         }
                     }
                     if (row.size == 1) Box(Modifier.weight(1f))
@@ -664,7 +691,7 @@ fun CardPickerSheet(
             }
         }
         // add mode stays open for several cards (11-14); replacing a card picks and closes
-        if (current == null) ActionButton("완료", onDismiss, Modifier.fillMaxWidth().padding(top = 20.dp))
+        if (current == null) ActionButton(stringResource(R.string.board_done), onDismiss, Modifier.fillMaxWidth().padding(top = 20.dp))
     }
 }
 
@@ -682,7 +709,7 @@ fun AppPickerScreen(config: AppConfig, update: Update, env: SettingsEnv, back: (
     val top: @Composable () -> Unit = { AppsLook(opts, config, ::edit) }
     if (opts.appSource == AppSource.PICKED) {
         AppPicker(all, opts.apps, back, top = top) { picked -> edit { it.copy(apps = picked) } }
-    } else Page("앱 바로가기", back) { top() }
+    } else Page(stringResource(CardType.APPS.label), back) { top() }
 }
 
 /** Source, count and icon colour above a live preview of this app card. */
@@ -692,23 +719,22 @@ private fun AppsLook(opts: SlotOptions, config: AppConfig, edit: ((SlotOptions) 
     val styles = kr.dot.sb.model.IconStyle.entries
     val sources = listOf(AppSource.RECENT, AppSource.FREQUENT, AppSource.PICKED)
     Column(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
-        T("앱 고르는 방법", 16.sp, 500, SK.text, Modifier.padding(start = 4.dp, bottom = 8.dp))
-        Segmented(listOf("최근 사용", "자주 사용", "직접 선택"), sources.indexOf(opts.appSource), { i -> edit { it.copy(appSource = sources[i]) } })
+        T(stringResource(R.string.board_apps_how), 16.sp, 500, SK.text, Modifier.padding(start = 4.dp, bottom = 8.dp))
+        Segmented(listOf(stringResource(R.string.board_apps_recent), stringResource(R.string.board_apps_frequent), stringResource(R.string.board_apps_manual)), sources.indexOf(opts.appSource), { i -> edit { it.copy(appSource = sources[i]) } })
         if (opts.appSource != AppSource.PICKED) {
             Spacer(Modifier.height(16.dp))
             val counts = listOf(4, 6, 8)
-            T("앱 개수", 16.sp, 500, SK.text, Modifier.padding(start = 4.dp, bottom = 8.dp))
-            Segmented(listOf("4개", "6개", "8개"), counts.indexOf(opts.appCount), { i -> edit { it.copy(appCount = counts[i]) } })
-            val note = if (opts.appSource == AppSource.RECENT) "마지막으로 쓴 순서대로 보여줘요. 스탠드 스크린을 다시 켤 때마다 바뀌어요."
-                else "최근 일주일 동안 오래 쓴 순서대로 보여줘요."
+            T(stringResource(R.string.board_apps_count), 16.sp, 500, SK.text, Modifier.padding(start = 4.dp, bottom = 8.dp))
+            Segmented(counts.map { stringResource(R.string.board_apps_n, it) }, counts.indexOf(opts.appCount), { i -> edit { it.copy(appCount = counts[i]) } })
+            val note = stringResource(if (opts.appSource == AppSource.RECENT) R.string.board_apps_note_recent else R.string.board_apps_note_frequent)
             T(note, 13.sp, 400, SK.muted, Modifier.padding(top = 8.dp, start = 4.dp), lineHeight = 18.sp)
             PermLine(Perm.USAGE)
         }
         Spacer(Modifier.height(16.dp))
-        T("아이콘 색", 16.sp, 500, SK.text, Modifier.padding(start = 4.dp, bottom = 8.dp))
-        Segmented(listOf("원래 색", "테마 색"), styles.indexOf(opts.iconStyle), { i -> edit { it.copy(iconStyle = styles[i]) } })
+        T(stringResource(R.string.board_apps_icon_color), 16.sp, 500, SK.text, Modifier.padding(start = 4.dp, bottom = 8.dp))
+        Segmented(listOf(stringResource(R.string.board_apps_icon_original), stringResource(R.string.board_apps_icon_theme)), styles.indexOf(opts.iconStyle), { i -> edit { it.copy(iconStyle = styles[i]) } })
         if (opts.iconStyle == kr.dot.sb.model.IconStyle.THEMED) {
-            T("테마 색을 지원하지 않는 앱은 원래 색으로 보여요.", 13.sp, 400, SK.muted, Modifier.padding(top = 8.dp, start = 4.dp), lineHeight = 18.sp)
+            T(stringResource(R.string.board_apps_icon_note), 13.sp, 400, SK.muted, Modifier.padding(top = 8.dp, start = 4.dp), lineHeight = 18.sp)
         }
         Spacer(Modifier.height(12.dp))
         PreviewFrame(376, 238, Modifier.fillMaxWidth(), radius = 12.dp) {
@@ -724,14 +750,14 @@ fun AppPicker(all: List<kr.dot.sb.ui.cards.AppEntry>?, picked: List<String>, bac
     var full by remember { mutableStateOf(false) }
     val acc = LocalAccent.current
     // 11-16 (r14 picks 5-A): the picked apps in tap order, pinned above the search; a tap there unpicks
-    Page("앱 바로가기", back, sticky = { PickedStrip(all, picked, full, acc) { p -> full = false; onPicked(picked - p) } }, after = {
-        Field(q, { q = it }, "앱 이름")
+    Page(stringResource(CardType.APPS.label), back, sticky = { PickedStrip(all, picked, full, acc) { p -> full = false; onPicked(picked - p) } }, after = {
+        Field(q, { q = it }, stringResource(R.string.board_apps_search_hint))
         Spacer(Modifier.height(14.dp))
         val list = all?.filter { q.isBlank() || it.label.contains(q.trim(), ignoreCase = true) }
         when {
-            list == null -> T("앱 목록을 불러오는 중이에요.", 15.sp, 500, SK.muted, Modifier.padding(16.dp))
+            list == null -> T(stringResource(R.string.board_apps_loading), 15.sp, 500, SK.muted, Modifier.padding(16.dp))
 
-            list.isEmpty() -> T("그런 이름의 앱이 없어요. 다른 이름으로 찾아보세요.", 15.sp, 500, SK.muted, Modifier.padding(16.dp))
+            list.isEmpty() -> T(stringResource(R.string.board_apps_none), 15.sp, 500, SK.muted, Modifier.padding(16.dp))
             else -> Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 list.chunked(4).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -774,7 +800,7 @@ private fun AppIcon(a: kr.dot.sb.ui.cards.AppEntry?, size: Dp, fallback: String 
 private fun PickedStrip(all: List<kr.dot.sb.ui.cards.AppEntry>?, picked: List<String>, full: Boolean, acc: Color, onUnpick: (String) -> Unit) {
     val max = kr.dot.sb.model.MAX_APPS
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(SK.surface).padding(12.dp)) {
-        T(if (full) "${max}개까지 고를 수 있어요." else "고른 앱 ${picked.size}/$max · 누르면 빼요", 13.sp, 500, if (full) SK.accentText else SK.muted, Modifier.padding(bottom = 4.dp))
+        T(if (full) stringResource(R.string.board_apps_full, max) else stringResource(R.string.board_apps_picked, picked.size, max), 13.sp, 500, if (full) SK.accentText else SK.muted, Modifier.padding(bottom = 4.dp))
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 8.dp, start = 6.dp, end = 6.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
             picked.forEachIndexed { i, p ->
                 val a = all?.firstOrNull { it.pkg == p }

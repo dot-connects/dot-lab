@@ -50,7 +50,7 @@ class TimerDragTest {
     private val ring = "돌려서 시간 정하기"
 
     private fun show() {
-        RuntimeEnvironment.setQualifiers("w751dp-h475dp-land-xhdpi")
+        RuntimeEnvironment.setQualifiers("ko-rKR-w751dp-h475dp-land-xhdpi")
         val b = Board("b", "b", Layout.ONE, listOf(listOf(CardType.TIMER, CardType.WEATHER)))
         rule.setContent { BoardView(b, Fixtures.full().copy(timers = emptyMap()), AppConfig(), actions) }
     }
@@ -67,8 +67,8 @@ class TimerDragTest {
         }
     }
 
-    private val wide = "w751dp-h475dp-land-xhdpi"
-    private val flip = "w400dp-h362dp-land-xhdpi"
+    private val wide = "ko-rKR-w751dp-h475dp-land-xhdpi"
+    private val flip = "ko-rKR-w400dp-h362dp-land-xhdpi"
 
     @Test fun longPressInsideAStoppedRingSwitchesAndTheBoardDoesNotSee() {
         page(wide, Layout.ONE, running = false)

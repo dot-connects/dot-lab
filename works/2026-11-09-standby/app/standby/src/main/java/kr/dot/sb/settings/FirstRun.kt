@@ -1,5 +1,7 @@
 package kr.dot.sb.settings
 
+import androidx.compose.ui.res.stringResource
+import kr.dot.sb.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -57,16 +59,20 @@ import kr.dot.sb.ui.theme.withThemeEdit
 @Composable
 fun FirstRunScreen(config: AppConfig, update: Update, env: SettingsEnv) {
     var step by rememberSaveable { mutableIntStateOf(0) }
-    val titles = listOf("시계를 골라 주세요", "분위기를 골라 주세요", "충전하면 자동으로 켜지게", "준비됐어요")
+    val titles = listOf(
+        stringResource(R.string.clock_fr_title_clock), stringResource(R.string.clock_fr_title_look),
+        stringResource(R.string.clock_fr_title_charge), stringResource(R.string.clock_fr_title_done),
+    )
     val leads = listOf(
-        "누르면 바로 바뀌어요. 나중에 시계에서 언제든 바꿀 수 있어요.", "테마는 나중에 테마에서 바꾸거나 직접 만들 수 있어요.",
-        "충전기에 꽂으면 스탠드 스크린이 켜지도록 아래를 차례로 허용해 주세요.", "충전기에 꽂고 옆으로 눕혀 보세요.",
+        stringResource(R.string.clock_fr_lead_clock), stringResource(R.string.clock_fr_lead_look),
+        stringResource(R.string.clock_fr_lead_charge), stringResource(R.string.clock_fr_lead_done),
     )
     val state = remember(config) { Sample.state(config) }
     val face = config.myClocks.firstOrNull() ?: FaceId.DIGITAL
-    val slide = Slide(spec(face).ko) { l -> ClockFace(face, config.clockStyle(face), l.state, Modifier.fillMaxSize(), analog = config.analogStyle) }
+    val slide = Slide(stringResource(spec(face).label)) { l -> ClockFace(face, config.clockStyle(face), l.state, Modifier.fillMaxSize(), analog = config.analogStyle) }
     val pick = StripPick.of(config)
-    val theme = (pick as? Look.Builtin)?.theme?.ko ?: "내 테마"
+    val theme = (pick as? Look.Builtin)?.theme?.let { stringResource(it.label) } ?: stringResource(R.string.clock_my_theme)
+    val stepDesc = stringResource(R.string.clock_fr_step, step + 1)
     val missing = Perm.CHARGE_START.any { env.granted[it] != true }
 
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().background(SK.bg)) {
@@ -77,7 +83,7 @@ fun FirstRunScreen(config: AppConfig, update: Update, env: SettingsEnv) {
         Box(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 4.dp)) {
             if (step > 0) Box(Modifier.align(Alignment.CenterStart)) { IconBtn(Ic.BACK, { step -= 1 }, SK.text) }
             Row(
-                Modifier.align(Alignment.Center).semantics(mergeDescendants = true) { contentDescription = "${step + 1} / 4 단계" },
+                Modifier.align(Alignment.Center).semantics(mergeDescendants = true) { contentDescription = stepDesc },
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
                 repeat(4) { i ->
@@ -98,6 +104,8 @@ fun FirstRunScreen(config: AppConfig, update: Update, env: SettingsEnv) {
             T(leads[step], 14.sp, 400, SK.muted, Modifier.padding(start = 4.dp, top = 8.dp), lineHeight = 21.sp)
             when (step) {
                 0 -> {
+                    // 12-05: the language can be picked before anything else (also in 정보 and Android's app settings)
+                    LanguagePicker(Modifier.fillMaxWidth().padding(top = 14.dp))
                     MAIN_FACES.chunked(3).forEachIndexed { r, row ->
                         Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             row.forEachIndexed { c, f ->
@@ -117,7 +125,7 @@ fun FirstRunScreen(config: AppConfig, update: Update, env: SettingsEnv) {
                 2 -> {
                     val done = Perm.CHARGE_START.count { env.granted[it] == true }
                     Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 20.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        T("$done / ${Perm.CHARGE_START.size} 허용됨", 13.5.sp, 700, SK.text)
+                        T(stringResource(R.string.clock_fr_allowed_count, done, Perm.CHARGE_START.size), 13.5.sp, 700, SK.text)
                         Box(Modifier.padding(start = 12.dp).weight(1f).height(6.dp).clip(RoundedCornerShape(3.dp)).background(SK.surface2)) {
                             Box(Modifier.fillMaxWidth(done.toFloat() / Perm.CHARGE_START.size).fillMaxHeight().background(SK.sel))
                         }
@@ -135,13 +143,13 @@ fun FirstRunScreen(config: AppConfig, update: Update, env: SettingsEnv) {
                                     T(p.ko, 15.sp, 700, if (ok) SK.muted else SK.text)
                                     T(p.why, 12.5.sp, 400, SK.muted, Modifier.padding(top = 3.dp), lineHeight = 18.sp)
                                 }
-                                if (ok) T("허용됨", 12.5.sp, 600, SK.muted, Modifier.padding(start = 8.dp))
+                                if (ok) T(stringResource(R.string.clock_fr_allowed), 12.5.sp, 600, SK.muted, Modifier.padding(start = 8.dp))
                             }
                         }
                     }
                 }
                 else -> Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(spec(face).ko, theme).forEach { T(it, 13.sp, 700, SK.text, Modifier.clip(RoundedCornerShape(50)).background(SK.surface).padding(horizontal = 13.dp, vertical = 7.dp)) }
+                    listOf(stringResource(spec(face).label), theme).forEach { T(it, 13.sp, 700, SK.text, Modifier.clip(RoundedCornerShape(50)).background(SK.surface).padding(horizontal = 13.dp, vertical = 7.dp)) }
                 }
             }
             Spacer(Modifier.height(20.dp))
@@ -157,14 +165,14 @@ fun FirstRunScreen(config: AppConfig, update: Update, env: SettingsEnv) {
 private fun FootButtons(step: Int, missing: Boolean, env: SettingsEnv, next: () -> Unit) {
     when (step) {
         2 -> {
-            if (missing) FootButton("켜러 가기", true) { env.onPermWalkOf(Perm.CHARGE_START) }
-            FootButton(if (missing) "나중에" else "다음", !missing, arrow = !missing, onClick = next)
+            if (missing) FootButton(stringResource(R.string.clock_fr_turn_on), true) { env.onPermWalkOf(Perm.CHARGE_START) }
+            FootButton(stringResource(if (missing) R.string.clock_fr_not_now else R.string.clock_fr_next), !missing, arrow = !missing, onClick = next)
         }
         3 -> {
-            FootButton("지금 보기", true) { env.onFirstRunDone(); env.onShowNow() }
-            FootButton("설정 둘러보기", false, arrow = false, onClick = env.onFirstRunDone)
+            FootButton(stringResource(R.string.clock_show_now), true) { env.onFirstRunDone(); env.onShowNow() }
+            FootButton(stringResource(R.string.clock_fr_explore), false, arrow = false, onClick = env.onFirstRunDone)
         }
-        else -> FootButton("다음", true, onClick = next)
+        else -> FootButton(stringResource(R.string.clock_fr_next), true, onClick = next)
     }
 }
 
@@ -172,14 +180,14 @@ private fun FootButtons(step: Int, missing: Boolean, env: SettingsEnv, next: () 
 @Composable
 private fun ThemeTile(th: Theme, config: AppConfig, state: StandbyState, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val cfg = remember(config, th) { config.withTheme(th).withThemeEdit(th, null) }
-    SelectCell(on, modifier, onClick, label = th.ko + " 고르기") {
+    SelectCell(on, modifier, onClick, label = stringResource(R.string.clock_select, stringResource(th.label))) {
         kr.dot.sb.ui.theme.ProvideTheme(cfg) {
             val (long, short) = screenDp()
             PreviewFrame(long, short, Modifier.fillMaxWidth(), radius = 10.dp) {
                 ClockFace(FaceId.DIGITAL, cfg.clockStyle(FaceId.DIGITAL), state, Modifier.fillMaxSize(), analog = cfg.analogStyle)
             }
         }
-        T(th.ko, 13.sp, if (on) 800 else 600, if (on) SK.text else SK.muted, Modifier.fillMaxWidth().padding(top = 7.dp, start = 4.dp), maxLines = 1)
+        T(stringResource(th.label), 13.sp, if (on) 800 else 600, if (on) SK.text else SK.muted, Modifier.fillMaxWidth().padding(top = 7.dp, start = 4.dp), maxLines = 1)
     }
 }
 

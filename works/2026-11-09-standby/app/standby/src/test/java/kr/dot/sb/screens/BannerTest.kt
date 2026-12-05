@@ -29,7 +29,7 @@ import java.time.ZoneId
 /** New-notification banner (spec-r9 §1): 5 s then gone, swipe up dismisses, tap opens the board's notification card. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w751dp-h475dp-land-xhdpi")
+@Config(sdk = [34], qualifiers = "ko-rKR-w751dp-h475dp-land-xhdpi")
 class BannerTest {
     @get:Rule val rule = createComposeRule()
 

@@ -33,6 +33,14 @@ package kr.dot.sb.ui.clock
  * the analog second hand (1 Hz, its own layer).
  */
 
+import kr.dot.sb.ui.cards.dateDowMd
+import kr.dot.sb.ui.cards.dateMdDow
+import kr.dot.sb.ui.cards.dateMonth
+import kr.dot.sb.ui.cards.dateMd
+import kr.dot.sb.ui.cards.dowLong
+import kr.dot.sb.ui.cards.dowShort
+import kr.dot.sb.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.LaunchedEffect
@@ -70,8 +78,9 @@ fun ClockFace(
     photo: PhotoBack? = PhotoBack(),
 ) {
     if (state.displayOff) { Box(modifier); return }
-    val data = FaceData.of(state)
-    val next = remember(face, state.agenda, state.upcoming, data.now) { if (face == FaceId.DAY_BAR) nextEvent(state) else null }
+    val ctx0 = androidx.compose.ui.platform.LocalContext.current
+    val data = FaceData.of(state, ctx0)
+    val next = remember(face, state.agenda, state.upcoming, data.now) { if (face == FaceId.DAY_BAR) nextEvent(state, ctx0) else null }
     // §5.1: a second clock draws its numerals in ink (white by day) without effects; Analog keeps its own colours.
     val st = if (hero || face == FaceId.ANALOG) style else style.copy(color = 0xFFFFFFFF, effect = Effect.SOLID)
     val th = LocalTheme.current
@@ -144,8 +153,36 @@ internal data class FaceData(
     val use24h: Boolean,
     /** "오전" / "오후" (World only shows it). */
     val ampm: String,
-    /** "월" */
+    /** "월" / "Mon" */
     val weekday: String,
+    /** "월요일" / "Monday" */
+    val weekdayLong: String,
+    /** "11월 5일" / "Nov 5" */
+    val dateMd: String,
+    /** "11월" / "Nov" */
+    val monthText: String,
+    /** "11월 5일 목요일" / "Nov 5, Thursday" */
+    val dateLong: String,
+    /** "월요일 11월 5일" / "Monday, Nov 5" */
+    val dateDowMd: String,
+    /** Words around the faces ("오전" / "AM", "알람" / "Alarm" …), resolved once per minute with the rest. */
+    val amWord: String,
+    val pmWord: String,
+    val alarmWord: String,
+    val noneWord: String,
+    val weatherWord: String,
+    val musicWord: String,
+    val nothingPlayingWord: String,
+    val sunriseWord: String,
+    val sunsetWord: String,
+    /** "하루의 37%" / "37% of the day". */
+    val dayPct: String,
+    /** "다음 알람 · 내일" / "Next alarm · Tomorrow"; null without an alarm. */
+    val nextAlarmLabel: String?,
+    /** "알람 6:30" / "Alarm 6:30"; null without an alarm. */
+    val alarmShortLabel: String?,
+    /** "11월 5일 월" / "Nov 5, Mon" */
+    val dateShort: String,
     val day: Int,
     val month: Int,
     val temp: String?,
@@ -166,10 +203,8 @@ internal data class FaceData(
     val worldTime: String,
     val worldAmPm: String,
 ) {
-    val dateLong get() = "${month}월 ${day}일 ${weekday}요일"
-
     companion object {
-        fun of(s: StandbyState): FaceData {
+        fun of(s: StandbyState, ctx: android.content.Context): FaceData {
             val (h, m) = timeParts(s.now, s.use24h)
             val a = s.nextAlarm
             val wt = s.worldZoneId?.let { z ->
@@ -178,25 +213,42 @@ internal data class FaceData(
             return FaceData(
                 now = s.now.withSecond(0).withNano(0),
                 h = h, m = m, use24h = s.use24h,
-                ampm = if (s.now.hour < 12) "오전" else "오후",
-                weekday = WEEKDAY_KO[s.now.dayOfWeek.value - 1],
+                ampm = ctx.getString(if (s.now.hour < 12) R.string.card_am else R.string.card_pm),
+                weekday = ctx.dowShort(s.now.toLocalDate()),
+                weekdayLong = ctx.dowLong(s.now.toLocalDate()),
+                dateMd = ctx.dateMd(s.now.toLocalDate()),
+                monthText = ctx.dateMonth(s.now.toLocalDate()),
+                dateLong = ctx.dateMdDow(s.now.toLocalDate()),
+                dateDowMd = ctx.dateDowMd(s.now.toLocalDate()),
+                amWord = ctx.getString(R.string.card_am), pmWord = ctx.getString(R.string.card_pm),
+                alarmWord = ctx.getString(R.string.card_alarm_word), noneWord = ctx.getString(R.string.card_none_word),
+                weatherWord = ctx.getString(R.string.card_weather_word), musicWord = ctx.getString(R.string.card_music_word),
+                nothingPlayingWord = ctx.getString(R.string.card_nothing_playing),
+                sunriseWord = ctx.getString(R.string.card_sunrise), sunsetWord = ctx.getString(R.string.card_sunset),
+                dayPct = ctx.getString(R.string.card_day_pct, (barPosition(s.now.toLocalTime().withSecond(0).withNano(0)) * 100).toInt()),
+                nextAlarmLabel = a?.let { al ->
+                    val d = al.toLocalDate(); val today = s.now.toLocalDate()
+                    ctx.getString(R.string.card_next_alarm_day, when (d) { today -> ctx.getString(R.string.card_today); today.plusDays(1) -> ctx.getString(R.string.card_tomorrow); else -> ctx.dateMd(d) })
+                },
+                alarmShortLabel = a?.let { ctx.getString(R.string.card_alarm_short, if (s.use24h) "${it.hour}:${timeParts(it, true).second}" else timeParts(it, false).let { (ah, am) -> "$ah:$am" }) },
+                dateShort = ctx.dateMdDow(s.now.toLocalDate(), ctx.dowShort(s.now.toLocalDate())),
                 day = s.now.dayOfMonth, month = s.now.monthValue,
                 temp = s.weather?.let { "${it.tempC}°" },
                 cond = s.weather?.condition,
-                weatherLine = s.weather?.let { "${it.tempC}° ${it.condition.ko}" },
+                weatherLine = s.weather?.let { "${it.tempC}° ${ctx.getString(it.condition.label)}" },
                 city = s.weather?.city,
                 alarm = a?.let { timeParts(it, s.use24h).let { (ah, am) -> "$ah:$am" } },
                 alarmDay = a?.let {
                     val d = it.toLocalDate(); val today = s.now.toLocalDate()
-                    when (d) { today -> "오늘"; today.plusDays(1) -> "내일"; else -> "${d.monthValue}월 ${d.dayOfMonth}일" }
+                    when (d) { today -> ctx.getString(R.string.card_today); today.plusDays(1) -> ctx.getString(R.string.card_tomorrow); else -> ctx.dateMd(d) }
                 },
-                alarmAmPm = a?.let { if (s.use24h) "" else if (it.hour < 12) "오전 " else "오후 " },
+                alarmAmPm = a?.let { if (s.use24h) "" else ctx.getString(if (it.hour < 12) R.string.card_am else R.string.card_pm) + " " },
                 alarmShort = a?.let { if (s.use24h) "${it.hour}:${timeParts(it, true).second}" else timeParts(it, false).let { (ah, am) -> "$ah:$am" } },
                 mediaApp = s.media?.appLabel,
                 mediaLine = s.media?.let { if (it.artist.isBlank()) it.title else "${it.title} · ${it.artist}" },
                 worldCity = s.worldCity,
                 worldTime = timeParts(wt, s.use24h).let { (wh, wm) -> "$wh:$wm" },
-                worldAmPm = if (wt.hour < 12) "오전" else "오후",
+                worldAmPm = ctx.getString(if (wt.hour < 12) R.string.card_am else R.string.card_pm),
             )
         }
     }

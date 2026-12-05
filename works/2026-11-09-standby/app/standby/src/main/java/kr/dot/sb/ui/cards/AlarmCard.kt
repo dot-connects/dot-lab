@@ -1,5 +1,9 @@
 package kr.dot.sb.ui.cards
 
+import kr.dot.sb.R
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,36 +40,34 @@ import kr.dot.sb.ui.state.StandbyState
 import java.time.Duration
 import java.time.LocalDateTime
 
-private val WEEKDAYS = arrayOf("월", "화", "수", "목", "금", "토", "일")
-
 /** r15: alarm buttons are rounded squares like the timer's (TimerBtn): corner 30 % of the height, not pills. */
 private val BTN = RoundedCornerShape(30)
 
 /** "내일 화요일 · 8시간 49분 뒤" (11-14 #8 option A): day word, weekday, time left (seconds dropped). */
-internal fun alarmLine(now: LocalDateTime, alarm: LocalDateTime): String {
+internal fun alarmLine(ctx: Context, now: LocalDateTime, alarm: LocalDateTime): String {
     val d = alarm.toLocalDate()
     val today = now.toLocalDate()
     val day = when (d) {
-        today -> "오늘"
-        today.plusDays(1) -> "내일"
-        else -> "${d.monthValue}월 ${d.dayOfMonth}일"
+        today -> ctx.getString(R.string.card_today)
+        today.plusDays(1) -> ctx.getString(R.string.card_tomorrow)
+        else -> ctx.dateMd(d)
     }
     val min = Duration.between(now.withSecond(0).withNano(0), alarm.withSecond(0).withNano(0)).toMinutes().coerceAtLeast(0)
     val left = when {
-        min < 1 -> "곧 울려요"
-        else -> listOfNotNull(
-            (min / (24 * 60)).takeIf { it > 0 }?.let { "${it}일" },
-            (min / 60 % 24).takeIf { it > 0 }?.let { "${it}시간" },
-            (min % 60).takeIf { it > 0 && min < 24 * 60 }?.let { "${it}분" },
-        ).joinToString(" ") + " 뒤"
+        min < 1 -> ctx.getString(R.string.card_alarm_soon)
+        else -> ctx.getString(R.string.card_alarm_in, listOfNotNull(
+            (min / (24 * 60)).toInt().takeIf { it > 0 }?.let { ctx.resources.getQuantityString(R.plurals.card_dur_days, it, it) },
+            (min / 60 % 24).toInt().takeIf { it > 0 }?.let { ctx.resources.getQuantityString(R.plurals.card_dur_hours, it, it) },
+            (min % 60).toInt().takeIf { it > 0 && min < 24 * 60 }?.let { ctx.getString(R.string.card_dur_min, it) },
+        ).joinToString(" "))
     }
-    return "$day ${WEEKDAYS[d.dayOfWeek.value - 1]}요일 · $left"
+    return ctx.getString(R.string.card_alarm_line, day, ctx.dowLong(d), left)
 }
 
 /** The big time: ("오전", "6:30") in 12 h, (null, "06:30") in 24 h. */
-internal fun alarmTime(a: LocalDateTime, use24h: Boolean): Pair<String?, String> =
+internal fun alarmTime(ctx: Context, a: LocalDateTime, use24h: Boolean): Pair<String?, String> =
     if (use24h) null to "%02d:%02d".format(a.hour, a.minute)
-    else (if (a.hour < 12) "오전" else "오후") to "${(a.hour + 11) % 12 + 1}:%02d".format(a.minute)
+    else ctx.getString(if (a.hour < 12) R.string.card_am else R.string.card_pm) to "${(a.hour + 11) % 12 + 1}:%02d".format(a.minute)
 
 /**
  * Alarm card (11-14 #8, mockup section 2 A): "다음 알람" kicker, the big time, "내일 화요일 · 8시간 49분 뒤", then
@@ -74,6 +76,7 @@ internal fun alarmTime(a: LocalDateTime, use24h: Boolean): Pair<String?, String>
  */
 @Composable
 internal fun AlarmCard(e: Env, state: StandbyState, config: AppConfig, actions: StandbyActions) {
+    val ctx = LocalContext.current
     val a = state.nextAlarm
     val small = !e.atLeastS || min(e.w, e.h) < 150.dp
     // r15 §2: a big slot centres the time, sizes it from the height and grows the buttons
@@ -84,11 +87,11 @@ internal fun AlarmCard(e: Env, state: StandbyState, config: AppConfig, actions: 
     val ink = e.ink
     Box(Modifier.fillMaxSize().tap(actions::openAlarmApp)) {
         Column(Modifier.fillMaxSize().padding(e.pad)) {
-            LabelRow(e, Ic.ALARM, "다음 알람", color = ink.accText)
+            LabelRow(e, Ic.ALARM, stringResource(R.string.card_alarm_next), color = ink.accText)
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = if (big) Alignment.CenterStart else Alignment.BottomStart) {
-                if (a == null) Txt("켜진 알람이 없어요", e.head, e.readInk2, weight = 600, maxW = e.cw)
+                if (a == null) Txt(stringResource(R.string.card_alarm_none), e.head, e.readInk2, weight = 600, maxW = e.cw)
                 else {
-                    val (ap, hm) = alarmTime(a, state.use24h)
+                    val (ap, hm) = alarmTime(ctx, a, state.use24h)
                     val boxH = maxHeight
                     Column {
                         val cap = if (big) min(boxH * 0.6f, max(96.dp, e.h * 0.27f)) else min(boxH * 0.55f, 96.dp)
@@ -112,7 +115,7 @@ internal fun AlarmCard(e: Env, state: StandbyState, config: AppConfig, actions: 
                             Hero(e, AnnotatedString(hm), cap, ink.ink, room)
                         }
                         Spacer(Modifier.height(e.gap * 1.5f))
-                        Txt(alarmLine(state.now, a), e.read, e.readInk2, weight = 500, maxW = e.cw, num = true)
+                        Txt(alarmLine(ctx, state.now, a), e.read, e.readInk2, weight = 500, maxW = e.cw, num = true)
                     }
                 }
             }
@@ -121,8 +124,8 @@ internal fun AlarmCard(e: Env, state: StandbyState, config: AppConfig, actions: 
                 // a fixed height before Pill's own 48 dp wins (the later size is coerced into it)
                 val ph = if (big) max(48.dp, min(e.w, e.h) * 0.104f) else 48.dp
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Pill(e, "빠른 알람", ink.acc, Modifier.weight(1f).height(ph), BTN) { sheet = true }
-                    Pill(e, "시계 앱 열기", ink.ink.copy(alpha = 0.12f), Modifier.weight(1f).height(ph), BTN, actions::openAlarmApp)
+                    Pill(e, stringResource(R.string.card_alarm_quick), ink.acc, Modifier.weight(1f).height(ph), BTN) { sheet = true }
+                    Pill(e, stringResource(R.string.card_alarm_open_app), ink.ink.copy(alpha = 0.12f), Modifier.weight(1f).height(ph), BTN, actions::openAlarmApp)
                 }
             }
         }
@@ -131,8 +134,8 @@ internal fun AlarmCard(e: Env, state: StandbyState, config: AppConfig, actions: 
             if (q != null) {
                 val t = q.target(state.now)
                 actions.setQuickAlarm(t)
-                val (ap, hm) = alarmTime(t, state.use24h)
-                done = listOfNotNull(ap, hm).joinToString(" ") + " 알람을 맞췄어요"
+                val (ap, hm) = alarmTime(ctx, t, state.use24h)
+                done = ctx.getString(R.string.card_alarm_done, listOfNotNull(ap, hm).joinToString(" "))
             }
         }
         done?.let { msg ->
@@ -158,6 +161,7 @@ internal fun Pill(e: Env, text: String, bg: Color, modifier: Modifier, shape: Sh
  */
 @Composable
 private fun QuickSheet(e: Env, config: AppConfig, state: StandbyState, onPick: (kr.dot.sb.model.QuickAlarm?) -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     val ink = e.ink
     val soft = ink.ink.copy(alpha = 0.12f)
     var setting by remember { mutableStateOf<java.time.LocalTime?>(null) }
@@ -165,17 +169,17 @@ private fun QuickSheet(e: Env, config: AppConfig, state: StandbyState, onPick: (
     Box(Modifier.fillMaxSize().clip(RoundedCornerShape(e.plateRadius)).background(ink.bg).tap { onPick(null) }) {
         Column(Modifier.fillMaxSize().padding(e.pad), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val t = setting
-            LabelRow(e, Ic.ALARM, if (t == null) "빠른 알람" else "시간 정하기", color = ink.accText)
+            LabelRow(e, Ic.ALARM, stringResource(if (t == null) R.string.card_alarm_quick else R.string.card_alarm_set_time), color = ink.accText)
             if (t == null) {
                 Spacer(Modifier.weight(1f))
                 val p = kr.dot.sb.model.QuickAlarm.PRESETS
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Pill(e, p[0].label, soft, Modifier.weight(1f), BTN) { onPick(p[0]) }
-                    Pill(e, p[1].label, soft, Modifier.weight(1f), BTN) { onPick(p[1]) }
+                    Pill(e, p[0].label(ctx), soft, Modifier.weight(1f), BTN) { onPick(p[0]) }
+                    Pill(e, p[1].label(ctx), soft, Modifier.weight(1f), BTN) { onPick(p[1]) }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Pill(e, p[2].label, soft, Modifier.weight(1f), BTN) { onPick(p[2]) }
-                    Pill(e, "직접 정하기", soft, Modifier.weight(1f), BTN) { setting = kr.dot.sb.model.QuickAlarm.nextHalfHour(state.now) }
+                    Pill(e, p[2].label(ctx), soft, Modifier.weight(1f), BTN) { onPick(p[2]) }
+                    Pill(e, stringResource(R.string.card_alarm_custom), soft, Modifier.weight(1f), BTN) { setting = kr.dot.sb.model.QuickAlarm.nextHalfHour(state.now) }
                 }
             } else {
                 // 24 h wheels (operator 11-14) side by side with [맞추기], so even a short slot has room; plan-r13 C5:
@@ -186,7 +190,7 @@ private fun QuickSheet(e: Env, config: AppConfig, state: StandbyState, onPick: (
                         Wheel(e, 24, t.hour, item, Modifier.weight(1f)) { h -> setting = setting?.withHour(h) }
                         Txt(":", e.head, ink.ink, weight = 700)
                         Wheel(e, 60, t.minute, item, Modifier.weight(1f)) { m -> setting = setting?.withMinute(m) }
-                        Pill(e, "맞추기", ink.acc, Modifier.weight(1.2f), BTN) { setting?.let { onPick(kr.dot.sb.model.QuickAlarm(at = it)) } }
+                        Pill(e, stringResource(R.string.card_alarm_set), ink.acc, Modifier.weight(1.2f), BTN) { setting?.let { onPick(kr.dot.sb.model.QuickAlarm(at = it)) } }
                     }
                 }
             }

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sys_left_min">%1$d min</string>
+    <string name="sys_left_h">%1$d h</string>
+    <string name="sys_left_hm">%1$d h %2$d min</string>
+    <string name="sys_charge_unplugged">Battery</string>
+    <string name="sys_charge_charging">Charging</string>
+    <string name="sys_charge_fast">Fast charging</string>
+    <string name="sys_charge_super">Super fast charging</string>
+    <string name="sys_charge_slow">Slow charging</string>
+    <string name="sys_charge_protect">Battery protection</string>
+    <string name="sys_charge_full">Fully charged</string>
+    <string name="sys_all_day">All day</string>
+    <string name="sys_no_title">(No title)</string>
+    <string name="sys_photos_pick_folder">Pick a folder</string>
+    <string name="sys_photos_pick_again">Pick the folder again</string>
+    <string name="sys_charge_tap_open">Tap to open Stand Screen</string>
+    <string name="sys_glow_title">Mood light</string>
+    <string name="sys_alarm_snooze">Snooze</string>
+    <string name="sys_action_off">Turn off</string>
+    <string name="sys_alarm_close">Close</string>
+    <string name="sys_alarm_default">Alarm</string>
+    <string name="sys_ch_charge">Start when charging</string>
+    <string name="sys_ch_sleep">Sleep sound</string>
+    <string name="sys_ch_timer">Focus timer running</string>
+    <string name="sys_ch_timer_end">Focus timer finished</string>
+    <string name="sys_net_wifi">Wi-Fi</string>
+    <string name="sys_net_mobile">Mobile data</string>
+    <string name="sys_net_wired">Wired</string>
+    <string name="sys_sleep_title">Sleep sound · %1$s</string>
+    <string name="sys_low_battery">Plug in a charger to start.</string>
+    <string name="sys_timer_focus">Focus</string>
+    <string name="sys_timer_break">Break</string>
+    <string name="sys_timer_next">%3$s from %1$d:%2$02d</string>
+    <string name="sys_timer_pause">Pause</string>
+    <string name="sys_timer_done">Time\'s up</string>
+    <string name="sys_timer_paused_left">Paused · %1$02d:%2$02d left</string>
+    <string name="sys_timer_word_min">%1$s %2$d min</string>
+    <string name="sys_timer_resume">Resume</string>
+    <string name="sys_timer_reset">Reset</string>
+    <string name="sys_timer_focus_done">%1$d-minute focus is done</string>
+    <string name="sys_timer_rest_msg">Take a short break · %1$d min</string>
+    <string name="sys_timer_start_break">Start break</string>
+    <string name="sys_timer_break_done">Break over · focus again?</string>
+    <string name="sys_timer_start_focus">Start focus</string>
+    <string name="sys_timer_subtext">Focus timer</string>
+</resources>

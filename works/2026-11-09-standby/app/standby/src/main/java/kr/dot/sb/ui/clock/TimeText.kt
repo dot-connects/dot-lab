@@ -37,8 +37,6 @@ internal fun timeParts(now: LocalDateTime, use24h: Boolean): Pair<String, String
     return (if (use24h) h.toString().padStart(2, '0') else h.toString()) to now.minute.toString().padStart(2, '0')
 }
 
-internal val WEEKDAY_KO = arrayOf("월", "화", "수", "목", "금", "토", "일")
-
 @Composable
 internal fun rememberTypeface(family: FontFamily, weight: Int): Typeface {
     val resolver = LocalFontFamilyResolver.current

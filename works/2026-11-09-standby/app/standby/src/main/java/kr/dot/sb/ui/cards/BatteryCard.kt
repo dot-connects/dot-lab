@@ -1,5 +1,7 @@
 package kr.dot.sb.ui.cards
 
+import kr.dot.sb.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -110,7 +112,8 @@ private class BatteryLook(val e: Env, val b: BatteryInfo) {
 
 @Composable
 internal fun BatteryCard(e: Env, state: StandbyState, config: AppConfig, actions: StandbyActions) {
-    val b = state.battery ?: return StateCard(e, Ic.BATT, "배터리", Ic.BATT, null, null, null)
+    val b = state.battery ?: return StateCard(e, Ic.BATT, stringResource(R.string.card_battery), Ic.BATT, null, null, null)
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     val l = remember(e, b) { BatteryLook(e, b) }
     val frac by animateFloatAsState(if (b.kind == ChargeKind.PROTECT || b.kind == ChargeKind.FULL) 1f else b.pct / 100f, tween(800), label = "fill")
     Box(Modifier.fillMaxSize().clip(RoundedCornerShape(e.plateRadius)).chargeFill(frac, l)) {
@@ -136,7 +139,7 @@ internal fun BatteryCard(e: Env, state: StandbyState, config: AppConfig, actions
                     Pct(l, min(80.dp, e.ch * 0.3f), e.cw); Spacer(Modifier.height(10.dp))
                     EtaSub(l, state)
                     Spacer(Modifier.weight(1f))
-                    Stats(l, baseStats(l), e.cw)
+                    Stats(l, baseStats(ctx, l), e.cw)
                 }
                 BatteryShape.TALL -> {
                     Label(l); Spacer(Modifier.height(16.dp))
@@ -145,14 +148,14 @@ internal fun BatteryCard(e: Env, state: StandbyState, config: AppConfig, actions
                     Spacer(Modifier.weight(1f))
                     Box(Modifier.fillMaxWidth().height(1.dp).background(e.ink.ink3))
                     Spacer(Modifier.height(16.dp))
-                    Stats(l, baseStats(l) + moreStats(l, state, config), e.cw)
+                    Stats(l, baseStats(ctx, l) + moreStats(ctx, l, state, config), e.cw)
                 }
                 BatteryShape.SQUARE -> {
                     Label(l); Spacer(Modifier.height(12.dp))
                     Pct(l, min(104.dp, e.ch * 0.22f), e.cw); Spacer(Modifier.height(12.dp))
                     EtaSub(l, state)
                     Spacer(Modifier.weight(1f))
-                    Stats(l, baseStats(l), e.cw)
+                    Stats(l, baseStats(ctx, l), e.cw)
                     Spacer(Modifier.weight(1f))
                     state.phone?.let { p ->
                         Modes(l, p, actions, iconOnly = false)
@@ -170,7 +173,7 @@ internal fun BatteryCard(e: Env, state: StandbyState, config: AppConfig, actions
                         Pct(l, min(124.dp, e.ch * 0.34f), c1); Spacer(Modifier.height(14.dp))
                         EtaSub(l, state, c1)
                         Spacer(Modifier.weight(1f))
-                        Stats(l, baseStats(l), c1)
+                        Stats(l, baseStats(ctx, l), c1)
                     }
                     Column(Modifier.weight(1f).fillMaxHeight()) {
                         val first = b.curve.firstOrNull()
@@ -178,7 +181,7 @@ internal fun BatteryCard(e: Env, state: StandbyState, config: AppConfig, actions
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             IconView(Ic.PLUG, e.ink.ink2, Modifier.size(l.meta * 1.15f), e.ink.bg)
                             Spacer(Modifier.width(l.meta * 0.4f))
-                            Txt(if (b.kind.plugged && first != null) "${hhmm(first.first / 1000)}에 ${first.second}%로 꽂음" else "충전 곡선", l.meta, e.ink.ink2, weight = 600)
+                            Txt(if (b.kind.plugged && first != null) stringResource(R.string.card_curve_plugged, hhmm(first.first / 1000), first.second) else stringResource(R.string.card_curve), l.meta, e.ink.ink2, weight = 600)
                         }
                         Spacer(Modifier.height(14.dp))
                         Curve(l, state, Modifier.fillMaxWidth().weight(1f))
@@ -226,7 +229,7 @@ private fun Label(l: BatteryLook, trailing: String? = null) {
         b.kind.plugged && b.kind != ChargeKind.PROTECT -> l.e.ink.accText
         else -> l.e.ink.ink2
     }
-    LabelRow(l.e, b.labelIc, b.kind.ko, c, trailing = trailing)
+    LabelRow(l.e, b.labelIc, stringResource(b.kind.label), c, trailing = trailing)
 }
 
 /** The big thin number with a small top-aligned "%", width-fit so "100%" never clips (mockup `num()`). */
@@ -247,23 +250,23 @@ private fun Pct(l: BatteryLook, max: Dp, maxW: Dp) {
 }
 
 /** "16:40 완충" / "85%에서 멈춤" / "14:52부터 가득" / "충전기 빠짐"; null while charging with no estimate. */
-private fun etaText(b: BatteryInfo, state: StandbyState): String? = when (b.kind) {
-    ChargeKind.UNPLUGGED -> "충전기 빠짐"
-    ChargeKind.PROTECT -> "${b.pct}%에서 멈춤"
-    ChargeKind.FULL -> b.fullSince?.let { "${hhmm(it / 1000)}부터 가득" } ?: "가득 참"
-    else -> b.leftMs?.let { "${BatteryRules.fullAt(state.now, it)} 완충" }
+private fun etaText(ctx: android.content.Context, b: BatteryInfo, state: StandbyState): String? = when (b.kind) {
+    ChargeKind.UNPLUGGED -> ctx.getString(R.string.card_eta_unplugged)
+    ChargeKind.PROTECT -> ctx.getString(R.string.card_eta_protect, b.pct)
+    ChargeKind.FULL -> b.fullSince?.let { ctx.getString(R.string.card_eta_full_since, hhmm(it / 1000)) } ?: ctx.getString(R.string.card_eta_full)
+    else -> b.leftMs?.let { ctx.getString(R.string.card_eta_full_at, BatteryRules.fullAt(state.now, it)) }
 }
 
-private fun subText(b: BatteryInfo): String? = when (b.kind) {
-    ChargeKind.UNPLUGGED -> "꽂으면 완충 시각 표시"
-    ChargeKind.PROTECT -> "갤럭시 배터리 보호 켜짐"
-    ChargeKind.FULL -> "충전기를 빼도 돼요"
-    else -> BatteryRules.left(b.leftMs)?.let { "$it 남음" }
+private fun subText(ctx: android.content.Context, b: BatteryInfo): String? = when (b.kind) {
+    ChargeKind.UNPLUGGED -> ctx.getString(R.string.card_sub_unplugged)
+    ChargeKind.PROTECT -> ctx.getString(R.string.card_sub_protect)
+    ChargeKind.FULL -> ctx.getString(R.string.card_sub_full)
+    else -> BatteryRules.left(ctx, b.leftMs)?.let { ctx.getString(R.string.card_sub_left, it) }
 }
 
 @Composable
 private fun Eta(l: BatteryLook, state: StandbyState, maxW: Dp = l.e.cw) {
-    val t = etaText(l.b, state) ?: return
+    val t = etaText(androidx.compose.ui.platform.LocalContext.current, l.b, state) ?: return
     val c = when {
         l.b.kind == ChargeKind.UNPLUGGED -> l.e.ink.ink
         l.warn -> l.warnC
@@ -275,7 +278,7 @@ private fun Eta(l: BatteryLook, state: StandbyState, maxW: Dp = l.e.cw) {
 @Composable
 private fun ColumnScope.EtaSub(l: BatteryLook, state: StandbyState, maxW: Dp = l.e.cw) {
     Eta(l, state, maxW)
-    subText(l.b)?.let {
+    subText(androidx.compose.ui.platform.LocalContext.current, l.b)?.let {
         Spacer(Modifier.height(3.dp + l.meta * 0.3f))
         Txt(it, l.meta, l.e.readInk2, weight = 500, num = true)
     }
@@ -284,29 +287,29 @@ private fun ColumnScope.EtaSub(l: BatteryLook, state: StandbyState, maxW: Dp = l
 /** One stat block: small ink2 key with an icon over a bigger ink value with a small unit. */
 private class Stat(val ic: Ic, val key: String, val value: String, val unit: String? = null, val warn: Boolean = false)
 
-private fun baseStats(l: BatteryLook): List<Stat> {
+private fun baseStats(ctx: android.content.Context, l: BatteryLook): List<Stat> {
     val b = l.b
-    val key = when (b.kind) { ChargeKind.SLOW, ChargeKind.FAST, ChargeKind.SUPER -> b.kind.ko; else -> "충전" }
+    val key = ctx.getString(when (b.kind) { ChargeKind.SLOW, ChargeKind.FAST, ChargeKind.SUPER -> b.kind.label; else -> R.string.sys_charge_charging })
     val charge = when {
-        !b.kind.plugged -> Stat(Ic.PLUG, key, "안 함")
-        b.kind == ChargeKind.PROTECT -> Stat(Ic.PLUG, key, "멈춤")
-        b.kind == ChargeKind.FULL -> Stat(Ic.PLUG, key, "완충")
+        !b.kind.plugged -> Stat(Ic.PLUG, key, ctx.getString(R.string.card_stat_none))
+        b.kind == ChargeKind.PROTECT -> Stat(Ic.PLUG, key, ctx.getString(R.string.card_stat_paused))
+        b.kind == ChargeKind.FULL -> Stat(Ic.PLUG, key, ctx.getString(R.string.card_stat_full))
         b.watts > 0f -> Stat(Ic.PLUG, key, BatteryRules.wattText(b.watts), "W", l.day && b.kind == ChargeKind.SLOW)
         else -> Stat(Ic.PLUG, key, "—")
     }
-    return listOf(charge, Stat(Ic.THERMO, "온도", b.tempC.toString(), "°", l.day && b.tempC >= 40))
+    return listOf(charge, Stat(Ic.THERMO, ctx.getString(R.string.card_stat_temp), b.tempC.toString(), "°", l.day && b.tempC >= 40))
 }
 
 private fun ringerIc(r: Ringer) = when (r) { Ringer.SOUND -> Ic.SPEAKER; Ringer.VIBRATE -> Ic.VIBRATE; Ringer.SILENT -> Ic.MUTE }
 
-private fun moreStats(l: BatteryLook, state: StandbyState, config: AppConfig): List<Stat> {
+private fun moreStats(ctx: android.content.Context, l: BatteryLook, state: StandbyState, config: AppConfig): List<Stat> {
     val p = state.phone
     val first = l.b.curve.firstOrNull()
     return listOf(
-        Stat(p?.let { ringerIc(it.ringer) } ?: Ic.SPEAKER, "소리", p?.ringer?.ko ?: "—"),
-        Stat(Ic.SUN, "밝기", (Brightness.shown(state.night >= 0.5f, config) * 100).roundToInt().toString(), "%"),
-        Stat(if (p?.network == "모바일 데이터") Ic.CELL else Ic.WIFI, "네트워크", p?.network ?: "끊김"),
-        if (l.b.kind.plugged && first != null) Stat(Ic.BATT, "꽂은 뒤", "+${l.b.pct - first.second}", "%") else Stat(Ic.BATT, "꽂은 뒤", "—"),
+        Stat(p?.let { ringerIc(it.ringer) } ?: Ic.SPEAKER, ctx.getString(R.string.card_stat_sound), p?.ringer?.let { ctx.getString(it.label) } ?: "—"),
+        Stat(Ic.SUN, ctx.getString(R.string.card_stat_brightness), (Brightness.shown(state.night >= 0.5f, config) * 100).roundToInt().toString(), "%"),
+        Stat(if (p?.network == ctx.getString(R.string.sys_net_mobile)) Ic.CELL else Ic.WIFI, ctx.getString(R.string.card_stat_network), p?.network ?: ctx.getString(R.string.card_stat_offline)),
+        if (l.b.kind.plugged && first != null) Stat(Ic.BATT, ctx.getString(R.string.card_stat_since_plug), "+${l.b.pct - first.second}", "%") else Stat(Ic.BATT, ctx.getString(R.string.card_stat_since_plug), "—"),
     )
 }
 
@@ -344,15 +347,17 @@ private fun Modes(l: BatteryLook, p: PhoneControls, actions: StandbyActions, ico
         Ringer.entries.forEach { r ->
             val on = p.ringer == r
             val locked = r == Ringer.SILENT && !on && !p.dndAccess
+            val ringerName = stringResource(r.label)
+            val lockedDesc = stringResource(R.string.card_dnd_needs_access, ringerName)
             val fg = if (on) e.ink.on(e.ink.ink) else e.ink.ink2
             Row(
                 Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(11.dp)).background(if (on) e.ink.ink else Color.Transparent)
-                    .semantics { contentDescription = if (locked) "${r.ko} · 방해 금지 권한 필요" else r.ko; role = Role.Button; selected = on }
+                    .semantics { contentDescription = if (locked) lockedDesc else ringerName; role = Role.Button; selected = on }
                     .tap { if (locked) actions.openDndAccess() else actions.setRinger(r) },
                 horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconView(ringerIc(r), fg, Modifier.size(16.dp))
-                if (!iconOnly) { Spacer(Modifier.width(5.dp)); Txt(r.ko, 14.dp, fg, weight = 600) }
+                if (!iconOnly) { Spacer(Modifier.width(5.dp)); Txt(stringResource(r.label), 14.dp, fg, weight = 600) }
                 if (locked) { Spacer(Modifier.width(3.dp)); IconView(Ic.LOCK, fg, Modifier.size(11.dp)) }
             }
         }
@@ -363,16 +368,18 @@ private fun Modes(l: BatteryLook, p: PhoneControls, actions: StandbyActions, ico
 @Composable
 private fun DndSwitch(l: BatteryLook, p: PhoneControls, actions: StandbyActions) {
     val e = l.e
+    val dndName = stringResource(R.string.card_dnd)
+    val stateDesc = stringResource(if (p.dnd) R.string.card_on else R.string.card_off)
     Row(
         Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(14.dp)).background(l.plate2)
-            .semantics { contentDescription = "방해 금지"; role = Role.Switch; stateDescription = if (p.dnd) "켜짐" else "꺼짐" }
+            .semantics { contentDescription = dndName; role = Role.Switch; stateDescription = stateDesc }
             .tap { if (p.dndAccess) actions.setDnd(!p.dnd) else actions.openDndAccess() }
             .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconView(if (p.dndAccess) Ic.MOON else Ic.LOCK, e.ink.ink2, Modifier.size(16.dp), stroke = true)
         Spacer(Modifier.width(6.dp))
-        Txt("방해 금지", 13.dp, e.ink.ink, Modifier.weight(1f), weight = 600)
+        Txt(dndName, 13.dp, e.ink.ink, Modifier.weight(1f), weight = 600)
         Box(Modifier.size(34.dp, 20.dp).clip(CircleShape).background(if (p.dnd) e.ink.acc else e.ink.ink3).padding(2.dp), contentAlignment = if (p.dnd) Alignment.CenterEnd else Alignment.CenterStart) {
             Box(Modifier.size(16.dp).clip(CircleShape).background(if (p.dnd) e.ink.on(e.ink.acc) else e.ink.ink))
         }
@@ -386,7 +393,7 @@ private fun BrightPill(l: BatteryLook, state: StandbyState, config: AppConfig, a
     var held by remember { mutableStateOf<Float?>(null) }
     LaunchedEffect(stored) { held = null } // the saved value came back
     val v = held ?: stored
-    DragPill(l, Ic.SUN, "밝기", v, vertical, null, { held = it; actions.setBrightness(it) }, modifier)
+    DragPill(l, Ic.SUN, stringResource(R.string.card_stat_brightness), v, vertical, null, { held = it; actions.setBrightness(it) }, modifier)
 }
 
 /** Ring volume pill; off (dimmed, "진동 중" / "무음 중") unless the sound mode is 소리. */
@@ -394,8 +401,8 @@ private fun BrightPill(l: BatteryLook, state: StandbyState, config: AppConfig, a
 private fun VolumePill(l: BatteryLook, p: PhoneControls, actions: StandbyActions, vertical: Boolean, modifier: Modifier) {
     var held by remember { mutableStateOf<Float?>(null) }
     LaunchedEffect(p.volume) { held = null }
-    val off = if (p.ringer == Ringer.SOUND) null else "${p.ringer.ko} 중"
-    DragPill(l, ringerIc(p.ringer), "볼륨", held ?: p.volume, vertical, off, { held = it; actions.setVolume(it) }, modifier)
+    val off = if (p.ringer == Ringer.SOUND) null else stringResource(R.string.card_ringer_on, stringResource(p.ringer.label))
+    DragPill(l, ringerIc(p.ringer), stringResource(R.string.card_volume), held ?: p.volume, vertical, off, { held = it; actions.setVolume(it) }, modifier)
 }
 
 /**
@@ -450,10 +457,11 @@ private fun Curve(l: BatteryLook, state: StandbyState, modifier: Modifier) {
     val e = l.e
     val b = l.b
     if (!b.kind.plugged) {
-        Box(modifier, contentAlignment = Alignment.Center) { Txt("충전기를 꽂으면 곡선을 그려요", l.meta, e.readInk2, weight = 500) }
+        Box(modifier, contentAlignment = Alignment.Center) { Txt(stringResource(R.string.card_curve_empty), l.meta, e.readInk2, weight = 500) }
         return
     }
     val tm = rememberTextMeasurer()
+    val nowLabel = stringResource(R.string.card_now)
     val nowMs = state.now.atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
     val pts = b.curve.ifEmpty { listOf(nowMs to b.pct) }
     val t0 = pts.first().first
@@ -498,7 +506,7 @@ private fun Curve(l: BatteryLook, state: StandbyState, modifier: Modifier) {
         val base = small.copy(fontSize = small.fontSize * (12f / 11f))
         val by = size.height
         if (nowX > 64.dp.toPx()) tm.measure(hhmm(t0 / 1000), base).let { drawText(it, topLeft = Offset(0f, by - it.size.height)) }
-        tm.measure("지금", base.copy(fontFamily = words, color = ink.ink, fontWeight = FontWeight.SemiBold)).let {
+        tm.measure(nowLabel, base.copy(fontFamily = words, color = ink.ink, fontWeight = FontWeight.SemiBold)).let {
             drawText(it, topLeft = Offset((nowX - it.size.width / 2f).coerceIn(0f, size.width - it.size.width), by - it.size.height))
         }
         if (left != null) tm.measure(BatteryRules.fullAt(state.now, left), base).let { drawText(it, topLeft = Offset(pw - it.size.width, by - it.size.height)) }
