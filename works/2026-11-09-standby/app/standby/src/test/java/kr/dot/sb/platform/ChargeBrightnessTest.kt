@@ -3,6 +3,8 @@ package kr.dot.sb.platform
 import kr.dot.sb.model.AppConfig
 import kr.dot.sb.ui.screens.barFraction
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 /** Plug-in launch decision and window brightness rules (pure JVM). */
@@ -28,9 +30,18 @@ class ChargeBrightnessTest {
     @Test fun optionOffSkips() = assertEquals(ChargeVerdict.OPTION_OFF, decide(on = false))
     @Test fun notChargingSkips() = assertEquals(ChargeVerdict.NOT_CHARGING, decide(charging = false))
     @Test fun aLiveSessionSkips() = assertEquals(ChargeVerdict.ALREADY_SHOWING, decide(session = true))
-    @Test fun missingPermissionsSkip() {
+    @Test fun missingNotificationPermissionSkips() {
         assertEquals(ChargeVerdict.NO_NOTIFICATIONS, decide(notif = false))
+        assertFalse(ChargeVerdict.NO_NOTIFICATIONS.shows)
+    }
+
+    // 12-05 Play policy: full-screen intent is not granted by default to a non-alarm app; without it the start still
+    // posts its notification (Android shows it as a tappable heads-up instead of opening the screen)
+    @Test fun missingFullScreenStillShowsAsANotice() {
         assertEquals(ChargeVerdict.NO_FULL_SCREEN, decide(fsi = false))
+        assertTrue(ChargeVerdict.NO_FULL_SCREEN.shows)
+        assertTrue(ChargeVerdict.LAUNCH.shows)
+        assertEquals(listOf(ChargeVerdict.LAUNCH, ChargeVerdict.NO_FULL_SCREEN), ChargeVerdict.entries.filter { it.shows })
     }
 
     @Test fun wiredSkipsOnlyWhenWirelessOnly() {

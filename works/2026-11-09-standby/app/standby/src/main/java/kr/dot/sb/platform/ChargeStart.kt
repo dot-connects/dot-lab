@@ -40,10 +40,10 @@ object StandbyPresence {
 }
 
 /** Why plugging in did or did not bring StandBy up; the order of the checks is the order of the `when`. */
-enum class ChargeVerdict(val ko: String) {
-    LAUNCH("띄움"), OPTION_OFF("옵션 꺼짐"), NOT_CHARGING("충전 아님"), NOT_WIRELESS("유선 충전이라 건너뜀"),
+enum class ChargeVerdict(val ko: String, val shows: Boolean = false) {
+    LAUNCH("띄움", true), OPTION_OFF("옵션 꺼짐"), NOT_CHARGING("충전 아님"), NOT_WIRELESS("유선 충전이라 건너뜀"),
     ALREADY_SHOWING("이미 떠 있음"), USING_PHONE("폰 사용 중이라 건너뜀"),
-    NO_NOTIFICATIONS("알림 권한 없음"), NO_FULL_SCREEN("전체 화면 알림 권한 없음"),
+    NO_NOTIFICATIONS("알림 권한 없음"), NO_FULL_SCREEN("전체 화면 권한 없음 → 알림으로", true),
 }
 
 object ChargeRules {
@@ -187,7 +187,7 @@ object ChargeStart {
         val v = verdict(ctx, plugged)
         log(ctx, "$source · ${v.ko}$temp")
         if (Measure.on) record("${v.ko} · plugged=$plugged · ${Measure.grants(ctx)}")
-        if (v != ChargeVerdict.LAUNCH) return false
+        if (!v.shows) return false
         return gate(ctx, source, jobDone)
     }
 
@@ -209,7 +209,7 @@ object ChargeStart {
             val cfg = ConfigStore.flow(app).value
             val v = verdict(app, plugged(app), cfg)
             when {
-                v != ChargeVerdict.LAUNCH -> record("$reason · ${v.ko}")
+                !v.shows -> record("$reason · ${v.ko}")
                 cfg.chargeWirelessOnly && cfg.startLandscapeOnly -> record("가로 확인 불가 · $reason → 건너뜀")
                 else -> { record("$reason → 띄움"); launch(app) }
             }
@@ -258,7 +258,7 @@ object ChargeStart {
                 if (p == ChargeGate.Posture.STILL || (noSamples && !opts.landscapeOnly)) {
                     // re-check at the still sample: unlocked, unplugged or already up since the trigger = nothing
                     val v = verdict(app, plugged(app), cfg)
-                    if (v == ChargeVerdict.LAUNCH) {
+                    if (v.shows) {
                         record("자세 ${if (noSamples) "샘플 없음" else p.ko} → 띄움")
                         launch(app)
                     } else record("자세 확인 뒤 ${v.ko}")
@@ -279,7 +279,10 @@ object ChargeStart {
         return jobDone != null
     }
 
-    /** Post the full-screen intent that brings StandbyActivity up over the lock screen. */
+    /**
+     * Post the full-screen intent that brings StandbyActivity up over the lock screen. Not an alarm (Play policy, 12-05):
+     * without the full-screen grant Android shows the same notification as a heads-up, so it says to tap it.
+     */
     private fun launch(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         Channels.ensure(ctx)
@@ -292,7 +295,7 @@ object ChargeStart {
             Notification.Builder(ctx, Channels.CHARGE)
                 .setSmallIcon(android.R.drawable.ic_lock_idle_charging)
                 .setContentTitle(ctx.getString(R.string.app_name))
-                .setCategory(Notification.CATEGORY_ALARM)
+                .apply { if (!nm.canUseFullScreenIntent()) setContentText("탭하면 스탠드 스크린이 열려요") }
                 .setFullScreenIntent(open, true)
                 .setContentIntent(open)
                 .setAutoCancel(true)

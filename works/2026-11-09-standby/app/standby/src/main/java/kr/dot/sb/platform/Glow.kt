@@ -85,6 +85,14 @@ object GlowScheduler {
     }
 }
 
+/**
+ * Re-arms the pre-alarm glow without the notification listener (T-0203, 12-05: it was armed only while notification
+ * access was on): the user's alarm changed, the exact-alarm grant changed, or the phone booted (alarms do not survive).
+ */
+class GlowRescheduleReceiver : android.content.BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) = GlowScheduler.reschedule(context)
+}
+
 /** Who asked for the glow: only the unfold mood light has the auto-off timer (r10). Stored in the intent as its name. */
 enum class GlowSource {
     UNFOLD, TEST, PRE_ALARM, ALARM;
