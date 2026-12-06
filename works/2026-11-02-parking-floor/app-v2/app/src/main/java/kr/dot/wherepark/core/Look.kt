@@ -3,7 +3,7 @@ package kr.dot.wherepark.core
 import kotlin.random.Random
 
 /**
- * The picture a car is drawn with: one of 18 shapes in one of that shape's 4 two-tone paints (design v11).
+ * The picture a car is drawn with: one of 30 shapes in one of that shape's 4 two-tone paints (design v11).
  * Stored in [Car.color] as a small non-negative id so it syncs through the Worker unchanged; the colours older app
  * versions wrote there are ARGB ints (negative) and read as [DEFAULT].
  */
@@ -16,7 +16,10 @@ data class Look(val shape: Int, val paint: Int) {
 
     companion object {
         val SHAPES = listOf("luxury", "supercar", "offroad", "sports", "coupesuv", "ev", "convertible", "sedan", "suv",
-            "boxcar", "hatch", "van", "pickup", "jeep", "classic", "truck", "moto", "scooter")
+            "boxcar", "hatch", "van", "pickup", "jeep", "classic", "truck", "moto", "scooter",
+            // 1.3.0 (operator 12-06): 캠핑카, 대형 SUV, PBV 밴, 버스, 미니버스, 전기 세단, 카트, 크루저 오토바이, 레이싱카, 카라반, 대형트럭
+            "camper", "suv3", "pbv", "bus", "minibus", "evsedan", "cart", "cruiser", "racing", "caravan", "bigtruck",
+            "motorhome")   // 모터홈 캠핑카 (operator photo 12-06)
         val PAINTS_OF: List<List<String>> = listOf(
             listOf("ink", "grey", "white", "blue"),          // luxury
             listOf("orange", "white", "ink", "butter"),      // supercar
@@ -36,6 +39,18 @@ data class Look(val shape: Int, val paint: Int) {
             listOf("white", "blue", "grey", "orange"),       // truck
             listOf("ink", "cream", "orange", "sage"),        // moto
             listOf("cream", "sage", "blue", "butter"),       // scooter
+            listOf("cream", "sage", "blue", "white"),        // camper
+            listOf("grey", "ink", "white", "blue"),          // suv3
+            listOf("white", "grey", "sage", "butter"),       // pbv
+            listOf("cream", "blue", "orange", "sage"),       // bus
+            listOf("white", "grey", "blue", "ink"),          // minibus
+            listOf("white", "ink", "grey", "blue"),          // evsedan
+            listOf("cream", "sage", "white", "butter"),      // cart
+            listOf("ink", "orange", "cream", "blue"),        // cruiser
+            listOf("orange", "white", "ink", "blue"),        // racing
+            listOf("cream", "white", "sage", "butter"),      // caravan
+            listOf("white", "blue", "orange", "grey"),       // bigtruck
+            listOf("white", "cream", "sage", "blue"),        // motorhome
         )
         /** Body and roof colours of each paint, for the paint chips. */
         val PAINT_COLORS: Map<String, Pair<Long, Long>> = mapOf(

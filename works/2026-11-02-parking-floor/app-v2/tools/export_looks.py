@@ -1,7 +1,7 @@
 """Export the v11 car looks into the app: one 640x400 transparent webp per look, every car scaled into the same
 canvas with the wheels on one baseline, so all 72 read at the same size.
 
-usage: python tools/export_looks.py <dir with <shape>-<paint>.png originals>
+usage: python tools/export_looks.py <dir with <shape>-<paint>.png originals> [shape ...]   (shapes: only those)
 writes app/src/main/res/drawable-nodpi/car_<shape>_<paint>.webp and prints a contact-sheet path."""
 import sys
 from pathlib import Path
@@ -50,7 +50,9 @@ def place(car: Image.Image, width: float) -> Image.Image:
 
 def main(src: Path) -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    files = sorted(p for p in src.glob("*-*.png") if ".orig" not in p.name and ".mask" not in p.name)
+    only = set(sys.argv[2:])
+    files = sorted(p for p in src.glob("*-*.png") if ".orig" not in p.name and ".mask" not in p.name
+                   and (not only or p.stem.split("-")[0] in only))
     sheet = Image.new("RGB", (8 * 160, ((len(files) + 7) // 8) * 100), (233, 231, 227))
     cars = {p.stem: cut(p) for p in files}
     shapes = sorted({k.split("-")[0] for k in cars})
