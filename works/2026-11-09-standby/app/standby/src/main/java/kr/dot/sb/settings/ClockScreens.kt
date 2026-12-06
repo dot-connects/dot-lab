@@ -356,7 +356,7 @@ private fun StyleControl(r: StyleRow, face: FaceId, style: ClockStyle, config: A
         StyleRow.WORD_LANG -> ControlRow(stringResource(R.string.clock_word_lang)) {
             Segmented(kr.dot.sb.model.WordLang.entries.map { stringResource(it.label) }, style.wordLang.ordinal, { i -> edit { it.copy(wordLang = kr.dot.sb.model.WordLang.entries[i]) } })
         }
-        StyleRow.KFONT -> ControlRow(stringResource(R.string.clock_font), note = stringResource(R.string.clock_font_hangul_note)) { FontGrid(HANGUL_FONTS, style.font, "아홉") { f, w -> edit { it.copy(font = f, weight = w) } } }
+        StyleRow.KFONT -> ControlRow(stringResource(R.string.clock_font), note = stringResource(R.string.clock_font_hangul_note)) { FontGrid(HANGUL_FONTS, style.font, if ((style.wordLang.tag ?: AppLanguage.lang(androidx.compose.ui.platform.LocalContext.current)) == "ko") "아홉" else "nine") { f, w -> edit { it.copy(font = f, weight = w) } } }
         StyleRow.FX -> ControlRow(stringResource(R.string.clock_effect), note = stringResource(R.string.clock_effect_note)) {
             Segmented(Effect.entries.map { stringResource(it.label) }, style.effect.ordinal, { i -> edit { it.copy(effect = Effect.entries[i]) } })
             if (style.effect == Effect.TWO_COLOR) {

@@ -83,12 +83,6 @@ private fun <T> List<T>.moved(i: Int, d: Int): List<T> {
 internal fun pageName(p: PageRef): String = p.board?.name ?: stringResource(when (p.index) { 0 -> R.string.board_page_widgets; 1 -> R.string.board_page_photos; else -> R.string.board_page_clock })
 
 /**
- * The fixed first page's Korean name, kept as a plain constant for non-composable callers (Preview.kt pageSlides, tests).
- * Screens in this file show [R.string.board_page_widgets] instead.
- */
-internal const val WIDGETS_PAGE = "기본 페이지"
-
-/**
  * plan-r15 F5 slot names by place instead of number ("왼쪽 칸", "오른쪽 위 칸"), read off the layout's landscape
  * rectangles: a slot narrower than the screen is 왼쪽 / 가운데 / 오른쪽, one shorter than it 위 / 아래.
  */
