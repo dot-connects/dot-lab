@@ -119,7 +119,7 @@ class MainActivity : ComponentActivity() {
     private var bigText by mutableStateOf(false)
     private var joinLaunched = false
     private var requestShown = false  // an accepted join request opens its confirm screen once per launch
-    private val carStep = CarStep(newCarId())
+    private val carStep by lazy { CarStep(newCarId()).also { it.locOk = kr.dot.wherepark.car.GeoProbe.granted(this) } }
     private var practice by mutableStateOf(Practice(false, null, null, null))
     private var draft: Pair<Nav.Edit, CarDraft>? = null
     private var draftLinkId: String? = null
@@ -137,7 +137,19 @@ class MainActivity : ComponentActivity() {
 
     private val notifAsk = registerForActivityResult(ActivityResultContracts.RequestPermission()) { tick++ }
     private val micAsk = registerForActivityResult(ActivityResultContracts.RequestPermission()) { practice = practiceNow(practice.raw); tick++ }
-    private val locAsk = registerForActivityResult(ActivityResultContracts.RequestPermission()) { carStep.locOk = it; tick++ }
+    private val locAsk = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        carStep.locOk = kr.dot.wherepark.car.GeoProbe.granted(this)
+        if (!carStep.locOk && it[Manifest.permission.ACCESS_COARSE_LOCATION] == true)
+            Toast.makeText(this, "지도로 남기려면 '정확한 위치'를 켜 주세요", Toast.LENGTH_LONG).show()
+        tick++
+    }
+    /** Ask for location, or open the app's settings once the system stopped showing the prompt (denied twice). */
+    private fun askLocation() {
+        val asked = Prefs.sp(this).contains("wp_loc_asked")
+        if (asked && !shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION))
+            runCatching { startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
+        else { Prefs.put(this, "wp_loc_asked", "1"); locAsk.launch(kr.dot.wherepark.car.GeoProbe.PERMS) }
+    }
     private val btAsk = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) afterBt?.invoke(); afterBt = null }
     private val practiceRun = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val raw = r.data?.getStringExtra("raw")?.takeIf { it.isNotBlank() }
@@ -470,7 +482,7 @@ class MainActivity : ComponentActivity() {
         },
         group = { id -> startActivity(Intent(this, GroupActivity::class.java).putExtra("groupId", id)) },
         addGroup = { startActivity(Intent(this, AddGroupActivity::class.java)) },
-        location = { if (!kr.dot.wherepark.car.GeoProbe.granted(this)) locAsk.launch(Manifest.permission.ACCESS_FINE_LOCATION) },
+        location = { if (!kr.dot.wherepark.car.GeoProbe.granted(this)) askLocation() },
         privacy = { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(AppPrefs.PRIVACY_URL))) } },
         bigText = { bigText = it },
         widget = { id -> startActivity(Intent(this, kr.dot.wherepark.widget.WidgetConfigActivity::class.java).putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID, id)) },
@@ -518,7 +530,7 @@ class MainActivity : ComponentActivity() {
                 create = { startActivity(Intent(this, AddGroupActivity::class.java)) },
                 join = { startActivity(Intent(this, JoinActivity::class.java)) },
                 ask = { startActivity(Intent(this, JoinActivity::class.java).putExtra(JoinActivity.ASK, true)) }) { go(Nav.Onb(3)) }
-            3 -> StepCar(carStep, askLoc = { locAsk.launch(android.Manifest.permission.ACCESS_FINE_LOCATION) }, link = { linkBt(carStep.carId) { carStep.linked = CarLinkStore.address(this, carStep.carId) != null } },
+            3 -> StepCar(carStep, askLoc = ::askLocation, link = { linkBt(carStep.carId) { carStep.linked = CarLinkStore.address(this, carStep.carId) != null } },
                 skip = {
                     val app = applicationContext; val id = carStep.carId  // a Bluetooth link made for a car that is never saved would linger
                     if (CarLinkStore.address(app, id) != null) Thread { kr.dot.wherepark.car.CarLink.unlink(app, id) }.start()

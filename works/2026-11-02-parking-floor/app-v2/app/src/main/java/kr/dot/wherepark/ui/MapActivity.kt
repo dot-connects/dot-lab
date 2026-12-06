@@ -54,6 +54,7 @@ import kr.dot.wherepark.core.Geo
 import kr.dot.wherepark.core.Look
 import kr.dot.wherepark.core.Park
 import kr.dot.wherepark.core.ParkRules
+import kr.dot.wherepark.core.ParkState
 import kr.dot.wherepark.data.CarStore
 import kr.dot.wherepark.data.ParkStore
 import org.osmdroid.config.Configuration
@@ -81,7 +82,7 @@ class MapActivity : ComponentActivity() {
     }
 
     private var granted by mutableStateOf(false)
-    private val ask = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
+    private val ask = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted = GeoProbe.granted(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -91,9 +92,9 @@ class MapActivity : ComponentActivity() {
         }
         val carId = intent.getStringExtra(CAR) ?: return finish()
         val car = CarStore.cars(this).firstOrNull { it.id == carId } ?: return finish()
-        val park = ParkStore.latest(this, carId)?.takeIf { it.geo != null } ?: return finish()
+        val park = ParkStore.latest(this, carId)?.takeIf { it.geo != null && it.state == ParkState.PARKED } ?: return finish()
         granted = GeoProbe.granted(this)
-        if (!granted) ask.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+        if (!granted && savedInstanceState == null) ask.launch(GeoProbe.PERMS)
         setContent { MapScreen(car, park, park.geo!!, granted, onBack = ::finish, open = ::openRoute) }
     }
 
@@ -135,6 +136,19 @@ private fun MapScreen(car: Car, park: Park, g: Geo, granted: Boolean, onBack: ()
         }, update = { map ->
             if (granted && overlay == null) overlay = MyLocationNewOverlay(GpsMyLocationProvider(map.context), map).also { it.enableMyLocation(); map.overlays.add(it) }
         }, modifier = Modifier.fillMaxSize(), onRelease = { overlay?.disableMyLocation(); it.onDetach() })
+        // my location only while the screen is in front
+        val owner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+        androidx.compose.runtime.DisposableEffect(owner, overlay) {
+            val o = androidx.lifecycle.LifecycleEventObserver { _, e ->
+                when (e) {
+                    androidx.lifecycle.Lifecycle.Event.ON_RESUME -> overlay?.enableMyLocation()
+                    androidx.lifecycle.Lifecycle.Event.ON_PAUSE -> overlay?.disableMyLocation()
+                    else -> Unit
+                }
+            }
+            owner.lifecycle.addObserver(o)
+            onDispose { owner.lifecycle.removeObserver(o) }
+        }
         Text("© OpenStreetMap", Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(6.dp).background(Color(0xBFFFFFFF), RoundedCornerShape(4.dp)).padding(horizontal = 4.dp),
             style = ts(10.sp, color = Color(0xFF555555)))
         Box(Modifier.statusBarsPadding().padding(12.dp).size(44.dp).shadow(2.dp, CircleShape).clip(CircleShape).background(Color.White).clickable(onClick = onBack),

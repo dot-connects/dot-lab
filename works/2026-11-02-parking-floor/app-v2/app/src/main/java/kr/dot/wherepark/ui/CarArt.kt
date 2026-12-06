@@ -27,6 +27,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -34,11 +35,11 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
@@ -94,8 +95,10 @@ fun CarPicker(look: Look, onChange: (Look) -> Unit, modifier: Modifier = Modifie
     val scope = rememberCoroutineScope()
     // paint chosen per shape while browsing, so sliding back keeps it
     val paints = remember { IntArray(n).also { it[look.shape] = look.paint } }
+    val cur by rememberUpdatedState(look)
+    val change by rememberUpdatedState(onChange)
     LaunchedEffect(pager) {
-        snapshotFlow { pager.settledPage % n }.collect { s -> if (s != look.shape) onChange(Look(s, paints[s])) }
+        snapshotFlow { pager.settledPage % n }.collect { s -> if (s != cur.shape) change(Look(s, paints[s])) }
     }
     WCard(modifier, pad = 0.dp) {
         Box(Modifier.fillMaxWidth().height(170.dp)) {
@@ -166,11 +169,10 @@ fun Parade(looks: List<Look>, modifier: Modifier = Modifier, carH: Dp = 66.dp, g
         }
     }
     val carW = carH * 1.6f
-    Box(modifier.fillMaxWidth().height(carH + 20.dp)
-        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    Box(modifier.fillMaxWidth().height(carH + 20.dp).clipToBounds()
         .drawWithContent {
-            drawContent()
-            drawRect(Brush.horizontalGradient(0f to Color.Transparent, .12f to Color.Black, .88f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+            drawContent()   // ends fade into the page colour (an offscreen DstIn mask left hairlines at the layer edges)
+            drawRect(Brush.horizontalGradient(0f to Wp.BG, .12f to Wp.BG.copy(alpha = 0f), .88f to Wp.BG.copy(alpha = 0f), 1f to Wp.BG))
         }
         .pointerInput(Unit) {
             val tracker = VelocityTracker()
@@ -183,7 +185,7 @@ fun Parade(looks: List<Look>, modifier: Modifier = Modifier, carH: Dp = 66.dp, g
                 onDragCancel = { dragging = 0f },
             ) { change, dx -> tracker.addPosition(change.uptimeMillis, change.position); x += dx }
         }) {
-        Row(Modifier.graphicsLayer { translationX = x }.onSizeChanged { span = it.width / 2f }, verticalAlignment = Alignment.Bottom) {
+        Row(Modifier.wrapContentWidth(Alignment.Start, unbounded = true).graphicsLayer { translationX = x }.onSizeChanged { span = it.width / 2f }, verticalAlignment = Alignment.Bottom) {
             repeat(2) { looks.forEach { l -> CarImage(l, Modifier.width(carW).height(carH)); Spacer(Modifier.width(gap)) } }
         }
     }

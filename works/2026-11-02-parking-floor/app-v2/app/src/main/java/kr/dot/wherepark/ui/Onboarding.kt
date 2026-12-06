@@ -80,7 +80,7 @@ class CarStep(val carId: String) {
     var car by mutableStateOf("")
     var plate by mutableStateOf("")
     var linked by mutableStateOf(false)
-    var locOk by mutableStateOf(false)
+    var locOk by mutableStateOf(false)   // MainActivity seeds it from GeoProbe.granted
     var packDownloading by mutableStateOf(false)
     val ready get() = car.isNotBlank()
 }

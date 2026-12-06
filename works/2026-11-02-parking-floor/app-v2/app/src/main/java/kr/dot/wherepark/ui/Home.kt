@@ -242,7 +242,7 @@ fun HomeCard(car: Car, park: Park?, ui: CardUi, acts: AppActions, big: Boolean =
         })
         if (chips) FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Chip(null, { acts.speak(car.id) }, label = "${car.name} 자리 말하기", icon = "mic")
-            park?.geo?.takeIf { park.state != ParkState.LEFT }?.let { g -> Chip("지도 · ${g.acc.roundToInt()}m", { acts.map(car.id) }, label = "${car.name} 지도", icon = "pin") }
+            park?.geo?.takeIf { park.state == ParkState.PARKED }?.let { g -> Chip("지도 · ${g.acc.roundToInt()}m", { acts.map(car.id) }, label = "${car.name} 지도", icon = "pin") }
             if (!car.plate.isNullOrBlank()) Chip(car.plate, { acts.plate(car.id) }, label = "차량번호 크게", icon = "car", iconTint = Wp.FG)
         }
     }

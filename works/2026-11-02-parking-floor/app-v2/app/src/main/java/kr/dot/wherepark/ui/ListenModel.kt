@@ -178,6 +178,7 @@ class ListenModel(
     fun answer(spot: Spot) {
         val s = state as? Sheet.Saved ?: return
         if (ParkStore.latest(ctx, s.park.carId)?.id == s.park.id) commit(s.park.copy(spot = spot), s.photo)
+        if (s.geo != null) (state as? Sheet.Saved)?.let { if (it.park.geo == null) state = it.copy(geo = s.geo) }   // the map offer outlives the answer
         if (undoOver && !held) close()
     }
 
@@ -261,6 +262,8 @@ class ListenModel(
         val g = s.geo ?: return
         if (ParkStore.latest(ctx, s.park.carId)?.id != s.park.id) return
         commit(s.park.copy(geo = g), s.photo)
+        (state as? Sheet.Saved)?.let { state = it.copy(ask = s.ask, options = s.options) }
+        if (undoOver && !held && s.ask == Ask.NONE) close()
     }
 
     fun refreshSent() { (state as? Sheet.Saved)?.let { state = it.copy(sent = sentLine(it.park)) } }

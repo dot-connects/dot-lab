@@ -140,7 +140,7 @@ object WidgetRenderer {
         val d = ctx.getDrawable(id) ?: return
         d.setBounds(box.left.roundToInt(), box.top.roundToInt(), box.right.roundToInt(), box.bottom.roundToInt())
         d.draw(c)
-        if (park?.geo != null && park.state != ParkState.LEFT) {
+        if (park?.geo != null && park.state == ParkState.PARKED) {
             val r = 7f; val cx = box.left + r + 2; val cy = box.top + r + 2
             c.drawCircle(cx, cy, r, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFF6A13.toInt() })
             c.drawCircle(cx, cy, r * .38f, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() })

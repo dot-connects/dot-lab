@@ -23,6 +23,9 @@ object GeoProbe {
 
     fun shouldOffer(acc: Float?, ageMs: Long): Boolean = acc != null && acc > 0f && acc <= MAX_ACC_M && ageMs in 0..MAX_AGE_MS
 
+    /** Android 12+ ignores a FINE request made without COARSE, so both always go together. */
+    val PERMS = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+
     fun granted(ctx: Context) = ctx.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
     /** A fresh fix good enough to offer, or null (no permission, no fix in [timeoutMs], or too coarse). */
