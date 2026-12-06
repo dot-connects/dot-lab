@@ -26,12 +26,22 @@ def cut(path: Path) -> Image.Image:
     touching = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))) - {0}
     alpha = np.where(np.isin(lab, list(touching)), 0, 255).astype(np.uint8)
     out = Image.fromarray(np.dstack([im.astype(np.uint8), alpha]), "RGBA")
-    return out.crop(out.getbbox())
+    # crop to clearly drawn pixels: faint specks and the far edge of the soft shadow would otherwise widen the box
+    # and shrink that one paint (white convertible, cream hatch, sage EV were drawn smaller than their siblings)
+    ys, xs = np.where(np.abs(im - bg).max(axis=2) > 28)
+    return out.crop((int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1))
 
 
-def place(car: Image.Image) -> Image.Image:
+def fit_width(car: Image.Image) -> float:
+    """Widest this car can be drawn inside the canvas margins."""
     w, h = car.size
-    s = min(CANVAS[0] * (1 - 2 * PAD) / w, (BASE - CANVAS[1] * PAD) / h)
+    return min(CANVAS[0] * (1 - 2 * PAD), (BASE - CANVAS[1] * PAD) * w / h)
+
+
+def place(car: Image.Image, width: float) -> Image.Image:
+    """Scale the car to [width] (one width per shape, so all its paints match), centre it, wheels on BASE."""
+    w, h = car.size
+    s = width / w
     car = car.resize((round(w * s), round(h * s)), Image.LANCZOS)
     out = Image.new("RGBA", CANVAS, (0, 0, 0, 0))
     out.alpha_composite(car, ((CANVAS[0] - car.width) // 2, BASE - car.height))
@@ -42,9 +52,13 @@ def main(src: Path) -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     files = sorted(p for p in src.glob("*-*.png") if ".orig" not in p.name and ".mask" not in p.name)
     sheet = Image.new("RGB", (8 * 160, ((len(files) + 7) // 8) * 100), (233, 231, 227))
+    cars = {p.stem: cut(p) for p in files}
+    shapes = sorted({k.split("-")[0] for k in cars})
+    # Codex repaints drift in scale; every paint of a shape takes the narrowest width that fits all of them
+    width = {sh: min(fit_width(c) for k, c in cars.items() if k.split("-")[0] == sh) for sh in shapes}
     for n, p in enumerate(files):
         shape, paint = p.stem.split("-")
-        img = place(cut(p))
+        img = place(cars[p.stem], width[shape])
         img.save(OUT / f"car_{shape}_{paint}.webp", "WEBP", quality=88, method=6)
         th = img.resize((160, 100), Image.LANCZOS)
         sheet.paste(th, ((n % 8) * 160, (n // 8) * 100), th)

@@ -95,6 +95,8 @@ fun CarPicker(look: Look, onChange: (Look) -> Unit, modifier: Modifier = Modifie
     val scope = rememberCoroutineScope()
     // paint chosen per shape while browsing, so sliding back keeps it
     val paints = remember { IntArray(n).also { it[look.shape] = look.paint } }
+    // the dice avoids the last few looks and shapes, so it feels random instead of circling the same cars
+    val recent = remember { ArrayDeque<Look>() }
     val cur by rememberUpdatedState(look)
     val change by rememberUpdatedState(onChange)
     LaunchedEffect(pager) {
@@ -121,7 +123,11 @@ fun CarPicker(look: Look, onChange: (Look) -> Unit, modifier: Modifier = Modifie
             Spacer(Modifier.weight(1f))
             Box(Modifier.size(56.dp).clip(RoundedCornerShape(18.dp)).background(Wp.FG).semantics { contentDescription = "아무 차나" }
                 .clickable {
-                    val next = Look.random(Random.Default, setOf(look.id))
+                    recent.addLast(look); while (recent.size > 8) recent.removeFirst()
+                    val avoidShapes = recent.takeLast(3).map { it.shape }.toSet()
+                    val avoid = recent.map { it.id }.toSet() + Look.SHAPES.indices.filter { it in avoidShapes }
+                        .flatMap { s -> Look.PAINTS_OF[s].indices.map { Look(s, it).id } }
+                    val next = Look.random(Random.Default, avoid)
                     paints[next.shape] = next.paint
                     onChange(next)
                     scope.launch {

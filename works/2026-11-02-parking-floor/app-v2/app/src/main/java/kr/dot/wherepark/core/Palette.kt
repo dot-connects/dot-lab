@@ -58,6 +58,23 @@ object Palette {
         return (0xFF shl 24) or (f(0) shl 16) or (f(8) shl 8) or f(4)
     }
 
+    // plain maths (no android.graphics) so the JVM unit tests can run it
+    private fun hsv(c: Int): Pair<Float, Float> {
+        val r = (c shr 16 and 255) / 255f; val g = (c shr 8 and 255) / 255f; val b = (c and 255) / 255f
+        val mx = maxOf(r, g, b); val mn = minOf(r, g, b); val d = mx - mn
+        val h = when { d == 0f -> 0f; mx == r -> 60 * (((g - b) / d) % 6); mx == g -> 60 * ((b - r) / d + 2); else -> 60 * ((r - g) / d + 4) }
+        return (if (h < 0) h + 360 else h) to (if (mx == 0f) 0f else d / mx)
+    }
+    private fun hue(c: Int) = hsv(c).first
+    private fun sat(c: Int) = hsv(c).second
+    /** Same colour family to the eye: both near grey, or hues within 50 degrees. */
+    private fun near(a: Int, b: Int): Boolean {
+        if (a == b) return true
+        val ga = sat(a) < .15f; val gb = sat(b) < .15f
+        if (ga || gb) return ga && gb
+        val d = kotlin.math.abs(hue(a) - hue(b)); return minOf(d, 360 - d) < 50
+    }
+
     private fun <T> pickNot(l: List<T>, cur: T?, r: Random): T { val o = l.filter { it != cur }; return o[r.nextInt(o.size)] }
     private fun Random.range(a: Double, b: Double) = a + nextDouble() * (b - a)
 
@@ -78,6 +95,8 @@ object Palette {
             val mu = Contrast.blend(fg, if (fg == Contrast.WHITE) .86 else .76, bg)
             val fl1 = hsl(rnd.range(0.0, 360.0), rnd.range(45.0, 80.0), rnd.range(28.0, 40.0))
             val fl2 = hsl(rnd.range(0.0, 360.0), rnd.range(45.0, 80.0), rnd.range(28.0, 40.0))
+            // the widget shows the shuffled accent: a new one must look different, not a near twin of the last
+            if (prev != null && prev.family != "default" && near(acc, prev.acc)) return@repeat
             if (Contrast.ratio(fg, bg) < 4.5 || Contrast.ratio(mu, bg) < 4.5 || Contrast.ratio(acc, bg) < 1.6 ||
                 Contrast.ratio(Contrast.WHITE, fl1) < 4.5 || Contrast.ratio(Contrast.WHITE, fl2) < 4.5) return@repeat
             val mat = pickNot(MATERIALS, prev?.material, rnd)

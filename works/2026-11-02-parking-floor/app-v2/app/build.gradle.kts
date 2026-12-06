@@ -36,8 +36,8 @@ android {
         applicationId = "kr.dot.wherepark"
         minSdk = 33
         targetSdk = 36
-        versionCode = 12
-        versionName = "1.2.0"
+        versionCode = 13
+        versionName = "1.2.1"
         buildConfigField("String", "GIT_SHA", "\"$gitSha\"")
         // 1.2.0: send a kept GPS fix to the group. Off = the fix stays on this phone (위치기반서비스사업 신고 pending, plan-v4 Task 9).
         buildConfigField("boolean", "GEO_SHARE", (findProperty("geoShare") ?: "true").toString())
