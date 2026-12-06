@@ -276,7 +276,9 @@ class WidgetReceiver : AppWidgetProvider() {
                 v.setViewLayoutWidth(slot, h.rectDp.width(), TypedValue.COMPLEX_UNIT_DIP)
                 v.setViewLayoutHeight(slot, h.rectDp.height(), TypedValue.COMPLEX_UNIT_DIP)
                 val car = h.carId.takeIf { it.isNotEmpty() }
+                val onMap = car != null && kr.dot.wherepark.data.ParkStore.latest(ctx, car)?.let { it.geo != null && it.state != kr.dot.wherepark.core.ParkState.LEFT } == true
                 val intent = if (h.kind == "MIC") Intent(ctx, ListenActivity::class.java).putExtra("from", "widget")
+                else if (onMap) kr.dot.wherepark.ui.MapActivity.intent(ctx, car!!)
                 else Intent(ctx, MainActivity::class.java)
                 car?.let { intent.putExtra("car_id", it) }
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)

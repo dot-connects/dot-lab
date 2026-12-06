@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import java.io.File
 import kr.dot.wherepark.core.Ask
 import kr.dot.wherepark.core.Car
+import kr.dot.wherepark.core.Geo
 import kr.dot.wherepark.core.CarResolver
 import kr.dot.wherepark.core.Floor
 import kr.dot.wherepark.core.Palette
@@ -38,7 +39,9 @@ sealed interface Sheet {
     data class Listening(val partial: String = "", val rms: Float = -2f, val heard: String = "", val quiet: Float = 0f) : Sheet
     data class AskMic(val denied: Int) : Sheet
     /** [ask] = one gentle question about the saved default; [options] = its one-tap answers. */
-    data class Saved(val park: Park, val sent: String?, val photo: Boolean = false, val ask: Ask = Ask.NONE, val options: List<Spot> = emptyList()) : Sheet
+    data class Saved(val park: Park, val sent: String?, val photo: Boolean = false, val ask: Ask = Ask.NONE, val options: List<Spot> = emptyList(),
+        /** A good GPS fix found after saving, offered as 남기기 (1.2.0); dropped unless tapped. */
+        val geo: Geo? = null) : Sheet
     data class Manual(val why: ManualWhy, val prefill: Spot?, val floors: List<Floor>, val editId: Long? = null, val downloading: Boolean = false) : Sheet
     data class Practice(val raw: String, val result: ParseResult) : Sheet
 }
@@ -244,6 +247,20 @@ class ListenModel(
         held = true
         car = cars.firstOrNull { it.id == p.carId } ?: car
         state = Sheet.Saved(p, sentLine(p))
+    }
+
+    /** GeoProbe found a good fix for [parkId]: offer it, unless the park moved on or already has one. */
+    fun offerGeo(parkId: Long, g: Geo) {
+        val s = state as? Sheet.Saved ?: return
+        if (s.park.id == parkId && s.park.geo == null) state = s.copy(geo = g)
+    }
+
+    /** [남기기]: same park id, now with the fix; it reaches the group like a memo fix. */
+    fun keepGeo() {
+        val s = state as? Sheet.Saved ?: return
+        val g = s.geo ?: return
+        if (ParkStore.latest(ctx, s.park.carId)?.id != s.park.id) return
+        commit(s.park.copy(geo = g), s.photo)
     }
 
     fun refreshSent() { (state as? Sheet.Saved)?.let { state = it.copy(sent = sentLine(it.park)) } }

@@ -106,8 +106,15 @@ export function cleanPark(p, carId, now, states = STATES) {
       !states.includes(p.state) || (p.state === "LEFT" && !validParkId(p.leftAt))) return null;
   const out = { id: p.id, carId, atMs: p.atMs, floor: p.floor, zone: p.zone, number: p.number, pillar: p.pillar, memo: p.memo, state: p.state, photo: false };
   if (p.state === "LEFT") out.leftAt = p.leftAt;
+  if (validGeo(p.geo)) out.geo = { lat: round6(p.geo.lat), lng: round6(p.geo.lng), acc: p.geo.acc };
   return out;
 }
+
+const round6 = v => Math.round(v * 1e6) / 1e6;
+const num = v => typeof v === "number" && Number.isFinite(v);
+/** The spot's GPS fix (1.2.0): kept only when sane, a bad one is dropped without refusing the park. */
+export const validGeo = g => !!g && typeof g === "object" && !Array.isArray(g) && num(g.lat) && num(g.lng) && num(g.acc) &&
+  g.lat >= -90 && g.lat <= 90 && g.lng >= -180 && g.lng <= 180 && g.acc > 0 && g.acc <= 100;
 
 export async function deletePhotos(env, prefix) {
   if (!env.PHOTOS) return;

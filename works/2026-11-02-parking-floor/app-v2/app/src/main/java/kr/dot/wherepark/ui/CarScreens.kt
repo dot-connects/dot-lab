@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import java.io.File
 import kr.dot.wherepark.core.Car
+import kr.dot.wherepark.core.Look
 import kr.dot.wherepark.core.isMine
 import kr.dot.wherepark.data.GroupStore
 import kr.dot.wherepark.family.Push
@@ -55,11 +56,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.mutableIntStateOf
 import kr.dot.wherepark.core.Park
 import kr.dot.wherepark.core.ParkState
+import kotlin.math.roundToInt
 
 /** 차 상세 (mockup section 5): spot with [고치기], who/when/elapsed, memo, photo, plate + photo buttons, 내 기록, [가져갔어요]. */
 class DetailActions(
     val back: () -> Unit = {}, val edit: () -> Unit = {}, val fix: () -> Unit = {}, val speak: () -> Unit = {}, val plate: () -> Unit = {},
     val photo: () -> Unit = {}, val history: () -> Unit = {}, val took: () -> Unit = {}, val openPhoto: () -> Unit = {},
+    val map: () -> Unit = {},
 )
 
 @Composable
@@ -101,7 +104,11 @@ fun DetailScreen(car: Car, park: Park?, photo: File?, now: Long, a: DetailAction
             Btn(if (car.plate.isNullOrBlank()) "차량번호 넣기" else car.plate!!, BtnKind.NT, Modifier.weight(1f), onClick = if (car.plate.isNullOrBlank()) a.edit else a.plate)
             if (park != null) Btn(if (photo != null) "사진 바꾸기" else "사진 넣기", BtnKind.NT, Modifier.weight(1f), onClick = a.photo)
         }
-        WList { Li("내 기록", last = true, right = "나만 보여요 ›", onClick = a.history) }
+        val geo = park?.geo?.takeIf { park.state != ParkState.LEFT }
+        WList {
+            if (geo != null) Li("지도에서 보기", right = "오차 약 ${geo.acc.roundToInt()}m ›", onClick = a.map)
+            Li("내 기록", last = true, right = "나만 보여요 ›", onClick = a.history)
+        }
     }
 
 /** Mockup .spot .edit: 44 dp pill on the page colour. */
@@ -172,10 +179,12 @@ fun CarEditScreen(draft: CarDraft, car: Car, isNew: Boolean, linked: Boolean, a:
     val shown = groups.filter { it.id in car.groups }
     WScreen(if (isNew) "차 추가" else if (mine) draft.name.ifBlank { "차" } else "${car.ownerName.orEmpty()}님 차", onBack = a.back, scroll = true) {
         if (mine) {
+            CarPicker(Look.fromColor(draft.color), { draft.color = it.id })
             FieldCard("별명", draft.name, { draft.name = it.take(10) }, placeholder = "흰 차", underline = false)
             FieldCard("차량번호 (선택)", draft.plate, { draft.plate = it.take(12) }, placeholder = "12가 3456", underline = false,
                 keyboard = KeyboardOptions(keyboardType = KeyboardType.Text))
         } else {
+            CarImage(Look.fromColor(car.color), Modifier.fillMaxWidth().height(150.dp))
             WList {
                 Li(car.name, sub = "${car.ownerName.orEmpty()}님 차")
                 Li("차량번호", last = true, right = car.plate ?: "없음")

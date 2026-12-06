@@ -52,6 +52,7 @@ import kr.dot.wherepark.core.Park
 import kr.dot.wherepark.core.ParkState
 import kr.dot.wherepark.core.SpotParser
 import kr.dot.wherepark.core.newCarId
+import kr.dot.wherepark.core.Look
 import kr.dot.wherepark.data.Api
 import kr.dot.wherepark.data.ApiException
 import kr.dot.wherepark.data.CarLinkStore
@@ -136,6 +137,7 @@ class MainActivity : ComponentActivity() {
 
     private val notifAsk = registerForActivityResult(ActivityResultContracts.RequestPermission()) { tick++ }
     private val micAsk = registerForActivityResult(ActivityResultContracts.RequestPermission()) { practice = practiceNow(practice.raw); tick++ }
+    private val locAsk = registerForActivityResult(ActivityResultContracts.RequestPermission()) { carStep.locOk = it; tick++ }
     private val btAsk = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) afterBt?.invoke(); afterBt = null }
     private val practiceRun = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val raw = r.data?.getStringExtra("raw")?.takeIf { it.isNotBlank() }
@@ -285,6 +287,7 @@ class MainActivity : ComponentActivity() {
             fixMic = { listen(null) }, addGroup = { startActivity(Intent(this, AddGroupActivity::class.java)) },
             addCar = { go(Nav.Edit(null)) }, linkBt = { id -> linkBt(id) { tick++ } },
             invite = { startActivity(Intent(this, InviteActivity::class.java).putExtra("groupId", it)) },
+            map = { startActivity(kr.dot.wherepark.ui.MapActivity.intent(this, it)) },
         ))
     }
 
@@ -307,6 +310,7 @@ class MainActivity : ComponentActivity() {
             back = ::back, edit = { go(Nav.Edit(car.id)) }, fix = { listen(car.id, "edit") }, speak = { listen(car.id) },
             plate = { go(Nav.Plate(car.id)) }, history = { go(Nav.History(car.id)) },
             photo = { park?.let(::takePhoto) }, took = { park?.let(::tookCar) }, openPhoto = { photo?.let(::viewPhoto) },
+            map = { startActivity(kr.dot.wherepark.ui.MapActivity.intent(this, car.id)) },
         ), park?.iAmDriver(GroupStore.me(this)?.id) ?: true)
     }
 
@@ -343,7 +347,7 @@ class MainActivity : ComponentActivity() {
         val myCars = cars.filter { it.isMine(GroupStore.me(this)?.id) }
         val d = draft?.takeIf { it.first == n }?.second ?: run {
             val car = cars.firstOrNull { it.id == n.carId }
-                ?: Car(newCarId(), "", Wp.CAR_COLORS.firstOrNull { c -> myCars.none { it.color == c } } ?: Wp.CAR_COLORS.first(), null, (cars.maxOfOrNull { it.order } ?: -1) + 1)
+                ?: Car(newCarId(), "", Look.random(kotlin.random.Random.Default, myCars.map { it.color }.toSet()).id, null, (cars.maxOfOrNull { it.order } ?: -1) + 1)
             CarDraft(car).also { draft = n to it; draftLinkId = car.id }
         }
         val id = draftLinkId!!
@@ -466,6 +470,7 @@ class MainActivity : ComponentActivity() {
         },
         group = { id -> startActivity(Intent(this, GroupActivity::class.java).putExtra("groupId", id)) },
         addGroup = { startActivity(Intent(this, AddGroupActivity::class.java)) },
+        location = { if (!kr.dot.wherepark.car.GeoProbe.granted(this)) locAsk.launch(Manifest.permission.ACCESS_FINE_LOCATION) },
         privacy = { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(AppPrefs.PRIVACY_URL))) } },
         bigText = { bigText = it },
         widget = { id -> startActivity(Intent(this, kr.dot.wherepark.widget.WidgetConfigActivity::class.java).putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID, id)) },
@@ -513,13 +518,13 @@ class MainActivity : ComponentActivity() {
                 create = { startActivity(Intent(this, AddGroupActivity::class.java)) },
                 join = { startActivity(Intent(this, JoinActivity::class.java)) },
                 ask = { startActivity(Intent(this, JoinActivity::class.java).putExtra(JoinActivity.ASK, true)) }) { go(Nav.Onb(3)) }
-            3 -> StepCar(carStep, link = { linkBt(carStep.carId) { carStep.linked = CarLinkStore.address(this, carStep.carId) != null } },
+            3 -> StepCar(carStep, askLoc = { locAsk.launch(android.Manifest.permission.ACCESS_FINE_LOCATION) }, link = { linkBt(carStep.carId) { carStep.linked = CarLinkStore.address(this, carStep.carId) != null } },
                 skip = {
                     val app = applicationContext; val id = carStep.carId  // a Bluetooth link made for a car that is never saved would linger
                     if (CarLinkStore.address(app, id) != null) Thread { kr.dot.wherepark.car.CarLink.unlink(app, id) }.start()
                     enterPractice()
                 }) {
-                Onboarding.saveCar(this, Car(carStep.carId, carStep.car.trim(), Wp.CAR_COLORS.first(), carStep.plate.trim().ifEmpty { null }, 0))
+                Onboarding.saveCar(this, Car(carStep.carId, carStep.car.trim(), carStep.look.id, carStep.plate.trim().ifEmpty { null }, 0))
                 enterPractice()
             }
             else -> StepPractice(practice, speak = {

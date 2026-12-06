@@ -124,7 +124,51 @@ object WidgetRenderer {
         val tone = Tone.of(spec.design, spec.strength, samples, spec.text, spec.style, accent, night)
         val fc = Faces(ctx, c, spec.design, tone, micReady, textScale.coerceIn(1f, 1.3f), corner)
         fc.draw(lines, more, w, h)
+        if (twoRow(h) && shown.size == 1 && shown[0] !== NO_CAR) carArt(ctx, c, shown[0], parks[shown[0].id], w, h, fc.texts.map { it.rect } + fc.mics + fc.blocks)
         return Out(Rendered(bmp, fc.hits.map { Hit(it.carId, RectF(it.rectDp), it.kind) }), fc.texts.toList(), fc.mics.toList(), fc.cardRadius)
+    }
+
+    /**
+     * 1.2.0: a widget two rows tall shows the car's picture in the largest free box of its lower right, clear of every
+     * text and mic; too little room (under 56 dp wide) draws nothing. A park kept on a map gets a small orange pin on it.
+     */
+    internal fun carArt(ctx: Context, c: Canvas, car: Car, park: Park?, w: Float, h: Float, busy: List<RectF>) {
+        val pad = 10f
+        val box = freeBox(w, h, pad, busy) ?: return
+        val id = kr.dot.wherepark.ui.CarArt.res(ctx, kr.dot.wherepark.core.Look.fromColor(car.color))
+        if (id == 0) return
+        val d = ctx.getDrawable(id) ?: return
+        d.setBounds(box.left.roundToInt(), box.top.roundToInt(), box.right.roundToInt(), box.bottom.roundToInt())
+        d.draw(c)
+        if (park?.geo != null && park.state != ParkState.LEFT) {
+            val r = 7f; val cx = box.left + r + 2; val cy = box.top + r + 2
+            c.drawCircle(cx, cy, r, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFF6A13.toInt() })
+            c.drawCircle(cx, cy, r * .38f, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() })
+        }
+    }
+
+    /**
+     * Largest 1.6:1 box (at most 55% wide, 62% tall) that clears [busy] (each grown by 4 dp), searched from the lower
+     * right towards the upper left in 4 dp steps; null when nothing 56 dp wide fits.
+     */
+    internal fun freeBox(w: Float, h: Float, pad: Float, busy: List<RectF>): RectF? {
+        val grown = busy.map { RectF(it.left - 4, it.top - 4, it.right + 4, it.bottom + 4) }
+        var bw = minOf(w * .55f, (h * .62f) * 1.6f)
+        while (bw >= 56f) {
+            val bh = bw / 1.6f
+            var top = h - pad - bh
+            while (top >= pad) {
+                var left = w - pad - bw
+                while (left >= pad) {
+                    val r = RectF(left, top, left + bw, top + bh)
+                    if (grown.none { RectF.intersects(it, r) }) return r
+                    left -= 4f
+                }
+                top -= 4f
+            }
+            bw -= 6f
+        }
+        return null
     }
 
     /** Steps below each reported size (fine near 1 for launcher padding, down to ~0.5): a launcher that lays the widget out smaller than it reports still finds a layout. */

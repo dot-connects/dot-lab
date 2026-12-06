@@ -122,6 +122,8 @@ internal class Faces(
     val texts = ArrayList<TextBox>()
     /** Mic circles as drawn (widget dp), for the corner test. */
     val mics = ArrayList<RectF>()
+    /** Filled tiles and chips (1.2.0): the car picture keeps clear of them like of texts and mics. */
+    val blocks = ArrayList<RectF>()
     var cardRadius = 0f
         private set
     private val p = TextPaint(Paint.ANTI_ALIAS_FLAG)
@@ -265,7 +267,7 @@ internal class Faces(
             if (right - x0 >= cw + (if (cands.isEmpty()) 0f else 24f)) {
                 val r = RectF(right - cw, top + lh / 2 - ch / 2, right, top + lh / 2 + ch / 2)
                 val (bg, tc) = if (l.st == St.FAIL) 0xFFC4281C.toInt() to 0xFFFFFFFF.toInt() else quiet to t.fg
-                c.drawRoundRect(r, ch / 2, ch / 2, fill(bg))
+                c.drawRoundRect(r, ch / 2, ch / 2, fill(bg)); blocks += RectF(r)
                 text(chip, r.left + zs * .55f, midBase(r.top, ch, zs, KO600), zs, KO600, tc, halo = false)
                 right = r.left - 6f
             }
@@ -408,7 +410,7 @@ internal class Faces(
         val short = min(r.width(), r.height())
         val rMin = min(8f, short * .3f)
         val rad = (cardRadius - (r.left - cl.r.left)).coerceIn(rMin, max(rMin, short * .34f))
-        c.drawRoundRect(r, rad, rad, fill(bg))
+        c.drawRoundRect(r, rad, rad, fill(bg)); blocks += RectF(r)
         val floor = on && l.fw.isNotEmpty()
         val s = if (floor) l.f else "P"
         val tf = num(700)
@@ -586,7 +588,7 @@ internal class Faces(
         val base = midBase(top, lh, z, KO700)
         val bh = min(lh, z * 1.5f)
         val br = RectF(x, top + lh / 2 - bh / 2, x + bw, top + lh / 2 + bh / 2)
-        c.drawRoundRect(br, bh * .3f, bh * .3f, fill(t.acc))
+        c.drawRoundRect(br, bh * .3f, bh * .3f, fill(t.acc)); blocks += RectF(br)
         text(s, x + pad, base, z, KO700, t.on, LS, halo = false)
         val lw = w - bw - z0 * .36f
         if (withLat && lat.isNotEmpty() && lw > 24f) {

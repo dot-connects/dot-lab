@@ -2,6 +2,7 @@ package kr.dot.wherepark.ui
 
 import android.appwidget.AppWidgetManager
 import android.content.Context
+import kr.dot.wherepark.core.Look
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -75,9 +76,11 @@ object Onboarding {
 
 /** Car step inputs; the car id exists before saving so the Bluetooth link can be stored against it. */
 class CarStep(val carId: String) {
+    var look by mutableStateOf(Look.random(kotlin.random.Random.Default))
     var car by mutableStateOf("")
     var plate by mutableStateOf("")
     var linked by mutableStateOf(false)
+    var locOk by mutableStateOf(false)
     var packDownloading by mutableStateOf(false)
     val ready get() = car.isNotBlank()
 }
@@ -104,20 +107,21 @@ fun Step1(start: () -> Unit) = WScreen(null, gap = 18.dp, footer = {
     Steps(1)
     // centred while it fits, scrolls when the window is short
     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), Arrangement.Center, Alignment.CenterHorizontally) {
-        Brand(120.dp, 32.dp)
+        Parade(Look.PARADE)
         Text("차를 대고\n말로 남기면", Modifier.padding(top = 22.dp).trimLine(31.2.sp, 2), style = ts(26.sp, FontWeight.ExtraBold, lh = 1.2f, family = gro(800), ls = (-0.02).em), textAlign = TextAlign.Center)
         Para("가족 폰 위젯에도 바로 떠요.\n\"지하 2층 C37\" 한마디면 돼요.", Modifier.padding(top = 10.dp), center = true)
     }
 }
 
 @Composable
-fun StepCar(s: CarStep, link: () -> Unit, skip: () -> Unit, next: () -> Unit) = WScreen(null, gap = 14.dp, scroll = true, footer = {
+fun StepCar(s: CarStep, link: () -> Unit, skip: () -> Unit, askLoc: () -> Unit = {}, next: () -> Unit) = WScreen(null, gap = 14.dp, scroll = true, footer = {
     Btn("다음", BtnKind.ACC, enabled = s.ready, onClick = next)
     Btn("다음에 하기", BtnKind.GHOST, onClick = skip)
     Caption("차는 나중에 더 넣을 수 있어요")
 }) {
     Steps(3)
     Head("어느 차예요?")
+    CarPicker(s.look, { s.look = it })
     FieldCard("별명", s.car, { s.car = it.take(10) }, placeholder = "흰 차")
     FieldCard("차량번호 (선택)", s.plate, { s.plate = it.take(12) }, placeholder = "12가 3456", underline = false)
     WCard(onClick = link) {
@@ -126,6 +130,15 @@ fun StepCar(s: CarStep, link: () -> Unit, skip: () -> Unit, next: () -> Unit) = 
             Column {
                 Text(if (s.linked) "차 블루투스 연결됨" else "차 블루투스 연결", style = ts(15.sp, FontWeight.SemiBold))
                 Text("내리면 \"어디에 댔어요?\" 하고 물어봐요", style = ts(13.sp, color = Wp.MU))
+            }
+        }
+    }
+    WCard(onClick = if (s.locOk) null else askLoc) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.size(44.dp).clip(CircleShape).background(Wp.BG), Alignment.Center) { Ic(if (s.locOk) "check" else "pin", 22.dp, if (s.locOk) Wp.OK else Wp.ACC) }
+            Column {
+                Text(if (s.locOk) "위치 허용됨" else "위치 허용 (선택)", style = ts(15.sp, FontWeight.SemiBold))
+                Text("지상에 대면 지도로도 남길 수 있어요", style = ts(13.sp, color = Wp.MU))
             }
         }
     }

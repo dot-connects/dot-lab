@@ -68,7 +68,7 @@ object AppPrefs {
 
 class SettingsActions(
     val back: () -> Unit = {}, val editCar: (String?) -> Unit = {}, val testNotice: () -> Unit = {}, val group: (String) -> Unit = {},
-    val addGroup: () -> Unit = {}, val privacy: () -> Unit = {}, val deleteAll: () -> Unit = {}, val bigText: (Boolean) -> Unit = {}, val widget: (Int) -> Unit = {},   // appWidgetId to reconfigure, or INVALID_APPWIDGET_ID = pin a new one
+    val addGroup: () -> Unit = {}, val location: () -> Unit = {}, val privacy: () -> Unit = {}, val deleteAll: () -> Unit = {}, val bigText: (Boolean) -> Unit = {}, val widget: (Int) -> Unit = {},   // appWidgetId to reconfigure, or INVALID_APPWIDGET_ID = pin a new one
 
 )
 
@@ -113,6 +113,8 @@ fun SettingsScreen(a: SettingsActions) {
         Sect("보기")
         WList {
             ToggleLi("글자 크게", v >= 0 && AppPrefs.bigText(ctx)) { AppPrefs.setBigText(ctx, it); v++; a.bigText(it) }
+            Li("지상 주차는 지도로도", sub = "위치가 잘 잡힐 때만 물어봐요", right = if (kr.dot.wherepark.car.GeoProbe.granted(ctx)) "켜짐" else "위치 허용 ›",
+                onClick = { a.location(); v++ })
             if (all.size > 1) {
                 val main = all.firstOrNull { it.id == AppPrefs.mainCar(ctx) } ?: cars.firstOrNull() ?: all.first()
                 Li("위젯 메인 차량", right = "${main.name} ›", onClick = { pickMain = true })

@@ -35,6 +35,9 @@ object Icons {
         "up" to listOf("M12 19V6M6.5 11.5L12 6l5.5 5.5"),
         "cam" to listOf("M4.5 8h3l1.5-2.5h6L16.5 8h3v10.5h-15z", circle(12f, 13f, 3.2f)),
         "plus" to listOf("M12 5v14M5 12h14"),
+        "pin" to listOf("M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0 1 13 0c0 4.8-6.5 11-6.5 11z", circle(12f, 10f, 2.3f)),
+        "dice" to listOf("M7 4h10a3 3 0 0 1 3 3v10a3 3 0 0 1 -3 3H7a3 3 0 0 1 -3 -3V7a3 3 0 0 1 3 -3z",
+            circle(8.5f, 8.5f, .6f), circle(15.5f, 8.5f, .6f), circle(12f, 12f, .6f), circle(8.5f, 15.5f, .6f), circle(15.5f, 15.5f, .6f)),
     )
     private val cache = HashMap<String, ImageVector>()
 
