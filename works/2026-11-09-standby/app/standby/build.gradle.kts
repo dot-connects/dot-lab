@@ -56,6 +56,8 @@ android {
             dimension = "dist"
             applicationId = "kr.dot.standscreen"
             signingConfig = signingConfigs.findByName("upload")
+            manifestPlaceholders["adMobAppId"] = "ca-app-pub-9472306425518703~7789703447"
+            buildConfigField("String", "REWARDED_AD_UNIT_ID", "\"ca-app-pub-9472306425518703/2674329324\"")
         }
     }
     buildFeatures { compose = true; buildConfig = true }
@@ -85,6 +87,13 @@ android {
     }
 }
 
+androidComponents {
+    onVariants(selector().withFlavor("dist" to "public").withBuildType("debug")) { variant ->
+        variant.manifestPlaceholders.put("adMobAppId", "ca-app-pub-3940256099942544~3347511713")
+        variant.buildConfigFields?.put("REWARDED_AD_UNIT_ID", com.android.build.api.variant.BuildConfigField("String", "\"ca-app-pub-3940256099942544/5224354917\"", null))
+    }
+}
+
 dependencies {
     val bom = platform("androidx.compose:compose-bom:2024.10.01")
     implementation(bom)
@@ -100,6 +109,10 @@ dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.window:window:1.3.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
+    add("publicImplementation", "com.google.android.gms:play-services-ads:23.6.0")
+    add("publicImplementation", "com.google.android.ump:user-messaging-platform:3.1.0")
+    // the ads SDK pulls an old fragment; activity-result APIs need 1.3+ (lint InvalidFragmentVersionForActivityResult)
+    add("publicImplementation", "androidx.fragment:fragment:1.6.2")
 
     testImplementation(bom)
     testImplementation("junit:junit:4.13.2")

@@ -97,6 +97,7 @@ internal fun ClocksPage(
     onPick: (FaceId, ClockStyle) -> Unit,
     /** 사진 위 시간 with no photos: its hint opens the photos settings (plan-r15 E4). */
     onPickPhotos: () -> Unit = {},
+    onLockedEdit: (FaceId) -> Unit = {},
 ) {
     val faces = remember(config.myClocks, config.rotateClocks) { MyClocks.pages(config) }
     val pager = rememberPagerState(MyClocks.page(faces, page.value, 0)) { faces.size }
@@ -111,6 +112,8 @@ internal fun ClocksPage(
     var sheet by remember { mutableStateOf(sheetStart && editing) }
     if (!editing && sheet) sheet = false
     val edit by rememberUpdatedState(onEdit)
+    val lockedEdit by rememberUpdatedState(onLockedEdit)
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     val k by animateFloatAsState(if (editing) 1f else 0f, tween(350, easing = FastOutSlowInEasing), label = "edit")
     val ink = LocalInk.current
     val back = remember(config.photoIntervalSec, onPickPhotos) { kr.dot.sb.ui.clock.PhotoBack(config.photoIntervalSec, onPickPhotos) }
@@ -129,7 +132,12 @@ internal fun ClocksPage(
         VerticalPager(
             pager,
             // pagers clip: the bleed goes on the pager, each page is padded back in (a full-bleed face draws past it)
-            Modifier.fillMaxSize().burnInBleed().pointerInput(editing) { if (!editing) detectTapGestures(onLongPress = { edit(true) }) },
+            Modifier.fillMaxSize().burnInBleed().pointerInput(editing, faces) {
+                if (!editing) detectTapGestures(onLongPress = {
+                    if (kr.dot.sb.data.AdGate.isOpen(ctx)) edit(true)
+                    else lockedEdit(faces[pager.currentPage.coerceIn(0, faces.lastIndex)])
+                })
+            },
             flingBehavior = PagerDefaults.flingBehavior(pager, snapAnimationSpec = spring(dampingRatio = 1f, stiffness = 400f)),
         ) { p ->
             val face = faces.getOrElse(p) { faces.last() }
