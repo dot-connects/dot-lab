@@ -56,13 +56,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.mutableIntStateOf
 import kr.dot.wherepark.core.Park
 import kr.dot.wherepark.core.ParkState
-import kotlin.math.roundToInt
 
 /** 차 상세 (mockup section 5): spot with [고치기], who/when/elapsed, memo, photo, plate + photo buttons, 내 기록, [가져갔어요]. */
 class DetailActions(
     val back: () -> Unit = {}, val edit: () -> Unit = {}, val fix: () -> Unit = {}, val speak: () -> Unit = {}, val plate: () -> Unit = {},
     val photo: () -> Unit = {}, val history: () -> Unit = {}, val took: () -> Unit = {}, val openPhoto: () -> Unit = {},
-    val map: () -> Unit = {},
 )
 
 @Composable
@@ -104,11 +102,7 @@ fun DetailScreen(car: Car, park: Park?, photo: File?, now: Long, a: DetailAction
             Btn(if (car.plate.isNullOrBlank()) "차량번호 넣기" else car.plate!!, BtnKind.NT, Modifier.weight(1f), onClick = if (car.plate.isNullOrBlank()) a.edit else a.plate)
             if (park != null) Btn(if (photo != null) "사진 바꾸기" else "사진 넣기", BtnKind.NT, Modifier.weight(1f), onClick = a.photo)
         }
-        val geo = park?.geo?.takeIf { park.state == ParkState.PARKED }
-        WList {
-            if (geo != null) Li("지도에서 보기", right = "오차 약 ${geo.acc.roundToInt()}m ›", onClick = a.map)
-            Li("내 기록", last = true, right = "나만 보여요 ›", onClick = a.history)
-        }
+        WList { Li("내 기록", last = true, right = "나만 보여요 ›", onClick = a.history) }
     }
 
 /** Mockup .spot .edit: 44 dp pill on the page colour. */
