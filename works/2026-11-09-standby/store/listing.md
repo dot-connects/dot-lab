@@ -25,7 +25,7 @@
 - 처음 켜면 시계와 분위기부터 고르고 바로 시작해요.
 
 ■ 시계 28가지
-- 디지털, 플립, 아날로그, 한글 시계, 전광판, 액정, 입체 시계 등.
+- 디지털, 플립, 아날로그, 문자 시계(한국어·영어), 전광판, 액정, 입체 시계 등.
 - 새 시계 4종: 달력·날씨·시계를 한 장에 담은 모듈, 숫자가 은은하게 흐려지는 시계, 큰 숫자 아날로그, 내 사진 위의 유리 시계.
 - 고른 시계들을 위아래로 넘겨 가며 봐요. 색·글꼴·크기는 시계를 길게 눌러 그 자리에서 바꿔요.
 
@@ -59,3 +59,58 @@ Android 14 이상에서 동작해요.
 - 앱 카테고리: **도구** (Tools). 태그는 시계·위젯 쪽에서 3~5개.
 - 이메일: 위자드 `DEV_EMAIL` (스토어에 공개). 웹사이트·전화: 비움.
 - 개인정보처리방침 URL: `https://dot-connects.github.io/dot-lab/works/2026-11-09-standby/page/privacy.html`
+
+---
+
+# English (en-US) — 번역 등록정보 (Play Console → 스토어 등록정보 → 번역 관리 → 영어(미국))
+
+2026-12-06 초안. 이름·문구는 앱 안 영어 문자열(`res/values/strings_*.xml`)과 같은 말을 쓴다 (테마 Default·Paper·Radio·
+Mood light·Sky·Neon·Terminal, 카드 Countdown·Focus timer·Memories 등). 영어 스크린샷은 아직 없다 — 한국어 샷을 쓰면
+안 되고, StoreShots 를 `en-rUS` 로 다시 찍어야 한다.
+
+## App name (30)
+
+Stand Screen - Charging Clock
+
+## Short description (80)
+
+Charge your phone and it turns into a desk clock. 28 clocks, weather, photos.
+
+## Full description (4000)
+
+Put your phone on the charger and it becomes a big desk clock — on your desk, by your bed, in the kitchen. Just stand it up.
+
+■ Starts by itself when charging
+- Plug in, the screen goes off, and Stand Screen comes on. You can limit it to wireless charging or to landscape.
+- Turn it off with the side button and next time you get your usual lock screen.
+- On first launch, pick a clock and a look, and you're done.
+
+■ 28 clocks
+- Digital, flip, analog, word clock (English or Korean), LED board, LCD, 3D and more.
+- A module with calendar, weather and clock on one card, a softly fading clock, big-number analog, a glass clock over your own photo.
+- Swipe up and down through the clocks you picked. Long-press a clock to change its color, font and size right there.
+
+■ Your screen, made of cards
+- Weather, today's events, calendar, countdown, focus timer, media, sleep sounds, notifications, alarm, battery, memories (this day N years ago), app shortcuts.
+- The calendar can show today's date big.
+- Set cards on each page and swipe sideways between pages. Stack cards in one slot and swipe up and down through them.
+
+■ Easy at night
+- When the room gets dark, the screen switches to a dim night screen by itself.
+- Rain, waves, fireplace and white-noise sleep sounds, with a sleep timer.
+
+■ Notifications and alarms
+- New notifications show briefly at the top; swipe to dismiss.
+- When an alarm rings you get a big clock with Stop and Snooze.
+
+■ Themes
+- Seven themes — Default, Paper, Radio, Mood light, Sky, Neon, Terminal — plus your own theme with your background, cards and text.
+
+■ Fold and Flip
+- Drawn for the cover screens of Galaxy Fold and Flip. Unfold a Fold and the inner screen can be a mood light.
+
+■ Privacy
+- No account. Notifications, events, photos and app usage are read on the phone only and never sent out.
+- For weather, only the latitude and longitude of the city you chose go to Open-Meteo (not your device location). City search sends only the name you type.
+
+Works on Android 14 and later.

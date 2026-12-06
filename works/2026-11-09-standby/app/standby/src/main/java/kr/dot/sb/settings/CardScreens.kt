@@ -59,7 +59,8 @@ fun CardListScreen(config: AppConfig, nav: Nav, back: () -> Unit) {
     Page(stringResource(R.string.board_cards), back) {
         Section(null) {
             // operator 2026-11-19: no 시계 row (시계 has its own home row), 오늘 일정 and 달력 are one row
-            CardType.entries.filter { it != CardType.CLOCK && it != CardType.AGENDA }.forEach { type ->
+            // the usage card exists only in the personal build
+            CardType.entries.filter { it != CardType.CLOCK && it != CardType.AGENDA && (it != CardType.USAGE || UsageFeature.enabled) }.forEach { type ->
                 item {
                     val enabled = hasCardSettings(type)
                     // operator 2026-11-18: 추억 is where the photo folders live (photos page, 사진 위 시간, 사진 흐림 use them too)
