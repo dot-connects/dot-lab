@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <plurals name="card_agenda_left">
-        <item quantity="one">%1$d event left</item>
-        <item quantity="other">%1$d events left</item>
+        <item quantity="one">%1$d left</item>
+        <item quantity="other">%1$d left</item>
     </plurals>
     <string name="card_agenda_more">%1$d more</string>
     <string name="card_agenda_next">Next %1$s %2$s</string>
@@ -54,7 +54,7 @@
     <string name="card_curve_plugged">Plugged in at %1$s, %2$d%%</string>
     <string name="card_date_dow_md">%1$s, %2$s</string>
     <string name="card_date_md_dow">%2$s, %1$s</string>
-    <string name="card_day_pct">%1$d%% of the day</string>
+    <string name="card_day_pct">Day %1$d%%</string>
     <string name="card_dday_add">Add a D-day</string>
     <plurals name="card_dday_elapsed">
         <item quantity="one">%1$d day passed</item>
@@ -234,4 +234,6 @@
         <item>S</item>
         <item>S</item>
     </string-array>
+    <!-- weekly forecast rows: the column fits a 3-letter day; English shows the weekday on the first row too -->
+    <bool name="card_wx_today_word">false</bool>
 </resources>

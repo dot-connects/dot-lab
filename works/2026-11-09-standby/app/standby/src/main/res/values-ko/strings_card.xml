@@ -222,4 +222,5 @@
         <item>토</item>
         <item>일</item>
     </string-array>
+    <bool name="card_wx_today_word">true</bool>
 </resources>

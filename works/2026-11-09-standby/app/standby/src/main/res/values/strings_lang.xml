@@ -13,4 +13,6 @@
     <string name="names_preset_music">Music</string>
     <string name="names_preset_bed">Bedside</string>
     <string name="names_preset_book">Open screen</string>
+    <string name="model_wordlang_auto">App language</string>
+    <string name="clock_word_lang">Word language</string>
 </resources>

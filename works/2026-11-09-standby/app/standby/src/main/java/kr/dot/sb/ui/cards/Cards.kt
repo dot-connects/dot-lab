@@ -1358,7 +1358,7 @@ private fun DayRows(e: Env, wx: WeatherInfo, n: Int, modifier: Modifier = Modifi
     Column(modifier, verticalArrangement = arrangement) {
         days.forEach { d ->
             Row(Modifier.fillMaxWidth().height(e.read * 1.4f), verticalAlignment = Alignment.CenterVertically) {
-                Txt(if (d.date == e.today) stringResource(R.string.card_today) else LocalContext.current.dowShort(d.date), e.read, e.ink.ink, Modifier.width(e.read * 2.6f), weight = 600)
+                Txt(if (d.date == e.today && androidx.compose.ui.res.booleanResource(R.bool.card_wx_today_word)) stringResource(R.string.card_today) else LocalContext.current.dowShort(d.date), e.read, e.ink.ink, Modifier.width(e.read * 2.6f), weight = 600)
                 WxIcon(e, weatherIc(d.condition), Modifier.size(e.read * 1.3f))
                 Txt("${d.lowC}°", e.read, e.readInk2, Modifier.width(numW), weight = 500, num = true, align = TextAlign.End)
                 Spacer(Modifier.width(8.dp))

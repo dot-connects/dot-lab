@@ -326,7 +326,7 @@ object ConfigCodec {
         put("font", s.font.name); put("weight", s.weight); put("sizePct", s.sizePct); put("widthPct", s.widthPct)
         put("color", s.color); put("color2", s.color2); put("effect", s.effect.name)
         put("background", s.background.name); put("bgColor", s.bgColor); put("bgColor2", s.bgColor2)
-        put("numerals", s.numerals.name); put("layout", s.layout.name); put("showInfo", s.showInfo)
+        put("numerals", s.numerals.name); put("layout", s.layout.name); put("showInfo", s.showInfo); put("wordLang", s.wordLang.name)
         put("analogNumbers", s.analogNumbers.name); put("analogTicks", s.analogTicks.name)
         put("numeralColor", s.numeralColor); put("handColor", s.handColor); put("secondColor", s.secondColor)
         put("weekdayColor", s.weekdayColor); put("tickColor", s.tickColor); put("litDotColor", s.litDotColor)
@@ -365,7 +365,7 @@ object ConfigCodec {
         effect = effect(o, b.effect), background = enumOf(o, "background", b.background),
         bgColor = o.optLong("bgColor", b.bgColor), bgColor2 = o.optLong("bgColor2", b.bgColor2),
         numerals = enumOf(o, "numerals", b.numerals), layout = enumOf(o, "layout", b.layout),
-        showInfo = o.optBoolean("showInfo", b.showInfo),
+        showInfo = o.optBoolean("showInfo", b.showInfo), wordLang = enumOf(o, "wordLang", b.wordLang),
         analogNumbers = enumOf(o, "analogNumbers", b.analogNumbers), analogTicks = enumOf(o, "analogTicks", b.analogTicks),
         numeralColor = o.optLong("numeralColor", b.numeralColor), handColor = o.optLong("handColor", b.handColor),
         secondColor = o.optLong("secondColor", b.secondColor), weekdayColor = o.optLong("weekdayColor", b.weekdayColor),

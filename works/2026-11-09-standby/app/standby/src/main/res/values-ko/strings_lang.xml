@@ -11,4 +11,6 @@
     <string name="names_preset_music">음악</string>
     <string name="names_preset_bed">잠자리</string>
     <string name="names_preset_book">펼친 화면</string>
+    <string name="model_wordlang_auto">앱 언어</string>
+    <string name="clock_word_lang">글자 언어</string>
 </resources>

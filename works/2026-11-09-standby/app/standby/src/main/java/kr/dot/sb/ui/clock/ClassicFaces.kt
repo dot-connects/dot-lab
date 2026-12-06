@@ -71,6 +71,30 @@ fun hangulTime(h: Int, m: Int, use24: Boolean): Triple<String?, String, String> 
     else Triple(if (h < 12) "오전" else "오후", "${NATIVE[h % 12]} 시", minute)
 }
 
+private val EN_ONES = arrayOf(
+    "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen",
+    "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen",
+)
+private val EN_TENS = arrayOf("", "", "twenty", "thirty", "forty", "fifty")
+
+/** 0-59 in English words: "twenty-four", "thirteen". */
+private fun english(n: Int): String = if (n < 20) EN_ONES[n] else EN_TENS[n / 10] + if (n % 10 == 0) "" else "-" + EN_ONES[n % 10]
+
+/**
+ * 문자 시계 (12-06): (AM/PM or null in 24 h, hour, minute) in [lang] words. Korean is [hangulTime] exactly. English is
+ * the time read aloud: "nine" / "twenty-four", "oh five" under ten, "o'clock" on the hour ("hundred" in 24 h).
+ */
+fun wordTime(lang: String, h: Int, m: Int, use24: Boolean): Triple<String?, String, String> {
+    if (lang == "ko") return hangulTime(h, m, use24)
+    val minute = when {
+        m == 0 -> if (use24) "hundred" else "o'clock"
+        m < 10 -> "oh " + EN_ONES[m]
+        else -> english(m)
+    }
+    return if (use24) Triple(null, english(h), minute)
+    else Triple(if (h < 12) "AM" else "PM", EN_ONES[(h + 11) % 12 + 1], minute)
+}
+
 /* ------------------------------------------------------------------ 벽시계 */
 
 private val ROMAN = arrayOf("XII", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI")
@@ -331,7 +355,9 @@ internal fun HangulFace(style: ClockStyle, d: FaceData, ink: Ink, inSlot: Boolea
     val hourC = ink.accent(Color(style.accentColor ?: FaceDefaults.ACCENT)).toArgb()
     val minC = ink.accent(Color(style.color)).toArgb()
     val look = Look.of(style, ink)
-    val (amPm, hourW, minW) = hangulTime(d.now.hour, d.now.minute, d.use24h)
+    // 문자 시계: the face's word language, else the app's (Korean = the 한글 시계 words exactly)
+    val lang = style.wordLang.tag ?: if (androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "ko") "ko" else "en"
+    val (amPm, hourW, minW) = wordTime(lang, d.now.hour, d.now.minute, d.use24h)
     FaceCanvas(modifier) {
         val w = size.width; val h = size.height; val s = min(w, h)
         if (s < COMPACT_MIN.toPx()) return@FaceCanvas compact(p, d, look)
@@ -349,7 +375,7 @@ internal fun HangulFace(style: ClockStyle, d: FaceData, ink: Ink, inSlot: Boolea
         val colW = maxOf(mono.measureText(num), (topLines + botLines).maxOf { ui.width(it) })
         val colX = if (tall) w else w - max(margin, 44 * k) - colW - 22 * k
         // words: sized against the widest hour / minute words of this clock mode
-        val all = (0 until 24).map { hangulTime(it, 0, d.use24h).second } + (0 until 60).map { hangulTime(0, it, d.use24h).third }
+        val all = (0 until 24).map { wordTime(lang, it, 0, d.use24h).second } + (0 until 60).map { wordTime(lang, 0, it, d.use24h).third }
         words.textSize = 100f
         val widest = all.maxOf { words.measureText(it) } / 100f
         val left = if (portrait) 0.05f * w else if (tall) margin else max(margin, 56 * k)

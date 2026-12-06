@@ -55,7 +55,7 @@ enum class StyleRow(@StringRes val part: Int? = null) {
     DAY_COLOR(R.string.model_part_day), CALENDAR_COLOR(R.string.model_part_calendar), ACCENT_COLOR(R.string.model_part_accent), BAR_COLOR(R.string.model_part_bar), RIM_COLOR(R.string.model_part_rim),
     PAPER_COLOR(R.string.model_part_paper),
     LED, PAIR, TRIO, SOLAR,
-    SIZE, FONT, KFONT, INFO, WEIGHT, FX, BG, LAYOUT, SHAPE, ANALOG_NUMBERS, ANALOG_TICKS, DIAL_FONT,
+    SIZE, FONT, KFONT, WORD_LANG, INFO, WEIGHT, FX, BG, LAYOUT, SHAPE, ANALOG_NUMBERS, ANALOG_TICKS, DIAL_FONT,
     // r11 Part C (Relief faces)
     LUME_VIEW, MOVEMENT, INDEX_ONLY, SQUARE_NUMERALS, HOURS, GHOST, DATE_WINDOW,
     // plan-r15 E9 #12: 입체 시계 / 입체 네모 weekday and date on an upright screen
@@ -157,7 +157,7 @@ fun spec(id: FaceId): ClockSpec {
             listOf(FACE_COLOR, TICK_COLOR, NUMERAL_COLOR, ANALOG_TICKS, DIAL_FONT, SIZE), built = true,
         )
         FaceId.CALENDAR -> c(Family.CLASSIC, id.label, listOf(TEXT_COLOR, CALENDAR_COLOR, SIZE, FONT), listOf(WEIGHT), built = true)
-        FaceId.HANGUL -> c(Family.CLASSIC, id.label, listOf(TEXT_COLOR, ACCENT_COLOR, SIZE, KFONT), emptyList(), built = true)
+        FaceId.HANGUL -> c(Family.CLASSIC, id.label, listOf(StyleRow.WORD_LANG, TEXT_COLOR, ACCENT_COLOR, SIZE, KFONT), emptyList(), built = true)
         FaceId.ANALOG -> c(
             Family.CLASSIC, id.label, listOf(SHAPE, HAND_COLOR, SECOND_COLOR, ANALOG_NUMBERS),
             listOf(TICK_COLOR, NUMERAL_COLOR, DAY_COLOR, ANALOG_TICKS, DIAL_FONT, SIZE), built = true,

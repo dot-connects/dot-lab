@@ -47,6 +47,11 @@ enum class FontId(@StringRes val label: Int, val ios: String, val defaultWeight:
 enum class Effect(@StringRes val label: Int) { SOLID(R.string.model_effect_solid), TWO_COLOR(R.string.model_effect_two_color), GLOW(R.string.model_effect_glow) }
 enum class Background(@StringRes val label: Int) { BLACK(R.string.model_bg_black), COLOR(R.string.model_bg_color), GRADIENT(R.string.model_bg_gradient) }
 /** r10: Latin digits only (the other numeral systems and their UI are gone; stored values read as LATN). */
+/** 문자 시계 words (12-06): the app language, or a fixed one (a Korean phone may want English words and back). */
+enum class WordLang(@StringRes val label: Int, val tag: String?) {
+    AUTO(R.string.model_wordlang_auto, null), KO(R.string.lang_ko, "ko"), EN(R.string.lang_en, "en"),
+}
+
 enum class Numerals(@StringRes val label: Int) {
     LATN(R.string.model_numerals_latn);
 
@@ -274,6 +279,7 @@ data class ClockStyle(
     val minuteColor: Long? = null,
     /** 한글 시계 emphasis. */
     val accentColor: Long? = null,
+    val wordLang: WordLang = WordLang.AUTO,
     val plateColor: Long? = null,
     val digitColor: Long? = null,
     val panelColor: Long? = null,

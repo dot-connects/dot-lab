@@ -141,6 +141,21 @@ class ClockShots(private val theme: Theme) {
         shots(Device.FOLD_COVER_L, items.map { (n, c) -> "style-$n" to c })
     }
 
+    /** 문자 시계 (12-06): the same face in Korean and English words, 12 h and 24 h, landscape and a small cover. */
+    @Test fun wordClock() = wordClockOn(Device.FOLD_COVER_L)
+    @Test fun wordClockSmall() = wordClockOn(Device.FLIP_SMALL)
+
+    private fun wordClockOn(device: Device) {
+        org.junit.Assume.assumeTrue(theme == Theme.IPHONE)
+        val base = Themes.of(theme).clockDefaults(FaceId.HANGUL)
+        val items = listOf(kr.dot.sb.model.WordLang.KO, kr.dot.sb.model.WordLang.EN).flatMap { l ->
+            listOf(false, true).map { h24 ->
+                "word-${l.name.lowercase()}-${if (h24) "24" else "12"}" to face(FaceId.HANGUL, Fixtures.full().copy(use24h = h24), base.copy(wordLang = l))
+            }
+        }
+        shots(device, items)
+    }
+
     /**
      * Review X1 target: Digital hero cap ≥ 60 % H for one-digit hours on the Fold cover (landscape). Measured on the
      * render: rows holding accent-blue pixels left of the side column.

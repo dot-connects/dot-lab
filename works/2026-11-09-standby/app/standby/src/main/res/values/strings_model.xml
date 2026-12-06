@@ -123,7 +123,7 @@
     <string name="model_face_dot_matrix">Dot matrix</string>
     <string name="model_face_wall">Wall clock</string>
     <string name="model_face_calendar">Calendar clock</string>
-    <string name="model_face_hangul">Korean word clock</string>
+    <string name="model_face_hangul">Word clock</string>
     <string name="model_face_day_bar">Day bar</string>
     <string name="model_face_rim">Rim seconds</string>
     <string name="model_face_relief">Relief</string>
