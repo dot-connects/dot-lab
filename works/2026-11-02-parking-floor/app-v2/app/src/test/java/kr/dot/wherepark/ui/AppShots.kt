@@ -148,7 +148,7 @@ class AppShots {
     @Test fun onboarding1() = phone("ob1") { Step1 {} }
 
     @Test fun onboarding2() = phone("ob2") {
-        StepCar(CarStep("new").apply { car = "흰 차"; packDownloading = true }, {}, {}, {})
+        StepCar(CarStep("new").apply { car = "흰 차"; packDownloading = true }, {}, {}, next = {})
     }
 
     @Test fun onboarding3() = phone("ob3-practice") {

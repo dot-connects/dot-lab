@@ -122,6 +122,13 @@ internal class Faces(
     val texts = ArrayList<TextBox>()
     /** Mic circles as drawn (widget dp), for the corner test. */
     val mics = ArrayList<RectF>()
+    /** Filled tiles and chips (1.2.0): the car picture keeps clear of them like of texts and mics. */
+    val blocks = ArrayList<RectF>()
+    /** 1.3.1 widget v12 A (세 칸): where the car picture goes on a one-car 4x2/5x2 tile layout; null = let the renderer find room. */
+    var artBox: RectF? = null
+    /** Draws the car into [artBox] before the mic, so the mic sits on top of the car's corner. */
+    var paintArt: ((RectF) -> Unit)? = null
+    private var soleCar = false
     var cardRadius = 0f
         private set
     private val p = TextPaint(Paint.ANTI_ALIAS_FLAG)
@@ -265,7 +272,7 @@ internal class Faces(
             if (right - x0 >= cw + (if (cands.isEmpty()) 0f else 24f)) {
                 val r = RectF(right - cw, top + lh / 2 - ch / 2, right, top + lh / 2 + ch / 2)
                 val (bg, tc) = if (l.st == St.FAIL) 0xFFC4281C.toInt() to 0xFFFFFFFF.toInt() else quiet to t.fg
-                c.drawRoundRect(r, ch / 2, ch / 2, fill(bg))
+                c.drawRoundRect(r, ch / 2, ch / 2, fill(bg)); blocks += RectF(r)
                 text(chip, r.left + zs * .55f, midBase(r.top, ch, zs, KO600), zs, KO600, tc, halo = false)
                 right = r.left - 6f
             }
@@ -353,6 +360,7 @@ internal class Faces(
         }
         c.save(); c.clipPath(box)
         val n = lines.size; val rh = h / n
+        soleCar = n == 1
         lines.forEachIndexed { i, l ->
             val r = RectF(0f, i * rh, w, (i + 1) * rh)
             if (i > 0) { val px = max(padOf(w, rh), cin); c.drawRect(px, r.top - .5f, w - px, r.top + .5f, fill(t.fg.alpha(.12f))) }
@@ -408,7 +416,7 @@ internal class Faces(
         val short = min(r.width(), r.height())
         val rMin = min(8f, short * .3f)
         val rad = (cardRadius - (r.left - cl.r.left)).coerceIn(rMin, max(rMin, short * .34f))
-        c.drawRoundRect(r, rad, rad, fill(bg))
+        c.drawRoundRect(r, rad, rad, fill(bg)); blocks += RectF(r)
         val floor = on && l.fw.isNotEmpty()
         val s = if (floor) l.f else "P"
         val tf = num(700)
@@ -515,13 +523,19 @@ internal class Faces(
         val r = cl.r; val rh = r.height(); val w = r.width(); val l = cl.l
         val kb = (rh / 200f).coerceIn(.72f, 1.15f)
         val px = max(16f, cl.cin); val top = r.top + max(16f, cl.pt); val bottom = r.bottom - max(16f, cl.pb)
-        val tr = RectF(r.left + px, top, r.left + px + (w * .34f).coerceIn(64f, 132f), bottom)
+        // v12 A on a wide one-car cell: a slimmer tile leaves the right part to the car
+        val slim = soleCar && w >= 260f
+        val tr = RectF(r.left + px, top, r.left + px + (if (slim) (w * .25f).coerceIn(64f, 104f) else (w * .34f).coerceIn(64f, 132f)), bottom)
         slab(cl, tr, true)
-        val x0 = tr.right + 16f; val right = r.right - px
+        val x0 = tr.right + 16f; val edge = r.right - px
         val d = if (rh >= 160f) 52f else 48f
-        cl.mic = RectF(right - d, bottom - d, right, bottom)
+        cl.mic = RectF(edge - d, bottom - d, edge, bottom)
+        // v12 A: tile | info | car — on a wide one-car cell the right part belongs to the car, the info keeps to the middle
+        val three = slim
+        val right = if (three) x0 + (edge - x0) * .44f else edge
+        if (three) artBox = RectF(right + 6f, top, edge, bottom).also { paintArt?.invoke(it) }
         val mz = 13f * k; val botTop = bottom - mz * 1.3f + 2f
-        meta(l, x0, botTop, cl.mic.left - 10f - x0, mz, foot(l), bar = false)
+        meta(l, x0, botTop, (if (three) right else cl.mic.left - 10f) - x0, mz, foot(l), bar = false)
         val cz = 13f * k; val memoZ = 15f * k; val zl = 38f * kb; val lh = zl * 1.18f
         val m = memoAfterHead(l)
         column(top - 2f, botTop - 4f, false, 3f * kb, listOfNotNull(
@@ -586,7 +600,7 @@ internal class Faces(
         val base = midBase(top, lh, z, KO700)
         val bh = min(lh, z * 1.5f)
         val br = RectF(x, top + lh / 2 - bh / 2, x + bw, top + lh / 2 + bh / 2)
-        c.drawRoundRect(br, bh * .3f, bh * .3f, fill(t.acc))
+        c.drawRoundRect(br, bh * .3f, bh * .3f, fill(t.acc)); blocks += RectF(br)
         text(s, x + pad, base, z, KO700, t.on, LS, halo = false)
         val lw = w - bw - z0 * .36f
         if (withLat && lat.isNotEmpty() && lw > 24f) {

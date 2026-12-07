@@ -188,6 +188,33 @@ fun TopBar(title: String, onBack: (() -> Unit)?, action: (@Composable RowScope.(
     }
 }
 
+/**
+ * v13 A (operator 12-07, every settings screen): [취소] as text and an orange [저장] pill at the top right.
+ * [저장] stays dim until something changed; nothing is saved without it.
+ */
+@Composable
+fun SaveCancel(dirty: Boolean, cancel: () -> Unit, save: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Box(Modifier.heightIn(min = 44.dp).clip(CircleShape).clickable(onClick = cancel).padding(horizontal = 10.dp), Alignment.Center) {
+            Text("취소", style = ts(15.sp, FontWeight.Medium))
+        }
+        Box(Modifier.heightIn(min = 40.dp).clip(CircleShape).background(if (dirty) Wp.ACC else Wp.LN)
+            .clickable(enabled = dirty, onClick = save).padding(horizontal = 16.dp), Alignment.Center) {
+            Text("저장", style = ts(15.sp, FontWeight.Bold, if (dirty) Wp.ON_ACC else Wp.MU))
+        }
+    }
+}
+
+/** Leaving a screen with unsaved changes (v13): 나가기 drops them, 저장 keeps them, tapping outside stays. */
+@Composable
+fun LeaveDialog(stay: () -> Unit, leave: () -> Unit, save: () -> Unit, what: String = "바꾼 내용") =
+    androidx.compose.material3.AlertDialog(onDismissRequest = stay,
+        title = { Text("저장하지 않고 나갈까요?", style = ts(17.sp, FontWeight.Bold)) },
+        text = { Text("${what}이 사라져요.", style = ts(14.sp, color = Wp.MU)) },
+        confirmButton = { androidx.compose.material3.TextButton(save) { Text("저장", color = Wp.ACC, fontWeight = FontWeight.Bold) } },
+        dismissButton = { androidx.compose.material3.TextButton(leave) { Text("나가기", color = Wp.DANGER) } },
+        containerColor = Wp.SF)
+
 /** Mockup .ico: 40 dp round surface button (48 dp touch target). */
 @Composable
 fun RoundIcon(name: String, label: String, size: Dp = 20.dp, onClick: () -> Unit) {

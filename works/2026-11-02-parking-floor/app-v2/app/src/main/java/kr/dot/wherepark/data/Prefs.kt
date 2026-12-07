@@ -3,6 +3,7 @@ package kr.dot.wherepark.data
 import android.content.Context
 import android.content.SharedPreferences
 import kr.dot.wherepark.core.Car
+import kr.dot.wherepark.core.Geo
 import kr.dot.wherepark.core.Park
 import kr.dot.wherepark.core.ParkState
 import kr.dot.wherepark.core.Spot
@@ -56,6 +57,7 @@ object Wire {
             .put("floor", nz(p.spot.floor?.wire())).put("zone", nz(p.spot.zone)).put("number", nz(p.spot.number))
             .put("pillar", nz(p.spot.pillar)).put("memo", nz(p.spot.memo)).put("state", p.state.name).put("photo", p.photo)
         p.leftAt?.let { j.put("leftAt", it) }
+        p.geo?.takeIf { local || kr.dot.wherepark.BuildConfig.GEO_SHARE }?.let { j.put("geo", JSONObject().put("lat", it.lat).put("lng", it.lng).put("acc", it.acc.toDouble())) }
         if (local) j.put("raw", nz(p.raw)).put("by", p.byName).put("byId", p.byId).put("drivingBy", nz(p.drivingBy)).put("drivingById", nz(p.drivingById)).put("byOther", p.byOther).put("drivingOther", p.drivingOther)
         return j
     }
@@ -67,6 +69,7 @@ object Wire {
         raw = j.str("raw"), photo = j.optBoolean("photo", false),
         state = runCatching { ParkState.valueOf(j.optString("state")) }.getOrDefault(ParkState.PARKED), drivingBy = j.str("drivingBy"),
         byOther = j.optBoolean("byOther"), drivingOther = j.optBoolean("drivingOther"), leftAt = j.longOrNull("leftAt"), drivingById = j.str("drivingById"),
+        geo = j.optJSONObject("geo")?.let { g -> runCatching { Geo(g.getDouble("lat"), g.getDouble("lng"), g.getDouble("acc").toFloat()) }.getOrNull() },
     )
 
     fun member(j: JSONObject) = Member(j.getString("id"), j.getString("name"), j.optBoolean("me"), j.optBoolean("owner"), j.longOrNull("lastSeen"))

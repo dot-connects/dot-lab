@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -19,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
@@ -48,6 +50,7 @@ import kr.dot.wherepark.core.isMine
 import kr.dot.wherepark.core.CarResolver
 import kr.dot.wherepark.core.Park
 import kr.dot.wherepark.core.ParkState
+import kr.dot.wherepark.core.Look
 import kr.dot.wherepark.data.CarLinkStore
 import kr.dot.wherepark.data.CarStore
 import kr.dot.wherepark.data.GroupStore
@@ -177,6 +180,7 @@ class AppActions(
     val addCar: () -> Unit = {},
     val invite: (String) -> Unit = {},
     val linkBt: (String) -> Unit = {},
+    val map: (String) -> Unit = {},
 )
 
 /** Compose keeps a line as tall as the font; CSS line-height under 1 (.spot .f .95) trims it. */
@@ -215,13 +219,18 @@ fun HomeCard(car: Car, park: Park?, ui: CardUi, acts: AppActions, big: Boolean =
             Text(label ?: car.name, Modifier.weight(1f), style = ts(13.5.sp, color = Wp.MU), maxLines = 1)
             ui.tag?.let { t -> Tag(t, if (ui.kind == CardKind.OK) Wp.OK else Wp.MU, icon = if (ui.kind == CardKind.PENDING) "up" else null) }
         }
-        if (park == null) {
-            SpotLine("–", "", big, Wp.MU)
-            Text(HomeCards.EMPTY, style = ts(14.5.sp, color = Wp.MU))
-        } else {
-            val (a, b) = park.spot.big()
-            Box(Modifier.alpha(if (ui.kind == CardKind.DRIVING) .4f else 1f)) { SpotLine(a, b, big) }
-            WhoLine(ui.who, ui.whenText)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                if (park == null) {
+                    SpotLine("–", "", big, Wp.MU)
+                    Text(HomeCards.EMPTY, style = ts(14.5.sp, color = Wp.MU))
+                } else {
+                    val (a, b) = park.spot.big()
+                    Box(Modifier.alpha(if (ui.kind == CardKind.DRIVING) .4f else 1f)) { SpotLine(a, b, big) }
+                    WhoLine(ui.who, ui.whenText)
+                }
+            }
+            CarImage(CarArt.lookOf(LocalContext.current, car), Modifier.width(if (big) 124.dp else 96.dp).height(if (big) 78.dp else 60.dp))
         }
         ui.line?.let { l ->
             val icon = when (l) { CardLine.PENDING -> "up"; CardLine.BT -> "bt"; CardLine.NOMIC, CardLine.LEFT -> "mic"; CardLine.MEMO -> "note" }
@@ -234,6 +243,7 @@ fun HomeCard(car: Car, park: Park?, ui: CardUi, acts: AppActions, big: Boolean =
         })
         if (chips) FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Chip(null, { acts.speak(car.id) }, label = "${car.name} 자리 말하기", icon = "mic")
+            park?.geo?.takeIf { park.state == ParkState.PARKED }?.let { g -> Chip("지도 · ${g.acc.roundToInt()}m", { acts.map(car.id) }, label = "${car.name} 지도", icon = "pin") }
             if (!car.plate.isNullOrBlank()) Chip(car.plate, { acts.plate(car.id) }, label = "차량번호 크게", icon = "car", iconTint = Wp.FG)
         }
     }

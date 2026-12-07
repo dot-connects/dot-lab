@@ -52,6 +52,7 @@ import kr.dot.wherepark.core.Park
 import kr.dot.wherepark.core.ParkState
 import kr.dot.wherepark.core.SpotParser
 import kr.dot.wherepark.core.newCarId
+import kr.dot.wherepark.core.Look
 import kr.dot.wherepark.data.Api
 import kr.dot.wherepark.data.ApiException
 import kr.dot.wherepark.data.CarLinkStore
@@ -75,6 +76,7 @@ import kr.dot.wherepark.family.JoinRequest
 import kr.dot.wherepark.family.Push
 import kr.dot.wherepark.ui.AppActions
 import kr.dot.wherepark.ui.AppPrefs
+import kr.dot.wherepark.ui.LeaveDialog
 import kr.dot.wherepark.ui.CarDraft
 import kr.dot.wherepark.ui.CarEditScreen
 import kr.dot.wherepark.ui.CarStep
@@ -118,7 +120,7 @@ class MainActivity : ComponentActivity() {
     private var bigText by mutableStateOf(false)
     private var joinLaunched = false
     private var requestShown = false  // an accepted join request opens its confirm screen once per launch
-    private val carStep = CarStep(newCarId())
+    private val carStep by lazy { CarStep(newCarId()).also { it.locOk = kr.dot.wherepark.car.GeoProbe.granted(this) } }
     private var practice by mutableStateOf(Practice(false, null, null, null))
     private var draft: Pair<Nav.Edit, CarDraft>? = null
     private var draftLinkId: String? = null
@@ -136,6 +138,19 @@ class MainActivity : ComponentActivity() {
 
     private val notifAsk = registerForActivityResult(ActivityResultContracts.RequestPermission()) { tick++ }
     private val micAsk = registerForActivityResult(ActivityResultContracts.RequestPermission()) { practice = practiceNow(practice.raw); tick++ }
+    private val locAsk = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        carStep.locOk = kr.dot.wherepark.car.GeoProbe.granted(this)
+        if (!carStep.locOk && it[Manifest.permission.ACCESS_COARSE_LOCATION] == true)
+            Toast.makeText(this, "지도로 남기려면 '정확한 위치'를 켜 주세요", Toast.LENGTH_LONG).show()
+        tick++
+    }
+    /** Ask for location, or open the app's settings once the system stopped showing the prompt (denied twice). */
+    private fun askLocation() {
+        val asked = Prefs.sp(this).contains("wp_loc_asked")
+        if (asked && !shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION))
+            runCatching { startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
+        else { Prefs.put(this, "wp_loc_asked", "1"); locAsk.launch(kr.dot.wherepark.car.GeoProbe.PERMS) }
+    }
     private val btAsk = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) afterBt?.invoke(); afterBt = null }
     private val practiceRun = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val raw = r.data?.getStringExtra("raw")?.takeIf { it.isNotBlank() }
@@ -225,12 +240,6 @@ class MainActivity : ComponentActivity() {
         pendingShot?.let { (p, f) -> outState.putString("shot_car", p.carId); outState.putLong("shot_park", p.id); outState.putString("shot_file", f.path) }
     }
 
-    /** 차 편집 has no save button: also save when the app goes to the background. */
-    override fun onStop() {
-        super.onStop()
-        saveDraft()
-    }
-
     /** Results of background work land only while this screen is alive. */
     private fun onUi(f: () -> Unit) = runOnUiThread { if (!isFinishing && !isDestroyed) f() }
 
@@ -242,7 +251,8 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun App() {
         val t = tick
-        BackHandler(stack.size > 1) { leaving(); back() }
+        BackHandler(stack.size > 1) { if (top is Nav.Edit) cancelEdit() else back() }
+        if (askLeave) LeaveDialog(stay = { askLeave = false }, leave = { askLeave = false; dropEdit() }, save = { askLeave = false; saveEdit() })
         when (val n = top) {
             Nav.Home -> Home(t)
             is Nav.Detail -> CarOr(n.carId) { car -> Detail(car, t) }
@@ -285,6 +295,7 @@ class MainActivity : ComponentActivity() {
             fixMic = { listen(null) }, addGroup = { startActivity(Intent(this, AddGroupActivity::class.java)) },
             addCar = { go(Nav.Edit(null)) }, linkBt = { id -> linkBt(id) { tick++ } },
             invite = { startActivity(Intent(this, InviteActivity::class.java).putExtra("groupId", it)) },
+            map = { startActivity(kr.dot.wherepark.ui.MapActivity.intent(this, it)) },
         ))
     }
 
@@ -307,6 +318,7 @@ class MainActivity : ComponentActivity() {
             back = ::back, edit = { go(Nav.Edit(car.id)) }, fix = { listen(car.id, "edit") }, speak = { listen(car.id) },
             plate = { go(Nav.Plate(car.id)) }, history = { go(Nav.History(car.id)) },
             photo = { park?.let(::takePhoto) }, took = { park?.let(::tookCar) }, openPhoto = { photo?.let(::viewPhoto) },
+            map = { startActivity(kr.dot.wherepark.ui.MapActivity.intent(this, car.id)) },
         ), park?.iAmDriver(GroupStore.me(this)?.id) ?: true)
     }
 
@@ -343,26 +355,47 @@ class MainActivity : ComponentActivity() {
         val myCars = cars.filter { it.isMine(GroupStore.me(this)?.id) }
         val d = draft?.takeIf { it.first == n }?.second ?: run {
             val car = cars.firstOrNull { it.id == n.carId }
-                ?: Car(newCarId(), "", Wp.CAR_COLORS.firstOrNull { c -> myCars.none { it.color == c } } ?: Wp.CAR_COLORS.first(), null, (cars.maxOfOrNull { it.order } ?: -1) + 1)
-            CarDraft(car).also { draft = n to it; draftLinkId = car.id }
+                ?: Car(newCarId(), "", Look.random(kotlin.random.Random.Default, myCars.map { it.color }.toSet()).id, null, (cars.maxOfOrNull { it.order } ?: -1) + 1)
+            CarDraft(car, AppPrefs.lookOverride(this, car.id)).also { draft = n to it; draftLinkId = car.id }
         }
         val id = draftLinkId!!
         val car = cars.firstOrNull { it.id == id } ?: Car(id, d.name, d.color, null, 0)
         CarEditScreen(d, car, n.carId == null, tick >= 0 && CarLinkStore.address(this, id) != null, EditActions(
             share = { g, on -> share(id, g, on) },
-            back = { leaving(); back() },
+            save = ::saveEdit,
+            back = ::cancelEdit,
             link = { linkBt(id) { tick++ } },
             unlink = { CarLink.unlink(this, id); tick++ },
             delete = { deleteCar(id) },
         ))
     }
 
-    /** Leaving 차 편집 saves it (no save button in the mockup); a new car with no name is dropped. */
-    private fun leaving() {
-        val n = draft?.first ?: return
-        if (top != n) return
-        saveDraft(leaving = true)
-        draft = null
+    /** v13: 차 편집 saves only on [저장]; [취소] / back asks first when something changed. */
+    private var askLeave by mutableStateOf(false)
+
+    private fun editDirty(): Boolean {
+        val (n, d) = draft ?: return false
+        return top == n && d.dirty(n.carId == null)
+    }
+
+    private fun cancelEdit() { if (editDirty()) askLeave = true else dropEdit() }
+
+    /** Drop the draft; a Bluetooth link made for a new car that is never saved would linger, so it goes too. */
+    private fun dropEdit() {
+        val id = draftLinkId
+        if (draft?.first?.carId == null && id != null && CarStore.cars(this).none { it.id == id }) CarLink.unlink(this, id)
+        draft = null; back()
+    }
+
+    private fun saveEdit() {
+        val (n, d) = draft ?: return
+        if (!d.dirty(n.carId == null)) return
+        val id = draftLinkId ?: return
+        val old = CarStore.cars(this).firstOrNull { it.id == id }
+        if (old != null && !old.isMine(GroupStore.me(this)?.id)) AppPrefs.setLookOverride(this, id, d.override)
+        else saveDraft(leaving = true)
+        Toast.makeText(this, "저장했어요", Toast.LENGTH_SHORT).show()
+        draft = null; back()
     }
 
     private fun saveDraft(leaving: Boolean = false) {
@@ -466,6 +499,7 @@ class MainActivity : ComponentActivity() {
         },
         group = { id -> startActivity(Intent(this, GroupActivity::class.java).putExtra("groupId", id)) },
         addGroup = { startActivity(Intent(this, AddGroupActivity::class.java)) },
+        location = { if (!kr.dot.wherepark.car.GeoProbe.granted(this)) askLocation() },
         privacy = { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(AppPrefs.PRIVACY_URL))) } },
         bigText = { bigText = it },
         widget = { id -> startActivity(Intent(this, kr.dot.wherepark.widget.WidgetConfigActivity::class.java).putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID, id)) },
@@ -513,13 +547,13 @@ class MainActivity : ComponentActivity() {
                 create = { startActivity(Intent(this, AddGroupActivity::class.java)) },
                 join = { startActivity(Intent(this, JoinActivity::class.java)) },
                 ask = { startActivity(Intent(this, JoinActivity::class.java).putExtra(JoinActivity.ASK, true)) }) { go(Nav.Onb(3)) }
-            3 -> StepCar(carStep, link = { linkBt(carStep.carId) { carStep.linked = CarLinkStore.address(this, carStep.carId) != null } },
+            3 -> StepCar(carStep, askLoc = ::askLocation, link = { linkBt(carStep.carId) { carStep.linked = CarLinkStore.address(this, carStep.carId) != null } },
                 skip = {
                     val app = applicationContext; val id = carStep.carId  // a Bluetooth link made for a car that is never saved would linger
                     if (CarLinkStore.address(app, id) != null) Thread { kr.dot.wherepark.car.CarLink.unlink(app, id) }.start()
                     enterPractice()
                 }) {
-                Onboarding.saveCar(this, Car(carStep.carId, carStep.car.trim(), Wp.CAR_COLORS.first(), carStep.plate.trim().ifEmpty { null }, 0))
+                Onboarding.saveCar(this, Car(carStep.carId, carStep.car.trim(), carStep.look.id, carStep.plate.trim().ifEmpty { null }, 0))
                 enterPractice()
             }
             else -> StepPractice(practice, speak = {

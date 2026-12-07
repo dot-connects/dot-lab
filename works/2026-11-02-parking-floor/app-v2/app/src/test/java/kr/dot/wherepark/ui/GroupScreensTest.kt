@@ -230,7 +230,7 @@ class GroupScreensTest {
 
     @Test fun carStepCanBeSkippedAndAsksNoName() {
         var skipped = false
-        rule.setContent { StepCar(CarStep("c_00000001"), {}, { skipped = true }, {}) }
+        rule.setContent { StepCar(CarStep("c_00000001"), {}, { skipped = true }, next = {}) }
         rule.onNodeWithText("가족에게 보일 내 이름").assertDoesNotExist()
         rule.onNodeWithText("다음에 하기").performClick()
         assertTrue(skipped)
