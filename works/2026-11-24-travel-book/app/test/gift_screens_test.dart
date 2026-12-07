@@ -54,7 +54,7 @@ void main() {
 
   testWidgets('settings: no 선물 받기 row (operator 12-04: the shelf pill is the one way in)', (t) async {
     await pump(t, SettingsScreen(view: ShelfView.display, quality: 'reduced', books: 2, freeLeft: 1, access: '모두 허용', version: '0.1.0',
-        onView: (_) {}, onQuality: (_) {}, onBack: no, onAccess: no));
+        onSave: (_, _) {}, onBack: no, onAccess: no));
     expect(find.text('선물 받기'), findsNothing);
   });
 

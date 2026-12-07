@@ -199,6 +199,7 @@ class NbScaffold extends StatelessWidget {
   final List<Widget> foot;
   final bool fade;
   final bool scroll;
+  final bool dot; // small dot after the title: unsaved changes
   const NbScaffold({
     super.key,
     this.back = '‹',
@@ -211,6 +212,7 @@ class NbScaffold extends StatelessWidget {
     this.foot = const [],
     this.fade = false,
     this.scroll = true,
+    this.dot = false,
   });
 
   @override
@@ -227,6 +229,14 @@ class NbScaffold extends StatelessWidget {
             child: Text.rich(
               TextSpan(text: title, children: [
                 if (titleSmall != null) TextSpan(text: ' $titleSmall', style: ui(13, w: FontWeight.w500, color: C.ink2)),
+                if (dot)
+                  const WidgetSpan(
+                    alignment: PlaceholderAlignment.middle,
+                    child: Padding(
+                      padding: EdgeInsets.only(left: 7),
+                      child: SizedBox(width: 7, height: 7, child: DecoratedBox(decoration: BoxDecoration(color: C.oak2, shape: BoxShape.circle))),
+                    ),
+                  ),
               ]),
               style: ui(21, w: FontWeight.w700, h: 1.25, color: C.ink).copyWith(letterSpacing: -.4),
             ),

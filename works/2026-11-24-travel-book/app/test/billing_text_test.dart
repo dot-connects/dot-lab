@@ -14,7 +14,7 @@ void main() {
     Finder textWithoutJoiners(String value) => find.byWidgetPredicate((w) => w is Text && (w.data ?? '').replaceAll('\u2060', '').contains(value));
     await tester.pumpWidget(MaterialApp(home: SettingsScreen(
       view: ShelfView.display, quality: 'reduced', books: 0, freeLeft: 0, access: '', version: '1',
-      onView: (_) {}, onQuality: (_) {}, onBack: () {}, onAccess: () {},
+      onSave: (_, _) {}, onBack: () {}, onAccess: () {},
     )));
     expect(textWithoutJoiners('1권 1,500원'), findsOneWidget);
     expect(textWithoutJoiners('무료 0권'), findsNothing);

@@ -365,18 +365,20 @@ class _RootState extends State<_Root> with WidgetsBindingObserver {
     await _reload();
   }
 
-  void _settings() => _go(StatefulBuilder(
-        builder: (c, set) => SettingsScreen(
+  void _settings() => _go(Builder(
+        builder: (c) => SettingsScreen(
           view: _view,
           quality: app.prefs.quality,
           books: _books.length,
           freeLeft: _free,
           access: app.limited ? '일부만 허용' : '모두 허용 · 위치 읽기 켜짐',
           version: kDevFree ? '1.0.0 개발용' : '1.0.0',
-          onView: (v) => set(() => _setView(v)),
-          onQuality: (q) => set(() => app.prefs
-            ..quality = q
-            ..save()),
+          onSave: (v, q) {
+            app.prefs.quality = q;
+            _setView(v); // saves prefs
+            Navigator.of(c).pop();
+            toast(context, '저장했어요');
+          },
           onBack: Navigator.of(c).pop,
           onAccess: g.openSettings,
           onTerms: () => openUrl(privacyUrl),
