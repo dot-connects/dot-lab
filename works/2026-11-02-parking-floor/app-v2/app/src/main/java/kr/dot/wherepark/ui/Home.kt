@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
@@ -228,7 +229,7 @@ fun HomeCard(car: Car, park: Park?, ui: CardUi, acts: AppActions, big: Boolean =
                     WhoLine(ui.who, ui.whenText)
                 }
             }
-            CarImage(Look.fromColor(car.color), Modifier.width(if (big) 124.dp else 96.dp).height(if (big) 78.dp else 60.dp))
+            CarImage(CarArt.lookOf(LocalContext.current, car), Modifier.width(if (big) 124.dp else 96.dp).height(if (big) 78.dp else 60.dp))
         }
         ui.line?.let { l ->
             val icon = when (l) { CardLine.PENDING -> "up"; CardLine.BT -> "bt"; CardLine.NOMIC, CardLine.LEFT -> "mic"; CardLine.MEMO -> "note" }

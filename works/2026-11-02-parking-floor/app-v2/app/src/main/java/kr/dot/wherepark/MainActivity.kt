@@ -76,6 +76,7 @@ import kr.dot.wherepark.family.JoinRequest
 import kr.dot.wherepark.family.Push
 import kr.dot.wherepark.ui.AppActions
 import kr.dot.wherepark.ui.AppPrefs
+import kr.dot.wherepark.ui.LeaveDialog
 import kr.dot.wherepark.ui.CarDraft
 import kr.dot.wherepark.ui.CarEditScreen
 import kr.dot.wherepark.ui.CarStep
@@ -226,12 +227,6 @@ class MainActivity : ComponentActivity() {
         pendingShot?.let { (p, f) -> outState.putString("shot_car", p.carId); outState.putLong("shot_park", p.id); outState.putString("shot_file", f.path) }
     }
 
-    /** 차 편집 has no save button: also save when the app goes to the background. */
-    override fun onStop() {
-        super.onStop()
-        saveDraft()
-    }
-
     /** Results of background work land only while this screen is alive. */
     private fun onUi(f: () -> Unit) = runOnUiThread { if (!isFinishing && !isDestroyed) f() }
 
@@ -243,7 +238,8 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun App() {
         val t = tick
-        BackHandler(stack.size > 1) { leaving(); back() }
+        BackHandler(stack.size > 1) { if (top is Nav.Edit) cancelEdit() else back() }
+        if (askLeave) LeaveDialog(stay = { askLeave = false }, leave = { askLeave = false; dropEdit() }, save = { askLeave = false; saveEdit() })
         when (val n = top) {
             Nav.Home -> Home(t)
             is Nav.Detail -> CarOr(n.carId) { car -> Detail(car, t) }
@@ -345,25 +341,46 @@ class MainActivity : ComponentActivity() {
         val d = draft?.takeIf { it.first == n }?.second ?: run {
             val car = cars.firstOrNull { it.id == n.carId }
                 ?: Car(newCarId(), "", Look.random(kotlin.random.Random.Default, myCars.map { it.color }.toSet()).id, null, (cars.maxOfOrNull { it.order } ?: -1) + 1)
-            CarDraft(car).also { draft = n to it; draftLinkId = car.id }
+            CarDraft(car, AppPrefs.lookOverride(this, car.id)).also { draft = n to it; draftLinkId = car.id }
         }
         val id = draftLinkId!!
         val car = cars.firstOrNull { it.id == id } ?: Car(id, d.name, d.color, null, 0)
         CarEditScreen(d, car, n.carId == null, tick >= 0 && CarLinkStore.address(this, id) != null, EditActions(
             share = { g, on -> share(id, g, on) },
-            back = { leaving(); back() },
+            save = ::saveEdit,
+            back = ::cancelEdit,
             link = { linkBt(id) { tick++ } },
             unlink = { CarLink.unlink(this, id); tick++ },
             delete = { deleteCar(id) },
         ))
     }
 
-    /** Leaving 차 편집 saves it (no save button in the mockup); a new car with no name is dropped. */
-    private fun leaving() {
-        val n = draft?.first ?: return
-        if (top != n) return
-        saveDraft(leaving = true)
-        draft = null
+    /** v13: 차 편집 saves only on [저장]; [취소] / back asks first when something changed. */
+    private var askLeave by mutableStateOf(false)
+
+    private fun editDirty(): Boolean {
+        val (n, d) = draft ?: return false
+        return top == n && d.dirty(n.carId == null)
+    }
+
+    private fun cancelEdit() { if (editDirty()) askLeave = true else dropEdit() }
+
+    /** Drop the draft; a Bluetooth link made for a new car that is never saved would linger, so it goes too. */
+    private fun dropEdit() {
+        val id = draftLinkId
+        if (draft?.first?.carId == null && id != null && CarStore.cars(this).none { it.id == id }) CarLink.unlink(this, id)
+        draft = null; back()
+    }
+
+    private fun saveEdit() {
+        val (n, d) = draft ?: return
+        if (!d.dirty(n.carId == null)) return
+        val id = draftLinkId ?: return
+        val old = CarStore.cars(this).firstOrNull { it.id == id }
+        if (old != null && !old.isMine(GroupStore.me(this)?.id)) AppPrefs.setLookOverride(this, id, d.override)
+        else saveDraft(leaving = true)
+        Toast.makeText(this, "저장했어요", Toast.LENGTH_SHORT).show()
+        draft = null; back()
     }
 
     private fun saveDraft(leaving: Boolean = false) {

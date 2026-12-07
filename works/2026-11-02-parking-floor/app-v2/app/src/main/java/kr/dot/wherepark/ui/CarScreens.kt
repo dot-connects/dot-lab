@@ -155,12 +155,17 @@ fun HistoryScreen(car: Car, history: List<Park>, now: Long, back: () -> Unit) = 
 }
 
 /** 차 편집 (spec 5.6): mine = edit + 알림 + 그룹 switches + delete; someone else's = read-only + 알림 + Bluetooth. Saved when leaving. */
-class EditActions(val back: () -> Unit = {}, val link: () -> Unit = {}, val unlink: () -> Unit = {}, val delete: () -> Unit = {}, val share: (String, Boolean) -> Unit = { _, _ -> })
+class EditActions(val save: () -> Unit = {}, val back: () -> Unit = {}, val link: () -> Unit = {}, val unlink: () -> Unit = {}, val delete: () -> Unit = {}, val share: (String, Boolean) -> Unit = { _, _ -> })
 
-class CarDraft(car: Car) {
+class CarDraft(car: Car, overrideNow: Int? = null) {
     var name by mutableStateOf(car.name)
     var color by mutableStateOf(car.color)
     var plate by mutableStateOf(car.plate.orEmpty())
+    /** Someone else's car: this phone's own look, applied only on 저장 (v13). */
+    var override by mutableStateOf(overrideNow)
+    private val start = listOf(car.name, car.color, car.plate.orEmpty(), overrideNow)
+    /** Something to save; a car with no name cannot be saved. */
+    fun dirty(isNew: Boolean): Boolean = name.isNotBlank() && (isNew || listOf(name, color, plate, override) != start)
 }
 
 @Composable
@@ -171,14 +176,20 @@ fun CarEditScreen(draft: CarDraft, car: Car, isNew: Boolean, linked: Boolean, a:
     val groups = GroupStore.groups(ctx)
     val mine = car.isMine(GroupStore.me(ctx)?.id)
     val shown = groups.filter { it.id in car.groups }
-    WScreen(if (isNew) "차 추가" else if (mine) draft.name.ifBlank { "차" } else "${car.ownerName.orEmpty()}님 차", onBack = a.back, scroll = true) {
+    val dirty = draft.dirty(isNew)
+    WScreen(if (isNew) "차 추가" else if (mine) draft.name.ifBlank { "차" } else "${car.ownerName.orEmpty()}님 차", onBack = a.back, scroll = true,
+        action = { SaveCancel(dirty, a.back, a.save) }) {
         if (mine) {
             CarPicker(Look.fromColor(draft.color), { draft.color = it.id })
             FieldCard("별명", draft.name, { draft.name = it.take(10) }, placeholder = "흰 차", underline = false)
             FieldCard("차량번호 (선택)", draft.plate, { draft.plate = it.take(12) }, placeholder = "12가 3456", underline = false,
                 keyboard = KeyboardOptions(keyboardType = KeyboardType.Text))
         } else {
-            CarImage(Look.fromColor(car.color), Modifier.fillMaxWidth().height(150.dp))
+            // someone else's car: pick how it looks on this phone; the owner's pick stays the default
+            CarPicker(draft.override?.let(Look::fromColor) ?: Look.fromColor(car.color), { draft.override = it.id })
+            Text(if (draft.override == null) "${car.ownerName.orEmpty()}님이 고른 모양이에요. 바꾸면 이 폰에서만 바뀌어요."
+                else "이 폰에서만 바꾼 모양이에요.", Modifier.padding(horizontal = 4.dp), style = ts(13.sp, color = Wp.MU))
+            if (draft.override != null) WList { Li("${car.ownerName.orEmpty()}님 설정으로 되돌리기", last = true, onClick = { draft.override = null }) }
             WList {
                 Li(car.name, sub = "${car.ownerName.orEmpty()}님 차")
                 Li("차량번호", last = true, right = car.plate ?: "없음")

@@ -65,6 +65,10 @@ object CarArt {
     private val ids = HashMap<String, Int>()
 
     /** The look's drawable (res/drawable-nodpi/car_*.webp, kept by res/raw/keep_looks.xml), or 0 when missing. */
+    /** The look this phone draws [car] with: this phone's own pick for someone else's car, else the owner's. */
+    fun lookOf(ctx: Context, car: kr.dot.wherepark.core.Car): Look =
+        AppPrefs.lookOverride(ctx, car.id)?.let(Look::fromColor) ?: Look.fromColor(car.color)
+
     @SuppressLint("DiscouragedApi")   // 72 generated names; a when-table would just repeat Look's lists
     @DrawableRes fun res(ctx: Context, look: Look): Int = synchronized(ids) {
         ids.getOrPut(look.res) { ctx.resources.getIdentifier(look.res, "drawable", ctx.packageName) }

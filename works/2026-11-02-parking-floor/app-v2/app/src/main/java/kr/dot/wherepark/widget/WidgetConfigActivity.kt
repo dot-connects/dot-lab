@@ -93,7 +93,7 @@ class WidgetConfigActivity : ComponentActivity() {
         val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
         setResult(RESULT_CANCELED, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id))
         val start = if (id != AppWidgetManager.INVALID_APPWIDGET_ID) WidgetSpecs.get(this, id) else WidgetSpecs.default(id)
-        setContent { WidgetConfig(start, CarStore.cars(this), onCancel = ::finish) { done(it) } }
+        setContent { WidgetConfig(start, CarStore.cars(this), isNew = start == WidgetSpecs.default(id), onCancel = ::finish) { done(it) } }
     }
 
     private fun done(spec: WidgetSpec) {
@@ -129,7 +129,7 @@ fun pinWidget(ctx: Context, spec: WidgetSpec = WidgetSpecs.default(AppWidgetMana
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun WidgetConfig(start: WidgetSpec, cars: List<Car>, samples: List<Int>? = null, onCancel: () -> Unit = {}, onPlace: (WidgetSpec) -> Unit) {
+internal fun WidgetConfig(start: WidgetSpec, cars: List<Car>, samples: List<Int>? = null, isNew: Boolean = false, onCancel: () -> Unit = {}, onPlace: (WidgetSpec) -> Unit) {
     val ctx = LocalContext.current
     var spec by remember { mutableStateOf(start) }
     var strength by remember { mutableFloatStateOf(start.strength.toFloat()) }
@@ -139,7 +139,17 @@ internal fun WidgetConfig(start: WidgetSpec, cars: List<Car>, samples: List<Int>
         Modifier.fillMaxSize().background(BG).safeDrawingPadding().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text("위젯 꾸미기", style = TextStyle(fontFamily = gro, fontSize = 22.sp, letterSpacing = (-.01).em, color = FG), modifier = Modifier.padding(vertical = 2.dp))
+        // v13 A: [취소] / [저장] at the top right; nothing reaches the widget until 저장, back asks when something changed
+        val dirty = isNew || spec != start || strength.toInt() != start.strength
+        var ask by remember { mutableStateOf(false) }
+        val place = { onPlace(spec.copy(carId = null, strength = strength.toInt())) }
+        val cancel = { if (dirty && !isNew) ask = true else onCancel() }
+        androidx.activity.compose.BackHandler { cancel() }
+        if (ask) kr.dot.wherepark.ui.LeaveDialog(stay = { ask = false }, leave = { ask = false; onCancel() }, save = { ask = false; place() })
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("위젯 꾸미기", style = TextStyle(fontFamily = gro, fontSize = 22.sp, letterSpacing = (-.01).em, color = FG), modifier = Modifier.weight(1f).padding(vertical = 2.dp))
+            kr.dot.wherepark.ui.SaveCancel(dirty, cancel, place)
+        }
         Sect("모양")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Design.values().forEach { d ->
@@ -199,19 +209,6 @@ internal fun WidgetConfig(start: WidgetSpec, cars: List<Car>, samples: List<Int>
                     }
                 }
             }
-        }
-        Spacer(Modifier.weight(1f))
-        // nothing reaches the widget until 완료; 취소 (or back) closes with the widget as it was
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(
-                Modifier.weight(1f).height(52.dp).lift(999).clip(RoundedCornerShape(999.dp)).background(SF).clickable(role = Role.Button, onClick = onCancel),
-                contentAlignment = Alignment.Center,
-            ) { Text("취소", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = FG) }
-            Box(
-                Modifier.weight(2f).height(52.dp).clip(RoundedCornerShape(999.dp)).background(ACC)
-                    .clickable(role = Role.Button) { onPlace(spec.copy(carId = null, strength = strength.toInt())) },
-                contentAlignment = Alignment.Center,
-            ) { Text("완료", fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold, color = ON_ACC) }
         }
     }
 }

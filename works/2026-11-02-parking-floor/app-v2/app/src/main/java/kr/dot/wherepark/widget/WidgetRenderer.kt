@@ -123,8 +123,10 @@ object WidgetRenderer {
         c.scale(density, density)
         val tone = Tone.of(spec.design, spec.strength, samples, spec.text, spec.style, accent, night)
         val fc = Faces(ctx, c, spec.design, tone, micReady, textScale.coerceIn(1f, 1.3f), corner)
+        val one = twoRow(h) && shown.size == 1 && shown[0] !== NO_CAR
+        if (one) fc.paintArt = { box -> carArt(ctx, c, shown[0], parks[shown[0].id], w, h, emptyList(), box, top = true) }
         fc.draw(lines, more, w, h)
-        if (twoRow(h) && shown.size == 1 && shown[0] !== NO_CAR) carArt(ctx, c, shown[0], parks[shown[0].id], w, h, fc.texts.map { it.rect } + fc.mics + fc.blocks)
+        if (one && fc.artBox == null) carArt(ctx, c, shown[0], parks[shown[0].id], w, h, fc.texts.map { it.rect } + fc.mics + fc.blocks, fc.artBox)
         return Out(Rendered(bmp, fc.hits.map { Hit(it.carId, RectF(it.rectDp), it.kind) }), fc.texts.toList(), fc.mics.toList(), fc.cardRadius)
     }
 
@@ -132,10 +134,10 @@ object WidgetRenderer {
      * 1.2.0: a widget two rows tall shows the car's picture in the largest free box of its lower right, clear of every
      * text and mic; too little room (under 56 dp wide) draws nothing.
      */
-    internal fun carArt(ctx: Context, c: Canvas, car: Car, park: Park?, w: Float, h: Float, busy: List<RectF>) {
+    internal fun carArt(ctx: Context, c: Canvas, car: Car, park: Park?, w: Float, h: Float, busy: List<RectF>, art: RectF? = null, top: Boolean = false) {
         val pad = 10f
-        val box = freeBox(w, h, pad, busy) ?: return
-        val id = kr.dot.wherepark.ui.CarArt.res(ctx, kr.dot.wherepark.core.Look.fromColor(car.color))
+        val box = art?.let { fit16(it, top) } ?: freeBox(w, h, pad, busy) ?: return
+        val id = kr.dot.wherepark.ui.CarArt.res(ctx, kr.dot.wherepark.ui.CarArt.lookOf(ctx, car))
         if (id == 0) return
         val d = ctx.getDrawable(id) ?: return
         d.setBounds(box.left.roundToInt(), box.top.roundToInt(), box.right.roundToInt(), box.bottom.roundToInt())
@@ -146,6 +148,13 @@ object WidgetRenderer {
      * Largest 1.6:1 box (at most 55% wide, 62% tall) that clears [busy] (each grown by 4 dp), searched from the lower
      * right towards the upper left in 4 dp steps; null when nothing 56 dp wide fits.
      */
+    /** The largest 1.6:1 box centred in [r] (the layout's own car area). */
+    internal fun fit16(r: RectF, top: Boolean = false): RectF? {
+        val bw = minOf(r.width(), r.height() * 1.6f); if (bw < 56f) return null
+        val bh = bw / 1.6f; val y = if (top) r.top else r.centerY() - bh / 2
+        return RectF(r.centerX() - bw / 2, y, r.centerX() + bw / 2, y + bh)
+    }
+
     internal fun freeBox(w: Float, h: Float, pad: Float, busy: List<RectF>): RectF? {
         val grown = busy.map { RectF(it.left - 4, it.top - 4, it.right + 4, it.bottom + 4) }
         var bw = minOf(w * .55f, (h * .62f) * 1.6f)

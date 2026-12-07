@@ -201,7 +201,7 @@ private fun BigButton(text: String, onClick: () -> Unit, primary: Boolean, modif
 @Composable
 private fun CarTo(m: ListenModel) {
     val c = m.car
-    CarImage(c?.let { Look.fromColor(it.color) } ?: Look.DEFAULT, Modifier.width(30.dp).height(19.dp))
+    CarImage(c?.let { CarArt.lookOf(LocalContext.current, it) } ?: Look.DEFAULT, Modifier.width(30.dp).height(19.dp))
     Text(buildAnnotatedString {
         withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(c?.name ?: "내 차") }
         append("에 저장")

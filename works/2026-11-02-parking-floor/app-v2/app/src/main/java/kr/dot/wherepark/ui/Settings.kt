@@ -61,6 +61,18 @@ object AppPrefs {
     fun myName(ctx: Context): String? = Prefs.sp(ctx).getString("wp_my_name", null)
     fun setMyName(ctx: Context, name: String) = Prefs.put(ctx, "wp_my_name", name)
 
+    /**
+     * 1.3.1 (operator 12-07): a family member may draw someone else's car with their own look, on this phone only.
+     * The owner's look (Car.color) stays the default; a later owner change does not reset this choice.
+     */
+    fun lookOverride(ctx: Context, carId: String): Int? = Prefs.obj(ctx, "wp_look_override").optInt(carId, -1).takeIf { it >= 0 }
+    fun setLookOverride(ctx: Context, carId: String, id: Int?) {
+        val o = Prefs.obj(ctx, "wp_look_override")
+        if (id == null) o.remove(carId) else o.put(carId, id)
+        Prefs.put(ctx, "wp_look_override", o.toString())
+        WidgetRefresh.request(ctx)
+    }
+
     /** 메인 차량 for the widgets (null = first registered car); the widget falls back to the first car when this one is deleted. */
     fun mainCar(ctx: Context): String? = Prefs.sp(ctx).getString("wp_main_car", null)
     fun setMainCar(ctx: Context, id: String?) { Prefs.put(ctx, "wp_main_car", id); WidgetRefresh.request(ctx) }
