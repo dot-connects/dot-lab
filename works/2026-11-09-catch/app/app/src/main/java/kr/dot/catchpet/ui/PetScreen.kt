@@ -80,6 +80,8 @@ import kotlin.math.roundToInt
  * Pet settings (mockup A): on/off and where it shows (home screen only, or always over every app; where on screen is
  * set by dragging the pet itself), its size shown at real size, which pet, and a developer corner (long press on
  * the title). No wallpaper: operator 11-14.
+ * T-0214: the choices below stay a [PetDraft] until [저장]; 펫 띄우기, 날씨 (permission flows) and the developer corner
+ * still apply at once. Leaving with changes asks first.
  */
 @Composable
 fun PetScreen(onBack: () -> Unit) {
@@ -87,13 +89,13 @@ fun PetScreen(onBack: () -> Unit) {
     val pets by produceState<List<Dex.Entry>>(emptyList()) {
         value = withContext(Dispatchers.IO) { Dex.list(ctx).filter { it.critterId != null || it.ai.owned } }
     }
-    var chosen by remember { mutableStateOf(petId(ctx)) }
-    var petLook by remember { mutableStateOf(petId(ctx)?.let { Dex.get(ctx, it)?.ai?.petStyle }) }
-    var size by remember { mutableStateOf(PetPrefs.size(ctx)) }
+    val saved = remember { PetDraft.load(ctx) }
+    var d by remember { mutableStateOf(saved) }
+    val dirty = d != saved
+    var asking by remember { mutableStateOf(false) }
     var dev by remember { mutableStateOf(false) }
     var picking by remember { mutableStateOf(false) }
     var askedDraw by remember { mutableStateOf(false) }
-    var homeOnly by remember { mutableStateOf(PetPrefs.homeOnly(ctx)) }
     var usage by remember { mutableStateOf(PetPrefs.usageGranted(ctx)) }
     var on by remember { mutableStateOf(PetPrefs.overlayOn(ctx)) }
     var canDraw by remember { mutableStateOf(Settings.canDrawOverlays(ctx)) }
@@ -104,36 +106,61 @@ fun PetScreen(onBack: () -> Unit) {
     }
 
     val notify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { PetService.start(ctx); on = true }
-    fun restartIfOn() { if (on) PetService.start(ctx) }
-    val pet = pets.firstOrNull { it.id == chosen }?.let { p -> p.copy(ai = p.ai.copy(sheet = p.ai.sheets[petLook] ?: p.ai.sheet, petStyle = petLook ?: p.ai.petStyle)) }
+    val pet = pets.firstOrNull { it.id == d.pet }?.let { p -> p.copy(ai = p.ai.copy(sheet = p.ai.sheets[d.look] ?: p.ai.sheet, petStyle = d.look ?: p.ai.petStyle)) }
+    fun save() {
+        d.save(ctx)
+        if (on) PetService.start(ctx)
+        android.widget.Toast.makeText(ctx, "저장했어요", android.widget.Toast.LENGTH_SHORT).show()
+        onBack()
+    }
+    fun leave() { if (dirty) asking = true else onBack() }
 
-    if (picking) { AppPicker(onDone = { picking = false }); return }
+    if (picking) { AppPicker(d.apps, onDone = { d = d.copy(apps = it); picking = false }); return }
+    // registered after App's handler, so it wins while there is something to lose
+    androidx.activity.compose.BackHandler(enabled = dirty) { asking = true }
+    if (asking) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { asking = false },
+        containerColor = Book.Paper,
+        title = { Text("저장하지 않고 나갈까요?", fontFamily = Book.Display, color = Book.Ink) },
+        text = { Text("바꾼 펫 설정이 사라져요.", fontFamily = Book.Body, color = Book.Ink) },
+        confirmButton = { InkPill("저장", Book.Sun, onClick = { asking = false; save() }) },
+        dismissButton = { InkPill("나가기", onClick = { asking = false; onBack() }) },
+    )
     BookPage {
-        Row { InkPill("‹ 도감", onClick = onBack) }
-        Heading("펫", modifier = Modifier.pointerInput(Unit) { detectTapGestures(onLongPress = { dev = true }) })
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            InkPill("‹ 도감", onClick = { leave() })
+            Spacer(Modifier.weight(1f))
+            Text("취소", fontFamily = Book.Display, fontSize = 15.sp, color = Book.Ink,
+                modifier = Modifier.clip(RoundedCornerShape(50)).clickable { leave() }.padding(horizontal = 12.dp, vertical = 8.dp))
+            Box(Modifier.alpha(if (dirty) 1f else 0.45f)) { InkPill("저장", if (dirty) Book.Sun else Book.Field, onClick = if (dirty) ({ save() }) else null) }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Heading("펫", modifier = Modifier.pointerInput(Unit) { detectTapGestures(onLongPress = { dev = true }) })
+            if (dirty) Box(Modifier.padding(start = 10.dp).size(10.dp).background(Book.Sun, CircleShape).border(1.5.dp, Book.Ink, CircleShape))
+        }
 
         Panel {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("펫 띄우기", fontFamily = Book.Display, fontSize = 18.sp, modifier = Modifier.weight(1f))
                 InkSwitch(on) {
                     when {
-                        chosen == null -> {}
+                        saved.pet == null -> {}
                         !it -> { PetService.stop(ctx); on = false }
                         !canDraw -> { askedDraw = true; ctx.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${ctx.packageName}"))) }
                         else -> notify.launch(Manifest.permission.POST_NOTIFICATIONS)
                     }
                 }
             }
-            if (chosen == null) Note("아래에서 띄울 녀석을 먼저 골라 주세요.")
+            if (saved.pet == null) Note(if (d.pet == null) "아래에서 띄울 녀석을 먼저 골라 주세요." else "고른 녀석을 저장하면 띄울 수 있어요.")
             if (!canDraw && askedDraw) Note("'다른 앱 위에 표시'에서 리얼뽑기를 허용하면 켜져요.")
-            Seg(listOf("홈 화면" to true, "항상" to false), homeOnly) { v ->
-                homeOnly = v; PetPrefs.setHomeOnly(ctx, v); restartIfOn()
+            Seg(listOf("홈 화면" to true, "항상" to false), d.homeOnly) { v ->
+                d = d.copy(homeOnly = v)
                 if (v && !usage) ctx.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
             }
             Note(when {
                 // operator 11-16: say that in other apps it only sits on the sides
-                !homeOnly && usage -> "앱을 쓰는 동안에도 녀석이 늘 있어요. 다만 홈이 아닌 앱에서는 키보드를 가리지 않게 양옆 벽 위쪽에만 붙어 있어요."
-                !homeOnly -> "앱을 쓰는 동안에도 녀석이 늘 있어요. 앱에서는 양옆 벽 위쪽에만 붙어 있게 하려면 '사용정보 접근'에서 리얼뽑기를 허용해 주세요. 허용 전에는 바닥에도 내려와요."
+                !d.homeOnly && usage -> "앱을 쓰는 동안에도 녀석이 늘 있어요. 다만 홈이 아닌 앱에서는 키보드를 가리지 않게 양옆 벽 위쪽에만 붙어 있어요."
+                !d.homeOnly -> "앱을 쓰는 동안에도 녀석이 늘 있어요. 앱에서는 양옆 벽 위쪽에만 붙어 있게 하려면 '사용정보 접근'에서 리얼뽑기를 허용해 주세요. 허용 전에는 바닥에도 내려와요."
                 usage -> "홈 화면에서만 보이고, 앱을 열면 숨어요."
                 else -> "홈 화면에서만 보이려면 '사용정보 접근'에서 리얼뽑기를 허용해 주세요. 허용 전에는 항상 보여요."
             })
@@ -146,15 +173,11 @@ fun PetScreen(onBack: () -> Unit) {
                 // each bought look is its own choice (operator 11-15: the figurine was missing here)
                 for ((e0, look) in pets.flatMap { p -> if (p.critterId != null || p.ai.sheets.isEmpty()) listOf(p to null) else p.ai.sheets.keys.map { p to it } }) {
                     val e = if (look == null) e0 else e0.copy(ai = e0.ai.copy(sheet = e0.ai.sheets[look], petStyle = look))
-                    val sel = e.id == chosen && (look == null || look == petLook)
+                    val sel = e.id == d.pet && (look == null || look == d.look)
                     Column(
                         Modifier.width(76.dp).clip(RoundedCornerShape(14.dp))
                             .let { if (sel) it.felt(Color(0xFFFFE9A6), 14.dp, stitch = false).border(2.dp, Color(0x996E5640), RoundedCornerShape(14.dp)) else it.background(Book.Paper) }
-                            .clickable {
-                                setPet(ctx, e.id); chosen = e.id
-                                if (look != null) { Dex.setPetStyle(ctx, e.id, look); petLook = look }
-                                restartIfOn()
-                            }
+                            .clickable { d = d.copy(pet = e.id, look = look) }
                             .padding(6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
@@ -171,9 +194,9 @@ fun PetScreen(onBack: () -> Unit) {
             val pic = pet?.let { rememberPetFront(it) }
             Row(Modifier.fillMaxWidth().height(124.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.Bottom) {
                 for ((label, dp) in SIZES) {
-                    val sel = kotlin.math.abs(size - dp) < 1f
+                    val sel = kotlin.math.abs(d.size - dp) < 1f
                     Column(
-                        Modifier.clip(RoundedCornerShape(14.dp)).clickable { size = dp; PetPrefs.setSize(ctx, dp); restartIfOn() }.padding(4.dp),
+                        Modifier.clip(RoundedCornerShape(14.dp)).clickable { d = d.copy(size = dp) }.padding(4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Box(Modifier.size(dp.dp).let { if (sel) it.background(Color(0xFFFFF4CF), RoundedCornerShape(12.dp)).border(3.dp, Book.Sun, RoundedCornerShape(12.dp)) else it }, contentAlignment = Alignment.BottomCenter) {
@@ -187,13 +210,12 @@ fun PetScreen(onBack: () -> Unit) {
             Note("녀석을 끌어서 아래 줄이나 양옆 벽에 놓을 수 있어요.")
         }
 
-        AppsPanel(onPick = { picking = true })
+        AppsPanel(d.appsMode, d.appsCount, d.apps, onMode = { d = d.copy(appsMode = it) }, onCount = { d = d.copy(appsCount = it) }, onPick = { picking = true })
 
         Panel {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("말풍선", fontFamily = Book.Display, fontSize = 18.sp, modifier = Modifier.weight(1f))
-                var talk by remember { mutableStateOf(PetPrefs.talkOn(ctx)) }
-                InkSwitch(talk) { talk = it; PetPrefs.setTalkOn(ctx, it) }
+                InkSwitch(d.talk) { d = d.copy(talk = it) }
             }
             Note("잠금을 풀거나 충전기를 꽂을 때 녀석이 가끔 혼잣말을 해요. 끄면 날씨 말풍선(\"비 와! 우산 챙겨\" 같은)도 같이 꺼져요. 두 번 톡톡 눌러 여는 말풍선은 그대로예요.")
         }
@@ -203,8 +225,7 @@ fun PetScreen(onBack: () -> Unit) {
         Panel {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("소리", fontFamily = Book.Display, fontSize = 18.sp, modifier = Modifier.weight(1f))
-                var sound by remember { mutableStateOf(!Sfx.muted(ctx)) }
-                InkSwitch(sound) { sound = it; Sfx.setMuted(ctx, !it) }
+                InkSwitch(d.sound) { d = d.copy(sound = it) }
             }
         }
 
@@ -262,6 +283,31 @@ private fun WeatherPanel(critter: String?) {
     }
 }
 
+/** The pet screen's unsaved choices (T-0214): read once on opening, written together on [저장]. */
+private data class PetDraft(
+    val pet: String?, val look: String?, val size: Float, val homeOnly: Boolean,
+    val appsMode: kr.dot.catchpet.pet.PetApps.Mode, val appsCount: Int, val apps: List<String>, val talk: Boolean, val sound: Boolean,
+) {
+    fun save(ctx: Context) {
+        if (pet != null) { setPet(ctx, pet); if (look != null) Dex.setPetStyle(ctx, pet, look) }
+        PetPrefs.setSize(ctx, size)
+        PetPrefs.setHomeOnly(ctx, homeOnly)
+        kr.dot.catchpet.pet.PetApps.setMode(ctx, appsMode)
+        kr.dot.catchpet.pet.PetApps.setCount(ctx, appsCount)
+        kr.dot.catchpet.pet.PetApps.setChosen(ctx, apps)
+        PetPrefs.setTalkOn(ctx, talk)
+        Sfx.setMuted(ctx, !sound)
+    }
+    companion object {
+        fun load(ctx: Context): PetDraft {
+            val id = petId(ctx)
+            return PetDraft(id, id?.let { Dex.get(ctx, it)?.ai?.petStyle }, PetPrefs.size(ctx), PetPrefs.homeOnly(ctx),
+                kr.dot.catchpet.pet.PetApps.mode(ctx), kr.dot.catchpet.pet.PetApps.count(ctx), kr.dot.catchpet.pet.PetApps.chosen(ctx),
+                PetPrefs.talkOn(ctx), !Sfx.muted(ctx))
+        }
+    }
+}
+
 private const val PRIVACY_URL = "https://dot-connects.github.io/dot-lab/works/2026-11-09-catch/page/privacy.html"
 
 private val SIZES = listOf("작게" to 40f, "보통" to 56f, "크게" to 80f)
@@ -312,22 +358,27 @@ private fun rememberPetFront(e: Dex.Entry): androidx.compose.ui.graphics.ImageBi
 
 /** "두 번 톡톡 누르면": the apps the pet opens; + opens the picker, a long press takes one out (operator 11-15). */
 @Composable
-private fun AppsPanel(onPick: () -> Unit) {
+private fun AppsPanel(
+    mode: kr.dot.catchpet.pet.PetApps.Mode, count: Int, chosen: List<String>,
+    onMode: (kr.dot.catchpet.pet.PetApps.Mode) -> Unit, onCount: (Int) -> Unit, onPick: () -> Unit,
+) {
     val ctx = LocalContext.current
-    var mode by remember { mutableStateOf(kr.dot.catchpet.pet.PetApps.mode(ctx)) }
     var usage by remember { mutableStateOf(PetPrefs.usageGranted(ctx)) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { usage = PetPrefs.usageGranted(ctx) }
-    var count by remember { mutableStateOf(kr.dot.catchpet.pet.PetApps.count(ctx)) }
     val auto = mode != kr.dot.catchpet.pet.PetApps.Mode.CHOSEN
     val showAuto = auto && usage
-    val apps by produceState<List<kr.dot.catchpet.pet.PetApps.App>>(emptyList(), mode, usage, count) {
-        value = withContext(Dispatchers.IO) { kr.dot.catchpet.pet.PetApps.load(ctx) }
+    // the unsaved choice, as PetApps.load would show it once saved
+    val apps by produceState<List<kr.dot.catchpet.pet.PetApps.App>>(emptyList(), mode, usage, count, chosen) {
+        value = withContext(Dispatchers.IO) {
+            if (mode == kr.dot.catchpet.pet.PetApps.Mode.CHOSEN || !usage) kr.dot.catchpet.pet.PetApps.chosenApps(ctx, chosen)
+            else kr.dot.catchpet.pet.PetApps.used(ctx, mode == kr.dot.catchpet.pet.PetApps.Mode.RECENT, count)
+        }
     }
     Panel("두 번 톡톡 누르면") {
         // operator 11-18: recent / most used this week / chosen (the first two need usage access; Android hides other apps' open tasks)
         Seg(listOf("최근 앱" to kr.dot.catchpet.pet.PetApps.Mode.RECENT, "자주 쓴 앱" to kr.dot.catchpet.pet.PetApps.Mode.FREQUENT,
             "직접 선택" to kr.dot.catchpet.pet.PetApps.Mode.CHOSEN), mode) { v ->
-            mode = v; kr.dot.catchpet.pet.PetApps.setMode(ctx, v)
+            onMode(v)
             if (v != kr.dot.catchpet.pet.PetApps.Mode.CHOSEN && !usage) ctx.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
         }
         if (auto && !usage) {
@@ -341,7 +392,7 @@ private fun AppsPanel(onPick: () -> Unit) {
                     Text(a.label, fontSize = 10.sp, maxLines = 1)
                 }
             }
-            Seg(kr.dot.catchpet.pet.PetApps.COUNTS.map { "${it}개" to it }, count) { n -> count = n; kr.dot.catchpet.pet.PetApps.setCount(ctx, n) }
+            Seg(kr.dot.catchpet.pet.PetApps.COUNTS.map { "${it}개" to it }, count) { n -> onCount(n) }
             Note(if (mode == kr.dot.catchpet.pet.PetApps.Mode.RECENT) "두 번 톡톡 누르면 방금까지 쓴 앱 ${count}개가 최근 순서로 떠요."
                 else "두 번 톡톡 누르면 최근 일주일 동안 오래 쓴 앱 ${count}개가 떠요.")
             return@Panel
@@ -369,15 +420,15 @@ private fun AppsPanel(onPick: () -> Unit) {
 private fun rememberIcon(d: android.graphics.drawable.Drawable): androidx.compose.ui.graphics.ImageBitmap =
     remember(d) { d.toBitmap(96, 96).asImageBitmap() }
 
-/** Full-screen list of installed apps with check marks; leaving saves (mockup allmenus "앱 고르기"). */
+/** Full-screen list of installed apps with check marks; leaving hands the list back to the pet screen's draft (mockup allmenus "앱 고르기"). */
 @Composable
-private fun AppPicker(onDone: () -> Unit) {
+private fun AppPicker(initial: List<String>, onDone: (List<String>) -> Unit) {
     val ctx = LocalContext.current
     val all by produceState<List<kr.dot.catchpet.pet.PetApps.App>?>(null) { value = withContext(Dispatchers.IO) { kr.dot.catchpet.pet.PetApps.installed(ctx) } }
-    var chosen by remember { mutableStateOf(kr.dot.catchpet.pet.PetApps.chosen(ctx)) }
+    var chosen by remember { mutableStateOf(initial) }
     // the ones already chosen sit on top (operator 11-16); fixed at opening so a tap doesn't make rows jump
     val first = remember { chosen }
-    fun close() { kr.dot.catchpet.pet.PetApps.setChosen(ctx, chosen); onDone() }
+    fun close() = onDone(chosen)
     // a page in the activity, not a Dialog window: on the Fold8 the dialog's bottom was cut (operator 11-16)
     androidx.activity.compose.BackHandler { close() }
     val max = kr.dot.catchpet.pet.PetApps.MAX
