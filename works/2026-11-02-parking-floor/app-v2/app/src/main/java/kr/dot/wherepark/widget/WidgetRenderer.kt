@@ -132,7 +132,7 @@ object WidgetRenderer {
 
     /**
      * 1.2.0: a widget two rows tall shows the car's picture in the largest free box of its lower right, clear of every
-     * text and mic; too little room (under 56 dp wide) draws nothing.
+     * text and mic; too little room (under 56 dp wide) draws nothing. A park kept on a map gets a small orange pin on it.
      */
     internal fun carArt(ctx: Context, c: Canvas, car: Car, park: Park?, w: Float, h: Float, busy: List<RectF>, art: RectF? = null, top: Boolean = false) {
         val pad = 10f
@@ -142,6 +142,11 @@ object WidgetRenderer {
         val d = ctx.getDrawable(id) ?: return
         d.setBounds(box.left.roundToInt(), box.top.roundToInt(), box.right.roundToInt(), box.bottom.roundToInt())
         d.draw(c)
+        if (park?.geo != null && park.state == ParkState.PARKED) {
+            val r = 7f; val cx = box.left + r + 2; val cy = box.top + r + 2
+            c.drawCircle(cx, cy, r, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFF6A13.toInt() })
+            c.drawCircle(cx, cy, r * .38f, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() })
+        }
     }
 
     /**

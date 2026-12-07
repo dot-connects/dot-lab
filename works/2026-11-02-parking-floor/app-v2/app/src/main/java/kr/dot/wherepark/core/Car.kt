@@ -13,10 +13,14 @@ fun Car.isMine(meId: String?) = ownerId == null || ownerId == meId
 
 enum class ParkState { PARKED, DRIVING, LEFT }
 
+/** The spot's GPS fix, kept only when the user taps 남기기 (1.2.0). [acc] = radius in metres (68%). */
+data class Geo(val lat: Double, val lng: Double, val acc: Float)
+
 data class Park(
     val id: Long, val carId: String, val spot: Spot, val atMs: Long, val byId: String, val byName: String,
     val raw: String?, val photo: Boolean, val state: ParkState, val drivingBy: String? = null,
     val byOther: Boolean = false, val drivingOther: Boolean = false, val leftAt: Long? = null, val drivingById: String? = null,
+    val geo: Geo? = null,
 )
 
 object CarResolver {

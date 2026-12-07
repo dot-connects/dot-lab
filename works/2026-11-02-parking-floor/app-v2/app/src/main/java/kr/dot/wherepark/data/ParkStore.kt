@@ -39,7 +39,7 @@ object ParkStore {
         val h = history(ctx, carId)
         if (p == null) { kr.dot.wherepark.car.ExitNotifier.clearDriving(ctx, carId); return@synchronized write(ctx, carId, emptyList()) }
         val i = h.indexOfFirst { it.id == p.id }
-        val keep = if (i >= 0) p.copy(raw = h[i].raw) else p
+        val keep = if (i >= 0) p.copy(raw = h[i].raw, geo = p.geo ?: h[i].geo) else p
         write(ctx, carId, listOf(keep) + (if (i >= 0) h.drop(i + 1) else h))
         if (keep.state != ParkState.DRIVING) kr.dot.wherepark.car.ExitNotifier.clearDriving(ctx, carId)
     }

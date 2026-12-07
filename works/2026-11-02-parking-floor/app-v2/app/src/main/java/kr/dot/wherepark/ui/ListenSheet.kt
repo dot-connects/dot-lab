@@ -62,6 +62,8 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.layout.layout
 import androidx.compose.runtime.mutableIntStateOf
 import kotlin.math.roundToInt
+import kr.dot.wherepark.car.GeoProbe
+import kr.dot.wherepark.core.Geo
 import kr.dot.wherepark.core.Look
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -324,7 +326,8 @@ private fun Saved(m: ListenModel, s: Sheet.Saved, f: Faces, acts: SheetActions) 
         while (left > 0) { delay(250); left -= 250; m.refreshSent() }
         m.timeout(s.park.id)
     }
-
+    val ctx = LocalContext.current
+    LaunchedEffect(s.park.id) { if (s.park.geo == null && !m.practice) GeoProbe.offer(ctx)?.let { m.offerGeo(s.park.id, it) } }
     Body {
         Header {
             Ic(R.drawable.ic_check, 20.dp, OK)
@@ -346,6 +349,13 @@ private fun Saved(m: ListenModel, s: Sheet.Saved, f: Faces, acts: SheetActions) 
         if (s.park.spot.big().first.isNotEmpty()) BigSpot(s.park.spot, f)
         s.park.spot.memo?.let { Text(it, style = ts(16.sp, FontWeight.Medium, lh = 1.4f)) }
         if (s.ask != Ask.NONE) AskRow(m, s)
+        if (s.geo != null && s.park.geo == null) GeoRow(s.geo, m::keepGeo)
+        s.park.geo?.let { g ->
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Ic("pin", 16.dp, ACC)
+                Text("지도로도 남겼어요 · 오차 약 ${g.acc.roundToInt()}m", style = ts(14.sp))
+            }
+        }
         s.sent?.let { line ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (line == ListenModel.SENT) Ic(R.drawable.ic_check_s, 16.dp, OK)
@@ -369,6 +379,21 @@ private fun Saved(m: ListenModel, s: Sheet.Saved, f: Faces, acts: SheetActions) 
             ActButton(if (s.photo) "사진 다시" else "사진", R.drawable.ic_cam, 18.dp, { m.hold(); acts.photo() }, Modifier.weight(1f))
             ActButton("확인", R.drawable.ic_check_s, 17.dp, m.close, Modifier.weight(1f))
         }
+    }
+}
+
+/** 1.2.0: the phone got a good fix right after saving. One tap keeps it; ignoring it drops it. */
+@Composable
+private fun GeoRow(g: Geo, keep: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White).border(1.5.dp, ACC, RoundedCornerShape(16.dp))
+        .padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Ic("pin", 20.dp, ACC)
+        Column(Modifier.weight(1f)) {
+            Text("위치가 잘 잡혀요", style = ts(14.5.sp, FontWeight.Bold))
+            Text("오차 약 ${g.acc.roundToInt()}m · 지도로도 남길까요?", style = ts(13.sp, color = MU))
+        }
+        Pill("남기기", keep, h = 40.dp, padH = 14.dp, size = 14.sp, bg = ACC, fg = ON_ACC)
     }
 }
 
