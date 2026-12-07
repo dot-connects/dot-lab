@@ -80,7 +80,6 @@ class CarStep(val carId: String) {
     var car by mutableStateOf("")
     var plate by mutableStateOf("")
     var linked by mutableStateOf(false)
-    var locOk by mutableStateOf(false)   // MainActivity seeds it from GeoProbe.granted
     var packDownloading by mutableStateOf(false)
     val ready get() = car.isNotBlank()
 }
@@ -114,7 +113,7 @@ fun Step1(start: () -> Unit) = WScreen(null, gap = 18.dp, footer = {
 }
 
 @Composable
-fun StepCar(s: CarStep, link: () -> Unit, skip: () -> Unit, askLoc: () -> Unit = {}, next: () -> Unit) = WScreen(null, gap = 14.dp, scroll = true, footer = {
+fun StepCar(s: CarStep, link: () -> Unit, skip: () -> Unit, next: () -> Unit) = WScreen(null, gap = 14.dp, scroll = true, footer = {
     Btn("다음", BtnKind.ACC, enabled = s.ready, onClick = next)
     Btn("다음에 하기", BtnKind.GHOST, onClick = skip)
     Caption("차는 나중에 더 넣을 수 있어요")
@@ -130,15 +129,6 @@ fun StepCar(s: CarStep, link: () -> Unit, skip: () -> Unit, askLoc: () -> Unit =
             Column {
                 Text(if (s.linked) "차 블루투스 연결됨" else "차 블루투스 연결", style = ts(15.sp, FontWeight.SemiBold))
                 Text("내리면 \"어디에 댔어요?\" 하고 물어봐요", style = ts(13.sp, color = Wp.MU))
-            }
-        }
-    }
-    WCard(onClick = if (s.locOk) null else askLoc) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.size(44.dp).clip(CircleShape).background(Wp.BG), Alignment.Center) { Ic(if (s.locOk) "check" else "pin", 22.dp, if (s.locOk) Wp.OK else Wp.ACC) }
-            Column {
-                Text(if (s.locOk) "위치 허용됨" else "위치 허용 (선택)", style = ts(15.sp, FontWeight.SemiBold))
-                Text("지상에 대면 지도로도 남길 수 있어요", style = ts(13.sp, color = Wp.MU))
             }
         }
     }

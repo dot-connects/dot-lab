@@ -36,11 +36,9 @@ android {
         applicationId = "kr.dot.wherepark"
         minSdk = 33
         targetSdk = 36
-        versionCode = 17
-        versionName = "1.4.1"
+        versionCode = 18
+        versionName = "1.4.2"
         buildConfigField("String", "GIT_SHA", "\"$gitSha\"")
-        // 1.2.0: send a kept GPS fix to the group. Off = the fix stays on this phone (위치기반서비스사업 신고 filed 2026-12-07, 접수 202617210000460181).
-        buildConfigField("boolean", "GEO_SHARE", (findProperty("geoShare") ?: "true").toString())
         buildConfigField("String", "SYNC_URL", "\"https://dot-lab-parking.dotconnects.workers.dev\"")
         buildConfigField("String", "FB_API_KEY", fb("apiKey"))
         buildConfigField("String", "FB_APP_ID", fb("appId"))
@@ -100,7 +98,6 @@ dependencies {
     implementation("com.google.firebase:firebase-messaging:25.1.3")
     implementation("com.android.installreferrer:installreferrer:2.2")
     implementation("com.google.zxing:core:3.5.3")
-    implementation("org.osmdroid:osmdroid-android:6.1.20")   // 1.2.0 map screen: OSM tiles, no key
     implementation("androidx.fragment:fragment:1.8.5") // lintVital: transitive fragment 1.1.0 trips InvalidFragmentVersionForActivityResult
     debugImplementation("androidx.compose.ui:ui-tooling")
 
