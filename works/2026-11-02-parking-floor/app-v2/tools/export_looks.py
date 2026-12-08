@@ -30,6 +30,7 @@ TOP = 0.015         # top margin: small, so tall vehicles (pop-top camper) are n
 OUTER = 0.22        # darkness of the whole ellipse (soft edge)
 CORE = 0.50         # darkness of its middle under the car
 CONTACT = 0.60      # darkness where each tyre touches the ground
+GROW = (1.3, 2.0)   # shadow ellipse x length, x thickness: "a bit bigger" (operator 12-08 on v19)
 BIKES = {"moto", "cruiser", "scooter"}
 # tyre contacts set by eye where the bottom-edge search picks a wing tip or bumper (shares of the car box: near-rear,
 # near-front, far-front)
@@ -114,6 +115,17 @@ def blob(c: np.ndarray, lh: np.ndarray, dh: np.ndarray, dark: float, blur: float
     return m.resize(CANVAS, Image.LANCZOS).filter(ImageFilter.GaussianBlur(float(blur)))
 
 
+def shadow_mask(c, lh, dh, tyres, car_w) -> Image.Image:
+    """The whole ellipse soft, a darker middle, and a dark dash where each tyre touches."""
+    size = np.linalg.norm(lh)
+    m = blob(c, lh, dh, OUTER, size * .06)
+    m = ImageChops.lighter(m, blob(c, lh * .8, dh * .75, CORE, size * .05))
+    lu, du = lh / np.linalg.norm(lh), dh / np.linalg.norm(dh)
+    for p in tyres:
+        m = ImageChops.lighter(m, blob(p, lu * car_w * .05, du * max(3.0, np.linalg.norm(dh) * .16), CONTACT, 2.2))
+    return m
+
+
 def place(car: Image.Image, width: float, shape: str = "") -> Image.Image:
     """Scale the car to [width] (one width per shape, so all its paints match), centre it, wheels on BASE, on its
     overhead-sun shadow: the whole ellipse soft, a darker middle, and a dark dash where each tyre touches."""
@@ -123,12 +135,13 @@ def place(car: Image.Image, width: float, shape: str = "") -> Image.Image:
     x0, y0 = (CANVAS[0] - car.width) // 2, BASE_OF.get(shape, BASE) - car.height
     c, lh, dh, tyres = ellipse(car, shape)
     c, tyres = c + [x0, y0], tyres + [x0, y0]
-    size = np.linalg.norm(lh)
-    m = blob(c, lh, dh, OUTER, size * .06)
-    m = ImageChops.lighter(m, blob(c, lh * .8, dh * .75, CORE, size * .05))
-    lu, du = lh / np.linalg.norm(lh), dh / np.linalg.norm(dh)
-    for p in tyres:
-        m = ImageChops.lighter(m, blob(p, lu * car.width * .05, du * max(3.0, np.linalg.norm(dh) * .16), CONTACT, 2.2))
+    grow = GROW
+    for _ in range(8):     # a long car's grown shadow can reach the canvas edge: shrink it until it clears
+        m = shadow_mask(c, lh * grow[0], dh * grow[1], tyres, car.width)
+        a = np.asarray(m, float)
+        if max(a[:, :14].max(), a[:, -14:].max(), a[-14:].max()) <= 4:
+            break
+        grow = (grow[0] * .94, grow[1] * .94)
     a = np.asarray(m, float)
     ramp = np.minimum(np.minimum(np.arange(CANVAS[0]), np.arange(CANVAS[0])[::-1])[None, :],
                       np.minimum(np.arange(CANVAS[1]), np.arange(CANVAS[1])[::-1])[:, None])
