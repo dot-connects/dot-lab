@@ -536,17 +536,21 @@ internal class Faces(
         val right = if (three) minOf(x0 + (edge - x0) * .44f, car.left - 6f) else edge
         if (three) artBox = car.also { paintArt?.invoke(it) }
         val mz = 13f * k; val botTop = bottom - mz * 1.3f + 2f
-        meta(l, x0, botTop, (if (three) right else cl.mic.left - 10f) - x0, mz, foot(l), bar = false)
-        val cz = 13f * k; val memoZ = 15f * k; val zl = 38f * kb; val lh = zl * 1.18f
+        meta(l, x0, botTop, (if (three && botTop < car.bottom) right else cl.mic.left - 10f) - x0, mz, foot(l), bar = false)
+        val cz = 13f * k; val memoZ = 15f * k; val zl = (if (three) 34f else 38f) * kb; val lh = zl * 1.18f
         val m = memoAfterHead(l)
-        column(top - 2f, botTop - 4f, false, 3f * kb, listOfNotNull(
+        // 1.4.3: the car owns the top-right; the spot and memo drop under it and take the full width (operator 12-08).
+        // The picture's lowest ~7% is empty, so lines may start that much above the box's bottom.
+        val under = car.bottom - car.height() * .07f
+        fun rt(y: Float) = if (three && y >= under - .5f) edge else right
+        val g = 3f * kb
+        column(top - 2f, botTop - 4f, false, g, listOfNotNull(
             Ln(cz * 1.3f, 2) { y -> meta(l, x0, y, right - x0, cz, listOf(nameMore(l, cl.more), l.car.name), tf = KO600, chip = null) },
-            Ln(lh, 3) { y -> head(l, x0, y, room(cl, x0, right, y, y + lh), lh, zl, zl * .8f, .55f) },
-            if (m.isEmpty()) null else Ln(memoZ * 1.3f, 1) { y0 ->
-                // 1.4.3: with the car top-right, the memo drops under it and takes the full width (operator 12-08)
-                val y = if (three) min(max(y0, car.bottom + 2f), botTop - 4f - memoZ * 1.3f) else y0
-                val mr = if (three && y >= car.bottom) edge else right
-                text(clip(m, memoZ, KO500, room(cl, x0, mr, y, y + memoZ * 1.3f)), x0, midBase(y, memoZ * 1.3f, memoZ, KO500), memoZ, KO500, t.mu)
+            // shrinks before the memo is dropped (large text): the head then starts a little into the car's empty foot
+            if (three) Ln(max(0f, min(under - (top - 2f + cz * 1.3f + 2 * g), (botTop - 4f) - (top - 2f) - cz * 1.3f - lh - (if (m.isEmpty()) 0f else memoZ * 1.3f) - 4 * g)), 2) { } else null,
+            Ln(lh, 3) { y -> head(l, x0, y, room(cl, x0, rt(y), y, y + lh), lh, zl, zl * .8f, .55f) },
+            if (m.isEmpty()) null else Ln(memoZ * 1.3f, 1) { y ->
+                text(clip(m, memoZ, KO500, room(cl, x0, rt(y), y, y + memoZ * 1.3f)), x0, midBase(y, memoZ * 1.3f, memoZ, KO500), memoZ, KO500, t.mu)
             },
         ))
     }

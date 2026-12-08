@@ -172,9 +172,10 @@ object WidgetRenderer {
      * big but lower) — top-right of the card [r], 16 dp in, about a third of its width, 1.6:1.
      */
     internal fun carBox(r: RectF): RectF {
-        val bw = minOf(r.width() * .34f, (r.height() - 32f) * .5f * 1.6f)
-        val right = r.right - 16f; val top = r.top + 16f
-        return RectF(right - bw, top, right, top + bw / 1.6f)
+        val bw = minOf(r.width() * .34f, (r.height() - 32f) * .5f * 1.6f) * 1.1f; val bh = bw / 1.6f
+        // 12-08: 1.1x, a tenth of its height down and a twentieth of its width left of the corner
+        val right = r.right - 16f - bw * .05f; val top = r.top + 16f + bh * .1f
+        return RectF(right - bw, top, right, top + bh)
     }
 
     internal fun freeBox(w: Float, h: Float, pad: Float, busy: List<RectF>): RectF? {
