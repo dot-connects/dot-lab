@@ -532,8 +532,9 @@ internal class Faces(
         cl.mic = RectF(edge - d, bottom - d, edge, bottom)
         // v12 A: tile | info | car — on a wide one-car cell the right part belongs to the car, the info keeps to the middle
         val three = slim
-        val right = if (three) x0 + (edge - x0) * .44f else edge
-        if (three) artBox = RectF(right + 6f, top, edge, bottom).also { paintArt?.invoke(it) }
+        val car = WidgetRenderer.carBox(r)
+        val right = if (three) minOf(x0 + (edge - x0) * .44f, car.left - 6f) else edge
+        if (three) artBox = car.also { paintArt?.invoke(it) }
         val mz = 13f * k; val botTop = bottom - mz * 1.3f + 2f
         meta(l, x0, botTop, (if (three) right else cl.mic.left - 10f) - x0, mz, foot(l), bar = false)
         val cz = 13f * k; val memoZ = 15f * k; val zl = 38f * kb; val lh = zl * 1.18f
@@ -541,8 +542,11 @@ internal class Faces(
         column(top - 2f, botTop - 4f, false, 3f * kb, listOfNotNull(
             Ln(cz * 1.3f, 2) { y -> meta(l, x0, y, right - x0, cz, listOf(nameMore(l, cl.more), l.car.name), tf = KO600, chip = null) },
             Ln(lh, 3) { y -> head(l, x0, y, room(cl, x0, right, y, y + lh), lh, zl, zl * .8f, .55f) },
-            if (m.isEmpty()) null else Ln(memoZ * 1.3f, 1) { y ->
-                text(clip(m, memoZ, KO500, room(cl, x0, right, y, y + memoZ * 1.3f)), x0, midBase(y, memoZ * 1.3f, memoZ, KO500), memoZ, KO500, t.mu)
+            if (m.isEmpty()) null else Ln(memoZ * 1.3f, 1) { y0 ->
+                // 1.4.3: with the car top-right, the memo drops under it and takes the full width (operator 12-08)
+                val y = if (three) min(max(y0, car.bottom + 2f), botTop - 4f - memoZ * 1.3f) else y0
+                val mr = if (three && y >= car.bottom) edge else right
+                text(clip(m, memoZ, KO500, room(cl, x0, mr, y, y + memoZ * 1.3f)), x0, midBase(y, memoZ * 1.3f, memoZ, KO500), memoZ, KO500, t.mu)
             },
         ))
     }

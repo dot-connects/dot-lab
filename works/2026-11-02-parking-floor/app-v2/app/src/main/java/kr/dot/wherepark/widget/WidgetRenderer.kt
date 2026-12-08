@@ -124,9 +124,9 @@ object WidgetRenderer {
         val tone = Tone.of(spec.design, spec.strength, samples, spec.text, spec.style, accent, night)
         val fc = Faces(ctx, c, spec.design, tone, micReady, textScale.coerceIn(1f, 1.3f), corner)
         val one = twoRow(h) && shown.size == 1 && shown[0] !== NO_CAR
-        if (one) fc.paintArt = { box -> carArt(ctx, c, shown[0], parks[shown[0].id], w, h, emptyList(), box, top = true) }
+        if (one) fc.paintArt = { box -> carArt(ctx, c, shown[0], parks[shown[0].id], w, h, emptyList(), box) }
         fc.draw(lines, more, w, h)
-        if (one && fc.artBox == null) carArt(ctx, c, shown[0], parks[shown[0].id], w, h, fc.texts.map { it.rect } + fc.mics + fc.blocks, fc.artBox)
+        if (one && fc.artBox == null) carArt(ctx, c, shown[0], parks[shown[0].id], w, h, fc.texts.map { it.rect } + fc.mics + fc.blocks, fc.artBox, fc.blocks.maxByOrNull { it.width() * it.height() }?.takeIf { spec.design == Design.SENTENCE })
         return Out(Rendered(bmp, fc.hits.map { Hit(it.carId, RectF(it.rectDp), it.kind) }), fc.texts.toList(), fc.mics.toList(), fc.cardRadius)
     }
 
@@ -134,9 +134,16 @@ object WidgetRenderer {
      * 1.2.0: a widget two rows tall shows the car's picture in the largest free box of its lower right, clear of every
      * text and mic; too little room (under 56 dp wide) draws nothing.
      */
-    internal fun carArt(ctx: Context, c: Canvas, car: Car, park: Park?, w: Float, h: Float, busy: List<RectF>, art: RectF? = null, top: Boolean = false) {
+    internal fun carArt(ctx: Context, c: Canvas, car: Car, park: Park?, w: Float, h: Float, busy: List<RectF>, art: RectF? = null, floor: RectF? = null) {
         val pad = 10f
-        val box = nudge(art?.let { fit16(it, top) } ?: freeBox(w, h, pad, busy) ?: return, pad)
+        val shared = carBox(RectF(0f, 0f, w, h))
+        fun clear(b: RectF) = b.width() >= 56f && busy.none { RectF.intersects(RectF(it.left - 4, it.top - 4, it.right + 4, it.bottom + 4), b) }
+        // 1.4.3: no room top-right (3x2, 2x2) -> right beside the floor pill, centred on it (operator 12-08)
+        val beside = floor?.let { f ->
+            val bw = minOf(w - 8f - (f.right + 4f), shared.width()); val bh = bw / 1.6f
+            RectF(f.right + 4f, f.centerY() - bh / 2, f.right + 4f + bw, f.centerY() + bh / 2)
+        }
+        val box = shared.takeIf { art != null || clear(it) } ?: beside?.takeIf { it.width() >= 40f && busy.none { b -> b !== floor && RectF.intersects(b, it) } } ?: nudge(freeBox(w, h, pad, busy) ?: return, pad)
         val id = kr.dot.wherepark.ui.CarArt.res(ctx, kr.dot.wherepark.ui.CarArt.lookOf(ctx, car))
         if (id == 0) return
         val d = ctx.getDrawable(id) ?: return
@@ -160,11 +167,14 @@ object WidgetRenderer {
     private const val CAR_SCALE = .86f
     private const val LIFT = .08f
 
-    /** The largest 1.6:1 box centred in [r] (the layout's own car area). */
-    internal fun fit16(r: RectF, top: Boolean = false): RectF? {
-        val bw = minOf(r.width(), r.height() * 1.6f); if (bw < 56f) return null
-        val bh = bw / 1.6f; val y = if (top) r.top else r.centerY() - bh / 2
-        return RectF(r.centerX() - bw / 2, y, r.centerX() + bw / 2, y + bh)
+    /**
+     * 1.4.3: one car box for both designs (operator 12-08: the tile's car sat right but too small, the sentence's sat
+     * big but lower) — top-right of the card [r], 16 dp in, about a third of its width, 1.6:1.
+     */
+    internal fun carBox(r: RectF): RectF {
+        val bw = minOf(r.width() * .34f, (r.height() - 32f) * .5f * 1.6f)
+        val right = r.right - 16f; val top = r.top + 16f
+        return RectF(right - bw, top, right, top + bw / 1.6f)
     }
 
     internal fun freeBox(w: Float, h: Float, pad: Float, busy: List<RectF>): RectF? {
