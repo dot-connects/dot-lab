@@ -29,8 +29,8 @@ android {
         applicationId = "kr.dot.standby"
         minSdk = 34
         targetSdk = 36
-        versionCode = 31
-        versionName = "0.8.0"
+        versionCode = 32
+        versionName = "0.8.1"
     }
     // personal = the operator's phone (usage card + PC feed + secrets); public = release builds, no secret anywhere
     // (tools/check_secrets.py scans both APKs and the AAB). Different ids so both can sit on one phone.
@@ -56,8 +56,8 @@ android {
             dimension = "dist"
             applicationId = "kr.dot.standscreen"
             signingConfig = signingConfigs.findByName("upload")
-            manifestPlaceholders["adMobAppId"] = "ca-app-pub-9472306425518703~7789703447"
-            buildConfigField("String", "REWARDED_AD_UNIT_ID", "\"ca-app-pub-9472306425518703/2674329324\"")
+            manifestPlaceholders["adMobAppId"] = "ca-app-pub-5003948937732551~5392131622"
+            buildConfigField("String", "REWARDED_AD_UNIT_ID", "\"ca-app-pub-5003948937732551/8241269208\"")
         }
     }
     buildFeatures { compose = true; buildConfig = true }
