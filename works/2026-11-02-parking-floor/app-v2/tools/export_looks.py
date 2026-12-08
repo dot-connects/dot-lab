@@ -20,14 +20,14 @@ from scipy.ndimage import gaussian_filter1d
 from scipy.signal import find_peaks
 
 CANVAS = (640, 400)
-BASE = 336          # y of the wheel bottoms; the room below holds the shadow's whole soft edge
+BASE = 370          # y of the wheel bottoms (no shadow below any more, so the car may sit low)
 # the pop-top camper is tall and narrow, so the height limit drew it small (12-07): its wheels sit lower, which its
 # short shadow still fits under, and it may reach the top edge
-BASE_OF = {"camper": 366}
+BASE_OF = {"camper": 388}
 TOP_OF = {"camper": 0.008}
-PAD = 0.08          # side margin as a share of the canvas (the shadow reaches past the car's ends)
+PAD = 0.06          # side margin as a share of the canvas
 TOP = 0.015         # top margin: small, so tall vehicles (pop-top camper) are not shrunk to fit (12-07)
-PEAK = 0.55         # darkness at the ellipse's centre
+PEAK = 0.0          # no shadow (operator 12-08: "그냥 그림자 없이 하자"); 0.55 was the last tried
 FALLOFF = 1.8       # how fast it eases out: (1 - r^2)^FALLOFF, 0 at the rim with no ring
 GROW = (1.3, 2.0)   # shadow ellipse x length, x thickness: "a bit bigger" (operator 12-08 on v19)
 BIKES = {"moto", "cruiser", "scooter"}
