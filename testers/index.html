@@ -63,6 +63,10 @@ footer a{color:var(--muted)}
     <img src="img/parking.webp" alt="어디댔어 아이콘" width="64" height="64">
     <div><b>어디댔어</b><span>"지하 2층 C 37" 한마디면 주차 자리 저장. 가족 폰과 위젯에도 바로 떠요.</span></div>
   </div>
+  <div class="app" data-pkg="kr.dot.tripbook">
+    <img src="img/tripbook.webp" alt="여행 한 권 아이콘" width="64" height="64">
+    <div><b>여행 한 권</b><span>여행 날짜만 고르면 폰에 쌓인 사진에서 잘 나온 것만 골라, 넘겨 보는 책 한 권으로 만들어요.</span></div>
+  </div>
 
   <h2>부탁드려요</h2>
   <ul>
@@ -74,7 +78,7 @@ footer a{color:var(--muted)}
 </main>
 <script>
 // Apps whose closed test is live in Play Console (the opt-in link 404s before that): add the package when it opens.
-const OPEN = ["kr.dot.wherepark", "kr.dot.catchpet", "kr.dot.standscreen"];
+const OPEN = ["kr.dot.wherepark", "kr.dot.catchpet", "kr.dot.standscreen", "kr.dot.tripbook"];
 for (const el of document.querySelectorAll(".app[data-pkg]")) {
   const pkg = el.dataset.pkg, go = document.createElement("div");
   go.className = "go";
