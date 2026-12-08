@@ -102,6 +102,7 @@ private fun Caption(text: String, color: Color = Wp.MU, size: Float = 13f) =
 fun Step1(start: () -> Unit) = WScreen(null, gap = 18.dp, footer = {
     Btn("시작하기", BtnKind.ACC, onClick = start)
     Caption("차에서 내리면 물어볼 수 있게 알림을 허용해 주세요", size = 12.5f)
+    Caption("음성팩이 없으면 한 번 받아요(약 38MB) · 지하에서도 알아들어요", size = 12.5f)
 }) {
     Steps(1)
     // centred while it fits, scrolls when the window is short
@@ -134,7 +135,7 @@ fun StepCar(s: CarStep, link: () -> Unit, skip: () -> Unit, next: () -> Unit) = 
     }
     if (s.packDownloading) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(Modifier.size(10.dp).clip(CircleShape).background(Wp.OK))
-        Text("지하에서도 알아듣게 음성팩 받는 중 · Wi-Fi", style = ts(13.sp, color = Wp.OK))
+        Text("지하에서도 알아듣게 음성팩 받는 중", style = ts(13.sp, color = Wp.OK))
     }
 }
 

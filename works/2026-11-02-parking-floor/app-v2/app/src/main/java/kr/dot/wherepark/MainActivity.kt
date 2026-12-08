@@ -137,6 +137,8 @@ class MainActivity : ComponentActivity() {
     private fun reset(n: Nav) { stack = listOf(n) }
 
     private val notifAsk = registerForActivityResult(ActivityResultContracts.RequestPermission()) { tick++ }
+    /** Step 1: the voice-pack sheet waits for the notification answer, so the two system dialogs never stack. */
+    private val notifThenPack = registerForActivityResult(ActivityResultContracts.RequestPermission()) { tick++; checkPack(download = true, anyNetwork = true) }
     private val micAsk = registerForActivityResult(ActivityResultContracts.RequestPermission()) { practice = practiceNow(practice.raw); tick++ }
     private val btAsk = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) afterBt?.invoke(); afterBt = null }
     private val practiceRun = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
@@ -205,7 +207,7 @@ class MainActivity : ComponentActivity() {
         route()
         tick++
         if (top is Nav.Onb && (top as Nav.Onb).step == 4) practice = practiceNow(practice.raw)
-        checkPack(download = true)   // a missing pack is retried on Wi-Fi at every app open
+        checkPack(download = false)   // look only: the system download sheet is shown once, on [시작하기] after the step-1 note (operator 2026-12-08)
         val app = applicationContext
         Thread {
             Push.start(app)
@@ -524,8 +526,10 @@ class MainActivity : ComponentActivity() {
     private fun Onb(step: Int) {
         when (step) {
             1 -> Step1 {
-                if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) notifAsk.launch(Manifest.permission.POST_NOTIFICATIONS)
-                checkPack(download = true); go(Nav.Onb(2))
+                // step 1 tells the size, so any network
+                if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) notifThenPack.launch(Manifest.permission.POST_NOTIFICATIONS)
+                else checkPack(download = true, anyNetwork = true)
+                go(Nav.Onb(2))
             }
             2 -> StepGroups(joined = tick >= 0 && GroupStore.joined(this),
                 create = { startActivity(Intent(this, AddGroupActivity::class.java)) },
@@ -554,10 +558,10 @@ class MainActivity : ComponentActivity() {
         tick++
     }
 
-    /** Step 4: show the practice screen and look at the voice pack right away (it also starts the download on Wi-Fi). */
+    /** Step 4: show the practice screen and look at the voice pack right away ([지금 받기] fetches it if step 1 was skipped). */
     private fun enterPractice() {
         practice = practiceNow(null); go(Nav.Onb(4))
-        checkPack(download = true)
+        checkPack(download = false)
     }
 
     private fun practiceNow(raw: String?): Practice {
