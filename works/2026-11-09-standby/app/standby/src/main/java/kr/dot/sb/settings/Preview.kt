@@ -421,14 +421,14 @@ fun pageSlides(config: AppConfig, include: Int? = null): List<Slide> {
     return pages.map { p ->
         val r = pageRoute(p)
         when (p.index) {
-            0 -> Slide(WIDGETS_PAGE, start == 0, r) { l -> BoardView(widgets, l.state, config, StandbyActions.NONE, Modifier.fillMaxSize()) }
-            1 -> Slide("사진", start == 1, r) { l ->
+            0 -> Slide(kr.dot.sb.model.NewNames.widgetsPage, start == 0, r) { l -> BoardView(widgets, l.state, config, StandbyActions.NONE, Modifier.fillMaxSize()) }
+            1 -> Slide(kr.dot.sb.model.NewNames.photosPage, start == 1, r) { l ->
                 val ink = kr.dot.sb.ui.theme.Ink.of(l.night, androidx.compose.ui.graphics.Color(config.clockStyle(kr.dot.sb.model.FaceId.DIGITAL).color), kr.dot.sb.ui.theme.LocalTheme.current)
                 androidx.compose.runtime.CompositionLocalProvider(kr.dot.sb.ui.theme.LocalInk provides ink) {
                     kr.dot.sb.ui.screens.PhotosPage(l.state, config, StandbyActions.NONE, active = false)
                 }
             }
-            Pages.CLOCK -> Slide("시계", start == Pages.CLOCK, r) { l -> ClockFace(face, config.clockStyle(face), l.state, Modifier.fillMaxSize(), analog = config.analogStyle) }
+            Pages.CLOCK -> Slide(kr.dot.sb.model.NewNames.clockPage, start == Pages.CLOCK, r) { l -> ClockFace(face, config.clockStyle(face), l.state, Modifier.fillMaxSize(), analog = config.analogStyle) }
             else -> Slide(p.board!!.name, start == p.index, r) { l -> BoardView(p.board, l.state, config, StandbyActions.NONE, Modifier.fillMaxSize()) }
         }
     }

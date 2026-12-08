@@ -342,7 +342,8 @@ void main() {
   });
 
   testWidgets('settings', (t) async {
-    ShelfView? v;
+    (ShelfView, String)? saved;
+    var backs = 0;
     await pump(
         t,
         SettingsScreen(
@@ -352,19 +353,32 @@ void main() {
             freeLeft: 0,
             access: '모두 허용 · 위치 읽기 켜짐',
             version: '0.1.0',
-            onView: (x) => v = x,
-            onQuality: (_) {},
-            onBack: no,
+            onSave: (v, q) => saved = (v, q),
+            onBack: () => backs++,
             onAccess: no,
             onTerms: no),
         'd6-settings');
     expect(find.text('책장 기본 보기'), findsOneWidget);
     expect(find.text('5권'), findsOneWidget);
     expect(find.text(kw('무료 2권 중 2권 씀 · 다음 책부터 1권 1,500원')), findsOneWidget);
+    // T-0214: nothing saves until [저장]; leaving with changes asks, 나가기 drops them
+    await t.tap(find.text('취소'));
+    expect(backs, 1); // no change: leaves at once
     await t.tap(find.text('연도'));
-    expect(v, ShelfView.year);
+    await t.pump();
+    expect(saved, isNull);
+    await shot(t, 'd6-settings-dirty');
+    await t.tap(find.text('취소'));
+    await t.pumpAndSettle();
+    expect(find.text('저장하지 않고 나갈까요?'), findsOneWidget);
+    await t.tap(find.text('나가기'));
+    await t.pumpAndSettle();
+    expect((backs, saved), (2, null));
     await t.tap(find.text('한 권씩'));
-    expect(v, ShelfView.one);
+    await t.tap(find.text('원본 그대로'));
+    await t.pump();
+    await t.tap(find.text('저장'));
+    expect(saved, (ShelfView.one, 'original'));
   });
 
   testWidgets('video sheet', (t) async {

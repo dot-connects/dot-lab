@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ad_gate_title">Watch an ad to customize</string>
+    <string name="ad_gate_body">Watch one ad and customize freely for 30 minutes</string>
+    <string name="ad_gate_watch">Watch ad</string>
+    <string name="ad_gate_cancel">Cancel</string>
+</resources>

@@ -72,6 +72,7 @@ class SettingsActivity : ComponentActivity() {
         kr.dot.sb.platform.clearOldWidgetHost(this)
         kr.dot.sb.platform.PostureProbe.attach(this, "설정") // plan-r15 measurement (personal build, foldables)
         setContent {
+            val adGate = kr.dot.sb.data.rememberAdGate()
             val config by ConfigStore.flow(this).collectAsState()
             // app start and every toggle: the job exists iff the option is on
             androidx.compose.runtime.LaunchedEffect(config.startOnCharge) { kr.dot.sb.platform.ChargeStart.sync(this@SettingsActivity) }
@@ -83,6 +84,7 @@ class SettingsActivity : ComponentActivity() {
                         // plan-r15 F3: a fresh install (or 처음 설정으로) opens the four first-run steps alone
                         section == null && firstRun -> listOf(Routes.FIRST_RUN)
                         section == null -> listOf(Routes.HOME)
+                        section.startsWith("clock:") -> listOf(Routes.HOME)
                         // the card's own settings task: 앱 고르기 is the bottom, so Back leaves to StandBy
                         section.startsWith("apps:") -> listOf(legacyCardRoute(section, config) ?: Routes.HOME)
                         section.startsWith("card:") -> listOf(section)
@@ -92,6 +94,13 @@ class SettingsActivity : ComponentActivity() {
                         else -> listOf(Routes.HOME, section)
                     },
                 )
+            }
+            var pendingClockRoute by rememberSaveable { mutableStateOf(section?.takeIf { it.startsWith("clock:") }) }
+            androidx.compose.runtime.LaunchedEffect(pendingClockRoute) {
+                pendingClockRoute?.let { target ->
+                    pendingClockRoute = null
+                    adGate { stack = stack + target }
+                }
             }
             // the first run ends here for good; 처음 설정으로 brings it back ([reset])
             val endFirstRun = {
@@ -103,7 +112,11 @@ class SettingsActivity : ComponentActivity() {
             BackHandler(stack.size > 1) { stack = stack.dropLast(1) }
             val nav = remember {
                 object : Nav {
-                    override fun push(route: String) { stack = stack + route }
+                    override fun push(route: String) {
+                        val go = { stack = stack + route }
+                        if (route == Routes.THEME_CUSTOM || route.startsWith("theme_custom:") || route.startsWith("clock:")) adGate(go)
+                        else go()
+                    }
                     override fun back() { if (stack.size > 1) stack = stack.dropLast(1) else finish() }
                     override fun replace(route: String) { stack = stack.dropLast(1) + route }
                 }

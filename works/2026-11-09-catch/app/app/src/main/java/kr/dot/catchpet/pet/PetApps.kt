@@ -67,7 +67,7 @@ object PetApps {
      * Apps from usage stats, launchers, our own app and apps without an icon left out: [recent] = by last use over 3 days,
      * else by foreground time over 7 days.
      */
-    fun used(ctx: Context, recent: Boolean): List<App> {
+    fun used(ctx: Context, recent: Boolean, n: Int = count(ctx)): List<App> {
         val pm = ctx.packageManager
         val usm = ctx.getSystemService(android.app.usage.UsageStatsManager::class.java)
         val now = System.currentTimeMillis()
@@ -81,7 +81,7 @@ object PetApps {
             .asSequence()
             .filter { pm.getLaunchIntentForPackage(it.key) != null }
             .mapNotNull { (pkg, _) -> appOf(ctx, pkg) }
-            .take(count(ctx)).toList()
+            .take(n).toList()
     }
 
     private fun appOf(ctx: Context, pkg: String): App? {
@@ -90,9 +90,9 @@ object PetApps {
     }
 
     /** The chosen apps still installed, in the chosen order. */
-    fun chosenApps(ctx: Context): List<App> {
+    fun chosenApps(ctx: Context, pkgs: List<String> = chosen(ctx)): List<App> {
         val pm = ctx.packageManager
-        return chosen(ctx).mapNotNull { pkg ->
+        return pkgs.mapNotNull { pkg ->
             runCatching { val ai = pm.getApplicationInfo(pkg, 0); App(pkg, pm.getApplicationLabel(ai).toString(), pm.getApplicationIcon(ai)) }.getOrNull()
         }
     }

@@ -61,7 +61,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.foundation.gestures.detectTapGestures
 
 /** The fixed first three pages (spec §1c) plus user boards, as the editor and the carousel list them. */
-internal fun widgetsBoard(c: AppConfig) = BoardOps.fit(Board(BoardOps.WIDGETS, "기본 페이지", Layout.TWO, listOf(c.widgetLeft, c.widgetRight)))
+internal fun widgetsBoard(c: AppConfig) = BoardOps.fit(Board(BoardOps.WIDGETS, kr.dot.sb.model.NewNames.widgetsPage, Layout.TWO, listOf(c.widgetLeft, c.widgetRight)))
 
 /** plan-r15 B2: the privacy policy, published from the dot-lab repo (GitHub Pages). */
 internal const val PRIVACY_URL = "https://dot-connects.github.io/dot-lab/works/2026-11-09-standby/page/privacy.html"

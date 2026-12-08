@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ad_gate_title">광고 보고 꾸미기</string>
+    <string name="ad_gate_body">광고 보면 30분 동안 자유롭게 꾸밀 수 있어요</string>
+    <string name="ad_gate_watch">광고 보기</string>
+    <string name="ad_gate_cancel">취소</string>
+</resources>

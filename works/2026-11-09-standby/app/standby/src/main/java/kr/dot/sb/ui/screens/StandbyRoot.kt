@@ -265,6 +265,7 @@ internal fun RootImpl(
                             styleOf = { f -> edits[f] ?: config.clockStyle(f) },
                             onPick = { f, s -> edits[f] = s; onStyleChange(f, s) },
                             onPickPhotos = { actions.openSettings("photos") },
+                            onLockedEdit = { face -> actions.openSettings(kr.dot.sb.settings.Routes.clock(face)) },
                         )
                         null -> {}
                         else -> ref.board?.let { BoardPage(it, state, config, boardActions) }

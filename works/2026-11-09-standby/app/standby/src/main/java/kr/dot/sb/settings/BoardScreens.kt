@@ -83,12 +83,6 @@ private fun <T> List<T>.moved(i: Int, d: Int): List<T> {
 internal fun pageName(p: PageRef): String = p.board?.name ?: stringResource(when (p.index) { 0 -> R.string.board_page_widgets; 1 -> R.string.board_page_photos; else -> R.string.board_page_clock })
 
 /**
- * The fixed first page's Korean name, kept as a plain constant for non-composable callers (Preview.kt pageSlides, tests).
- * Screens in this file show [R.string.board_page_widgets] instead.
- */
-internal const val WIDGETS_PAGE = "기본 페이지"
-
-/**
  * plan-r15 F5 slot names by place instead of number ("왼쪽 칸", "오른쪽 위 칸"), read off the layout's landscape
  * rectangles: a slot narrower than the screen is 왼쪽 / 가운데 / 오른쪽, one shorter than it 위 / 아래.
  */
@@ -123,6 +117,7 @@ internal fun slotNames(layout: Layout): List<String> {
  */
 @Composable
 fun PagesScreen(config: AppConfig, update: Update, nav: Nav, back: () -> Unit) {
+    val adGate = kr.dot.sb.data.rememberAdGate()
     val state = remember(config.styles, config.boards, config.widgetLeft, config.widgetRight, config.city, config.use24h) { Sample.state(config) }
     var adding by remember { mutableStateOf(false) }
     var starting by remember { mutableStateOf(false) }
@@ -204,15 +199,15 @@ fun PagesScreen(config: AppConfig, update: Update, nav: Nav, back: () -> Unit) {
         if (adding) Sheet(stringResource(R.string.board_add_page), { adding = false }) {
             Group {
                 item {
-                    NavRow(stringResource(R.string.board_blank_page), {
+                    NavRow(stringResource(R.string.board_blank_page), { adGate {
                         val id = BoardOps.add(config).boards.last().id
                         update { BoardOps.add(it) }
                         adding = false
                         nav.push(Routes.board(id))
-                    }, subtitle = stringResource(R.string.board_blank_page_sub))
+                    } }, subtitle = stringResource(R.string.board_blank_page_sub))
                 }
                 BoardOps.missingPresets(config).forEach { b ->
-                    item { NavRow(b.name, { update { BoardOps.addPreset(it, b) }; adding = false }, subtitle = stringResource(R.string.board_recommended, stringResource(b.layout.label))) }
+                    item { NavRow(b.name, { adGate { update { BoardOps.addPreset(it, b) }; adding = false } }, subtitle = stringResource(R.string.board_recommended, stringResource(b.layout.label))) }
                 }
             }
         }
@@ -446,6 +441,7 @@ private data class PickTarget(val slot: Int, val index: Int?) // index null = ap
  */
 @Composable
 fun BoardEditorScreen(id: String, config: AppConfig, update: Update, nav: Nav, env: SettingsEnv, back: () -> Unit) {
+    val adGate = kr.dot.sb.data.rememberAdGate()
     val idx = config.boards.indexOfFirst { it.id == id }
     val board = config.boards[idx]
     var selected by rememberSaveable { mutableIntStateOf(0) }
@@ -546,7 +542,7 @@ fun BoardEditorScreen(id: String, config: AppConfig, update: Update, nav: Nav, e
 
                 }
                 Gap(16.dp)
-                ActionButton(stringResource(R.string.board_duplicate), { update { BoardOps.duplicate(it, idx) }; back() }, Modifier.fillMaxWidth(), primary = false)
+                ActionButton(stringResource(R.string.board_duplicate), { adGate { update { BoardOps.duplicate(it, idx) }; back() } }, Modifier.fillMaxWidth(), primary = false)
                 if (BoardOps.deletable(board)) {
                     Gap(10.dp)
                     ActionButton(stringResource(R.string.board_delete_page), { deleting = true }, Modifier.fillMaxWidth(), danger = true)
