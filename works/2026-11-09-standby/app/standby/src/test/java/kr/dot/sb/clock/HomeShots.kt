@@ -59,13 +59,13 @@ class HomeShots {
 
     private fun shots(qualifiers: String, tag: String, items: List<Pair<String, @Composable () -> Unit>>) {
         if (items.isEmpty()) return
-        RuntimeEnvironment.setQualifiers(qualifiers)
+        RuntimeEnvironment.setQualifiers(kr.dot.sb.loc(qualifiers))
         var current by mutableStateOf(items.first().second)
         rule.setContent { ProvideTheme(theme) { Box(Modifier.fillMaxSize()) { current() } } }
         for ((name, content) in items) {
             current = content
             rule.waitForIdle()
-            rule.onRoot().captureRoboImage("build/shots/iphone/home/$name-$tag.png")
+            rule.onRoot().captureRoboImage("${kr.dot.sb.SHOTS_DIR}/iphone/home/$name-$tag.png")
         }
     }
 
@@ -218,10 +218,10 @@ class HomeShots {
         RuntimeEnvironment.setQualifiers(Device.FOLD_COVER_L.qualifiers)
         rule.setContent { kr.dot.sb.ui.board.BoardView(b, Fixtures.full(), config, object : StandbyActions {}) }
         rule.waitForIdle()
-        rule.onRoot().captureRoboImage("build/shots/iphone/home/calendar-bigdate-board-fold-cover-land.png")
+        rule.onRoot().captureRoboImage("${kr.dot.sb.SHOTS_DIR}/iphone/home/calendar-bigdate-board-fold-cover-land.png")
         rule.mainClock.autoAdvance = false
         rule.onRoot().performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.75f, height * 0.5f)) }
         rule.mainClock.advanceTimeBy(200)
-        rule.onRoot().captureRoboImage("build/shots/iphone/home/calendar-bigdate-arrows-fold-cover-land.png")
+        rule.onRoot().captureRoboImage("${kr.dot.sb.SHOTS_DIR}/iphone/home/calendar-bigdate-arrows-fold-cover-land.png")
     }
 }

@@ -39,13 +39,13 @@ class StoreShots(private val name: String, private val c: Case) {
     /** [font] = the board clock's font (its theme default otherwise); [texture] = a card texture edit. */
     data class Case(
         val board: Board, val theme: Theme = Theme.IPHONE, val key: String = "full", val device: Device = Device.BAR_L,
-        val font: FontId? = null, val texture: Texture? = null,
+        val font: FontId? = null, val texture: Texture? = null, val color: Long? = null,
     )
 
     @Test fun shot() {
         val s = BoardShots.stateOf(c.key, c.board)
         val face = c.board.clockFace
-        val styles = c.font?.let { f -> mapOf(face to Themes.of(c.theme).clockDefaults(face).copy(font = f, weight = f.defaultWeight)) } ?: emptyMap()
+        val styles = c.font?.let { f -> mapOf(face to Themes.of(c.theme).clockDefaults(face).let { d -> d.copy(font = f, weight = f.defaultWeight, color = c.color ?: d.color) }) } ?: emptyMap()
         val edits = c.texture?.let { mapOf(c.theme to ThemeEdit(cardTexture = it, textureAmt = 0.7f)) } ?: emptyMap()
         val config = AppConfig(
             theme = c.theme, ddays = Fixtures.ddays, clockCardFace = face, styles = styles, themeEdits = edits,
@@ -92,6 +92,8 @@ class StoreShots(private val name: String, private val c: Case) {
             "l06-four-round-grain" to Case(b("l06", Layout.FOUR, FaceId.DIGITAL, listOf(CLOCK), listOf(TIMER), listOf(CALENDAR), listOf(WEATHER)), font = FontId.ROUNDED_HEAVY, texture = Texture.GRAIN),
             "l07-three-music-radio" to Case(b("l07", Layout.THREE, FaceId.FLIP, listOf(MUSIC), listOf(CLOCK), listOf(AGENDA)), Theme.RADIO),
             "l08-two-calendar-neon" to Case(b("l08", Layout.TWO, FaceId.DIGITAL, listOf(CALENDAR), listOf(WEATHER)), Theme.NEON),
+            // store shot 1 (T-0191): the operator's digital, Bagel Fat One in apricot, full screen
+            "e01-one-digital-bagel" to Case(b("e01", Layout.ONE, FaceId.DIGITAL, listOf(CLOCK)), font = FontId.BAGEL, color = 0xFFFDC179),
             // portrait (the phone standing up)
             "p01-big2-round-music-weather" to Case(b("p01", Layout.BIG2, FaceId.DIGITAL, listOf(CLOCK), listOf(MUSIC), listOf(WEATHER)), device = P, font = FontId.ROUNDED_HEAVY, texture = Texture.GRAIN),
             "p02-two-flip-calendar" to Case(b("p02", Layout.TWO, FaceId.FLIP, listOf(CLOCK), listOf(CALENDAR)), device = P),

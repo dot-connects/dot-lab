@@ -65,8 +65,8 @@ Android 14 이상에서 동작해요.
 # English (en-US) — 번역 등록정보 (Play Console → 스토어 등록정보 → 번역 관리 → 영어(미국))
 
 2026-12-06 초안. 이름·문구는 앱 안 영어 문자열(`res/values/strings_*.xml`)과 같은 말을 쓴다 (테마 Default·Paper·Radio·
-Mood light·Sky·Neon·Terminal, 카드 Countdown·Focus timer·Memories 등). 영어 스크린샷은 아직 없다 — 한국어 샷을 쓰면
-안 되고, StoreShots 를 `en-rUS` 로 다시 찍어야 한다.
+Mood light·Sky·Neon·Terminal, 카드 Countdown·Focus timer·Memories 등). 2026-12-09 Play 에 넣음: 영어(미국)를 **기본 언어**로(한국어는 번역), 아이콘 + 영어 대표 이미지 +
+영어 샷 8장(`mockups/promo-2026-12/v3/store_en.py`, 앱 화면은 `-Pshot.locale=en` 렌더) → 검토 제출.
 
 ## App name (30)
 

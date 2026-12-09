@@ -79,7 +79,7 @@ android {
             isIncludeAndroidResources = true
             // r9 shot filters: -Pshot.themes=IPHONE,DAYPAPER -Pshot.group=board
             all { t ->
-                listOf("shot.themes", "shot.group").forEach { k -> project.findProperty(k)?.let { t.systemProperty(k, it) } }; t.systemProperty("shot.second", "10")
+                listOf("shot.themes", "shot.group", "shot.locale").forEach { k -> project.findProperty(k)?.let { t.systemProperty(k, it) } }; t.systemProperty("shot.second", "10")
                 // test classes over parallel JVMs; 2 by default (4C/8T, 16 GB laptop, all-session heavy-job rule 2026-11-17), -Ptest.forks=1 next to a render
                 t.maxParallelForks = (project.findProperty("test.forks") as String?)?.toInt() ?: 2; t.maxHeapSize = "1536m"
             }
