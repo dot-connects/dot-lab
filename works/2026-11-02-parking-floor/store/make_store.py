@@ -18,6 +18,8 @@ PICKS = [
     ("app/home-mock.png", "B2 C37, 말 한마디로 저장", "층·구역·번호를 크게, 누가 언제 댔는지까지"),
     ("listen/1-listening-mock.png", "버튼 누르고 말하면 끝", "\"B타워 3층 계단 옆\"처럼 평소 말투로"),
     ("listen/2-saved-mock.png", "알아듣고 바로 저장", "음성은 폰 안에서만 인식해요"),
+    ("app/caredit-mock.png", "우리 차 모양 그대로", "30가지 차 모양 × 4색, 주사위로 골라도 돼요"),
+    ("widget-preview.png", "홈 화면 위젯으로 바로", "앱을 안 열어도 층·자리가 보여요"),
     ("app/detail-mock.png", "직전 자리와 메모, 사진까지", "어제 어디 댔는지도 남아요"),
     ("app/group-mock.png", "가족과 차를 같이 써도", "그룹에 초대하면 자리가 같이 보여요"),
 ]
@@ -45,13 +47,39 @@ def feature(ic: Image.Image) -> Image.Image:
     return im
 
 
+def home(w: int, h: int) -> Image.Image:
+    """The widget shots on a plain home-screen wallpaper (a bare widget leaves most of the card empty)."""
+    im = Image.new("RGB", (w, h))
+    d = ImageDraw.Draw(im)
+    top, bot = (150, 168, 176), (58, 66, 74)
+    for y in range(h):
+        t = y / h
+        d.line((0, y, w, y), fill=tuple(round(a + (b - a) * t) for a, b in zip(top, bot)))
+    pad = 40
+    wide = Image.open(os.path.join(SHOTS, "widget-preview.png")).convert("RGBA")
+    ww = w - pad * 2
+    wide = wide.resize((ww, round(wide.height * ww / wide.width)), Image.LANCZOS)
+    im.paste(wide, (pad, 150), wide)
+    y = 150 + wide.height + 50
+    sw = (w - pad * 3) // 2
+    for i, name in enumerate(("a-2x2-1car-100.png", "p-a-2x2-light-100.png")):
+        sm = Image.open(os.path.join(SHOTS, "widget", name)).convert("RGBA")
+        sm = sm.crop((25, 25, sm.width - 25, sm.height - 25))   # drop the preview wallpaper around the widget
+        cut = Image.new("L", sm.size, 0)
+        ImageDraw.Draw(cut).rounded_rectangle((0, 0, sm.width - 1, sm.height - 1), 44, fill=255)
+        sm.putalpha(cut)
+        sm = sm.resize((sw, round(sm.height * sw / sm.width)), Image.LANCZOS)
+        im.paste(sm, (pad + i * (sw + pad), y), sm)
+    return im
+
+
 def shot(path: str, head: str, sub: str) -> Image.Image:
     im = Image.new("RGB", (1080, 1920), BG)
     d = ImageDraw.Draw(im)
     for y, text, font, color in ((90, head, ImageFont.truetype(BOLD, 64), FG), (190, sub, ImageFont.truetype(REG, 38), MUTED)):
         w = d.textlength(text, font=font)
         d.text(((1080 - w) / 2, y), text, font=font, fill=color)
-    raw = Image.open(os.path.join(SHOTS, path)).convert("RGB")
+    raw = home(652, 1412) if path == "widget-preview.png" else Image.open(os.path.join(SHOTS, path)).convert("RGB")
     if path.startswith("listen/"):   # the listen sheet covers only the lower half; the rest is a grey scrim
         raw = raw.crop((0, round(raw.height * 0.4), raw.width, raw.height))
     h = 1920 - 300 - 60
