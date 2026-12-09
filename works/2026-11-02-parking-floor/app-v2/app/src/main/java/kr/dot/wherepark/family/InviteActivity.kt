@@ -89,13 +89,20 @@ internal fun InviteScreen(group: String, inv: Invite?, failed: Boolean, back: ()
 class InviteActivity : ComponentActivity() {
     private var invite by mutableStateOf<Invite?>(null)
     private var failed by mutableStateOf(false)
+    private val gate = kr.dot.wherepark.ads.AdGate()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        load(false)
+        // plan-v5: inviting into a group that already has 2+ members costs one rewarded ad (a still-valid code does not)
+        val gid = intent.getStringExtra("groupId").orEmpty()
+        val members = kr.dot.wherepark.data.GroupStore.group(this, gid)?.members?.size ?: 0
+        val c = kr.dot.wherepark.data.Prefs.obj(this, "wp_invite")
+        val cached = c.optString("member").endsWith("|$gid") && c.optLong("expiresAt") > System.currentTimeMillis() + 60_000
+        if (members >= 2 && !cached) gate.ask = kr.dot.wherepark.ads.AdAsk.invite(cancel = { finish() }) { load(false) } else load(false)
         setContent {
             WpTheme(AppPrefs.bigText(this)) {
+                kr.dot.wherepark.ads.AdSheet(gate)
                 InviteScreen(groupName(), invite, failed, back = { finish() }, kakao = { InviteShare.sendKakao(this, it.link, InviteShare.message(it.link, groupName())) },
                     other = { InviteShare.sendOther(this, it.link, InviteShare.message(it.link, groupName())) }, copy = { InviteShare.copyCode(this, it.code) }, renew = { load(true) })
             }

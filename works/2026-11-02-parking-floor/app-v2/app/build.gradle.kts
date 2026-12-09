@@ -36,8 +36,8 @@ android {
         applicationId = "kr.dot.wherepark"
         minSdk = 33
         targetSdk = 36
-        versionCode = 20
-        versionName = "1.4.4"
+        versionCode = 21
+        versionName = "1.5.0"
         buildConfigField("String", "GIT_SHA", "\"$gitSha\"")
         buildConfigField("String", "SYNC_URL", "\"https://dot-lab-parking.dotconnects.workers.dev\"")
         buildConfigField("String", "FB_API_KEY", fb("apiKey"))
@@ -60,6 +60,15 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("upload") ?: signingConfigs.getByName("debug")
+        }
+        // 개발자용 (operator's phone): release code, minified so it fits a phone hand-off, own id "어디댔어 dev" next to the
+        // Play build; debug key, so App Links and push stay with the Play build
+        create("dev") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".dev"
+            versionNameSuffix = "-dev"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
         }
     }
     compileOptions {
@@ -98,6 +107,9 @@ dependencies {
     implementation("com.google.firebase:firebase-messaging:25.1.3")
     implementation("com.android.installreferrer:installreferrer:2.2")
     implementation("com.google.zxing:core:3.5.3")
+    // lite: the ad code lives in Play services, not the APK (review 12-09: full SDK kept ~99% of its classes through R8, +2 MB download).
+    // 25.x needs Kotlin 2.3 metadata; this app is on 2.0.21
+    implementation("com.google.android.gms:play-services-ads-lite:23.6.0")
     implementation("androidx.fragment:fragment:1.8.5") // lintVital: transitive fragment 1.1.0 trips InvalidFragmentVersionForActivityResult
     debugImplementation("androidx.compose.ui:ui-tooling")
 

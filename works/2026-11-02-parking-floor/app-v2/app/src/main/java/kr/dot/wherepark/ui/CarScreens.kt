@@ -175,8 +175,10 @@ fun CarEditScreen(draft: CarDraft, car: Car, isNew: Boolean, linked: Boolean, a:
     var v by remember { mutableIntStateOf(0) }   // bumped by each alarm switch so the rows re-read Push
     val groups = GroupStore.groups(ctx)
     val mine = car.isMine(GroupStore.me(ctx)?.id)
-    val shown = groups.filter { it.id in car.groups }
-    val dirty = draft.dirty(isNew)
+    val shownIn = groups.filter { it.id in car.groups }
+    // plan-v5: a locked shape has to be opened (ad) before it can be saved
+    val shown = if (mine) Look.fromColor(draft.color) else draft.override?.let(Look::fromColor) ?: Look.fromColor(car.color)
+    val dirty = draft.dirty(isNew) && kr.dot.wherepark.ads.Unlocks.open(ctx, shown.shape)
     WScreen(if (isNew) "차 추가" else if (mine) draft.name.ifBlank { "차" } else "${car.ownerName.orEmpty()}님 차", onBack = a.back, scroll = true,
         action = { SaveCancel(dirty, a.back, a.save) }) {
         if (mine) {
@@ -194,7 +196,7 @@ fun CarEditScreen(draft: CarDraft, car: Car, isNew: Boolean, linked: Boolean, a:
                 Li(car.name, sub = "${car.ownerName.orEmpty()}님 차")
                 Li("차량번호", last = true, right = car.plate ?: "없음")
             }
-            Text("${shown.joinToString("·") { it.name }} 그룹에서 같이 봐요. 이름·번호는 차 주인만 바꿀 수 있어요.", Modifier.padding(horizontal = 4.dp), style = ts(13.sp, color = Wp.MU))
+            Text("${shownIn.joinToString("·") { it.name }} 그룹에서 같이 봐요. 이름·번호는 차 주인만 바꿀 수 있어요.", Modifier.padding(horizontal = 4.dp), style = ts(13.sp, color = Wp.MU))
         }
         WCard {
             Text("이 차의 블루투스", style = ts(13.sp, color = Wp.MU))
@@ -216,7 +218,7 @@ fun CarEditScreen(draft: CarDraft, car: Car, isNew: Boolean, linked: Boolean, a:
         if (mine && !isNew && groups.isNotEmpty()) {
             Sect("이 차가 보이는 그룹")
             WList { groups.forEachIndexed { i, g -> ToggleLi(g.name, g.id in car.groups, last = i == groups.lastIndex) { a.share(g.id, it) } } }
-            if (shown.size >= 2) Text("두 그룹 모두 같은 자리를 봐요. 누가 대든 마지막 자리 하나로 맞춰져요.", Modifier.padding(horizontal = 4.dp), style = ts(13.sp, color = Wp.MU))
+            if (shownIn.size >= 2) Text("두 그룹 모두 같은 자리를 봐요. 누가 대든 마지막 자리 하나로 맞춰져요.", Modifier.padding(horizontal = 4.dp), style = ts(13.sp, color = Wp.MU))
         }
         if (mine && !isNew) Btn("이 차 지우기", BtnKind.GHOST, fg = Wp.DANGER, onClick = { confirm = true })
     }

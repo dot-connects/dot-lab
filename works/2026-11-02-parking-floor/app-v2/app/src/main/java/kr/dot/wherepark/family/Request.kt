@@ -156,6 +156,7 @@ internal fun AcceptScreen(name: String, groups: List<Group>, own: Boolean, state
 class RequestActivity : ComponentActivity() {
     private var req by mutableStateOf<Pair<String, String>?>(null)
     private var state by mutableStateOf(AcceptState.ASK)
+    private val gate = kr.dot.wherepark.ads.AdGate()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -163,8 +164,13 @@ class RequestActivity : ComponentActivity() {
         req = JoinRequest.fromUri(intent?.data) ?: run { finish(); return }
         setContent {
             WpTheme(AppPrefs.bigText(this)) {
+                kr.dot.wherepark.ads.AdSheet(gate)
                 val (id, name) = req ?: return@WpTheme
-                AcceptScreen(name, GroupStore.groups(this), JoinRequest.pending(this)?.hash == id, state, accept = { g -> accept(id, g) }, no = { finish() }, create = {
+                AcceptScreen(name, GroupStore.groups(this), JoinRequest.pending(this)?.hash == id, state, accept = { g ->
+                    // plan-v5: letting someone in counts as inviting; a group of 2+ asks for one rewarded ad first
+                    if ((GroupStore.group(this, g)?.members?.size ?: 0) >= 2) gate.ask = kr.dot.wherepark.ads.AdAsk.invite(cancel = {}) { accept(id, g) }
+                    else accept(id, g)
+                }, no = { finish() }, create = {
                     startActivity(Intent(this, AddGroupActivity::class.java))
                     finish()
                 })

@@ -76,7 +76,7 @@ object Onboarding {
 
 /** Car step inputs; the car id exists before saving so the Bluetooth link can be stored against it. */
 class CarStep(val carId: String) {
-    var look by mutableStateOf(Look.random(kotlin.random.Random.Default))
+    var look by mutableStateOf(kr.dot.wherepark.ads.Unlocks.freeLook())
     var car by mutableStateOf("")
     var plate by mutableStateOf("")
     var linked by mutableStateOf(false)
@@ -115,7 +115,7 @@ fun Step1(start: () -> Unit) = WScreen(null, gap = 18.dp, footer = {
 
 @Composable
 fun StepCar(s: CarStep, link: () -> Unit, skip: () -> Unit, next: () -> Unit) = WScreen(null, gap = 14.dp, scroll = true, footer = {
-    Btn("다음", BtnKind.ACC, enabled = s.ready, onClick = next)
+    Btn("다음", BtnKind.ACC, enabled = s.ready && kr.dot.wherepark.ads.Unlocks.open(LocalContext.current, s.look.shape), onClick = next)
     Btn("다음에 하기", BtnKind.GHOST, onClick = skip)
     Caption("차는 나중에 더 넣을 수 있어요")
 }) {

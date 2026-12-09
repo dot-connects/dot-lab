@@ -114,6 +114,7 @@ class AddGroupActivity : ComponentActivity() {
     private var busy by mutableStateOf(false)
     private var error by mutableStateOf<String?>(null)
     private var count by mutableStateOf(0)
+    private val gate = kr.dot.wherepark.ads.AdGate()
 
     override fun onResume() { super.onResume(); count = GroupStore.groups(this).size }
 
@@ -123,6 +124,7 @@ class AddGroupActivity : ComponentActivity() {
         count = GroupStore.groups(this).size
         setContent {
             WpTheme(AppPrefs.bigText(this)) {
+                kr.dot.wherepark.ads.AdSheet(gate)
                 if (creating) CreateGroupScreen(!GroupStore.joined(this), CarStore.mine(this), busy, error, back = { creating = false }, create = ::create)
                 else AddGroupSheet(count, back = { finish() }, create = { error = null; creating = true },
                     join = { startActivity(Intent(this, JoinActivity::class.java)); finish() },
@@ -131,7 +133,13 @@ class AddGroupActivity : ComponentActivity() {
         }
     }
 
+    /** plan-v5: the first group is free, every further one after a rewarded ad (joining is always free). */
     private fun create(group: String, me: String, on: Set<String>) {
+        if (busy) return
+        if (GroupStore.groups(this).isNotEmpty()) gate.ask = kr.dot.wherepark.ads.AdAsk.group { make(group, me, on) } else make(group, me, on)
+    }
+
+    private fun make(group: String, me: String, on: Set<String>) {
         if (busy) return
         busy = true; error = null
         val app = applicationContext

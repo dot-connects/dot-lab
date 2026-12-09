@@ -133,6 +133,13 @@ class MainActivity : ComponentActivity() {
 
     private val top get() = stack.last()
     private fun go(n: Nav) { stack = stack + n }
+
+    /** plan-v5: the first car is free, every further one after a rewarded ad. */
+    private val adGate = kr.dot.wherepark.ads.AdGate()
+    private fun addCar() {
+        if (CarStore.mine(this).isEmpty()) go(Nav.Edit(null))
+        else adGate.ask = kr.dot.wherepark.ads.AdAsk.car2 { go(Nav.Edit(null)) }
+    }
     private fun back() { if (stack.size > 1) stack = stack.dropLast(1) else finish() }
     private fun reset(n: Nav) { stack = listOf(n) }
 
@@ -163,7 +170,7 @@ class MainActivity : ComponentActivity() {
         bigText = AppPrefs.bigText(this)
         route()
         openCar(intent)
-        setContent { WpTheme(bigText) { App(); BtPicker(); LinkAskDialog() } }
+        setContent { WpTheme(bigText) { App(); BtPicker(); LinkAskDialog(); kr.dot.wherepark.ads.AdSheet(adGate) } }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -282,7 +289,7 @@ class MainActivity : ComponentActivity() {
         HomeScreen(d, AppActions(
             speak = ::listen, openCar = { go(Nav.Detail(it)) }, plate = { go(Nav.Plate(it)) }, settings = { go(Nav.Settings) },
             fixMic = { listen(null) }, addGroup = { startActivity(Intent(this, AddGroupActivity::class.java)) },
-            addCar = { go(Nav.Edit(null)) }, linkBt = { id -> linkBt(id) { tick++ } },
+            addCar = ::addCar, linkBt = { id -> linkBt(id) { tick++ } },
             invite = { startActivity(Intent(this, InviteActivity::class.java).putExtra("groupId", it)) },
         ))
     }
@@ -342,7 +349,7 @@ class MainActivity : ComponentActivity() {
         val myCars = cars.filter { it.isMine(GroupStore.me(this)?.id) }
         val d = draft?.takeIf { it.first == n }?.second ?: run {
             val car = cars.firstOrNull { it.id == n.carId }
-                ?: Car(newCarId(), "", Look.random(kotlin.random.Random.Default, myCars.map { it.color }.toSet()).id, null, (cars.maxOfOrNull { it.order } ?: -1) + 1)
+                ?: Car(newCarId(), "", kr.dot.wherepark.ads.Unlocks.freeLook(myCars.map { it.color }.toSet()).id, null, (cars.maxOfOrNull { it.order } ?: -1) + 1)
             CarDraft(car, AppPrefs.lookOverride(this, car.id)).also { draft = n to it; draftLinkId = car.id }
         }
         val id = draftLinkId!!
@@ -474,7 +481,7 @@ class MainActivity : ComponentActivity() {
 
     private fun settingsActions() = SettingsActions(
         back = ::back,
-        editCar = { go(Nav.Edit(it)) },
+        editCar = { if (it == null) addCar() else go(Nav.Edit(it)) },
         testNotice = {
             val cars = CarStore.cars(this)
             val car = cars.firstOrNull { CarLinkStore.address(this, it.id) != null } ?: cars.firstOrNull()

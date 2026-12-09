@@ -36,6 +36,11 @@ object Icons {
         "cam" to listOf("M4.5 8h3l1.5-2.5h6L16.5 8h3v10.5h-15z", circle(12f, 13f, 3.2f)),
         "plus" to listOf("M12 5v14M5 12h14"),
         "pin" to listOf("M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0 1 13 0c0 4.8-6.5 11-6.5 11z", circle(12f, 10f, 2.3f)),
+        "play" to listOf("M8.5 5.8v12.4L18.3 12z"),
+        "lock" to listOf("M6.5 11h11a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1 -1.5 1.5h-11a1.5 1.5 0 0 1 -1.5 -1.5v-6a1.5 1.5 0 0 1 1.5 -1.5z", "M8.5 11V8a3.5 3.5 0 0 1 7 0v3"),
+        "lockx" to listOf("M6.5 11h11a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1 -1.5 1.5h-11a1.5 1.5 0 0 1 -1.5 -1.5v-6a1.5 1.5 0 0 1 1.5 -1.5z", "M8.5 11V8a3.5 3.5 0 0 1 7 0v3", "M3.5 3.5l17 17"),
+        "person" to listOf(circle(10f, 8f, 3.5f), "M3 20c0-4 3-6 7-6s7 2 7 6M19 7v6M16 10h6"),
+        "group" to listOf(circle(8f, 9f, 3f), circle(16f, 9f, 3f), "M2.5 20c0-3 2.6-5 5.5-5s5.5 2 5.5 5M13 15.4c.9-.3 1.9-.4 3-.4 2.9 0 5.5 2 5.5 5"),
         "dice" to listOf("M7 4h10a3 3 0 0 1 3 3v10a3 3 0 0 1 -3 3H7a3 3 0 0 1 -3 -3V7a3 3 0 0 1 3 -3z",
             circle(8.5f, 8.5f, .6f), circle(15.5f, 8.5f, .6f), circle(12f, 12f, .6f), circle(8.5f, 15.5f, .6f), circle(15.5f, 15.5f, .6f)),
     )
