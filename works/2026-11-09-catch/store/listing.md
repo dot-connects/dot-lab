@@ -25,7 +25,7 @@ Drafted 2026-11-18. Lab copy rules: no "AI" word in the first line, no "무료" 
 ■ 털뭉치 펫 그림
 - 도감의 사진 한 장으로 털뭉치나 피규어 모양의 움직이는 펫 그림을 만들 수 있어요. 그림은 이미지 생성 모델이 그려요.
 - 사람이 찍힌 사진은 보내기 전에 한 번 더 확인해요.
-- 지금 테스트 버전에서는 한 기기에 미리보기 10번, 펫 그림 5장까지 만들 수 있어요. 구매는 다음 버전에서 열려요.
+- 지금 테스트 버전에서는 한 기기에 미리보기 10번, 펫 그림 5번까지 그냥 만들 수 있어요. 그 뒤로는 펫 그림 한 번(털뭉치·피규어 두 가지)에 500원이에요.
 
 ■ 개인정보
 - 가입이 없고, 광고와 사용 분석 도구가 없어요.
@@ -37,7 +37,7 @@ Drafted 2026-11-18. Lab copy rules: no "AI" word in the first line, no "무료" 
 ## 그래픽
 - 아이콘 512×512: `out/store-icon-512.png` (있음).
 - 그래픽 이미지 1024×500: `store/graphics/feature-1024x500.png` (있음, 11-19).
-- 휴대전화 스크린샷 4장: `store/shots/shot1~4.png` (11-19, 1~3 = 실제 화면 StoreShotTest, 4 = 홈 화면 합성 make_home.py, 글귀 frame.py)
+- 휴대전화 스크린샷 5장 (12-09): act-camera(에뮬레이터 카메라 뽑기) · shot2 · shot3 · act-homepet(에뮬레이터 홈 화면 펫) · shot1. shot1~3 = StoreShotTest + frame.py, act-* = act_frame.py
 
 ## 찍을 화면
 1. 뽑기: 카메라에 고양이(또는 강아지)가 비치고 집게가 내려오는 순간.
