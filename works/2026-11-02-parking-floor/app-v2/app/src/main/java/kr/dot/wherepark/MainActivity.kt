@@ -133,6 +133,8 @@ class MainActivity : ComponentActivity() {
 
     private val top get() = stack.last()
     private fun go(n: Nav) { stack = stack + n }
+    /** Tabs of one car screen (v9 C): 자리 and 차 replace each other, so back leaves the car either way. */
+    private fun swap(n: Nav) { stack = stack.dropLast(1) + n }
 
     /** plan-v5: the first car is free, every further one after a rewarded ad. */
     private val adGate = kr.dot.wherepark.ads.AdGate()
@@ -247,8 +249,9 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun App() {
         val t = tick
-        BackHandler(stack.size > 1) { if (top is Nav.Edit) cancelEdit() else back() }
-        if (askLeave) LeaveDialog(stay = { askLeave = false }, leave = { askLeave = false; dropEdit() }, save = { askLeave = false; saveEdit() })
+        BackHandler(stack.size > 1) { if (top is Nav.Edit) leaveEdit(::back) else back() }
+        if (askLeave) LeaveDialog(stay = { askLeave = false; afterLeave = null }, leave = { askLeave = false; dropEdit(afterLeave ?: ::back) },
+            save = { askLeave = false; saveEdit(afterLeave ?: ::back) })
         when (val n = top) {
             Nav.Home -> Home(t)
             is Nav.Detail -> CarOr(n.carId) { car -> Detail(car, t) }
@@ -310,7 +313,7 @@ class MainActivity : ComponentActivity() {
             value = park?.let { p -> withContext(Dispatchers.IO) { LocalData.photo(applicationContext, p) } }
         }
         DetailScreen(car, park, photo, System.currentTimeMillis(), DetailActions(
-            back = ::back, edit = { go(Nav.Edit(car.id)) }, fix = { listen(car.id, "edit") }, speak = { listen(car.id) },
+            back = ::back, edit = { swap(Nav.Edit(car.id)) }, fix = { listen(car.id, "edit") }, speak = { listen(car.id) },
             plate = { go(Nav.Plate(car.id)) }, history = { go(Nav.History(car.id)) },
             photo = { park?.let(::takePhoto) }, took = { park?.let(::tookCar) }, openPhoto = { photo?.let(::viewPhoto) },
         ), park?.iAmDriver(GroupStore.me(this)?.id) ?: true)
@@ -356,8 +359,10 @@ class MainActivity : ComponentActivity() {
         val car = cars.firstOrNull { it.id == id } ?: Car(id, d.name, d.color, null, 0)
         CarEditScreen(d, car, n.carId == null, tick >= 0 && CarLinkStore.address(this, id) != null, EditActions(
             share = { g, on -> share(id, g, on) },
-            save = ::saveEdit,
-            back = ::cancelEdit,
+            save = { saveEdit(toSpot(n)) },
+            back = { leaveEdit(::back) },
+            cancel = { leaveEdit(toSpot(n)) },
+            spot = { leaveEdit(toSpot(n)) },
             link = { linkBt(id) { tick++ } },
             unlink = { CarLink.unlink(this, id); tick++ },
             delete = { deleteCar(id) },
@@ -372,16 +377,22 @@ class MainActivity : ComponentActivity() {
         return top == n && d.dirty(n.carId == null)
     }
 
-    private fun cancelEdit() { if (editDirty()) askLeave = true else dropEdit() }
+    private var afterLeave: (() -> Unit)? = null
+
+    /** Where [취소]·[저장]·the 자리 tab go: an existing car back to its 자리 tab, a new car out of the screen. */
+    private fun toSpot(n: Nav.Edit): () -> Unit = n.carId?.let { id -> { swap(Nav.Detail(id)) } } ?: ::back
+
+    /** Leaving 차 편집 by any way (back, [취소], 자리 tab) asks first when something changed (operator 12-10: (a) ask on tab switch too). */
+    private fun leaveEdit(then: () -> Unit) { if (editDirty()) { afterLeave = then; askLeave = true } else dropEdit(then) }
 
     /** Drop the draft; a Bluetooth link made for a new car that is never saved would linger, so it goes too. */
-    private fun dropEdit() {
+    private fun dropEdit(then: () -> Unit) {
         val id = draftLinkId
         if (draft?.first?.carId == null && id != null && CarStore.cars(this).none { it.id == id }) CarLink.unlink(this, id)
-        draft = null; back()
+        draft = null; afterLeave = null; then()
     }
 
-    private fun saveEdit() {
+    private fun saveEdit(then: () -> Unit) {
         val (n, d) = draft ?: return
         if (!d.dirty(n.carId == null)) return
         val id = draftLinkId ?: return
@@ -389,7 +400,7 @@ class MainActivity : ComponentActivity() {
         if (old != null && !old.isMine(GroupStore.me(this)?.id)) AppPrefs.setLookOverride(this, id, d.override)
         else saveDraft(leaving = true)
         Toast.makeText(this, "저장했어요", Toast.LENGTH_SHORT).show()
-        draft = null; back()
+        draft = null; afterLeave = null; then()
     }
 
     private fun saveDraft(leaving: Boolean = false) {

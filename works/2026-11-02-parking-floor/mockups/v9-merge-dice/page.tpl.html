@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>어디댔어 시안 v9</title>
+<meta name="claude:search" content="주차 위치 앱의 디자인 시안 페이지. 차 고르기 카드의 주사위 버튼 세 가지와, 차 상세 화면과 차 설정 화면을 하나로 합치는 세 가지 방법을 폰 크기 화면으로 눌러 볼 수 있다. 밝은 회색 바탕에 흰 카드, 주황 강조색.">
+<style>
+/* VOICE: 앱 시안 페이지, 설명은 짧게, 화면이 주인공
+   IDEA: 실제 앱 화면을 1 CSS px = 1 dp 로 그린 폰 화면들
+   PICTURE: 눌러 보는 주사위 3개, 눌러 보는 합친 화면 3개
+   COLOUR and TYPE: 앱 토큰 그대로 (BG E9E7E3, SF F6F5F2, FG 161616, MU 65635F, ACC FF6A13), Pretendard
+   LAYOUT: 한 줄 세로, 폰 폭 360 */
+@import url("https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css");
+:root{color-scheme:light dark;--page:light-dark(#d9d6d0,#1b1a19);--txt:light-dark(#161616,#eceae6);--mu2:light-dark(#55534f,#a9a6a0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--page);color:var(--txt);font:16px/1.55 Pretendard,system-ui,sans-serif;overflow-x:clip;padding:0 max(14px,env(safe-area-inset-left)) 60px}
+h1{font-size:30px;line-height:1.1;margin:26px 0 6px;text-wrap:balance}
+h2{font-size:22px;margin:40px 0 4px}
+.lead{color:var(--mu2);margin:0 0 6px;max-width:640px}
+.wrap{max-width:1160px;margin:0 auto}
+.grid{display:flex;flex-wrap:wrap;gap:22px;align-items:flex-start}
+.opt{width:360px;max-width:100%}
+.opt h3{font-size:18px;margin:18px 0 2px}
+.opt p{margin:0 0 10px;color:var(--mu2);font-size:14.5px}
+.rec{display:inline-block;font-size:12.5px;font-weight:700;background:#FF6A13;color:#1A0F06;border-radius:99px;padding:1px 9px;margin-left:6px;vertical-align:2px}
+.note{font-size:13.5px;color:var(--mu2);margin:8px 2px 0}
+/* ---- app tokens (light only, like the app) ---- */
+.app{--BG:#E9E7E3;--SF:#F6F5F2;--FG:#161616;--MU:#65635F;--LN:#D5D2CC;--ACC:#FF6A13;--DANGER:#C2412D;color:var(--FG);background:var(--BG);
+  border-radius:26px;width:360px;max-width:100%;position:relative;overflow:hidden;box-shadow:0 10px 30px #0003;font-size:15px}
+.card{background:var(--SF);border-radius:22px;box-shadow:0 1px 2px #00000014,0 2px 6px #00000010}
+.bar{display:flex;align-items:center;gap:8px;padding:18px 16px 12px;min-height:66px}
+.bar .back{width:32px;height:44px;display:grid;place-items:center;font-size:26px;cursor:pointer}
+.bar .ttl{font-size:23px;font-weight:800;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tx{background:none;border:0;font:inherit;font-size:16px;color:var(--FG);min-height:44px;padding:0 10px;cursor:pointer}
+.save{background:var(--ACC);color:#1A0F06;border:0;border-radius:99px;font:inherit;font-weight:700;font-size:16px;min-height:44px;padding:0 18px;cursor:pointer}
+.save[disabled]{background:#d7d3cd;color:#8a8781}
+.body{padding:0 16px 16px;display:flex;flex-direction:column;gap:10px}
+button:focus-visible,.chip:focus-visible{outline:3px solid #2b6cff;outline-offset:2px}
+/* picker */
+.pk{position:relative;padding:0 0 12px}
+.stage{position:relative;height:150px}
+.stage img{position:absolute;inset:8px 44px 0;width:calc(100% - 88px);height:142px;object-fit:contain;transition:opacity .18s}
+.arw{position:absolute;top:56px;width:32px;height:32px;border-radius:50%;background:var(--BG);border:0;font:700 18px Pretendard;cursor:pointer}
+.arw.l{left:8px}.arw.r{right:8px}
+.hide{position:absolute;top:10px;right:10px;background:var(--BG);color:var(--MU);border:0;border-radius:99px;font:700 12.5px Pretendard;height:32px;padding:0 11px 0 9px;cursor:pointer}
+.hide.on{background:var(--FG);color:#fff}
+.row{display:flex;align-items:center;gap:8px;padding:0 12px 0 14px}
+.chip{width:36px;height:36px;border-radius:50%;border:2px solid transparent;padding:3px;cursor:pointer;background:none}
+.chip i{display:block;width:100%;height:100%;border-radius:50%;border:1px solid #0000001f}
+.chip.on{border-color:var(--FG)}
+.sp{flex:1}
+/* dice holders */
+.dz{width:48px;height:48px;border:0;background:none;padding:0;cursor:pointer;position:relative;border-radius:14px}
+.dz svg,.dz canvas{position:absolute;inset:0;width:48px;height:48px}
+.dz .sh{position:absolute;left:10px;right:10px;bottom:3px;height:8px;border-radius:50%;background:radial-gradient(#0003,#0000 70%)}
+.hop{animation:hop .62s cubic-bezier(.3,.7,.3,1)}
+@keyframes hop{0%{transform:none}30%{transform:translateY(-12px) rotate(160deg) scale(.92)}62%{transform:translateY(0) rotate(340deg) scale(1.06,.9)}80%{transform:rotate(360deg) scale(.97,1.03)}100%{transform:rotate(360deg)}}
+.flat{width:44px;height:44px;border-radius:14px;background:var(--BG);display:grid;place-items:center;border:0;cursor:pointer}
+.flat svg{width:24px;height:24px;transition:transform .45s cubic-bezier(.3,1.5,.5,1)}
+/* detail pieces */
+.spot{padding:18px 18px 16px}
+.big{font:900 64px/0.9 "Inter Tight",Pretendard;letter-spacing:-.03em}
+.who{margin-top:10px;font-size:15px;color:var(--MU)}.who b{color:var(--FG)}
+.memo{margin-top:12px;background:var(--BG);border-radius:12px;padding:10px 12px;color:var(--FG);font-size:15px}
+.pill{position:absolute;top:16px;right:14px;background:var(--BG);border:0;border-radius:99px;font:14px Pretendard;color:var(--MU);min-height:40px;padding:0 13px;cursor:pointer}
+.two{display:flex;gap:8px}.two>*{flex:1}
+.nt{background:var(--SF);border:0;border-radius:99px;min-height:52px;font:700 16px Pretendard;color:var(--FG);cursor:pointer;box-shadow:0 1px 2px #00000014}
+.dark{background:var(--FG);color:#fff;border:0;border-radius:99px;min-height:56px;font:700 17px Pretendard;width:100%;cursor:pointer}
+.ghost{background:none;border:1.5px solid var(--LN);border-radius:99px;min-height:52px;font:700 16px Pretendard;width:100%;color:var(--FG);cursor:pointer}
+.list{background:var(--SF);border-radius:18px;overflow:hidden}
+.li{display:flex;align-items:center;gap:10px;min-height:54px;padding:0 16px;border-bottom:1px solid var(--LN);font-size:15.5px}
+.li:last-child{border:0}.li .r{margin-left:auto;color:var(--MU);font-size:14.5px;white-space:nowrap}
+.sw{margin-left:auto;width:46px;height:28px;border-radius:99px;background:#cfcbc4;position:relative;flex:none;border:0;cursor:pointer}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .15s}
+.sw.on{background:var(--FG)}.sw.on::after{left:21px}
+.sect{font-size:13.5px;color:var(--MU);margin:10px 4px -2px}
+.field{padding:12px 16px}.field small{color:var(--MU);font-size:13px;display:block}
+.field input{border:0;background:none;font:700 20px Pretendard;color:var(--FG);width:100%;padding:2px 0;outline:0}
+.danger{color:var(--DANGER)}
+.foot{padding:4px 16px 18px;display:flex;flex-direction:column;gap:8px}
+.hero{position:relative;height:150px}
+.hero img{position:absolute;inset:10px 30px 0;width:calc(100% - 60px);height:140px;object-fit:contain}
+.plate{position:absolute;left:14px;bottom:10px;background:#fff;border:1.5px solid var(--FG);border-radius:8px;font:800 13.5px "Inter Tight",Pretendard;padding:3px 8px}
+/* A: sheet */
+.scrim{position:absolute;inset:0;background:#0006;opacity:0;pointer-events:none;transition:opacity .2s}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--BG);border-radius:24px 24px 0 0;transform:translateY(105%);transition:transform .28s cubic-bezier(.2,.8,.2,1);padding-bottom:14px;max-height:100%;overflow:auto}
+.A.open .scrim{opacity:1;pointer-events:auto}.A.open .sheet{transform:none}
+.grab{width:40px;height:4px;border-radius:9px;background:#bdb9b2;margin:8px auto 0}
+/* B: edit mode */
+.B .ed{display:none}.B.edit .ed{display:flex}.B.edit .vw{display:none}
+.B .ed.blk{display:none}.B.edit .ed.blk{display:block}
+/* C: tabs */
+.seg{display:flex;background:#dcd9d3;border-radius:99px;padding:4px;margin:0 16px 10px}
+.seg button{flex:1;border:0;background:none;min-height:40px;border-radius:99px;font:700 15px Pretendard;color:var(--MU);cursor:pointer}
+.seg button.on{background:var(--SF);color:var(--FG);box-shadow:0 1px 3px #0002}
+.C [data-tab]{display:none}.C[data-on=spot] [data-tab=spot],.C[data-on=car] [data-tab=car]{display:flex}
+.toast{position:absolute;left:50%;bottom:24px;transform:translate(-50%,20px);background:var(--FG);color:#fff;border-radius:99px;padding:10px 18px;font-size:14.5px;opacity:0;transition:.2s;pointer-events:none;white-space:nowrap}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+@media (prefers-reduced-motion:reduce){.hop{animation:none}.sheet,.flat svg{transition:none}}
+</style></head><body><div class="wrap">
+<h1>어디댔어 · 주사위와 차 화면 합치기</h1>
+<p class="lead">시안 v9. 화면은 앱과 같은 크기(1px = 1dp)예요. 주사위와 버튼은 눌러 볼 수 있어요.</p>
+
+<h2>1. 주사위 버튼</h2>
+<p class="lead">지금 것은 면이 납작하고 눈 위치가 어긋나 보여요. 세 가지로 다시 그렸어요. 누르면 아무 차나 골라요.</p>
+<div class="grid" id="dice"></div>
+
+<h2>2. 차 화면 + 차 설정 합치기</h2>
+<p class="lead">지금은 홈에서 차를 누르면 자리 화면, 톱니를 누르면 설정 화면이에요. 이걸 한 화면으로 만드는 세 가지 방법이에요. 주사위는 1번 그림으로 넣어 뒀어요.</p>
+<div class="grid" id="merge"></div>
+</div>
+
+<template id="picker">
+  <div class="card pk">
+    <div class="stage"><img alt="차"><button class="arw l" aria-label="이전 모양">‹</button><button class="arw r" aria-label="다음 모양">›</button>
+      <button class="hide" aria-pressed="false"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" style="vertical-align:-2px;margin-right:4px"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>잠긴 차 숨기기</button></div>
+    <div class="row"><span class="chips" style="display:flex;gap:8px"></span><span class="sp"></span><span class="dslot"></span></div>
+  </div>
+</template>
+
+<script>
+{
+const IMG=/*IMGS*/;
+const LOCK='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" style="vertical-align:-2px;margin-right:4px"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+const PAINTS={grey:["#CFCAC2","#2B2A28"],ink:["#2B2A28","#CFCAC2"],white:["#F7F5F0","#2B2A28"],blue:["#9DB4C8","#F3EBDD"]};
+const SUV=["grey","ink","white","blue"];
+const OTHERS=Object.keys(IMG).filter(k=>!k.startsWith("suv3"));
+const $=(s,r=document)=>r.querySelector(s);
+const PIP={1:[[0,0]],2:[[-1,-1],[1,1]],3:[[-1,-1],[0,0],[1,1]],4:[[-1,-1],[1,-1],[-1,1],[1,1]],5:[[-1,-1],[1,-1],[0,0],[-1,1],[1,1]],6:[[-1,-1],[1,-1],[-1,0],[1,0],[-1,1],[1,1]]};
+const rnd=n=>Math.floor(Math.random()*n);
+
+/* ---------- D1: SVG isometric die ---------- */
+function faceG(m,n,shade,id){
+  const pips=PIP[n].map(([x,y])=>`<circle cx="${.5+x*.25}" cy="${.5+y*.25}" r="${n==1?.13:.085}" fill="${n==1?'#FF6A13':'#1D1C1A'}"/>`).join("");
+  return `<g transform="matrix(${m})"><rect x=".05" y=".05" width=".9" height=".9" rx=".2" fill="url(#${id})"/>${pips}</g>`;
+}
+function svgDie(t=1,l=3,r=2){
+  const u="d"+Math.random().toString(36).slice(2,7);
+  return `<svg viewBox="0 0 48 48" aria-hidden="true"><defs>
+   <linearGradient id="${u}t" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#f4f2ee"/></linearGradient>
+   <linearGradient id="${u}l" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ebe8e3"/><stop offset="1" stop-color="#dcd8d1"/></linearGradient>
+   <linearGradient id="${u}r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9d5ce"/><stop offset="1" stop-color="#c7c2ba"/></linearGradient></defs>
+   <path d="M24 5 41 14.5V33.5L24 43 7 33.5V14.5Z" fill="#cfcac2" stroke="#cfcac2" stroke-width="5" stroke-linejoin="round"/>
+   ${faceG("17,9.5,-17,9.5,24,5",t,0,u+"t")}${faceG("17,9.5,0,19,7,14.5",l,0,u+"l")}${faceG("17,-9.5,0,19,24,24",r,0,u+"r")}</svg>`;
+}
+function D1(onRoll){
+  const b=document.createElement("button");b.className="dz";b.setAttribute("aria-label","아무 차나");
+  b.innerHTML='<span class="sh"></span><span class="in" style="position:absolute;inset:0">'+svgDie()+'</span>';
+  const inn=$(".in",b);
+  b.onclick=()=>{onRoll();inn.classList.remove("hop");void inn.offsetWidth;inn.classList.add("hop");
+    setTimeout(()=>{inn.innerHTML=svgDie(1+rnd(6),1+rnd(6),1+rnd(6))},230)};
+  return b;
+}
+
+/* ---------- D2: three.js rounded die ---------- */
+let THREEok=null;
+function loadThree(){return THREEok||(THREEok=new Promise((ok,no)=>{const s=document.createElement("script");s.src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js";s.onload=ok;s.onerror=no;document.head.appendChild(s)}))}
+function faceTex(n){
+  const c=document.createElement("canvas");c.width=c.height=256;const g=c.getContext("2d");
+  g.fillStyle="#fbfaf7";g.fillRect(0,0,256,256);
+  for(const [x,y] of PIP[n]){const cx=128+x*62,cy=128+y*62,r=n==1?32:22;
+    const gr=g.createRadialGradient(cx-r*.25,cy-r*.3,r*.1,cx,cy,r);
+    gr.addColorStop(0,n==1?"#ff8a45":"#3a3835");gr.addColorStop(1,n==1?"#d9530c":"#121110");
+    g.fillStyle=gr;g.beginPath();g.arc(cx,cy,r,0,7);g.fill();}
+  return c;
+}
+function D2(onRoll){
+  const b=document.createElement("button");b.className="dz";b.setAttribute("aria-label","아무 차나");
+  b.innerHTML='<span class="sh"></span>';
+  const fallback=()=>{if(!b.querySelector("canvas,svg"))b.insertAdjacentHTML("beforeend",svgDie())};
+  loadThree().then(()=>{
+    const T=THREE,dpr=Math.min(3,devicePixelRatio||1);
+    const r=new T.WebGLRenderer({alpha:true,antialias:true});r.setPixelRatio(dpr);r.setSize(48,48);
+    b.appendChild(r.domElement);
+    const sc=new T.Scene(),cam=new T.PerspectiveCamera(26,1,.1,20);cam.position.set(0,0,4.5);
+    sc.add(new T.HemisphereLight(0xffffff,0xb8b2a8,.75));const dl=new T.DirectionalLight(0xffffff,.75);dl.position.set(-2,3,4);sc.add(dl);
+    const geo=new T.BoxGeometry(1,1,1,10,10,10),p=geo.attributes.position,v=new T.Vector3(),q=new T.Vector3(),R=.17,h=.5-R;
+    for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);q.set(Math.max(-h,Math.min(h,v.x)),Math.max(-h,Math.min(h,v.y)),Math.max(-h,Math.min(h,v.z)));
+      v.sub(q).normalize().multiplyScalar(R).add(q);p.setXYZ(i,v.x,v.y,v.z)}
+    geo.computeVertexNormals();
+    const mats=[2,5,1,6,3,4].map(n=>new T.MeshStandardMaterial({map:new T.CanvasTexture(faceTex(n)),roughness:.42,metalness:0}));
+    const m=new T.Mesh(geo,mats);sc.add(m);
+    const REST={x:.62,y:-.78};m.rotation.set(REST.x,REST.y,0);
+    let from={x:REST.x,y:REST.y},to={...from},t0=0,running=false;
+    const ease=t=>1-Math.pow(1-t,3);
+    function frame(now){const t=Math.min(1,(now-t0)/700),e=ease(t);
+      m.rotation.x=from.x+(to.x-from.x)*e;m.rotation.y=from.y+(to.y-from.y)*e;
+      m.position.y=Math.sin(Math.PI*Math.min(1,t*1.25))*.42;r.render(sc,cam);
+      if(t<1)requestAnimationFrame(frame);else running=false}
+    r.render(sc,cam);
+    b.onclick=()=>{onRoll();if(matchMedia("(prefers-reduced-motion:reduce)").matches)return;
+      from={x:m.rotation.x,y:m.rotation.y};const s=Math.random()<.5?1:-1;
+      to={x:from.x+Math.PI/2*(2+rnd(3))*s,y:from.y+Math.PI/2*(2+rnd(3))};t0=performance.now();if(!running){running=true;requestAnimationFrame(frame)}};
+  }).catch(()=>{fallback();b.onclick=onRoll});
+  return b;
+}
+
+/* ---------- D3: flat icon ---------- */
+function flatFace(n){return `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="5.5" fill="none" stroke="#161616" stroke-width="2"/>${PIP[n].map(([x,y])=>`<circle cx="${12+x*4.6}" cy="${12+y*4.6}" r="1.75" fill="#161616"/>`).join("")}</svg>`}
+function D3(onRoll){
+  const b=document.createElement("button");b.className="flat";b.setAttribute("aria-label","아무 차나");b.innerHTML=flatFace(5);
+  let turn=0;b.onclick=()=>{onRoll();turn+=180;const s=$("svg",b);s.style.transform=`rotate(${turn}deg)`;setTimeout(()=>{b.innerHTML=flatFace(1+rnd(6));$("svg",b).style.transform=`rotate(${turn}deg)`},150)};
+  return b;
+}
+
+/* ---------- picker ---------- */
+function picker(dieFn,onChange){
+  const el=$("#picker").content.firstElementChild.cloneNode(true);
+  const img=$("img",el),chips=$(".chips",el);let cur="suv3_grey";
+  const show=k=>{cur=k;img.style.opacity=0;setTimeout(()=>{img.src=IMG[k];img.style.opacity=1},120);
+    const isSuv=k.startsWith("suv3");chips.innerHTML=(isSuv?SUV:[k.split("_")[1]]).map(p=>{const c=PAINTS[p]||["#ddd","#999"];
+      return `<button class="chip${("suv3_"+p==k||!isSuv)?" on":""}" data-p="${p}" aria-label="색"><i style="background:linear-gradient(${c[1]} 44%,${c[0]} 44%)"></i></button>`}).join("");
+    onChange&&onChange()};
+  img.src=IMG[cur];show(cur);
+  chips.onclick=e=>{const c=e.target.closest(".chip");if(c&&cur.startsWith("suv3"))show("suv3_"+c.dataset.p)};
+  const all=Object.keys(IMG);
+  $(".arw.l",el).onclick=()=>show(all[(all.indexOf(cur)+all.length-1)%all.length]);
+  $(".arw.r",el).onclick=()=>show(all[(all.indexOf(cur)+1)%all.length]);
+  const hb=$(".hide",el);hb.onclick=()=>{const on=!hb.classList.contains("on");hb.classList.toggle("on",on);hb.setAttribute("aria-pressed",on);hb.innerHTML=LOCK+(on?"잠긴 차 숨김":"잠긴 차 숨기기")};
+  $(".dslot",el).appendChild(dieFn(()=>{let k;do k=all[rnd(all.length)];while(k==cur);show(k)}));
+  return el;
+}
+
+/* ---------- section 1 ---------- */
+const DICE=[
+  ["1. 둥근 모서리 그림 주사위",D1,"밝은 흰 주사위를 그림 한 장으로. 누르면 튀어 오르며 돌고 눈이 바뀌어요. 1의 눈만 주황. 앱에서는 벡터 그림이라 용량·배터리 거의 0.",true],
+  ["2. 진짜 3D로 굴러가는 주사위",D2,"모서리가 둥근 3D 주사위가 실제로 굴러서 다른 면으로 멈춰요. 가장 입체적이에요. 앱에서는 굴러가는 장면을 미리 그린 그림 24장으로 넣어요(약 60KB).",false],
+  ["3. 납작한 아이콘",D3,"앱의 다른 아이콘(톱니·연필)과 같은 선 굵기. 회색 버튼 안에서 반 바퀴 돌아요. 가장 조용해요.",false],
+];
+$("#dice").innerHTML=DICE.map(([t,,p,rec],i)=>`<div class="opt"><h3>${t}${rec?'<span class="rec">추천</span>':''}</h3><p>${p}</p><div class="app" style="padding:14px 16px" data-d="${i}"></div></div>`).join("");
+DICE.forEach(([, fn],i)=>$(`[data-d="${i}"]`).appendChild(picker(fn)));
+
+/* ---------- section 2 ---------- */
+const spotCard=(extra="")=>`<div class="card spot" style="position:relative"><div class="big">B4</div>
+  <button class="pill">✎ 고치기</button><div class="who"><b>동찬</b> 12월 7일 21:46 · 2일째</div><div class="memo">지하 4층 중앙</div>${extra}</div>`;
+const settings=()=>`<div class="sect">블루투스</div>
+  <div class="list"><div class="li">이 차의 블루투스<span class="r">연결됨 ›</span></div></div>
+  <div class="sect">알림 · 이 폰에만</div>
+  <div class="list"><div class="li">차에서 내리면 물어보기<button class="sw on" aria-label="켜짐"></button></div>
+   <div class="li">그룹에서 댔을 때<button class="sw on" aria-label="켜짐"></button></div>
+   <div class="li">그룹에서 가져갔을 때<button class="sw" aria-label="꺼짐"></button></div></div>
+  <div class="sect">이 차가 보이는 그룹</div>
+  <div class="list"><div class="li">우리 가족<button class="sw on" aria-label="켜짐"></button></div></div>
+  <button class="ghost danger" style="margin-top:6px">이 차 지우기</button>`;
+const fields=()=>`<div class="card field"><small>별명</small><input value="펠리" maxlength="10"></div>
+  <div class="card field"><small>차량번호 (선택)</small><input value="395보6801" maxlength="12"></div>`;
+const foot=`<div class="foot"><button class="dark">새 자리 말하기</button><button class="ghost">가져갔어요</button></div>`;
+const hero=(btn)=>`<div class="card hero"><img alt="펠리" data-img="suv3_grey"><span class="plate">395보6801</span>${btn}</div>`;
+const saveBar=(title,id)=>`<div class="bar"><button class="tx" data-x="cancel">취소</button><span class="ttl" style="text-align:center">${title}</span><button class="save" data-x="save" disabled>저장</button></div>`;
+
+const MERGE=[
+ ["A. 한 화면 + 아래에서 올라오는 편집",`
+  <div class="app A"><div class="bar"><span class="back">‹</span><span class="ttl">펠리</span></div>
+   <div class="body">${hero('<button class="pill" data-x="open">✎ 모양·이름</button>')}${spotCard()}
+    <div class="two"><button class="nt">사진 넣기</button><button class="nt">내 기록</button></div>${settings()}</div>${foot}
+   <div class="scrim" data-x="cancel"></div>
+   <div class="sheet" role="dialog" aria-label="모양·이름 바꾸기"><div class="grab"></div>${saveBar("모양·이름")}<div class="body" data-pk></div></div>
+   <div class="toast">저장했어요</div></div>`,
+  "위에 내 차 그림, 그 밑에 자리, 맨 아래 설정 스위치까지 한 장으로 스크롤. 모양·이름·번호는 [✎ 모양·이름]을 누르면 아래에서 올라오는 판에서 바꾸고 [저장]. 스위치는 지금처럼 바로 저장돼요.",false],
+ ["B. 한 화면 + 편집 모드",`
+  <div class="app B"><div class="bar vw"><span class="back">‹</span><span class="ttl">펠리</span><button class="tx" data-x="edit" style="font-weight:700">편집</button></div>
+   <div class="ed">${saveBar("차 편집")}</div>
+   <div class="body"><div class="vw">${hero("")}</div><div class="ed blk" data-pk></div>
+    <div class="vw" style="display:flex;flex-direction:column;gap:10px">${spotCard()}<div class="two"><button class="nt">사진 넣기</button><button class="nt">내 기록</button></div></div>
+    <div class="ed" style="flex-direction:column;gap:10px">${fields()}</div>
+    ${settings()}</div><div class="vw">${foot}</div><div class="toast">저장했어요</div></div>`,
+  "평소엔 A와 같은 한 장. 오른쪽 위 [편집]을 누르면 같은 자리에서 차 그림이 고르기 카드로, 이름·번호가 입력칸으로 바뀌고 위에 [취소]·[저장]이 떠요. 자리 카드와 아래 버튼은 편집 중에만 숨어요.",true],
+ ["C. 탭 두 개 (자리 | 차)",`
+  <div class="app C" data-on="spot"><div class="bar"><span class="back">‹</span><span class="ttl">펠리</span><span class="cs" style="display:none;gap:4px"><button class="tx" data-x="cancel">취소</button><button class="save" data-x="save" disabled>저장</button></span></div>
+   <div class="seg" role="tablist"><button class="on" data-t="spot" role="tab">자리</button><button data-t="car" role="tab">차</button></div>
+   <div class="body"><div data-tab="spot" style="flex-direction:column;gap:10px">${spotCard('<img data-img="suv3_grey" alt="" style="position:absolute;right:12px;bottom:58px;width:120px;height:66px;object-fit:contain">')}
+     <div class="two"><button class="nt">395보6801</button><button class="nt">사진 넣기</button></div>
+     <div class="list"><div class="li">내 기록<span class="r">나만 보여요 ›</span></div></div></div>
+    <div data-tab="car" style="flex-direction:column;gap:10px"><div data-pk></div>${fields()}${settings()}</div></div>
+   <div data-tab="spot" style="flex-direction:column">${foot}</div><div class="toast">저장했어요</div></div>`,
+  "지금 두 화면을 그대로 두고 위 탭으로 오가요. 화면을 넘어가지 않을 뿐 내용은 지금과 같아요. 바뀌는 게 가장 적어요. [저장]은 차 탭에서만 보여요.",false],
+];
+$("#merge").innerHTML=MERGE.map(([t,h,p,rec])=>`<div class="opt"><h3>${t}${rec?'<span class="rec">추천</span>':''}</h3><p>${p}</p>${h}</div>`).join("");
+document.querySelectorAll("[data-img]").forEach(i=>i.src=IMG[i.dataset.img]);
+
+document.querySelectorAll("#merge .app").forEach(app=>{
+  const pkHost=$("[data-pk]",app),saves=app.querySelectorAll("[data-x=save]");
+  const dirty=on=>saves.forEach(s=>s.disabled=!on);
+  pkHost.appendChild(picker(D1,()=>{if(app.dataset.ready)dirty(true)}));
+  app.dataset.ready=1;
+  if(app.classList.contains("A"))pkHost.insertAdjacentHTML("beforeend",fields());
+  app.addEventListener("input",()=>dirty(true));
+  const toast=()=>{const t=$(".toast",app);t.classList.add("on");setTimeout(()=>t.classList.remove("on"),1400)};
+  const close=()=>{app.classList.remove("open","edit");dirty(false)};
+  app.addEventListener("click",e=>{
+    const sw=e.target.closest(".sw");if(sw){sw.classList.toggle("on");sw.setAttribute("aria-label",sw.classList.contains("on")?"켜짐":"꺼짐");return}
+    const tab=e.target.closest("[data-t]");if(tab){app.dataset.on=tab.dataset.t;app.querySelectorAll("[data-t]").forEach(b=>b.classList.toggle("on",b==tab));
+      $(".cs",app).style.display=tab.dataset.t=="car"?"flex":"none";return}
+    const x=e.target.closest("[data-x]")?.dataset.x;
+    if(x=="open")app.classList.add("open");
+    if(x=="edit")app.classList.add("edit");
+    if(x=="cancel")close();
+    if(x=="save"){close();toast()}
+  });
+});
+}
+</script></body></html>

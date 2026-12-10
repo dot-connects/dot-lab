@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import java.io.File
+import androidx.compose.foundation.layout.width
 import kr.dot.wherepark.core.Car
 import kr.dot.wherepark.core.Look
 import kr.dot.wherepark.core.isMine
@@ -65,27 +66,34 @@ class DetailActions(
 
 @Composable
 fun DetailScreen(car: Car, park: Park?, photo: File?, now: Long, a: DetailActions, driver: Boolean = true) =
-    WScreen(car.name, onBack = a.back, action = { RoundIcon("gear", "차 편집", 19.dp, a.edit) }, scroll = true, footer = {
+    WScreen(car.name, onBack = a.back, scroll = true, footer = {
         Btn("새 자리 말하기", BtnKind.DARK, onClick = a.speak)
         if (park != null && park.state != ParkState.LEFT) {   // LEFT: [새 자리 말하기] already answers "어디 댔어요"
             val driving = park.state == ParkState.DRIVING
             Btn(if (driving) "운행 중이에요" else "가져갔어요", BtnKind.GHOST, enabled = !driving, onClick = a.took)
         }
     }) {
+        CarTabs(spot = true, toSpot = {}, toCar = a.edit)
         WCard {
             if (park == null) {
                 SpotLine("–", "", color = Wp.MU)
-                Text("아직 기록이 없어요", style = ts(14.5.sp, color = Wp.MU))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("아직 기록이 없어요", Modifier.weight(1f), style = ts(14.5.sp, color = Wp.MU))
+                    CarImage(CarArt.lookOf(LocalContext.current, car), Modifier.width(96.dp).height(60.dp))
+                }
             } else {
                 val (x, y) = park.spot.big()
                 Box(Modifier.semantics(mergeDescendants = true) { role = Role.Button; contentDescription = "층과 칸 고치기" }.clickable(onClick = a.fix)) {
                     SpotLine(x, y, trailing = { EditPill("고치기", "pen", a.fix) })
                 }
-                WhoLine(if (park.byOther) HomeCards.OTHER_GROUP else park.byName.ifBlank { null }, HomeCards.whenFull(park.atMs, now) + when (park.state) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.weight(1f)) { WhoLine(if (park.byOther) HomeCards.OTHER_GROUP else park.byName.ifBlank { null }, HomeCards.whenFull(park.atMs, now) + when (park.state) {
                     ParkState.DRIVING -> " · 운행 중"
                     ParkState.LEFT -> " · ${HomeCards.hm(park.leftAt ?: park.atMs)} 내림 · " + if (driver) "어디 댔는지 말해 주세요" else "위치 미입력"
                     else -> " · " + HomeCards.ago(park.atMs, now)
-                })
+                }) }
+                CarImage(CarArt.lookOf(LocalContext.current, car), Modifier.width(96.dp).height(60.dp))
+                }
                 park.spot.memo?.let { MemoLine("note", it) }
                 if (photo != null) {
                     val bmp by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, photo.path, photo.lastModified()) {
@@ -104,6 +112,22 @@ fun DetailScreen(car: Car, park: Park?, photo: File?, now: Long, a: DetailAction
         }
         WList { Li("내 기록", last = true, right = "나만 보여요 ›", onClick = a.history) }
     }
+
+/** v9 C (operator 12-10): one car screen, two tabs; 자리 = the spot, 차 = what used to be the gear's edit screen. */
+@Composable
+fun CarTabs(spot: Boolean, toSpot: () -> Unit, toCar: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clip(CircleShape).background(Color(0xFFDCD9D3)).padding(4.dp)) {
+        listOf("자리" to true, "차" to false).forEach { (label, isSpot) ->
+            val on = spot == isSpot
+            Box(Modifier.weight(1f).heightIn(min = 40.dp).then(if (on) Modifier.lift(CircleShape, 1.dp) else Modifier).clip(CircleShape)
+                .background(if (on) Wp.SF else Color.Transparent)
+                .clickable(enabled = !on) { if (isSpot) toSpot() else toCar() }
+                .semantics { role = Role.Tab; selected = on }, Alignment.Center) {
+                Text(label, style = ts(15.sp, FontWeight.Bold, if (on) Wp.FG else Wp.MU))
+            }
+        }
+    }
+}
 
 /** Mockup .spot .edit: 44 dp pill on the page colour. */
 @Composable
@@ -155,7 +179,7 @@ fun HistoryScreen(car: Car, history: List<Park>, now: Long, back: () -> Unit) = 
 }
 
 /** 차 편집 (spec 5.6): mine = edit + 알림 + 그룹 switches + delete; someone else's = read-only + 알림 + Bluetooth. Saved when leaving. */
-class EditActions(val save: () -> Unit = {}, val back: () -> Unit = {}, val link: () -> Unit = {}, val unlink: () -> Unit = {}, val delete: () -> Unit = {}, val share: (String, Boolean) -> Unit = { _, _ -> })
+class EditActions(val save: () -> Unit = {}, val back: () -> Unit = {}, val cancel: () -> Unit = {}, val spot: () -> Unit = {}, val link: () -> Unit = {}, val unlink: () -> Unit = {}, val delete: () -> Unit = {}, val share: (String, Boolean) -> Unit = { _, _ -> })
 
 class CarDraft(car: Car, overrideNow: Int? = null) {
     var name by mutableStateOf(car.name)
@@ -179,8 +203,9 @@ fun CarEditScreen(draft: CarDraft, car: Car, isNew: Boolean, linked: Boolean, a:
     // plan-v5: a locked shape has to be opened (ad) before it can be saved
     val shown = if (mine) Look.fromColor(draft.color) else draft.override?.let(Look::fromColor) ?: Look.fromColor(car.color)
     val dirty = draft.dirty(isNew) && kr.dot.wherepark.ads.Unlocks.open(ctx, shown.shape)
-    WScreen(if (isNew) "차 추가" else if (mine) draft.name.ifBlank { "차" } else "${car.ownerName.orEmpty()}님 차", onBack = a.back, scroll = true,
-        action = { SaveCancel(dirty, a.back, a.save) }) {
+    WScreen(if (isNew) "차 추가" else if (mine) draft.name.ifBlank { car.name.ifBlank { "차" } } else car.name, onBack = a.back, scroll = true,
+        action = { SaveCancel(dirty, a.cancel, a.save) }) {
+        if (!isNew) CarTabs(spot = false, toSpot = a.spot, toCar = {})
         if (mine) {
             CarPicker(Look.fromColor(draft.color), { draft.color = it.id })
             FieldCard("별명", draft.name, { draft.name = it.take(10) }, placeholder = "흰 차", underline = false)
