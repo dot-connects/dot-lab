@@ -14,8 +14,8 @@ android {
         applicationId = "kr.dot.catchpet"
         minSdk = 34 // specialUse foreground service
         targetSdk = 36
-        versionCode = 712
-        versionName = "0.8.2"
+        versionCode = 713
+        versionName = "0.8.3"
         ndk { abiFilters += "arm64-v8a" }
         // the app speaks Korean only: drop the libraries' ~80 other locales from resources.arsc (size review 11-28)
         resourceConfigurations += listOf("ko", "en")

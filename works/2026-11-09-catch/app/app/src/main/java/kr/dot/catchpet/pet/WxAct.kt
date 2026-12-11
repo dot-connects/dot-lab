@@ -65,8 +65,9 @@ class WxActView(
 
     fun params(): WindowManager.LayoutParams = WindowManager.LayoutParams(
         wPx, hPx, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+        // touchable on purpose: Android 12+ caps a NOT_TOUCHABLE overlay at 0.8 alpha (untrusted touches), which made
+        // the pet look faded while it acted (operator 12-11). The service ends the act on the first touch instead.
+        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
         PixelFormat.TRANSLUCENT,
     ).apply {
         gravity = Gravity.TOP or Gravity.START

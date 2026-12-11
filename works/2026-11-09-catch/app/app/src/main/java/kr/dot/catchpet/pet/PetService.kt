@@ -482,6 +482,8 @@ class PetService : Service() {
         val w = WxActView(winCtx ?: this, st, frames?.first.orEmpty(), frames?.second.orEmpty(), pet, v.look.frontHeight(pet.width().toFloat()), faces,
             photo = if (poses != null) v.look.front() else null, flip = b.flip(), rig = rig)
         val p = w.params()
+        // the act's window takes touches (see WxActView.params): a touch on it ends the act, so it never blocks for long
+        w.setOnTouchListener { _, e -> if (e.actionMasked == android.view.MotionEvent.ACTION_DOWN) handler.post { if (wx === w) endWx() }; true }
         if (runCatching { wm.addView(w, p) }.isFailure) { w.recycle(); return }
         wx = w; wxFrame = -1
         touchedAt = SystemClock.uptimeMillis()
