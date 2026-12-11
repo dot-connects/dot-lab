@@ -476,10 +476,10 @@ class PetService : Service() {
         val pet = petRect()
         // a photo pet: the props frames only with their poses, else its 2D props
         val rig = if (critter == null && fr != null) WxProps.rig(this) else null
-        val poses = rig?.states?.get(st.key)?.takeIf { (a, l) -> fr != null && a.size == fr.first.size && l.size == fr.second.size }
+        val poses = rig?.states?.get(st.key)?.takeIf { fr != null && it.act.size == fr.first.size && it.loop.size == fr.second.size && fr.first[0].width == 256 * it.layers.size }
         val frames = if (critter == null && poses == null) { fr?.let { (a, l) -> (a + l).forEach(android.graphics.Bitmap::recycle) }; null } else fr
         val w = WxActView(winCtx ?: this, st, frames?.first.orEmpty(), frames?.second.orEmpty(), pet, v.look.frontHeight(pet.width().toFloat()), faces,
-            photo = if (poses != null) v.look.front() else null, flip = b.flip(), rig = rig, poseAct = poses?.first.orEmpty(), poseLoop = poses?.second.orEmpty())
+            photo = if (poses != null) v.look.front() else null, flip = b.flip(), rig = rig)
         val p = w.params()
         if (runCatching { wm.addView(w, p) }.isFailure) { w.recycle(); return }
         wx = w; wxFrame = -1

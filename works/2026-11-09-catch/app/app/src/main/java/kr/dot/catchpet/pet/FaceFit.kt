@@ -18,6 +18,9 @@ class Face(
     /** Is this about the size of the silhouette's guess [g]? A face finder's hit on an eye or a tuft is not. */
     fun fits(g: Face) = w in 0.5f * g.w..1.8f * g.w
 
+    /** Left and right swapped in a picture w wide. */
+    fun mirror(w: Float) = Face(w - r, w - l, top, bottom, headTop, eyeY, noseY, mouthY, eyeDx)
+
     fun map(ox: Float, oy: Float, k: Float) = Face(ox + l * k, ox + r * k, oy + top * k, oy + bottom * k,
         oy + headTop * k, oy + eyeY * k, oy + noseY * k, oy + mouthY * k, eyeDx * k)
 
@@ -54,7 +57,7 @@ object FaceFit {
 
     private fun opaque(p: Int) = (p ushr 24) > 40
 
-    /** Column ranges, one per head: the gaps in the top 30 % of the picture, else equal parts. */
+    /** Column ranges, one per head: the gaps in the top 30 % of the picture, else the dips of its skyline. */
     internal fun spans(px: IntArray, w: Int, h: Int, n: Int): List<IntRange> {
         if (n <= 1) return listOf(0 until w)
         var top = h
@@ -73,9 +76,32 @@ object FaceFit {
         }
         if (start >= 0) runs += start..last
         val big = runs.sortedByDescending { it.last - it.first }.take(n).sortedBy { it.first }
-        val cuts = if (big.size == n) (1 until n).map { (big[it - 1].last + big[it].first) / 2 } else (1 until n).map { it * w / n }
+        val cuts = if (big.size == n) (1 until n).map { (big[it - 1].last + big[it].first) / 2 } else dips(px, w, h, n)
         val edges = listOf(0) + cuts + listOf(w)
         return (0 until n).map { edges[it] until edges[it + 1] }
+    }
+
+    /**
+     * Heads that touch, or a short one beside a tall one, leave no gap in the top band: cut at the n - 1 deepest dips
+     * of the skyline (the top pixel per column), a dip's depth counted from the lower of the tops on its two sides.
+     */
+    private fun dips(px: IntArray, w: Int, h: Int, n: Int): List<Int> {
+        val sky = IntArray(w) { x -> var y = 0; while (y < h && !opaque(px[y * w + x])) y++; y }
+        val left = IntArray(w); val right = IntArray(w)
+        for (x in 0 until w) left[x] = if (x == 0) sky[0] else min(left[x - 1], sky[x])
+        for (x in w - 1 downTo 0) right[x] = if (x == w - 1) sky[x] else min(right[x + 1], sky[x])
+        val cuts = ArrayList<Int>()
+        repeat(n - 1) {
+            var best = -1; var deep = 0
+            for (x in 1 until w - 1) {
+                val d = sky[x] - max(left[x], right[x])
+                if (d > deep && cuts.none { kotlin.math.abs(it - x) < w / (2 * n) }) { deep = d; best = x }
+            }
+            if (best < 0) return (1 until n).map { it * w / n }   // no dip: equal parts
+            var e = best; while (e + 1 < w && sky[e + 1] == sky[best]) e++   // the middle of a flat dip
+            cuts += (best + e) / 2
+        }
+        return cuts.sorted()
     }
 
     private fun head(px: IntArray, w: Int, h: Int, x0: Int, x1: Int): Head? {

@@ -1,5 +1,6 @@
 """Assets for the photo-pet weather mockup page (12-11): prop strips from bake/ (props-only bake, WX_BARE=1),
-the cat's front cell, the empty zoomed home, and data.json (poses + boxes) -> site/."""
+the cat's front cell, the empty zoomed home, and data.json (poses + boxes) -> site/.
+Needs the flat bake of the morning of 12-11 (commit 9254454a): the bare bake has since become one tile per layer."""
 import json
 from pathlib import Path
 

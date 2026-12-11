@@ -8,8 +8,9 @@ import { rig, ACTIONS } from "./weather-props.js";
 
 const q = new URLSearchParams(location.search);
 const ids = q.get("ids").split(","), only = q.get("actions")?.split(",");
-// bare=1 (photo-pet mockup, 12-11): props only (the critter's body, face and paws hidden) + "<id>-ref" (the plain front frame)
-// + "<id>-<action>-pose" (per-frame body pose and px per world unit) so a 2D photo pet can wear and move with them
+// bare=1 (photo pets, 12-11): props only, one 256 px tile per layer side by side in each frame (weather-props.js "Bare")
+// + "<id>-ref" (the plain front frame) + "<id>-<action>-pose" (per-frame body pose, px per world unit, and each layer's
+// fit, anchor and size in tile px) so a 2D photo pet can wear and move with them
 const BARE = q.has("bare");
 const R = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
 R.setPixelRatio(1); R.setSize(256, 256, false); R.outputColorSpace = THREE.SRGBColorSpace; R.setClearColor(0x000000, 0);
@@ -52,15 +53,19 @@ for (const id of ids) {
     holder.add(c.object3d); scene.add(holder);
     c.object3d.children.forEach(o => { if (o.isMesh && o.renderOrder === -1) o.visible = false; });
     c.setPose("idle"); for (let i = 0; i < 2; i++) c.update(0.016);
-    const body0 = new Set(c.object3d.children[0].children[0].children[0].children);
-    const r = rig(c, spec, { frameTopWorld: frame.mid.y + Math.max(sz.x, sz.y) * 0.56 }), st = act.setup(r), urls = [], N = act.frames, poses = [];
+    const r = rig(c, spec, { frameTopWorld: frame.mid.y + Math.max(sz.x, sz.y) * 0.56, bare: BARE }), st = act.setup(r), urls = [], N = act.frames, poses = [];
     const bodyAt = f => pose(act.body(act.loop ? (f + N) % N : Math.max(0, f)));
+    const layers = BARE ? st.layers : null, tiles = BARE && Object.assign(document.createElement("canvas"), { width: 256 * layers.length, height: 256 }), fits = [];
+    if (BARE) {   // each layer's anchor and size on the resting pet, in tile px
+      scene.updateMatrixWorld(true); cam.updateMatrixWorld(true);
+      const px = v => { const p = r.model.localToWorld(v.clone()).project(cam); return [(p.x + 1) * 128, (1 - p.y) * 128]; };
+      for (const L of layers) fits.push({ fit: L.fit, z: L.z || "front", a: L.a && px(L.a), w: L.w && Math.abs(px(L.w[1])[0] - px(L.w[0])[0]), h: L.h && Math.abs(px(L.h[1])[1] - px(L.h[0])[1]) });
+    }
     for (let f = 0; f < N; f++) {
       const b = bodyAt(f), p1 = bodyAt(f - 1), p2 = bodyAt(f - 2);
       act.props(f, st, r);
-      // bare: no turn, a flat photo pet cannot turn with its props (review 12-11); the pitch stays, it tilts the
-      // scarf's ring toward the camera so it reads as round the neck, not a hoop round the belly
-      holder.rotation.set(b.pitch * D, BARE ? 0 : b.turn * D, b.roll * D);
+      // bare: no turn and no nod, a flat photo pet cannot turn or nod with its props (review 12-11)
+      holder.rotation.set(BARE ? 0 : b.pitch * D, BARE ? 0 : b.turn * D, b.roll * D);
       const sx = b.sx ?? 1 / Math.sqrt(b.sq);
       holder.scale.set(sx, b.sq, sx); holder.position.set(b.x * H, b.y * H, 0);
       r.eyes.visible = !b.happy; r.happy.visible = b.happy; r.eyes.scale.y = b.eye;
@@ -69,17 +74,24 @@ for (const id of ids) {
       const v = Math.max(-0.5, Math.min(0.5, 0.65 * drive(b, p1) + 0.35 * drive(p1, p2))), lag = -((b.roll - p1.roll) * 0.65 + (p1.roll - p2.roll) * 0.35) * D * 2;
       for (const w of r.wob) w.o.rotation.z = w.base + w.k * (v + b.ear) + lag;
       if (BARE) {
-        const paw = r.pawColor.slice(1);
-        for (const o of r.model.children) if (body0.has(o)) o.visible = false;
-        r.model.traverse(o => { if (o.isMesh && o.material.uniforms?.uC?.value.getHexString() === paw) o.visible = false; });
+        // one render per layer: only that layer's props (no body, no paws), cut at its split depth when it has one
         poses.push({ sq: b.sq, sx: b.sx ?? 1 / Math.sqrt(b.sq), roll: b.roll, y: b.y * H, x: b.x * H });
-      }
-      R.render(scene, cam);
-      const u = R.domElement.toDataURL("image/png");
+        const vis = new Map(r.model.children.map(o => [o, o.visible])), g = tiles.getContext("2d");
+        g.clearRect(0, 0, tiles.width, 256); scene.updateMatrixWorld(true);
+        layers.forEach((L, i) => {
+          for (const o of r.model.children) o.visible = L.objs.includes(o) && vis.get(o);
+          cam.near = 0.01; cam.far = 10;
+          if (L.split) { const z = -r.model.localToWorld(L.split.clone()).applyMatrix4(cam.matrixWorldInverse).z; if (L.z === "back") cam.near = z; else cam.far = z; }
+          cam.updateProjectionMatrix(); R.render(scene, cam); g.drawImage(R.domElement, i * 256, 0);
+        });
+        cam.near = 0.01; cam.far = 10; cam.updateProjectionMatrix();
+        for (const [o, v] of vis) o.visible = v;
+      } else R.render(scene, cam);
+      const u = (BARE ? tiles : R.domElement).toDataURL("image/png");
       out[`${id}-${name}-${String(f).padStart(2, "0")}`] = u; urls.push(u);
     }
-    out[`${id}-${name}-sheet`] = await sheet(urls);
-    if (BARE) out[`${id}-${name}-pose`] = "data:application/json;base64," + btoa(JSON.stringify({ pxPerUnit: 256 / (2 * frame.d * Math.tan(Math.PI / 12)), poses }));
+    if (!BARE) out[`${id}-${name}-sheet`] = await sheet(urls);
+    else out[`${id}-${name}-pose`] = "data:application/json;base64," + btoa(JSON.stringify({ pxPerUnit: 256 / (2 * frame.d * Math.tan(Math.PI / 12)), layers: fits, poses }));
     r.dispose();
     c.object3d.traverse(o => { o.geometry?.dispose?.(); });
     window.__p = Object.keys(out).length;

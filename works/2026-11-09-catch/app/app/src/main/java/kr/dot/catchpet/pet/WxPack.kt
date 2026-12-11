@@ -26,8 +26,8 @@ import java.util.zip.ZipInputStream
 object WxPack {
     const val BASE = "https://dot-connects.github.io/dot-lab/works/2026-11-09-catch/wx3d/"
     const val FPS = 12
-    /** The photo pets' shared set: props only, no body (tools/pack-props.py). */
-    const val PROPS = "props"
+    /** The photo pets' shared set: props only, no body, one tile per layer (tools/pack-props.py). */
+    const val PROPS = "wear"
 
     /** One critter's zip; [states] = state -> (act frames, loop frames). */
     class Pack(val zip: String, val size: Long, val sha256: String, val states: Map<String, Pair<Int, Int>>)
@@ -141,14 +141,15 @@ object WxPack {
 }
 
 /**
- * The photo pets' props set (tools/pack-props.py): the frames come as WxPack's "props" zip, the body pose per frame and
- * monggeul's feet and face (what the props were baked on) ship in the APK as assets/wx-props.json.
+ * The photo pets' props set (tools/pack-props.py): the frames come as WxPack's "wear" zip, each frame one 256 px tile
+ * per layer side by side; what each layer is fitted to, the body pose per frame and monggeul's feet (what the props were
+ * baked on) ship in the APK as assets/wx-props.json.
  */
 object WxProps {
-    class Rig(
-        val feetX: Float, val feetY: Float, val bodyH: Float, val faceX: Float, val faceW: Float, val eyeY: Float, val scarfTop: Float,
-        val states: Map<String, Pair<List<FloatArray>, List<FloatArray>>>,
-    )
+    /** One tile: [fit] = what it is worn on, its anchor ([ax], [ay]) and size ([aw], [ah]) on monggeul in tile px. */
+    class Layer(val fit: String, val back: Boolean, val ax: Float, val ay: Float, val aw: Float, val ah: Float)
+    class State(val layers: List<Layer>, val act: List<FloatArray>, val loop: List<FloatArray>)
+    class Rig(val feetX: Float, val feetY: Float, val bodyH: Float, val states: Map<String, State>)
 
     @Volatile private var cached: Rig? = null
 
@@ -158,12 +159,14 @@ object WxProps {
 
     fun parse(json: String): Rig {
         val o = JSONObject(json)
-        val feet = o.getJSONArray("feet"); val face = o.getJSONObject("face")
+        val feet = o.getJSONArray("feet")
         val st = o.getJSONObject("states")
         fun poses(a: org.json.JSONArray) = (0 until a.length()).map { i -> a.getJSONArray(i).let { p -> FloatArray(5) { p.getDouble(it).toFloat() } } }
-        val l = face.getDouble("l").toFloat(); val r = face.getDouble("r").toFloat()
-        return Rig(feet.getDouble(0).toFloat(), feet.getDouble(1).toFloat(), o.getDouble("bodyH").toFloat(), (l + r) / 2, r - l,
-            face.getDouble("eyeY").toFloat(), o.getDouble("scarfTop").toFloat(),
-            st.keys().asSequence().associateWith { s -> st.getJSONObject(s).let { poses(it.getJSONArray("act")) to poses(it.getJSONArray("loop")) } })
+        fun layers(a: org.json.JSONArray) = (0 until a.length()).map { i -> a.getJSONObject(i).let { l ->
+            fun f(k: String) = l.getDouble(k).toFloat()
+            Layer(l.getString("fit"), l.getBoolean("back"), f("ax"), f("ay"), f("aw"), f("ah"))
+        } }
+        return Rig(feet.getDouble(0).toFloat(), feet.getDouble(1).toFloat(), o.getDouble("bodyH").toFloat(),
+            st.keys().asSequence().associateWith { s -> st.getJSONObject(s).let { State(layers(it.getJSONArray("layers")), poses(it.getJSONArray("act")), poses(it.getJSONArray("loop"))) } })
     }
 }

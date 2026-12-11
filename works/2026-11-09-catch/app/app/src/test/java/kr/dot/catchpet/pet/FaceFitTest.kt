@@ -17,8 +17,8 @@ import java.io.File
 /**
  * Weather props fitted to faces. The silhouette half is asserted; the look is a picture per pet in
  * build/outputs/wxfit/ (six states side by side) to open by eye. Person art (cut from phone screenshots, so not
- * in the repo) is read from $WXFIT_PEOPLE when set: one .png per pet and faces.json (BlazeFace points from the
- * same head crops FaceFinder uses).
+ * in the repo) is read from $WXFIT_PEOPLE when set: one <name>-t.png per pet and faces.json (per person pet its
+ * BlazeFace-like eye / eye / nose / mouth points; "heads": how many an animal group holds; the rest are one animal).
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -39,11 +39,25 @@ class FaceFitTest {
         assertTrue(heads[0].guess.cx < 40 && heads[1].guess.cx > 60)
     }
 
+    @Test fun aShortHeadBesideATallOneSplitsAtTheDip() {
+        // a tall 50 px blob touching a short one that starts 40 rows lower: no gap in the top band
+        val w = 100; val h = 80; val p = IntArray(w * h)
+        for (y in 0 until h) for (x in 0 until w) if (x < 50 || (y >= 40 && x < 90)) p[y * w + x] = 0xFF000000.toInt()
+        val heads = FaceFit.heads(p, w, h, 2)
+        assertEquals(2, heads.size)
+        assertTrue(heads[0].guess.cx < 50 && heads[1].guess.cx > 50)
+        assertTrue(heads[1].guess.headTop >= 40)
+    }
+
     @Test fun renderStates() {
         val arts = LinkedHashMap<String, Pair<Bitmap, Int>>()
         arts["cat"] = sheet("cat") to 1; arts["dog"] = sheet("dog") to 1
         System.getenv("WXFIT_PEOPLE")?.let { dir ->
-            for ((n, k) in listOf("kid" to 1, "two" to 2, "poodle" to 1)) File(dir, "$n-t.png").takeIf { it.isFile }?.let { arts[n] = Frames.trim(BitmapFactory.decodeFile(it.path)) to k }
+            val meta = File(dir, "faces.json").takeIf { it.isFile }?.let { JSONObject(it.readText()) }
+            for (f in File(dir).listFiles { f -> f.name.endsWith("-t.png") }.orEmpty().sortedBy { it.name }) {
+                val n = f.name.removeSuffix("-t.png")
+                arts[n] = Frames.trim(BitmapFactory.decodeFile(f.path)) to (meta?.optJSONArray(n)?.length() ?: meta?.optJSONObject("heads")?.optInt(n, 1) ?: 1)
+            }
         }
         val faces = System.getenv("WXFIT_PEOPLE")?.let { File(it, "faces.json") }?.takeIf { it.isFile }?.let { JSONObject(it.readText()) }
         val keys = listOf("rain", "cold", "dust", "sun", "snow", "hot")
@@ -55,7 +69,7 @@ class FaceFitTest {
             val refine: (Bitmap, Head) -> Face? = { _, h ->
                 val i = refineIdx++ % heads
                 // the app refines only people; an animal keeps the silhouette guess
-                if (name == "cat" || name == "dog" || name == "poodle") null else faces?.optJSONArray(name)?.optJSONObject(i)?.let { o ->
+                faces?.optJSONArray(name)?.optJSONObject(i)?.let { o ->
                     val a = o.getJSONArray("pts")
                     fun at(i: Int, j: Int) = a.getJSONArray(i).getDouble(j).toFloat()
                     Face.ofPoints(at(0, 0).coerceAtMost(at(1, 0)), if (at(0, 0) < at(1, 0)) at(0, 1) else at(1, 1), at(0, 0).coerceAtLeast(at(1, 0)),
@@ -83,21 +97,18 @@ class FaceFitTest {
     }
 
     /**
-     * The 3D props set (12-11) on the same pet: each state mid-loop (build/outputs/wxfit/<name>-3d.png), and for the
-     * first state a strip over the whole act (<name>-3d-rain.png) to see the props stay on the moving picture.
+     * The 3D props set (12-11) on the same pet: each state mid-loop (build/outputs/wxfit/<name>-3d.png), and per state
+     * a strip over the whole act (<name>-3d-<state>.png) to see the props stay on the moving picture.
      */
     private fun renderPropsSet(name: String, look: PetLook, fs: List<Face>, s: Int) {
         val ctx = org.robolectric.RuntimeEnvironment.getApplication()
-        val zip = java.util.zip.ZipFile(File("../../wx3d/props.zip"))
+        val zip = java.util.zip.ZipFile(File("../../wx3d/wear.zip"))
         val rig = WxProps.parse(File("src/main/assets/wx-props.json").readText())
         fun frames(key: String, kind: String) = generateSequence(0) { it + 1 }
-            .map { zip.getEntry("props-$key-$kind-%02d.webp".format(it)) }.takeWhile { it != null }
+            .map { zip.getEntry("wear-$key-$kind-%02d.webp".format(it)) }.takeWhile { it != null }
             .map { e -> zip.getInputStream(e).use(BitmapFactory::decodeStream)!! }.toList()
-        fun act(key: String, r: android.graphics.Rect, flip: Boolean = false): WxActView {
-            val (pa, pl) = rig.states.getValue(key)
-            return WxActView(ctx, Weather.of(key)!!, frames(key, "act"), frames(key, "loop"), r, look.frontHeight(s.toFloat()), fs,
-                photo = look.front(), flip = flip, rig = rig, poseAct = pa, poseLoop = pl)
-        }
+        fun act(key: String, r: android.graphics.Rect, flip: Boolean = false) =
+            WxActView(ctx, Weather.of(key)!!, frames(key, "act"), frames(key, "loop"), r, look.frontHeight(s.toFloat()), fs, photo = look.front(), flip = flip, rig = rig)
         val cell = 520
         val keys = listOf("rain", "cold", "dust", "sun", "snow", "hot")
         val shot = Bitmap.createBitmap(cell * 3, cell * 2, Bitmap.Config.ARGB_8888)
@@ -106,21 +117,23 @@ class FaceFitTest {
             val ox = (i % 3) * cell + (cell - s) / 2; val oy = (i / 3) * cell + (cell - s) / 2 + 60
             val v = act(key, android.graphics.Rect(ox, oy, ox + s, oy + s), flip = i == 5)
             val p = v.params()
-            val ms = (rig.states.getValue(key).first.size + 3) * 1000L / WxPack.FPS
+            val ms = (rig.states.getValue(key).act.size + 3) * 1000L / WxPack.FPS
             c.save(); c.translate(p.x.toFloat(), p.y.toFloat()); v.drawAt(c, ms); c.restore()
             v.recycle()
         }
         File("build/outputs/wxfit/$name-3d.png").outputStream().use { shot.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        val n = 8; val w = 340
-        val strip = Bitmap.createBitmap(w * n, 460, Bitmap.Config.ARGB_8888)
-        val g = Canvas(strip); g.drawColor(0xFFC9AD92.toInt())
-        val v = act("rain", android.graphics.Rect(20, 140, 20 + s, 140 + s))
-        for (j in 0 until n) {
-            val p = v.params()
-            g.save(); g.translate(j * w + p.x.toFloat(), p.y.toFloat()); v.drawAt(g, v.lengthMs * j / n); g.restore()
+        val n = 10; val w = 380
+        for (key in keys) {
+            val strip = Bitmap.createBitmap(w * n, 480, Bitmap.Config.ARGB_8888)
+            val g = Canvas(strip); g.drawColor(0xFFC9AD92.toInt())
+            val v = act(key, android.graphics.Rect(40, 160, 40 + s, 160 + s))
+            for (j in 0 until n) {
+                val p = v.params()
+                g.save(); g.translate(j * w + p.x.toFloat(), p.y.toFloat()); v.drawAt(g, v.lengthMs * j / n); g.restore()
+            }
+            v.recycle()
+            File("build/outputs/wxfit/$name-3d-$key.png").outputStream().use { strip.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
-        v.recycle()
-        File("build/outputs/wxfit/$name-3d-rain.png").outputStream().use { strip.compress(Bitmap.CompressFormat.PNG, 100, it) }
         zip.close()
     }
     private var refineIdx = 0

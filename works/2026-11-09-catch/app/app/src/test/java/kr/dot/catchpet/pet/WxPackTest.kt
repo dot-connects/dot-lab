@@ -12,7 +12,7 @@ class WxPackTest {
 
     @Test fun manifestMatchesZips() {
         val m = WxPack.parse(File(root, "manifest.json").readText())
-        assertEquals(17, m.size)   // 16 critters + the photo pets' props
+        assertEquals(17, m.size)   // 16 critters + the photo pets' props ("wear")
         for ((critter, p) in m) {
             assertEquals("$critter.zip", p.zip)
             assertEquals(setOf("sun", "hot", "cold", "snow", "rain", "dust"), p.states.keys)

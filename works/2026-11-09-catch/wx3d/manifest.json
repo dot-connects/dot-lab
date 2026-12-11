@@ -405,37 +405,6 @@
     }
    }
   },
-  "props": {
-   "zip": "props.zip",
-   "size": 356064,
-   "sha256": "ff1280e971d6dff88351c60f25b15278ee4f8731f652b6f58c094f1a0e257414",
-   "states": {
-    "sun": {
-     "act": 24,
-     "loop": 8
-    },
-    "hot": {
-     "act": 26,
-     "loop": 6
-    },
-    "cold": {
-     "act": 24,
-     "loop": 6
-    },
-    "snow": {
-     "act": 26,
-     "loop": 8
-    },
-    "rain": {
-     "act": 26,
-     "loop": 8
-    },
-    "dust": {
-     "act": 24,
-     "loop": 8
-    }
-   }
-  },
   "rara": {
    "zip": "rara.zip",
    "size": 668382,
@@ -502,6 +471,37 @@
    "zip": "silta.zip",
    "size": 544876,
    "sha256": "54633c1570b826a82a5c91654c7bbb45b5c5020c544a15cd6c3dd4f772948a9e",
+   "states": {
+    "sun": {
+     "act": 24,
+     "loop": 8
+    },
+    "hot": {
+     "act": 26,
+     "loop": 6
+    },
+    "cold": {
+     "act": 24,
+     "loop": 6
+    },
+    "snow": {
+     "act": 26,
+     "loop": 8
+    },
+    "rain": {
+     "act": 26,
+     "loop": 8
+    },
+    "dust": {
+     "act": 24,
+     "loop": 8
+    }
+   }
+  },
+  "wear": {
+   "zip": "wear.zip",
+   "size": 370112,
+   "sha256": "70d689b36deb07461f3dd5e68ef059b7079091d3ba92af4b4e1dbcbf200620df",
    "states": {
     "sun": {
      "act": 24,

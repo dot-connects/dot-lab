@@ -7,6 +7,12 @@
 // ACTIONS["<state>-act" | "<state>-loop"] = { frames, loop?, setup(rig) -> s, body(f) -> pose, props(f, s, rig) }
 // pose = { sq (height scale, width keeps volume), roll, pitch (+ = nod forward), turn (deg), y (x height), eye (1 open,
 // 0.1 shut), happy (^ ^ eyes), ear (extra ear swing) }. bake-weather.html applies the pose and the ear follow-through.
+// Bare (rig opts.bare, photo pets 12-11): the props are baked without a body and worn by a flat picture, so each setup
+// also returns layers = [{ fit, z?, split?, objs, a, w?, h? }]: one tile per layer in the baked frame. fit = what the
+// app lines the layer up with (eyes, face, mouth, mask, crown, neck, top, side), a = that anchor on 몽글 (model space),
+// w / h = two points whose x / y distance is the size the app scales, z "back" = drawn behind the picture, split = a
+// point whose depth cuts the layer in two (the scarf: back half behind the neck). Shapes a picture cannot wear (a paw
+// holding the umbrella, temples round the head, a ring as wide as 몽글's body) are swapped for ones it can.
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js";
 
 const V3 = THREE.Vector3, V2 = THREE.Vector2;
@@ -81,7 +87,7 @@ export function rig(creature, spec, opts = {}) {
   if (hsl.l > 0.55) pc.lerp(new THREE.Color("#9c7c66"), 0.4);
   const mats = new Map(), junk = [];
   const r = {
-    model, eyes, happy, wob, fur: face.fur, face: spec.face, pawColor: "#" + pc.getHexString(), junk,
+    model, eyes, happy, wob, bare: !!opts.bare, fur: face.fur, face: spec.face, pawColor: "#" + pc.getHexString(), junk,
     faceS: face, hat: hatS, trunk, box, snout, frameTop: opts.frameTopWorld == null ? Infinity : model.worldToLocal(new V3(0, opts.frameTopWorld, 0)).y,
     s: clampS(face.a / 0.45),    // prop size factor: 1 for a 몽글-sized face, smaller on a small head (보들, 라라)
     sx: face.a / 0.46, sy: face.b / 0.42,
@@ -145,8 +151,8 @@ function shades(r) {
     L.add(r.felt(new THREE.TorusGeometry(0.105 * k, 0.019 * k, 8, 32).scale(1, 0.82, 1), FRAME, 0.005, 260));
     const gl = r.flat(new THREE.CircleGeometry(0.026 * k, 14).scale(1, 0.55, 1), "#fff7e6"); gl.position.set(-0.035 * k, 0.032 * k, 0.034 * k); gl.rotation.z = 0.5; L.add(gl);
     g.add(L);
-    // a short temple running back over the cheek
-    g.add(r.felt(tube([r.at(s * (f.x + 0.24), f.y + 0.02, out), r.at(s * (f.x + 0.45), f.y + 0.04, out * 0.8), r.at(s * (f.x + 0.65), f.y + 0.05, out * 0.5)].map(p => p.sub(c)), 0.016 * k, false, 16), FRAME, 0.005, 260));
+    // a short temple running back over the cheek (not on a flat picture: it would stick out past the face)
+    if (!r.bare) g.add(r.felt(tube([r.at(s * (f.x + 0.24), f.y + 0.02, out), r.at(s * (f.x + 0.45), f.y + 0.04, out * 0.8), r.at(s * (f.x + 0.65), f.y + 0.05, out * 0.5)].map(p => p.sub(c)), 0.016 * k, false, 16), FRAME, 0.005, 260));
   }
   g.add(r.felt(tube([r.at(-0.1, f.y + 0.02, out), r.at(0, f.y + 0.06, out + 0.01), r.at(0.1, f.y + 0.02, out)].map(p => p.sub(c)), 0.016 * k, false, 16), FRAME, 0.005, 260));
   const glint = star(r, 0.07 * k, "#fffbe8"); glint.position.set(-0.17 * k, 0.08 * k, 0.06 * k); g.add(glint);
@@ -156,7 +162,8 @@ function setupSun(r) {
   const sh = shades(r), pivot = new THREE.Group(), hand = paw(r), sparks = [0, 1, 2].map(() => star(r, 0.06 * r.s, SPARK));
   pivot.add(sh.g);   // shades() already builds around its centre
   r.model.add(pivot, hand, ...sparks);
-  return { ...sh, pivot, hand, sparks };
+  const eye = [-1, 1].map(s => r.at(s * r.face.x, r.face.y));
+  return { ...sh, pivot, hand, sparks, layers: [{ fit: "eyes", objs: [pivot, ...sparks], a: eye[0].clone().lerp(eye[1], 0.5), w: eye }] };
 }
 function placeShades(r, s, { pos = [0, 0, 0], rot = 0, scale = 1, glint = 0 }) {
   s.pivot.visible = scale > 0.01;
@@ -197,7 +204,9 @@ function setupHot(r) {
   });
   const hand = paw(r), fanG = fan(r), drop = sweatDrop(r);
   r.model.add(...flush, hand, fanG, drop);
-  return { flush, hand, fan: fanG, drop };
+  // bare: no flush (the picture has its own cheeks), the fan waves from behind the side of the head
+  const base = new V3(r.faceS.a * 0.85, r.at(0, r.face.y - 0.3).y, 0).add(r.faceS.c0.clone().setY(0));
+  return { flush, hand, fan: fanG, drop, base, layers: [{ fit: "side", z: "back", objs: [fanG], a: base }, { fit: "face", objs: [drop] }] };
 }
 // the paw holding the fan: at the right cheek, in front (on 몽글: [0.4, -0.2, 0.42])
 const fanAt = r => r.at(0.95, r.face.y - 0.3).add(new V3(0.04, -0.12, 0.17).multiplyScalar(r.s));
@@ -206,6 +215,11 @@ function placeHot(r, s, { flush, drop, dropSlide, fanT, fanRot }) {
   s.drop.visible = drop > 0.02;
   const pitch = lerp(0.62, 0.3, dropSlide) + Math.min(0.2, r.face.y - 0.05);
   s.drop.position.copy(r.at(-0.78, pitch, r.fur * 0.9)); s.drop.scale.setScalar(Math.max(drop, 1e-3)); s.drop.rotation.z = 0.35;
+  if (r.bare) {
+    s.fan.visible = fanT > 0.02; s.fan.position.copy(s.base); s.fan.scale.setScalar(Math.max(1e-3, 0.3 + 0.7 * fanT));
+    s.fan.rotation.set(-0.1, fanRot, lerp(-1.9, -0.75, fanT) + 0.22 * fanRot);
+    return;
+  }
   const to = fanAt(r);
   reach(r, s.hand, 1, to, fanT);
   s.fan.visible = fanT > 0.02;
@@ -233,12 +247,15 @@ function hat(r) {
   body.add(r.felt(tube(cuff, 0.05 * k, true, 96), CUFF, 0.016, 140));
   const pom = ball(r, 0.085 * k, CUFF, 0.03, 120); pom.position.copy(top).add(new V3(0, 0.06 * k, 0)); body.add(pom);
   body.position.y = -base; g.add(body); g.position.y = base;   // pivot = the cuff line, so the hat squashes onto the head
-  return { g, pom, P0 };
+  // bare: the cuff line (front centre, its two side ends) and the top of the dome, for the app to fit to a head
+  const side = [-1, 1].map(s => H.at(s * Math.PI / 2, P0, out + 0.05 * k));
+  return { g, pom, P0, crown: { a: pt(0, 0.04), w: side, h: [pt(0, 0.04), top] } };
 }
 function setupCold(r) {
   const h = hat(r), hands = [paw(r), paw(r)], puffs = [0, 1, 2].map(() => ball(r, 0.07 * r.s, BREATH, 0.02, 120));
   r.model.add(h.g, ...hands, ...puffs);
-  return { ...h, hands, puffs, base: h.g.position.y };
+  const mouth = r.at(0, r.face.y - 0.16, r.fur * 0.9);
+  return { ...h, hands, puffs, base: h.g.position.y, layers: [{ fit: "crown", objs: [h.g], ...h.crown }, { fit: "mouth", objs: puffs, a: mouth }] };
 }
 function placeHat(r, s, { drop, tilt = 0, squash = 1, pull = 0, pom = 0 }) {
   s.g.visible = drop < 1.5;
@@ -252,7 +269,8 @@ function breath(r, s, t, side = 1) {
   s.puffs.forEach((p, i) => {
     const u = (t - i * 1.2) / 6, k = u < 0 || u > 1 ? 0 : Math.sin(Math.PI * Math.sqrt(u)) * (1 - i * 0.18);
     p.visible = k > 0.03; p.scale.setScalar(Math.max(k, 1e-3) * (0.9 + u * 0.6));
-    p.position.copy(m).add(new V3(side * (0.12 + u * 0.42), 0.02 + u * 0.14 + i * 0.03, 0.14 + u * 0.08).multiplyScalar(k));
+    // bare: out past the cheek and low, a picture's eyes sit close over its mouth
+    p.position.copy(m).add(new V3(side * (0.12 + u * 0.42), (r.bare ? -0.08 + u * 0.05 : 0.02 + u * 0.14) + i * 0.03, 0.14 + u * 0.08).multiplyScalar(k));
   });
 }
 
@@ -261,14 +279,20 @@ const RED = "#d2493f", CREAM = "#f7e0bd", FLAKE = "#8fc2ec";
 function setupScarf(r) {
   const ring = new THREE.Group(), tail = new THREE.Group(), y0 = 0.42, yn = r.at(0, r.face.y - 0.55).y - 0.24 * (1 - r.s);   // a small head (보들, 라라): down onto the neck
   const out = Math.max(r.faceS.fur, r.trunk.fur) * 0.5 + 0.045;
-  const at = (t, o) => r.ring(yn + 0.06 * (1 - Math.cos(t)) / 2, t, o);   // under the chin in front, a little higher at the back
+  // bare: a small fat ring (a neck, not 몽글's body): 0.3 across, the band 1.6x as thick
+  const C = new V3(r.trunk.c0.x, yn, r.trunk.c0.z), BR = [0.3, 0.25];
+  const at = r.bare ? (t, o) => new V3(C.x + (BR[0] + o - out) * Math.sin(t), yn + 0.06 * (1 - Math.cos(t)) / 2, C.z + (BR[1] + o - out) * Math.cos(t))
+    : (t, o) => r.ring(yn + 0.06 * (1 - Math.cos(t)) / 2, t, o);   // under the chin in front, a little higher at the back
   const pts = [];
   for (let i = 0; i < 48; i++) pts.push(at(y0 + i / 48 * TAU, out));
-  const rad = pts.reduce((m, p) => m + Math.hypot(p.x - r.trunk.c0.x, p.z - r.trunk.c0.z), 0) / pts.length, k = clampS(rad / 0.5);
+  const rad = pts.reduce((m, p) => m + Math.hypot(p.x - r.trunk.c0.x, p.z - r.trunk.c0.z), 0) / pts.length, k = r.bare ? 1.6 : clampS(rad / 0.5);
   const all = new THREE.CatmullRomCurve3(pts, true).getSpacedPoints(240);
   const flakes = [snowflake(r), snowflake(r)];
   r.model.add(ring, tail, ...flakes);
-  return { ring, tail, all, flakes, k, knot: at(y0, out + 0.03 * k), wrap: -1 };
+  const rho = 0.06 * k, wear = { fit: "neck", split: C, objs: [ring, tail], a: at(0, out),
+    w: [-1, 1].map(s => at(s * Math.PI / 2, out).add(new V3(s * rho, 0, 0))), h: [at(0, out).add(new V3(0, rho * 0.8, 0)), at(0, out).add(new V3(0, -rho * 0.8, 0))] };
+  return { ring, tail, all, flakes, k, knot: at(y0, out + 0.03 * k), wrap: -1,
+    layers: [{ ...wear, z: "back" }, wear, { fit: "face", objs: flakes }] };
 }
 function placeScarf(r, s, { wrap, swing, hang }) {
   if (Math.abs(wrap - s.wrap) > 1e-4) {   // knit stripes: the first `wrap` share of the loop, one tube per band
@@ -335,9 +359,10 @@ function umbrella(r, open, u) {
     const nub = ball(r, 0.022, RIB, 0.006); nub.position.copy(rib.at(-1)); canopy.add(nub);
   }
   const tip = ball(r, 0.034, RIB, 0.008); tip.position.y = 0.025; canopy.add(tip);
-  g.add(r.felt(new THREE.CylinderGeometry(0.018, 0.018, SHAFT + 0.1, 10).translate(0, (SHAFT - 0.1) / 2, 0), HANDLE, 0.004, 220));
+  const shaft = r.felt(new THREE.CylinderGeometry(0.018, 0.018, SHAFT + 0.1, 10).translate(0, (SHAFT - 0.1) / 2, 0), HANDLE, 0.004, 220);
   // the J handle hangs below the paw, in front of it, so the grip reads even on a pale paw
-  g.add(r.felt(new THREE.TorusGeometry(0.05, 0.021, 8, 20, Math.PI).rotateZ(Math.PI).translate(0.05, -0.1, 0.02), HANDLE, 0.004, 220));
+  const grip = r.felt(new THREE.TorusGeometry(0.05, 0.021, 8, 20, Math.PI).rotateZ(Math.PI).translate(0.05, -0.1, 0.02), HANDLE, 0.004, 220);
+  g.add(shaft, grip); g.userData.stick = [shaft, grip];
   return g;
 }
 const raindrop = r => { const g = new THREE.Group();
@@ -351,10 +376,33 @@ function setupRain(r) {
   const b = r.box, R = Math.min(0.58, 0.65 * (b.max.x - b.min.x)), p = r.trunk.at(UMB.yaw, UMB.pitch, r.trunk.fur * 0.45);
   const apex = new V3((b.min.x + b.max.x) / 2 + 0.3 * R, Math.min(b.max.y + 0.27, r.frameTop - 0.06), 0);
   const rot = Math.atan2(p.x - apex.x, apex.y - p.y), shaft = Math.hypot(p.x - apex.x, apex.y - p.y);
+  if (r.bare) {
+    // no paw to hold it: the stick stands behind the picture (its own layer) and the canopy's front rim comes just
+    // over the top of the head, so the pet is under it. top = 몽글's head top, what the app puts on a picture's head top
+    const stick = new THREE.Group(), top = new V3(r.hat.c0.x, r.hat.top + r.hat.fur * 0.5, r.hat.c0.z), u = { R: 0.58, shaft: 0.38, rot: -0.13 };   // a short stick: all of it stays behind the head
+    r.model.add(stick);
+    const fit = { fit: "top", a: top, w: [new V3(top.x - u.R, top.y, 0), new V3(top.x + u.R, top.y, 0)] };
+    return { holder, stick, hand, drops, open: -1, u, top, layers: [{ ...fit, z: "back", objs: [stick] }, { ...fit, objs: [holder, ...drops] }] };
+  }
   return { holder, hand, drops, open: -1, u: { R, shaft, rot } };
 }
-function placeUmbrella(r, s, { yaw, pitch, rot, open, show = true }) {
+function placeUmbrella(r, s, { yaw, pitch, rot, open, show = true, rise = 1 }) {
   s.holder.visible = s.hand.visible = show;
+  if (r.bare) {
+    s.hand.visible = false; s.stick.visible = show;
+    if (!show) return;
+    // rise 0 = folded and hidden behind the head, 1 = up; the rim sits 0.16 under the head top, the head is in under it
+    const a = s.u.rot + Math.max(-0.1, Math.min(0.1, rot - s.u.rot)), up = s.u.shaft;
+    const apex = new V3(s.top.x + 0.03, s.top.y - 0.16 + 0.24 * s.u.R / 0.58 - 0.45 * (1 - rise), 0.05);
+    if (Math.abs(open - s.open) > 1e-4) {
+      const g = umbrella(r, open, s.u), st = new THREE.Group(); st.add(...g.userData.stick);
+      // still folded: the bud is behind the picture with the stick, it comes to the front as it pops open
+      if (open < 0.5) { refill(s.stick, st, g); refill(s.holder); } else { refill(s.stick, st); refill(s.holder, g); }
+      s.open = open;
+    }
+    for (const h of [s.holder, s.stick]) { h.position.set(apex.x + up * Math.sin(a), apex.y - up * Math.cos(a), apex.z); h.rotation.set(0, 0, a); h.updateMatrix(); }
+    return;
+  }
   if (!show) return;
   const p = r.trunk.at(yaw, pitch, r.trunk.fur * 0.45);
   if (Math.abs(open - s.open) > 1e-4) { refill(s.holder, umbrella(r, open, s.u)); s.open = open; }
@@ -405,13 +453,13 @@ function maskShape(r) {
   g.add(r.felt(geo, MASK, 0.005, 260), r.felt(tube(edge, 0.012, true, 120), MASK_EDGE, 0.005, 220), r.felt(tube(seam, 0.007, false, 20), MASK_EDGE, 0.004, 220));
   const loops = [-1, 1].map(s => [pt(s, 0.12), r.at(s * (MASK_W + 0.32), MASK_TOP - 0.02, out * 0.9), r.at(s * (MASK_W + 0.62), r.face.y - 0.27, out * 0.7),
     r.at(s * (MASK_W + 0.36), MASK_BOT + 0.04, out * 0.9), pt(s, 0.88)]);
-  return { g, loops, centre: pt(0, 0.5), corner: pt(1, 0.55) };
+  return { g, loops, centre: pt(0, 0.5), corner: pt(1, 0.55), box: { w: [pt(-1, 0.5), pt(1, 0.5)], h: [pt(0, 0), pt(0, 1)] } };
 }
 function setupDust(r) {
   const m = maskShape(r), pivot = new THREE.Group(), loops = new THREE.Group(), hand = paw(r), cloud = [0, 1, 2, 3].map(() => ball(r, 0.065 * r.s, DUST, 0.025, 110));
   m.g.position.copy(m.centre).negate(); pivot.add(m.g);
   r.model.add(pivot, loops, hand, ...cloud);
-  return { ...m, pivot, loopHolder: loops, hand, cloud, loopK: -1 };
+  return { ...m, pivot, loopHolder: loops, hand, cloud, loopK: -1, layers: [{ fit: "mask", objs: [pivot, loops, ...cloud], a: m.centre, ...m.box }] };
 }
 function placeMask(r, s, { pos = [0, 0, 0], rot = 0, tip = 0, scale = 1, puff = 1, loop = 1, hand = 0 }) {
   s.pivot.visible = scale > 0.01;
@@ -435,7 +483,7 @@ function coughCloud(r, s, t) {
     const u = (t - i * 0.5) / 6, k = u < 0 || u > 1 ? 0 : Math.sin(Math.PI * Math.sqrt(u)) * (1 - i * 0.12);
     b.visible = k > 0.03; b.scale.setScalar(Math.max(k, 1e-3) * (0.8 + u));
     const a = (i - 1.5) * 0.35;   // a fan of puffs to the pet's lower left (viewer's right), out past the cheek
-    b.position.copy(m).add(new V3(0.08 + u * 0.5 + Math.sin(a) * u * 0.1, -0.02 + Math.cos(a + 1.2) * u * 0.2 - u * u * 0.06, 0.16 + u * 0.1).multiplyScalar(k));
+    b.position.copy(m).add(new V3(0.08 + u * 0.5 + Math.sin(a) * u * 0.1, (r.bare ? -0.08 : -0.02) + Math.cos(a + 1.2) * u * 0.2 - u * u * 0.06, 0.16 + u * 0.1).multiplyScalar(k));
   });
 }
 
@@ -452,8 +500,9 @@ export const ACTIONS = {
     }),
     props(f, s, r) {
       const t = kf(f, [[13, 0], [17, 1, "b"]]);
-      placeShades(r, s, { pos: kf(f, [[13, [0.36, -0.36, 0.28]], [16, [0, 0.04, 0.05], "o"], [17, [0, 0.03, 0]], [19, [0, -0.012, 0]], [20, [0, 0, 0]]]).map(v => v * r.s),
-        rot: kf(f, [[13, -0.7], [16, 0.08, "o"], [18, -0.03], [19, 0]]), scale: f < 13 ? 0 : kf(f, [[13, 0.6], [16, 1]]),
+      // bare: no paw brings them, they pop in over the brow and drop onto the nose
+      placeShades(r, s, { pos: kf(f, [[13, r.bare ? [0, 0.3, 0.1] : [0.36, -0.36, 0.28]], [16, [0, 0.04, 0.05], "o"], [17, [0, 0.03, 0]], [19, [0, -0.012, 0]], [20, [0, 0, 0]]]).map(v => v * r.s),
+        rot: kf(f, [[13, r.bare ? -0.25 : -0.7], [16, 0.08, "o"], [18, -0.03], [19, 0]]), scale: f < 13 ? 0 : kf(f, [[13, 0.6], [16, 1]]),
         glint: kf(f, [[19, 0], [21, 1.2, "b"], [23, 0, "i"]]) });
       reach(r, s.hand, 1, s.pivot.position.clone().add(new V3(0.27, -0.08, 0.1).multiplyScalar(r.s)), f <= 18 ? t : kf(f, [[18, 1], [21, 0, "i"]]));
       sparkle(r, s, f, [8, 9.5, 11]);
@@ -543,7 +592,7 @@ export const ACTIONS = {
     }),
     props(f, s, r) {
       placeUmbrella(r, s, { show: f >= 6,
-        yaw: kf(f, [[6, 2.6], [10, 0.98, "o"]]), pitch: kf(f, [[6, -0.05], [9, -0.42], [11, UMB.pitch]]),
+        rise: kf(f, [[6, 0], [10, 1, "o"]]), yaw: kf(f, [[6, 2.6], [10, 0.98, "o"]]), pitch: kf(f, [[6, -0.05], [9, -0.42], [11, UMB.pitch]]),
         rot: kf(f, [[6, -0.6], [10, s.u.rot + 0.08, "o"], [12, s.u.rot - 0.04], [14, s.u.rot + 0.03], [15, s.u.rot]]) + spring(f, 15, 0.03),
         open: kf(f, [[11, 0], [13, 1.15, "o"], [14, 0.93], [15, 1.03], [16, 1]]) });
       const head = r.hat.at(0.15, 1.2, r.hat.fur);
