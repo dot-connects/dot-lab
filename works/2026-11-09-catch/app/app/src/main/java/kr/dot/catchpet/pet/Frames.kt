@@ -101,6 +101,9 @@ class PetLook(private val cells: Map<String, Bitmap>) {
     /** The front picture's height (px) in a box of s px: the weather frames are scaled to match it. */
     fun frontHeight(s: Float): Float = cells.getValue("front").height * s / unit
 
+    /** The front picture itself (a photo pet's weather act draws it; not to be recycled). */
+    fun front(): Bitmap = cells.getValue("front")
+
     private var faceCache: List<Face>? = null
 
     /**

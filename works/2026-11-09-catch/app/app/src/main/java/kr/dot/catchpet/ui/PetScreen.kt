@@ -243,23 +243,25 @@ fun PetScreen(onBack: () -> Unit) {
 
 /**
  * "날씨" (phase C): off until the user turns it on, which is where the coarse location is asked. Denied = stays off,
- * the app works as before. A critter's act frames come once over Wi-Fi; "지금 받기" takes any network.
+ * the app works as before. A critter's act frames (a photo pet's: the shared props set) come once over Wi-Fi; "지금 받기"
+ * takes any network.
  */
 @Composable
 private fun WeatherPanel(critter: String?) {
     val ctx = LocalContext.current
+    val set = critter ?: kr.dot.catchpet.pet.WxPack.PROPS
     var on by remember { mutableStateOf(kr.dot.catchpet.pet.Weather.on(ctx)) }
     var denied by remember { mutableStateOf(false) }
     var now by remember { mutableStateOf(kr.dot.catchpet.pet.Weather.now(ctx)) }
-    var ready by remember(critter) { mutableStateOf(critter == null || kr.dot.catchpet.pet.WxPack.ready(ctx, critter) != null) }
+    var ready by remember(critter) { mutableStateOf(kr.dot.catchpet.pet.WxPack.ready(ctx, set) != null) }
     var asked by remember(critter) { mutableStateOf(false) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         now = kr.dot.catchpet.pet.Weather.now(ctx)
-        ready = critter == null || kr.dot.catchpet.pet.WxPack.ready(ctx, critter) != null
+        ready = kr.dot.catchpet.pet.WxPack.ready(ctx, set) != null
     }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         denied = !ok
-        if (ok) { kr.dot.catchpet.pet.Weather.setOn(ctx, true); on = true; critter?.let { kr.dot.catchpet.pet.WxPack.request(ctx, it) } }
+        if (ok) { kr.dot.catchpet.pet.Weather.setOn(ctx, true); on = true; kr.dot.catchpet.pet.WxPack.request(ctx, set) }
     }
     Panel {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -277,8 +279,8 @@ private fun WeatherPanel(critter: String?) {
         })
         if (on || denied) Note("대략적인 위치는 폰 안에만 두고, 날씨를 물을 때만 Open-Meteo 에 보내요.")
         if (on && !ready) {
-            Note(if (asked) "몸짓 그림을 받는 중이에요." else "털뭉치의 날씨 몸짓 그림(1MB 안팎)은 와이파이에 연결되면 받아요.")
-            if (!asked) Row { InkPill("지금 받기", Book.Sun, onClick = { critter?.let { kr.dot.catchpet.pet.WxPack.request(ctx, it, anyNetwork = true) }; asked = true }) }
+            Note(if (asked) (if (critter != null) "몸짓 그림을 받는 중이에요." else "소품 그림을 받는 중이에요.") else if (critter != null) "털뭉치의 날씨 몸짓 그림(1MB 안팎)은 와이파이에 연결되면 받아요." else "날씨 소품 그림(0.4MB)은 와이파이에 연결되면 받아요. 받기 전엔 간단한 소품을 써요.")
+            if (!asked) Row { InkPill("지금 받기", Book.Sun, onClick = { kr.dot.catchpet.pet.WxPack.request(ctx, set, anyNetwork = true); asked = true }) }
         }
     }
 }

@@ -405,6 +405,37 @@
     }
    }
   },
+  "props": {
+   "zip": "props.zip",
+   "size": 356064,
+   "sha256": "e78d8e44ac601910d441323ce96ca68ad2e7cfad19fea963fe1c596dad27657c",
+   "states": {
+    "sun": {
+     "act": 24,
+     "loop": 8
+    },
+    "hot": {
+     "act": 26,
+     "loop": 6
+    },
+    "cold": {
+     "act": 24,
+     "loop": 6
+    },
+    "snow": {
+     "act": 26,
+     "loop": 8
+    },
+    "rain": {
+     "act": 26,
+     "loop": 8
+    },
+    "dust": {
+     "act": 24,
+     "loop": 8
+    }
+   }
+  },
   "rara": {
    "zip": "rara.zip",
    "size": 668382,

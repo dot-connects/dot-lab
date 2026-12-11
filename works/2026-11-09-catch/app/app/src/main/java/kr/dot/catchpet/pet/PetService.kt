@@ -445,17 +445,21 @@ class PetService : Service() {
         b.tap()
     }
 
-    /** Decodes the frames off the main thread, then starts. False when a critter's frames are not here yet. */
+    /**
+     * Decodes the frames off the main thread, then starts. False when a critter's frames are not here yet; a photo pet
+     * plays its 2D props until the shared props set is here.
+     */
     private fun playWx(st: Weather.State, onStart: () -> Unit): Boolean {
         val c = critter
-        if (c != null && WxPack.ready(this, c) == null) {
-            if (!wxAsked) { wxAsked = true; WxPack.request(this, c) }   // Wi-Fi by itself; settings has "지금 받기"
-            return false
+        val set = c ?: WxPack.PROPS
+        if (WxPack.ready(this, set) == null) {
+            if (!wxAsked) { wxAsked = true; WxPack.request(this, set) }   // Wi-Fi by itself; settings has "지금 받기"
+            if (c != null) return false
         }
         onStart()
         val my = ++wxToken
         Thread {
-            val fr = c?.let { WxPack.frames(this, it, st.key) }
+            val fr = WxPack.frames(this, set, st.key)
             val faces = if (c == null) photoFaces() else emptyList()
             handler.post {
                 if (my != wxToken || wx != null || !running || brain == null || (c != null && fr == null)) {
@@ -470,7 +474,12 @@ class PetService : Service() {
         val b = brain ?: return
         val v = view ?: return
         val pet = petRect()
-        val w = WxActView(winCtx ?: this, st, fr?.first.orEmpty(), fr?.second.orEmpty(), pet, v.look.frontHeight(pet.width().toFloat()), faces)
+        // a photo pet: the props frames only with their poses, else its 2D props
+        val rig = if (critter == null && fr != null) WxProps.rig(this) else null
+        val poses = rig?.states?.get(st.key)?.takeIf { (a, l) -> fr != null && a.size == fr.first.size && l.size == fr.second.size }
+        val frames = if (critter == null && poses == null) { fr?.let { (a, l) -> (a + l).forEach(android.graphics.Bitmap::recycle) }; null } else fr
+        val w = WxActView(winCtx ?: this, st, frames?.first.orEmpty(), frames?.second.orEmpty(), pet, v.look.frontHeight(pet.width().toFloat()), faces,
+            photo = if (poses != null) v.look.front() else null, flip = b.flip(), rig = rig, poseAct = poses?.first.orEmpty(), poseLoop = poses?.second.orEmpty())
         val p = w.params()
         if (runCatching { wm.addView(w, p) }.isFailure) { w.recycle(); return }
         wx = w; wxFrame = -1

@@ -78,7 +78,50 @@ class FaceFitTest {
                 c.restore()
             }
             File("build/outputs/wxfit/$name.png").outputStream().use { shot.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            renderPropsSet(name, look, fs, s)
         }
+    }
+
+    /**
+     * The 3D props set (12-11) on the same pet: each state mid-loop (build/outputs/wxfit/<name>-3d.png), and for the
+     * first state a strip over the whole act (<name>-3d-rain.png) to see the props stay on the moving picture.
+     */
+    private fun renderPropsSet(name: String, look: PetLook, fs: List<Face>, s: Int) {
+        val ctx = org.robolectric.RuntimeEnvironment.getApplication()
+        val zip = java.util.zip.ZipFile(File("../../wx3d/props.zip"))
+        val rig = WxProps.parse(File("src/main/assets/wx-props.json").readText())
+        fun frames(key: String, kind: String) = generateSequence(0) { it + 1 }
+            .map { zip.getEntry("props-$key-$kind-%02d.webp".format(it)) }.takeWhile { it != null }
+            .map { e -> zip.getInputStream(e).use(BitmapFactory::decodeStream)!! }.toList()
+        fun act(key: String, r: android.graphics.Rect, flip: Boolean = false): WxActView {
+            val (pa, pl) = rig.states.getValue(key)
+            return WxActView(ctx, Weather.of(key)!!, frames(key, "act"), frames(key, "loop"), r, look.frontHeight(s.toFloat()), fs,
+                photo = look.front(), flip = flip, rig = rig, poseAct = pa, poseLoop = pl)
+        }
+        val cell = 520
+        val keys = listOf("rain", "cold", "dust", "sun", "snow", "hot")
+        val shot = Bitmap.createBitmap(cell * 3, cell * 2, Bitmap.Config.ARGB_8888)
+        val c = Canvas(shot); c.drawColor(0xFFC9AD92.toInt())
+        for ((i, key) in keys.withIndex()) {
+            val ox = (i % 3) * cell + (cell - s) / 2; val oy = (i / 3) * cell + (cell - s) / 2 + 60
+            val v = act(key, android.graphics.Rect(ox, oy, ox + s, oy + s), flip = i == 5)
+            val p = v.params()
+            val ms = (rig.states.getValue(key).first.size + 3) * 1000L / WxPack.FPS
+            c.save(); c.translate(p.x.toFloat(), p.y.toFloat()); v.drawAt(c, ms); c.restore()
+            v.recycle()
+        }
+        File("build/outputs/wxfit/$name-3d.png").outputStream().use { shot.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        val n = 8; val w = 340
+        val strip = Bitmap.createBitmap(w * n, 460, Bitmap.Config.ARGB_8888)
+        val g = Canvas(strip); g.drawColor(0xFFC9AD92.toInt())
+        val v = act("rain", android.graphics.Rect(20, 140, 20 + s, 140 + s))
+        for (j in 0 until n) {
+            val p = v.params()
+            g.save(); g.translate(j * w + p.x.toFloat(), p.y.toFloat()); v.drawAt(g, v.lengthMs * j / n); g.restore()
+        }
+        v.recycle()
+        File("build/outputs/wxfit/$name-3d-rain.png").outputStream().use { strip.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        zip.close()
     }
     private var refineIdx = 0
 }

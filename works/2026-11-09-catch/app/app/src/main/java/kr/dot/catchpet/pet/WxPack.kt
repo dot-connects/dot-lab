@@ -26,6 +26,8 @@ import java.util.zip.ZipInputStream
 object WxPack {
     const val BASE = "https://dot-connects.github.io/dot-lab/works/2026-11-09-catch/wx3d/"
     const val FPS = 12
+    /** The photo pets' shared set: props only, no body (tools/pack-props.py). */
+    const val PROPS = "props"
 
     /** One critter's zip; [states] = state -> (act frames, loop frames). */
     class Pack(val zip: String, val size: Long, val sha256: String, val states: Map<String, Pair<Int, Int>>)
@@ -135,5 +137,33 @@ object WxPack {
                 Result.retry()
             } finally { tmp.delete() }
         }
+    }
+}
+
+/**
+ * The photo pets' props set (tools/pack-props.py): the frames come as WxPack's "props" zip, the body pose per frame and
+ * monggeul's feet and face (what the props were baked on) ship in the APK as assets/wx-props.json.
+ */
+object WxProps {
+    class Rig(
+        val feetX: Float, val feetY: Float, val bodyH: Float, val faceX: Float, val faceW: Float, val eyeY: Float, val scarfTop: Float,
+        val states: Map<String, Pair<List<FloatArray>, List<FloatArray>>>,
+    )
+
+    @Volatile private var cached: Rig? = null
+
+    fun rig(ctx: Context): Rig? = cached ?: runCatching {
+        parse(ctx.assets.open("wx-props.json").bufferedReader().use { it.readText() })
+    }.onFailure { Log.w("WxProps", "rig", it) }.getOrNull()?.also { cached = it }
+
+    fun parse(json: String): Rig {
+        val o = JSONObject(json)
+        val feet = o.getJSONArray("feet"); val face = o.getJSONObject("face")
+        val st = o.getJSONObject("states")
+        fun poses(a: org.json.JSONArray) = (0 until a.length()).map { i -> a.getJSONArray(i).let { p -> FloatArray(5) { p.getDouble(it).toFloat() } } }
+        val l = face.getDouble("l").toFloat(); val r = face.getDouble("r").toFloat()
+        return Rig(feet.getDouble(0).toFloat(), feet.getDouble(1).toFloat(), o.getDouble("bodyH").toFloat(), (l + r) / 2, r - l,
+            face.getDouble("eyeY").toFloat(), o.getDouble("scarfTop").toFloat(),
+            st.keys().asSequence().associateWith { s -> st.getJSONObject(s).let { poses(it.getJSONArray("act")) to poses(it.getJSONArray("loop")) } })
     }
 }

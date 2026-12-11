@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
@@ -21,8 +22,10 @@ import kotlin.math.sin
 
 /**
  * The weather act in its own untouchable window around the pet (phase C, mockup wx.js): a critter plays its baked
- * frames at 12 fps, act -> loop twice -> act backwards; a photo pet (no frames) gets a light 2D prop that pops on and
- * off. The frames are this view's only copy: [recycle] frees them when the act ends.
+ * frames at 12 fps, act -> loop twice -> act backwards. A photo pet with the props set (12-11, mockup photo-wx A) plays
+ * the same way: its front picture moved by the body poses baked with the props, each props frame fitted to each face;
+ * before that set is here it gets a light 2D prop that pops on and off. The frames are this view's only copy: [recycle]
+ * frees them when the act ends (never [photo], which is the pet's own picture).
  *
  * Frames: [bodyPx] is the height the pet's front picture has on screen; the first act frame's opaque box is scaled to
  * it and its bottom centre sits on the pet's feet, so the act starts where the idle pet stands.
@@ -34,9 +37,13 @@ class WxActView(
     private val pet: Rect, bodyPx: Float,
     /** Photo pet: its faces in a box of pet.width() px (see PetLook.faces); empty = one guessed face. */
     private val faces: List<Face> = emptyList(),
+    /** Photo pet with the props frames: its front picture, mirrored or not, and the props' rig for this state. */
+    private val photo: Bitmap? = null, private val flip: Boolean = false, private val rig: WxProps.Rig? = null,
+    private val poseAct: List<FloatArray> = emptyList(), private val poseLoop: List<FloatArray> = emptyList(),
 ) : View(ctx) {
     private val seq: List<Bitmap> = if (act.isEmpty()) emptyList() else act + loop + loop + act.reversed()
     val framed = seq.isNotEmpty()
+    private val fit = framed && photo != null && rig != null
     val lengthMs: Long = if (framed) seq.size * 1000L / WxPack.FPS else PROP_MS
     private val born = SystemClock.uptimeMillis()
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
@@ -48,8 +55,10 @@ class WxActView(
         Frames.opaqueBox(px, b.width, b.height)
     }
     private val k = box?.let { bodyPx / (it[3] - it[1] + 1) } ?: 1f
-    val wPx: Int = if (framed) ceil(act[0].width * k).toInt() else (pet.width() * 1.6f).roundToInt()
-    val hPx: Int = if (framed) ceil(act[0].height * k).toInt() else (pet.height() * 1.5f).roundToInt()
+    private val guess = pet.width().toFloat().let { s -> Face.ofBox(0.3f * s, 0.7f * s, 0.2f * s, 0.6f * s, 0.1f * s, 0.35f, 0.62f, 0.80f) }
+    private val photoFit = if (fit) PhotoFit(photo!!, bodyPx, rig!!, poseAct + poseLoop + poseLoop + poseAct.reversed()) else null
+    val wPx: Int = photoFit?.win?.width()?.let { ceil(it).toInt() } ?: if (framed) ceil(act[0].width * k).toInt() else (pet.width() * 1.6f).roundToInt()
+    val hPx: Int = photoFit?.win?.height()?.let { ceil(it).toInt() } ?: if (framed) ceil(act[0].height * k).toInt() else (pet.height() * 1.5f).roundToInt()
 
     fun params(): WindowManager.LayoutParams = WindowManager.LayoutParams(
         wPx, hPx, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
@@ -60,13 +69,13 @@ class WxActView(
         gravity = Gravity.TOP or Gravity.START
         fitInsetsTypes = 0
         layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-        if (framed && box != null) {
+        val pf = photoFit
+        if (pf != null) { x = pf.win.left.roundToInt(); y = pf.win.top.roundToInt() }
+        else if (framed && box != null) {
             x = (pet.centerX() - (box[0] + box[2] + 1) / 2f * k).roundToInt()
             y = (pet.bottom - (box[3] + 1) * k).roundToInt()
         } else { x = pet.left - (pet.width() * 0.3f).roundToInt(); y = pet.top - (pet.height() * 0.5f).roundToInt() }
     }
-
-    private val guess = pet.width().toFloat().let { s -> Face.ofBox(0.3f * s, 0.7f * s, 0.2f * s, 0.6f * s, 0.1f * s, 0.35f, 0.62f, 0.80f) }
 
     fun elapsed() = SystemClock.uptimeMillis() - born
     fun done() = elapsed() >= lengthMs
@@ -77,7 +86,13 @@ class WxActView(
     override fun onDraw(c: Canvas) = drawAt(c, elapsed())
 
     fun drawAt(c: Canvas, ms: Long) {
-        if (framed) {
+        val pf = photoFit
+        if (pf != null) {
+            val i = frameAt(ms).coerceIn(0, seq.size - 1)
+            c.save(); c.translate(-pf.win.left.roundToInt().toFloat(), -pf.win.top.roundToInt().toFloat())
+            pf.draw(c, i, seq[i], paint)
+            c.restore()
+        } else if (framed) {
             val b = seq[frameAt(ms).coerceIn(0, seq.size - 1)]
             dst.set(0f, 0f, b.width * k, b.height * k)
             c.drawBitmap(b, null, dst, paint)
@@ -87,6 +102,59 @@ class WxActView(
     fun recycle() { (act + loop).forEach(Bitmap::recycle) }
 
     companion object { const val PROP_MS = 4000L }
+
+    /**
+     * Screen geometry of a photo pet's act. The props were baked on monggeul, posed about its feet (P); a face's fit (M)
+     * scales monggeul's face to that face and puts eye line on eye line (the scarf: its top edge just under the mouth,
+     * so it neither hides the mouth nor slides to the belly); the photo pet is posed the same way about its own
+     * feet (Q). A props frame is drawn through Q . M . P^-1, so the props stay on the face whatever its size or height,
+     * and move with the picture. Poses: [sq, sx, roll deg, x px, y px up] in the 256 px frame.
+     */
+    private inner class PhotoFit(private val front: Bitmap, bodyPx: Float, private val rig: WxProps.Rig, private val poses: List<FloatArray>) {
+        private val gx = pet.exactCenterX(); private val gy = pet.bottom.toFloat()
+        private val bh = bodyPx; private val bw = bodyPx * front.width / front.height
+        private val kb = bodyPx / rig.bodyH   // frame px -> screen px for the hops and slides
+        private val chin = state.key == "snow"
+        private val anchorY = if (chin) rig.scarfTop else rig.eyeY
+        private val fs = faces.ifEmpty { listOf(guess) }.map { f ->
+            Triple(pet.left + (if (flip) pet.width() - f.cx else f.cx), pet.top + (if (chin) f.mouthY + 0.35f * (f.bottom - f.mouthY) else f.eyeY), f.w / rig.faceW)
+        }
+        private val m = Matrix()
+        private val pts = FloatArray(8)
+        val win = RectF().also { w ->
+            w.setEmpty()
+            fun grow(x0: Float, y0: Float, x1: Float, y1: Float) {
+                pts[0] = x0; pts[1] = y0; pts[2] = x1; pts[3] = y0; pts[4] = x0; pts[5] = y1; pts[6] = x1; pts[7] = y1
+                m.mapPoints(pts)
+                for (j in 0 until 4) w.union(pts[2 * j], pts[2 * j + 1])
+            }
+            w.set(gx, gy, gx, gy)
+            for (p in poses) {
+                body(p); grow(-bw / 2, -bh, bw / 2, 0f)
+                for (f in fs) { props(p, f); grow(0f, 0f, 256f, 256f) }
+            }
+            w.inset(-2f, -2f)
+        }
+
+        /** m = Q: the picture's pose about its feet. */
+        private fun body(p: FloatArray) {
+            m.reset(); m.postScale(if (flip) -p[1] else p[1], p[0]); m.postRotate(-p[2]); m.postTranslate(gx + kb * p[3], gy - kb * p[4])
+        }
+
+        /** m = Q . M . P^-1 for one face (x, y, scale). */
+        private fun props(p: FloatArray, f: Triple<Float, Float, Float>) {
+            m.reset()
+            m.postTranslate(-rig.feetX - p[3], -rig.feetY + p[4]); m.postRotate(p[2]); m.postScale(1 / p[1], 1 / p[0]); m.postTranslate(rig.feetX, rig.feetY)
+            m.postTranslate(-rig.faceX, -anchorY); m.postScale(f.third, f.third); m.postTranslate(f.first, f.second)
+            m.postTranslate(-gx, -gy); m.postScale(p[1], p[0]); m.postRotate(-p[2]); m.postTranslate(gx + kb * p[3], gy - kb * p[4])
+        }
+
+        fun draw(c: Canvas, i: Int, frame: Bitmap, paint: Paint) {
+            val p = poses[i]
+            body(p); c.save(); c.concat(m); dst.set(-bw / 2, -bh, bw / 2, 0f); c.drawBitmap(front, null, dst, paint); c.restore()
+            for (f in fs) { props(p, f); c.drawBitmap(frame, m, paint) }
+        }
+    }
 }
 
 /**
