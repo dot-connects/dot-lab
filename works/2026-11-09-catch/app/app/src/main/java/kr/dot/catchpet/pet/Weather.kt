@@ -78,7 +78,7 @@ object Weather {
             locate(ctx)
         } else {
             wm.cancelUniqueWork("wx"); wm.cancelUniqueWork("wx-now")
-            p(ctx).edit().putBoolean("wx_on", false).remove("wx_lat").remove("wx_lon").remove("wx_state").remove("wx_at").remove("wx_try_at").apply()
+            p(ctx).edit().putBoolean("wx_on", false).remove("wx_why").remove("wx_lat").remove("wx_lon").remove("wx_state").remove("wx_at").remove("wx_try_at").apply()
         }
     }
 
@@ -103,17 +103,28 @@ object Weather {
         if (!on(ctx) || !granted(ctx)) return
         val app = ctx.applicationContext
         val lm = app.getSystemService(LocationManager::class.java) ?: return
-        val provider = listOf(LocationManager.FUSED_PROVIDER, LocationManager.NETWORK_PROVIDER)
-            .firstOrNull { runCatching { lm.isProviderEnabled(it) }.getOrDefault(false) } ?: return
-        runCatching {
-            lm.getCurrentLocation(provider, null, app.mainExecutor) { loc ->
-                val l = loc ?: runCatching { lm.getLastKnownLocation(provider) }.getOrNull() ?: return@getCurrentLocation
-                val lat = (l.latitude * 100).roundToInt() / 100f; val lon = (l.longitude * 100).roundToInt() / 100f
-                p(app).edit().putFloat("wx_lat", lat).putFloat("wx_lon", lon).apply()
-                fetchSoon(app)
-            }
-        }.onFailure { Log.w("Weather", "locate", it) }
+        val providers = listOf(LocationManager.FUSED_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)
+            .filter { runCatching { lm.isProviderEnabled(it) }.getOrDefault(false) }
+        if (providers.isEmpty()) { why(app, "loc_off"); return }   // the phone's location switch is off
+        fun keep(l: android.location.Location) {
+            val lat = (l.latitude * 100).roundToInt() / 100f; val lon = (l.longitude * 100).roundToInt() / 100f
+            p(app).edit().putFloat("wx_lat", lat).putFloat("wx_lon", lon).apply()
+            why(app, null)
+            fetchSoon(app)
+        }
+        // a recent fix from any provider answers at once; a fresh fix (up to ~30 s) replaces it when it comes
+        providers.firstNotNullOfOrNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }?.let(::keep)
+        fun ask(i: Int) {
+            if (i >= providers.size) { if (!p(app).contains("wx_lat")) why(app, "no_loc"); return }
+            runCatching { lm.getCurrentLocation(providers[i], null, app.mainExecutor) { loc -> if (loc != null) keep(loc) else ask(i + 1) } }
+                .onFailure { Log.w("Weather", "locate ${providers[i]}", it); ask(i + 1) }
+        }
+        ask(0)
     }
+
+    /** Why there is no answer yet, for the settings note: loc_off, no_loc, net; null = nothing wrong (still asking). */
+    fun why(ctx: Context): String? = p(ctx).getString("wx_why", null)
+    private fun why(ctx: Context, v: String?) { p(ctx).edit().putString("wx_why", v).apply() }
 
     /** Ask now (behind the network): weather turned on, the location moved, the pet turned on without an answer. */
     fun fetchSoon(ctx: Context) {
@@ -146,10 +157,11 @@ object Weather {
             return runCatching {
                 val f = get("https://api.open-meteo.com/v1/forecast?$q&current=temperature_2m,weather_code")
                 val a = runCatching { get("https://air-quality-api.open-meteo.com/v1/air-quality?$q&current=pm10,pm2_5") }.getOrNull()
-                pr.edit().putString("wx_state", parse(f, a)).putLong("wx_at", now).putLong("wx_try_at", now).apply()
+                pr.edit().putString("wx_state", parse(f, a)).putLong("wx_at", now).putLong("wx_try_at", now).remove("wx_why").apply()
                 Result.success()
             }.getOrElse {
                 Log.w("Weather", "fetch", it)
+                if (!fresh) why(ctx, "net")
                 if (fresh) { pr.edit().putLong("wx_try_at", now).apply(); Result.success() } else Result.retry()
             }
         }

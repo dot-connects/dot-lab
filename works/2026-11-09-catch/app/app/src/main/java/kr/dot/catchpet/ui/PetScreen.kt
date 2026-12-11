@@ -260,8 +260,16 @@ private fun WeatherPanel(critter: String?) {
         ready = kr.dot.catchpet.pet.WxPack.ready(ctx, set) != null
     }
     // just turned on: the answer lands in a few seconds; show it without leaving the screen
+    // just turned on: the answer lands in a few seconds; show it without leaving the screen. No location yet (the
+    // phone's location was off, or no fix): ask again every 10 s while this screen is open, so turning it on is enough.
+    var why by remember { mutableStateOf(kr.dot.catchpet.pet.Weather.why(ctx)) }
     androidx.compose.runtime.LaunchedEffect(on, now == null) {
-        while (on && now == null) { kotlinx.coroutines.delay(2000); now = kr.dot.catchpet.pet.Weather.now(ctx) }
+        var n = 0
+        while (on && now == null) {
+            kotlinx.coroutines.delay(2000)
+            now = kr.dot.catchpet.pet.Weather.now(ctx); why = kr.dot.catchpet.pet.Weather.why(ctx)
+            if (++n % 5 == 0 && why != null && why != "net") kr.dot.catchpet.pet.Weather.locate(ctx)
+        }
     }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         denied = !ok
@@ -279,7 +287,10 @@ private fun WeatherPanel(critter: String?) {
             denied -> "위치를 허용해야 날씨를 알 수 있어요. 허용하지 않아도 다른 건 그대로 돼요."
             !on -> "켜면 녀석이 지금 날씨에 맞춰 우산을 펴거나 목도리를 둘러요. 날씨가 바뀌거나 그날 처음 홈에 오면 한 번, 그 뒤엔 톡 누를 때 가끔요."
             now != null -> "지금 날씨는 ${now!!.label}. 녀석이 그에 맞게 움직여요. 날씨는 3시간에 한 번만 확인해요."
-            else -> "날씨를 확인하는 중이에요. 3시간에 한 번만 확인해요."
+            why == "loc_off" -> "폰의 위치가 꺼져 있어요. 위치를 켜면 바로 날씨를 확인해요."
+            why == "no_loc" -> "위치를 아직 못 찾았어요. 잠깐 뒤에 다시 찾아볼게요."
+            why == "net" -> "날씨를 받아 오지 못했어요. 인터넷이 되면 곧 다시 받아요."
+            else -> "날씨를 확인하는 중이에요."
         })
         if (on || denied) Note("대략적인 위치는 폰 안에만 두고, 날씨를 물을 때만 Open-Meteo 에 보내요.")
         if (on && !ready) {
