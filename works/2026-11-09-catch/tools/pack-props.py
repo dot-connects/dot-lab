@@ -5,7 +5,7 @@ tile per layer side by side, and the plain front frame "-ref"; the per-action bo
 Output:
 - out/wx3d/wear/wear-<state>-<act|loop>-NN.webp  (then tools/pack-wx3d.py zips it like a critter's set)
 - app/app/src/main/assets/wx-props.json  per state: its layers (what each tile is fitted to, its anchor and size in tile
-  px) and the body pose per frame in frame px; plus the frame's feet point. A "face" / "mouth" / "side" layer is sized by
+  px) and the body pose per frame in frame px; plus the frame's feet point. A "face" / "mouth" layer is sized by
   monggeul's face as FaceFit guesses it (the round-piece rule), the same guess a photo pet's face comes from.
 Run from anywhere: python tools/pack-props.py
 """

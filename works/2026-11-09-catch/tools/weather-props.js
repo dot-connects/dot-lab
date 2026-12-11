@@ -9,9 +9,11 @@
 // 0.1 shut), happy (^ ^ eyes), ear (extra ear swing) }. bake-weather.html applies the pose and the ear follow-through.
 // Bare (rig opts.bare, photo pets 12-11): the props are baked without a body and worn by a flat picture, so each setup
 // also returns layers = [{ fit, z?, split?, objs, a, w?, h? }]: one tile per layer in the baked frame. fit = what the
-// app lines the layer up with (eyes, face, mouth, mask, crown, neck, top, side), a = that anchor on 몽글 (model space),
-// w / h = two points whose x / y distance is the size the app scales, z "back" = drawn behind the picture, split = a
-// point whose depth cuts the layer in two (the scarf: back half behind the neck). Shapes a picture cannot wear (a paw
+// app lines the layer up with (eyes, face, mouth, mask, crown, neck, top, stick, hold), a = that anchor on 몽글 (model
+// space), w / h = two points whose x / y distance is the size the app scales, z "back" = drawn behind the picture,
+// split = a point whose depth cuts the layer in two (the scarf: back half behind the neck). A held thing (hold = the
+// fan, stick = the umbrella's) is baked upright with its anchor on the grip: the app puts the grip on the picture's
+// body where a paw would be and turns the thing about it, so it reads as held with no hand drawn. Shapes a picture cannot wear (a paw
 // holding the umbrella, temples round the head, a ring as wide as 몽글's body) are swapped for ones it can.
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js";
 
@@ -181,8 +183,9 @@ function sparkle(r, s, f, starts) {   // each spark pops (0 -> 1.15 -> 0) over 5
 // ---------- hot: flush, sweat drop, round hand fan ----------
 const FAN = "#5fb8c9", FAN_RIM = "#fdf3df", WOOD = "#c08a5a", SWEAT = "#79c2ea";
 function fan(r) {
-  const k = r.s, g = new THREE.Group(), R = 0.17 * k, H = 0.2 * k;   // origin = the paw on the handle; the face is a disc up the +y axis
-  g.add(r.felt(new THREE.CylinderGeometry(0.016 * k, 0.016 * k, H + 0.02, 8).translate(0, H / 2, 0), WOOD, 0.004, 220));
+  // origin = the paw on the handle; the face is a disc up the +y axis. bare: a longer, thicker handle, part of it goes behind the picture
+  const k = r.s, g = new THREE.Group(), R = 0.17 * k, H = (r.bare ? FAN_H : 0.2) * k, t = (r.bare ? 0.021 : 0.016) * k;
+  g.add(r.felt(new THREE.CylinderGeometry(t, t, H + 0.02, 8).translate(0, H / 2, 0), WOOD, 0.004, 220));
   const face = new THREE.Group(); face.position.y = H + R * 0.8; g.add(face);
   face.add(r.felt(new THREE.CylinderGeometry(R, R, 0.022, 36).rotateX(Math.PI / 2).scale(1, 0.92, 1), FAN, 0.006, 220));
   face.add(r.felt(new THREE.TorusGeometry(R, 0.018 * k, 8, 40).scale(1, 0.92, 1), FAN_RIM, 0.006, 220));
@@ -196,7 +199,7 @@ function sweatDrop(r) {
   const hl = r.flat(new THREE.CircleGeometry(0.014, 10), "#ffffff"); hl.position.set(-0.016, 0.012, 0.05); g.add(hl);
   return outer;
 }
-const FAN_BARE = 1.2, FAN_LEAN = 0.25;   // bare: a bigger fan, its top leaning in toward the face
+const FAN_BARE = 1.2, FAN_H = 0.34;   // bare: a bigger fan on a longer handle
 function setupHot(r) {
   const f = r.face, flush = [-1, 1].map(s => {
     const yaw = s * (f.x + 0.18), m = r.flat(new THREE.CircleGeometry(0.11 * r.s, 24).scale(1, 0.62, 1), "#f0705e", 0.7);
@@ -205,11 +208,11 @@ function setupHot(r) {
   });
   const hand = paw(r), fanG = fan(r), drop = sweatDrop(r);
   r.model.add(...flush, hand, fanG, drop);
-  // bare: no flush (the picture has its own cheeks); the fan stands beside the cheek, in front, leaning in toward the
-  // face (operator 12-11: behind the head it barely showed). Its anchor is the middle of the disc
-  const base = new V3(r.faceS.a * 1.05, r.at(0, r.face.y - 0.3).y - 0.25, 0.1).add(r.faceS.c0.clone().setY(0));
-  const reach = (0.2 + 0.17 * 0.8) * r.s * FAN_BARE, disc = base.clone().add(new V3(-Math.sin(FAN_LEAN) * reach, Math.cos(FAN_LEAN) * reach, 0));
-  return { flush, hand, fan: fanG, drop, base, layers: [{ fit: "side", objs: [fanG], a: disc }, { fit: "face", objs: [drop] }] };
+  // bare: no flush (the picture has its own cheeks); the fan is baked upright on its handle's end (operator 12-11:
+  // it must be held): the app plants that end in the picture's side and leans the fan toward the cheek. h = its length
+  const base = new V3(r.faceS.a, r.at(0, r.face.y - 0.3).y - 0.25, 0.1).add(r.faceS.c0.clone().setY(0));
+  const tip = base.clone().add(new V3(0, (FAN_H + 0.17 * 0.8 + 0.17 * 0.92) * r.s * FAN_BARE, 0));
+  return { flush, hand, fan: fanG, drop, base, layers: [{ fit: "hold", objs: [fanG], a: base, h: [base, tip] }, { fit: "face", objs: [drop] }] };
 }
 // the paw holding the fan: at the right cheek, in front (on 몽글: [0.4, -0.2, 0.42])
 const fanAt = r => r.at(0.95, r.face.y - 0.3).add(new V3(0.04, -0.12, 0.17).multiplyScalar(r.s));
@@ -220,7 +223,7 @@ function placeHot(r, s, { flush, drop, dropSlide, fanT, fanRot }) {
   s.drop.position.copy(r.at(-0.78, pitch, r.fur * 0.9)); s.drop.scale.setScalar(Math.max(drop, 1e-3)); s.drop.rotation.z = 0.35;
   if (r.bare) {
     s.fan.visible = fanT > 0.02; s.fan.position.copy(s.base); s.fan.scale.setScalar(Math.max(1e-3, FAN_BARE * (0.3 + 0.7 * fanT)));
-    s.fan.rotation.set(-0.1, fanRot, lerp(-1.2, FAN_LEAN, fanT) + 0.2 * fanRot);
+    s.fan.rotation.set(-0.1, fanRot, lerp(-1.0, 0, fanT) + 0.2 * fanRot);   // swings up about the grip, then waves about it
     return;
   }
   const to = fanAt(r);
@@ -380,12 +383,14 @@ function setupRain(r) {
   const apex = new V3((b.min.x + b.max.x) / 2 + 0.3 * R, Math.min(b.max.y + 0.27, r.frameTop - 0.06), 0);
   const rot = Math.atan2(p.x - apex.x, apex.y - p.y), shaft = Math.hypot(p.x - apex.x, apex.y - p.y);
   if (r.bare) {
-    // no paw to hold it: the stick stands behind the picture (its own layer) and the canopy's front rim comes just
-    // over the top of the head, so the pet is under it. top = 몽글's head top, what the app puts on a picture's head top
-    const stick = new THREE.Group(), top = new V3(r.hat.c0.x, r.hat.top + r.hat.fur * 0.5, r.hat.c0.z), u = { R: 0.58, shaft: 0.38, rot: -0.13 };   // a short stick: all of it stays behind the head
+    // no paw to hold it (operator 12-11: it must be held): baked upright, the stick and its handle in their own layer
+    // anchored on the grip, the canopy anchored on its apex. The app puts the grip on the picture's body, the canopy
+    // over the heads, and shows as much of the long stick as lies between the two
+    const stick = new THREE.Group(), apex = new V3(r.hat.c0.x, r.hat.top + 0.1, 0.05), u = { R: 0.58, shaft: 1.35, rot: 0 };
     r.model.add(stick);
-    const fit = { fit: "top", a: top, w: [new V3(top.x - u.R, top.y, 0), new V3(top.x + u.R, top.y, 0)] };
-    return { holder, stick, hand, drops, open: -1, u, top, layers: [{ ...fit, z: "back", objs: [stick] }, { ...fit, objs: [holder, ...drops] }] };
+    const down = d => new V3(apex.x, apex.y - d, 0), grip = down(u.shaft);
+    return { holder, stick, hand, drops, open: -1, u, top: apex, grip, layers: [{ fit: "stick", objs: [stick], a: grip, h: [grip, apex] },
+      { fit: "top", objs: [holder, ...drops], a: apex, w: [new V3(apex.x - u.R, apex.y, 0), new V3(apex.x + u.R, apex.y, 0)], h: [apex, down(0.24 * u.R / 0.58)] }] };
   }
   return { holder, hand, drops, open: -1, u: { R, shaft, rot } };
 }
@@ -394,16 +399,14 @@ function placeUmbrella(r, s, { yaw, pitch, rot, open, show = true, rise = 1 }) {
   if (r.bare) {
     s.hand.visible = false; s.stick.visible = show;
     if (!show) return;
-    // rise 0 = folded and hidden behind the head, 1 = up; the rim sits 0.16 under the head top, the head is in under it
-    const a = s.u.rot + Math.max(-0.1, Math.min(0.1, rot - s.u.rot)), up = s.u.shaft;
-    const apex = new V3(s.top.x + 0.03, s.top.y - 0.16 + 0.24 * s.u.R / 0.58 - 0.45 * (1 - rise), 0.05);
+    // it sways about the grip, which stays put; rise 0..1 = the stick grows up out of the grip, the bud swells at its top
+    const a = Math.max(-0.03, Math.min(0.03, rot - s.u.rot)), k = Math.max(0.05, rise);
     if (Math.abs(open - s.open) > 1e-4) {
       const g = umbrella(r, open, s.u), st = new THREE.Group(); st.add(...g.userData.stick);
-      // still folded: the bud is behind the picture with the stick, it comes to the front as it pops open
-      if (open < 0.5) { refill(s.stick, st, g); refill(s.holder); } else { refill(s.stick, st); refill(s.holder, g); }
-      s.open = open;
+      refill(s.stick, st); refill(s.holder, g); s.open = open;
     }
-    for (const h of [s.holder, s.stick]) { h.position.set(apex.x + up * Math.sin(a), apex.y - up * Math.cos(a), apex.z); h.rotation.set(0, 0, a); h.updateMatrix(); }
+    s.stick.position.copy(s.grip); s.holder.position.set(s.grip.x - (1 - k) * s.u.shaft * Math.sin(a), s.grip.y + (1 - k) * s.u.shaft * Math.cos(a), s.grip.z);
+    for (const h of [s.holder, s.stick]) { h.scale.setScalar(k); h.rotation.set(0, 0, a); h.updateMatrix(); }
     return;
   }
   if (!show) return;

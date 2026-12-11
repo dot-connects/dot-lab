@@ -14,7 +14,10 @@ import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
+import kotlin.math.atan2
 import kotlin.math.ceil
+import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -105,6 +108,12 @@ class WxActView(
         const val PROP_MS = 4000L
         /** The hat's cuff: this share of the way from the head top down to the eye line. */
         const val CUFF = 0.62f
+        /** The baked fan (weather-props.js, bare): its disc's width, its disc's middle, and how much of the handle goes behind the picture, as shares of its length. */
+        const val FAN_DISC = 0.538f; const val FAN_MID = 0.753f; const val FAN_TUCK = 0.14f
+        /** How far the fan may lean (rad, + = away from the face), tried in this order. */
+        val LEANS = floatArrayOf(0f, 0.1f, -0.1f, 0.2f, -0.2f, 0.3f, -0.3f, 0.4f, 0.5f, 0.6f, 0.7f, 0.8f, 0.9f)
+        /** The umbrella's stick stays this many eye-distances off the middle of the face it passes. */
+        const val CLEAR = 2.1f
     }
 
     /**
@@ -126,6 +135,9 @@ class WxActView(
         private val px = IntArray(pw * ph).also { front.getPixels(it, 0, pw, 0, 0, pw, ph) }
         private val fs = faces.ifEmpty { listOf(guess) }
             .map { f -> f.map(-(pet.width() / 2f - bw / 2) / k, -(pet.width() - bh) / k, 1 / k).let { if (flip) it.mirror(pw.toFloat()) else it } }.sortedBy { it.cx }
+        private val feet = (ph - 1 downTo 0).firstOrNull { span(it, 0, pw) != null } ?: (ph - 1)
+        private val tall = feet - fs.minOf { it.headTop }
+        private val umb = umbrella()
         private val fits = wear.layers.map(::fit)
         private val m = Matrix()
         private val pts = FloatArray(8)
@@ -145,6 +157,7 @@ class WxActView(
         }
 
         private fun on(x: Int, y: Int) = (px[y * pw + (if (flip) pw - 1 - x else x)] ushr 24) > 40
+        private fun onAt(x: Float, y: Float) = x >= 0 && x < pw && y >= 0 && y < ph && on(x.toInt(), y.toInt())
 
         /** The outline on row y between columns lo and hi: [left, right) or null. */
         private fun span(y: Int, lo: Int, hi: Int): IntArray? {
@@ -162,7 +175,45 @@ class WxActView(
             return if (r > l) intArrayOf(l, r, wide) else null
         }
 
-        /** Where one layer goes, per face: [x, y, scale x, scale y] in picture px. One umbrella for a group, one fan. */
+        /**
+         * The one umbrella, held: [apex x, apex y, grip x, grip y, scale]. One pet holds it at its side, where the outline
+         * sticks out most under the face (a paw, an arm), the stick up past the face clear of the eye; a group holds it
+         * between its two middle heads. The canopy covers the heads from there, up to 1.55x their width.
+         */
+        private fun umbrella(): FloatArray? {
+            val cap = wear.layers.firstOrNull { it.fit == "top" } ?: return null
+            val stick = wear.layers.firstOrNull { it.fit == "stick" } ?: return null
+            var l = pw; var r = 0
+            for (g in fs) box(g.headTop, g.bottom, 0, pw)?.let { l = min(l, it[0]); r = max(r, it[1]) }
+            if (r <= l) { l = fs.minOf { it.l }.toInt(); r = fs.maxOf { it.r }.toInt() }
+            val top = fs.minOf { it.headTop }; val wd = (r - l).toFloat(); val n = fs.size
+            var gx: Float; var gy: Float; var kx = 0f; val f = fs[0]
+            if (n == 1) {
+                kx = f.cx + CLEAR * f.eyeDx; var out = 0; gy = f.bottom
+                for (y in f.bottom.toInt()..(f.bottom + 0.22f * (feet - f.bottom)).toInt()) span(y, 0, pw)?.let { if (it[1] > out) { out = it[1]; gy = y.toFloat() } }
+                gx = if (out == 0) f.r else max(out - 0.05f * wd, min(kx, out - 2f))
+            } else {
+                val a = fs[n / 2 - 1]; val b = fs[n / 2]; val lo = a.cx + CLEAR * a.eyeDx; val hi = max(lo, b.cx - CLEAR * b.eyeDx)
+                val y0 = (a.bottom + b.bottom) / 2; gx = ((a.cx + b.cx) / 2).coerceIn(lo, hi); gy = y0 + 0.22f * (feet - y0)
+                // a gap between the two there: the nearest body beside it, else further down
+                val near = (0..(hi - lo).toInt()).firstNotNullOfOrNull { d -> listOf(gx + d, gx - d).firstOrNull { it in lo..hi && onAt(it, gy) } }
+                if (near != null) gx = near else while (gy < feet && !onAt(gx, gy)) gy++
+            }
+            var s = 1.3f * wd / cap.aw; var ax = gx; var ay = top
+            repeat(3) {
+                ay = top - 0.8f * cap.ah * s
+                // one pet: the stick leans in over the head as far as the eye lets it
+                val lean = if (n > 1) 0f else min(min((gx - kx) / (gy - f.eyeY), 0.3f), (gx - (l + r) / 2f) / (gy - ay)).coerceAtLeast(0f)
+                ax = gx - lean * (gy - ay)
+                s = max(min(2 * max(ax - l, r - ax) + 0.12f * wd, 1.55f * wd) / cap.aw, hypot(gx - ax, gy - ay) / (0.97f * stick.ah))
+            }
+            return floatArrayOf(ax, ay, gx, gy, s)
+        }
+
+        /**
+         * Where one layer goes, per face: [x, y, scale x, scale y, turn deg, first tile row, row from which it is drawn
+         * behind the picture only] in picture px. One umbrella for a group, a fan at each end of it.
+         */
         private fun fit(lay: WxProps.Layer): List<FloatArray> = fs.indices.mapNotNull { i ->
             val f = fs[i]
             // a face's own columns: up to half way to its neighbours
@@ -170,7 +221,7 @@ class WxActView(
             val hi = if (i == fs.lastIndex) pw else ((f.cx + fs[i + 1].cx) / 2).toInt().coerceIn(0, pw)
             val head = box(f.headTop, f.bottom, lo, hi) ?: intArrayOf(f.l.toInt(), f.r.toInt(), f.w.toInt())
             val hw = (head[1] - head[0]).toFloat()
-            fun at(x: Float, y: Float, sx: Float, sy: Float = sx) = floatArrayOf(x, y, sx, sy)
+            fun at(x: Float, y: Float, sx: Float, sy: Float = sx, deg: Float = 0f, top: Float = 0f, tuck: Float = 256f) = floatArrayOf(x, y, sx, sy, deg, top, tuck)
             when (lay.fit) {
                 "eyes" -> at(f.cx, f.eyeY, 2 * f.eyeDx / lay.aw)
                 "face" -> at(f.cx, f.eyeY, f.w / lay.aw)
@@ -202,15 +253,26 @@ class WxActView(
                     val th = lay.ah * sx
                     at(ns?.let { (it[0] + it[1]) / 2f } ?: f.cx, max(ny + 0.25f * th, f.mouthY + 0.16f * f.h + 0.65f * th), sx)
                 }
-                "top" -> if (i > 0) null else {   // one umbrella: over the head, or over the whole group
-                    var l = pw; var r = 0
-                    for (g in fs) box(g.headTop, g.bottom, 0, pw)?.let { l = min(l, it[0]); r = max(r, it[1]) }
-                    if (r <= l) { l = fs.minOf { it.l }.toInt(); r = fs.maxOf { it.r }.toInt() }
-                    at((l + r) / 2f, fs.minOf { it.headTop }, (if (fs.size == 1) 1.3f else 1.12f) * (r - l) / lay.aw)
+                "top", "stick" -> if (i > 0 || umb == null) null else {   // the canopy on its apex, the stick on its grip, as much of it as reaches the apex
+                    val d = hypot(umb[2] - umb[0], umb[3] - umb[1]); val deg = -Math.toDegrees(atan2(umb[2] - umb[0], umb[3] - umb[1]).toDouble()).toFloat()
+                    if (lay.fit == "top") at(umb[0], umb[1], umb[4], deg = deg) else at(umb[2], umb[3], umb[4], deg = deg, top = lay.ay - d / umb[4])
                 }
-                "side" -> if (i < fs.lastIndex) null else {   // the fan: its disc beside the last head's cheek, just off its edge
-                    val y = (f.noseY + f.mouthY) / 2
-                    at((span(y.toInt(), lo, hi)?.get(1)?.toFloat() ?: f.r) + 0.1f * f.w, y, f.w / lay.aw)
+                "hold" -> {
+                    // the fan, held by the pet at each end of the row on its outer side (mirrored on the left): the disc
+                    // beside the cheek, off the eye; the handle down from it into the outline, leaning as little as gets
+                    // its end inside (best: the tucked part crosses the outline, so the end hides behind the body)
+                    val sd = if (i == fs.lastIndex) 1f else if (i == 0) -1f else return@mapNotNull null
+                    val dia = (0.32f * hw).coerceIn(0.15f * tall, 0.3f * tall); val s = dia / (FAN_DISC * lay.ah)
+                    val d = FAN_MID * lay.ah * s; val c = FAN_TUCK * lay.ah * s
+                    val cy = (f.noseY + f.mouthY) / 2; val e = span(cy.toInt(), lo, hi)
+                    val edge = if (sd > 0) e?.get(1)?.toFloat() ?: f.r else e?.get(0)?.toFloat() ?: f.l
+                    val tx = sd * max(sd * edge - min(0.2f * dia, 0.07f * hw), sd * f.cx + 1.4f * f.eyeDx + dia / 2)
+                    fun held(a: Float, strict: Boolean): Boolean {
+                        val x = tx - sd * d * sin(a); val y = cy + d * cos(a)
+                        return onAt(x, y) && !(strict && onAt(x + sd * c * sin(a), y - c * cos(a)))
+                    }
+                    val a = LEANS.firstOrNull { held(it, true) } ?: LEANS.firstOrNull { held(it, false) } ?: LEANS.last()
+                    at(tx - sd * d * sin(a), cy + d * cos(a), sd * s, s, sd * Math.toDegrees(a.toDouble()).toFloat(), tuck = lay.ay - FAN_TUCK * lay.ah)
                 }
                 else -> null
             }
@@ -225,16 +287,18 @@ class WxActView(
         private fun props(p: FloatArray, lay: WxProps.Layer, t: FloatArray) {
             m.reset()
             m.postTranslate(-rig.feetX - p[3], -rig.feetY + p[4]); m.postRotate(p[2]); m.postScale(1 / p[1], 1 / p[0]); m.postTranslate(rig.feetX, rig.feetY)
-            m.postTranslate(-lay.ax, -lay.ay); m.postScale(t[2] * k, t[3] * k); m.postTranslate(gx - bw / 2 + t[0] * k, gy - bh + t[1] * k)
+            m.postTranslate(-lay.ax, -lay.ay); m.postScale(t[2] * k, t[3] * k); m.postRotate(t[4]); m.postTranslate(gx - bw / 2 + t[0] * k, gy - bh + t[1] * k)
             m.postTranslate(-gx, -gy); m.postScale(p[1], p[0]); m.postRotate(-p[2]); m.postTranslate(gx + kb * p[3], gy - kb * p[4])
         }
 
         fun draw(c: Canvas, i: Int, frame: Bitmap, paint: Paint) {
             val p = poses[i]
             fun layers(back: Boolean) {
-                for ((j, lay) in wear.layers.withIndex()) if (lay.back == back) for (t in fits[j]) {
+                for ((j, lay) in wear.layers.withIndex()) for (t in fits[j]) {
+                    // a held thing's grip end (tile rows from t[6]) shows behind the picture only: it goes in behind the body
+                    if (if (back) !lay.back && t[6] >= 256f else lay.back) continue
                     props(p, lay, t); src.set(256 * j, 0, 256 * j + 256, 256)
-                    c.save(); c.concat(m); c.drawBitmap(frame, src, tile, paint); c.restore()
+                    c.save(); c.concat(m); c.clipRect(0f, t[5], 256f, if (back) 256f else t[6]); c.drawBitmap(frame, src, tile, paint); c.restore()
                 }
             }
             layers(true)

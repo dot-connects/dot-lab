@@ -109,7 +109,7 @@ class FaceFitTest {
             .map { e -> zip.getInputStream(e).use(BitmapFactory::decodeStream)!! }.toList()
         fun act(key: String, r: android.graphics.Rect, flip: Boolean = false) =
             WxActView(ctx, Weather.of(key)!!, frames(key, "act"), frames(key, "loop"), r, look.frontHeight(s.toFloat()), fs, photo = look.front(), flip = flip, rig = rig)
-        val cell = 520
+        val cell = 640   // room for the umbrella, which is held out to one side
         val keys = listOf("rain", "cold", "dust", "sun", "snow", "hot")
         val shot = Bitmap.createBitmap(cell * 3, cell * 2, Bitmap.Config.ARGB_8888)
         val c = Canvas(shot); c.drawColor(0xFFC9AD92.toInt())
@@ -122,7 +122,7 @@ class FaceFitTest {
             v.recycle()
         }
         File("build/outputs/wxfit/$name-3d.png").outputStream().use { shot.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        val n = 10; val w = 380
+        val n = 10; val w = 460
         for (key in keys) {
             val strip = Bitmap.createBitmap(w * n, 480, Bitmap.Config.ARGB_8888)
             val g = Canvas(strip); g.drawColor(0xFFC9AD92.toInt())
