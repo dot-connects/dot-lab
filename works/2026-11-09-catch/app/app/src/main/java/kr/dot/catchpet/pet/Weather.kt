@@ -30,8 +30,8 @@ object Weather {
     /** key, label, the one-line bubble while the act plays (mockup wx.js STATES). */
     class State(val key: String, val label: String, val line: String)
     val STATES = listOf(
-        State("sun", "맑음", "햇볕 좋다~ 광합성 중"), State("hot", "더움", "더워… 녹는다"), State("cold", "추움", "추워! 목도리 꽁꽁"),
-        State("snow", "눈", "눈 온다! 뽀득뽀득"), State("rain", "비", "비 와! 우산 챙겨"), State("dust", "미세먼지", "미세먼지 나빠… 마스크!"))
+        State("sun", "맑음", "햇볕 좋다~ 광합성 중"), State("hot", "더움", "더워… 녹는다"), State("cold", "추움", "추워! 털모자 푹"),
+        State("snow", "눈", "눈 온다! 목도리 칭칭"), State("rain", "비", "비 와! 우산 챙겨"), State("dust", "미세먼지", "미세먼지 나빠… 마스크!"))
     fun of(key: String?): State? = STATES.firstOrNull { it.key == key }
 
     const val EVERY_MS = 3 * 3_600_000L

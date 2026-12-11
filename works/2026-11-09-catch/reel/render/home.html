@@ -423,8 +423,11 @@ function render() {
     const fx = clamp(b.x, W / 2 / ZOOM, W - W / 2 / ZOOM), fy = clamp(FLOOR - 40, H / 2 / ZOOM, H - H / 2 / ZOOM);
     g.setTransform(D * ZOOM, 0, 0, D * ZOOM, D * (W / 2 - fx * ZOOM), D * (H / 2 - fy * ZOOM));
   }
-  LOOK === "oneui" ? launcherOne() : launcher(); drawPet(time);
-  if (wxT >= 0) props(WX, faces(), ...petRect(), wxT, WX_MS);
+  const fr = WX3D && wx3d && wxT >= 0 && wxT < WX_MS ? wx3d.imgs[Math.min(wx3d.imgs.length - 1, Math.floor(wxT * wx3d.m.fps / 1000))] : null;
+  LOOK === "oneui" ? launcherOne() : launcher();
+  if (fr) { const [px, py] = petRect(), k = S / wx3d.m.s; g.drawImage(fr, px - wx3d.m.ox * k, py - wx3d.m.oy * k, wx3d.m.w * k, wx3d.m.h * k); }
+  else drawPet(time);
+  if (wxT >= 0 && !WX3D) props(WX, faces(), ...petRect(), wxT, WX_MS);
   if (wxT >= 0 && wxT < WX_MS) talk(WX_LINES[WX], 1);
   talk(`${NAME} 여기 있어`, talkA);
   appCloud(cloudA);
@@ -442,8 +445,11 @@ function render() {
 // A photo pet has no baked frames: the pet stays (Act.WX = "front", breathing as IDLE, PetBrain.hold(4000)) and a 2D
 // prop pops on over 250 ms, bobs, and pops off in the last 250 ms (PROP_MS 4000); the talk bubble says the state's line
 // (Weather.STATES) for the same 4 s, over the pet's box. Faces: FaceFit.heads(front, 1) -> a round piece = an animal.
-const WX_MS = 4000;
-const WX_LINES = { sun: "햇볕 좋다~ 광합성 중", hot: "더워… 녹는다", cold: "추워! 목도리 꽁꽁", snow: "눈 온다! 뽀득뽀득", rain: "비 와! 우산 챙겨", dust: "미세먼지 나빠… 마스크!" };
+let WX_MS = 4000;
+// reel v12 (?wx3d): the act drawn by the app's own WxActView (ReelWxFramesTest -> out-wx12/<key>-NNN.png, 12 fps): the
+// pet and its 3D felt props in one picture, in place of the pet while it acts (PetService.startWx hides the pet then).
+const WX3D = Q.has("wx3d"); let wx3d = null;
+const WX_LINES = { sun: "햇볕 좋다~ 광합성 중", hot: "더워… 녹는다", cold: "추워! 털모자 푹", snow: "눈 온다! 목도리 칭칭", rain: "비 와! 우산 챙겨", dust: "미세먼지 나빠… 마스크!" };
 let wxT = -1, faceCache = null;
 function ofBox(l, r, top, bottom, headTop, fe, fn, fm) { const h = bottom - top; return { l, r, top, bottom, headTop, eyeY: top + fe * h, noseY: top + fn * h, mouthY: top + fm * h, eyeDx: (r - l) * .26 }; }
 const fmap = (f, ox, oy, k) => ({ l: ox + f.l * k, r: ox + f.r * k, top: oy + f.top * k, bottom: oy + f.bottom * k, headTop: oy + f.headTop * k, eyeY: oy + f.eyeY * k, noseY: oy + f.noseY * k, mouthY: oy + f.mouthY * k, eyeDx: f.eyeDx * k });
@@ -530,6 +536,11 @@ window.ready = (async () => {
   const [sheet, ic, wp, cs] = await Promise.all([load("../frames/" + (Q.get("sheet") ?? "pet-sheet-fluff-white.webp")),
     load("/works/2026-11-09-catch/app/app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png"),
     load(Q.get("wall") ?? "a10/0030.jpg"), load(Q.get("app") ?? "out-catch-a09/0040.png")]);
+  if (WX3D && WX) {
+    const m = await (await fetch("out-wx12/meta.json")).json();
+    wx3d = { m, imgs: await Promise.all(Array.from({ length: m[WX] }, (_, i) => load(`out-wx12/${WX}-${String(i).padStart(3, "0")}.png`))) };
+    WX_MS = m[WX] * 1000 / m.fps;
+  }
   icon = ic; wall = wp; catScreen = cs; cellsMap = petCells(cells(sheet)); petFront = cellsMap.smile; unit = Math.max(...Object.values(cellsMap).map(c => Math.max(c.width, c.height)));
   script(); for (let k = Math.round(+(Q.get("skip") ?? 0) / DT); k > 0; k--) { time += DT; script(); stepBrain(DT); }
   return true;
