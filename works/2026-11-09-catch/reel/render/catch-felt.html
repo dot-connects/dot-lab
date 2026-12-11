@@ -1,0 +1,489 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>felt catch scene render</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@700&display=block">
+<style>html,body{margin:0;background:#000}canvas{display:block}</style>
+<canvas id="cv" width="1080" height="1920"></canvas>
+<script type="module">
+// The app's felt catch screen (0.7.9) ported 1:1 to Canvas2D for reel v11: ui/CatchScreen.kt CatchGame (step, show,
+// real, carryReal, letGo, render, drawReal, drawCapsule, drawFlash, drawLabels, topBar, drawToast), ui/FeltArt.kt
+// (rail, string, claw, capsule, button, pill, puff/sparkle bits), game/Claw.kt (planned sine descent, PRESS/SETTLE,
+// GRIP 560, upMs), game/Capsule.kt (drop, 3 bounces x0.45, roll), game/Show.kt (Ease, pend, CapClose). Same dp,
+// colours, speeds; pictures = res/drawable-nodpi/felt_*.webp. Camera on, a real cat (A09, the reel's cat); its mask
+// and cut-out come from the app's own magic_touch.tflite (as catch.html). The roll is forced to win (the reel shows a
+// catch); the puffs use a seeded JS random (Kotlin Random(5) can't be replayed here). Fake clock: window.frame() per 1/30 s.
+import { FilesetResolver, InteractiveSegmenter } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
+
+const Q = new URLSearchParams(location.search);
+const CLIP = Q.get("clip") ?? "a09", START = +(Q.get("start") ?? 1), KY = +(Q.get("ky") ?? 0.5);
+const AIM_TO = +(Q.get("aim") ?? 0.4), AIM0 = +(Q.get("aim0") ?? 300), AIM1 = +(Q.get("aim1") ?? 1000), PRESS_AT = +(Q.get("press") ?? 1150);
+const NAME = Q.get("name") ?? "모찌", DEX0 = +(Q.get("dex") ?? 7), CAPC = Q.get("cap") ?? "#FF86C2";
+const FPS = 30, DT = 1000 / FPS;
+const cv = document.getElementById("cv"), g = cv.getContext("2d");
+const D = 2.625, W = 1080 / D, H = 1920 / D;
+const GW = 90, GH = 160;
+const FW = 720, FH = 1280, VS = 1920 / FH / D;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const events = [];
+const sfx = (n, v) => events.push([Math.round(time), n, v]);
+let time = 0;
+// ---------- camera frames ----------
+const cache = new Map();
+const frameImg = i => {
+  i = clamp(i, 1, 360);
+  if (!cache.has(i)) cache.set(i, new Promise(r => { const im = new Image(); im.onload = () => r(im); im.src = `${CLIP}/${String(i).padStart(4, "0")}.jpg`; }));
+  return cache.get(i);
+};
+
+// ---------- the mask (magic touch, as Segmenter.kt) ----------
+let seg;
+async function maskOf(img, kx, ky) {
+  const c = new OffscreenCanvas(FW, FH); c.getContext("2d").drawImage(img, 0, 0);
+  const res = await new Promise(r => seg.segment(c, { keypoint: { x: kx, y: ky } }, out => {
+    const m = out.confidenceMasks[0]; r({ data: new Float32Array(m.getAsFloat32Array()), w: m.width, h: m.height });
+  }));
+  // down to the grid, keep the 4-connected blob under the keypoint
+  const on = new Uint8Array(GW * GH);
+  for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
+    const sx = Math.floor((x + .5) / GW * res.w), sy = Math.floor((y + .5) / GH * res.h);
+    on[y * GW + x] = res.data[sy * res.w + sx] > 0.5 ? 1 : 0;
+  }
+  const keep = new Uint8Array(GW * GH), st = [[Math.floor(kx * GW), Math.floor(ky * GH)]];
+  while (st.length) {
+    const [x, y] = st.pop(); if (x < 0 || y < 0 || x >= GW || y >= GH) continue;
+    const i = y * GW + x; if (!on[i] || keep[i]) continue; keep[i] = 1;
+    st.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
+  }
+  let x0 = GW, y0 = GH, x1 = -1, y1 = -1;
+  for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) if (keep[y * GW + x]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const at = (x, y) => x >= 0 && y >= 0 && x < GW && y < GH && keep[y * GW + x] === 1;
+  const firstRow = (col, half = 0) => { for (let y = 0; y < GH; y++) for (let x = col - half; x <= col + half; x++) if (at(x, y)) return y; return null; };
+  return { at, firstRow, box: { x0, y0, x1, y1, w: x1 - x0 + 1 } };
+}
+const toGrid = (x, y) => [Math.floor(x / W * GW), Math.floor(y / H * GH)];
+
+// CutOut.alpha / make / hole
+function alphaCanvas(m) {
+  const s = new OffscreenCanvas(GW, GH), sg = s.getContext("2d"), id = sg.createImageData(GW, GH);
+  for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
+    let n = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (m.at(x + dx, y + dy)) n++;
+    id.data[(y * GW + x) * 4 + 3] = Math.floor(n * 255 / 9);
+  }
+  sg.putImageData(id, 0, 0);
+  const a = new OffscreenCanvas(FW, FH), ag = a.getContext("2d"); ag.imageSmoothingQuality = "high"; ag.drawImage(s, 0, 0, FW, FH);
+  return a;
+}
+function makeCut(img, m) {
+  const b = m.box, sx = FW / GW, sy = FH / GH, mx = b.w * sx * 0.08, my = (b.y1 - b.y0 + 1) * sy * 0.08;
+  const src = { l: Math.max(0, Math.trunc(b.x0 * sx - mx)), t: Math.max(0, Math.trunc(b.y0 * sy - my)),
+    r: Math.min(FW, Math.round((b.x1 + 1) * sx + mx)), b: Math.min(FH, Math.round((b.y1 + 1) * sy + my)) };
+  const a = alphaCanvas(m), k = 512 / Math.max(src.r - src.l, src.b - src.t);
+  const out = new OffscreenCanvas(Math.round((src.r - src.l) * k), Math.round((src.b - src.t) * k)), og = out.getContext("2d");
+  og.scale(k, k); og.translate(-src.l, -src.t); og.drawImage(a, 0, 0);
+  og.globalCompositeOperation = "source-in"; og.drawImage(img, 0, 0);
+  // CutOut.hole (11-17): the hole takes the colours from outside the mask grown by one cell (Pixels.fill)
+  const sw = FW / 12, sh = FH / 12 | 0, tiny = new OffscreenCanvas(sw, sh), tg = tiny.getContext("2d");
+  tg.drawImage(img, 0, 0, sw, sh);
+  const grown = { at: (x, y) => { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (m.at(x + dx, y + dy)) return true; return false; } };
+  const ga = alphaCanvas(grown), gs = new OffscreenCanvas(sw, sh), gsg = gs.getContext("2d"); gsg.drawImage(ga, 0, 0, sw, sh);
+  const px = tg.getImageData(0, 0, sw, sh), ap = gsg.getImageData(0, 0, sw, sh).data, n = sw * sh;
+  const known = new Float32Array(n), cr = new Float32Array(n), cgr = new Float32Array(n), cb = new Float32Array(n);
+  for (let i = 0; i < n; i++) { known[i] = 1 - ap[i * 4 + 3] / 255; cr[i] = px.data[i * 4] * known[i]; cgr[i] = px.data[i * 4 + 1] * known[i]; cb[i] = px.data[i * 4 + 2] * known[i]; }
+  const filled = known.map(k => k >= 1 ? 1 : 0), fr = new Float32Array(n), fgr = new Float32Array(n), fb = new Float32Array(n);
+  for (let r = 1; filled.some(v => !v) && r <= Math.max(sw, sh); r *= 2) for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) {
+    const i = y * sw + x; if (filled[i]) continue; let a1 = 0, a2 = 0, a3 = 0, wt = 0;
+    for (let yy = Math.max(0, y - r); yy <= Math.min(sh - 1, y + r); yy++) for (let xx = Math.max(0, x - r); xx <= Math.min(sw - 1, x + r); xx++) { const j = yy * sw + xx; a1 += cr[j]; a2 += cgr[j]; a3 += cb[j]; wt += known[j]; }
+    if (wt > .5) { fr[i] = a1 / wt; fgr[i] = a2 / wt; fb[i] = a3 / wt; filled[i] = 1; }
+  }
+  for (let i = 0; i < n; i++) { const k = known[i]; if (k >= 1) continue; px.data[i * 4] = px.data[i * 4] * k + fr[i] * (1 - k); px.data[i * 4 + 1] = px.data[i * 4 + 1] * k + fgr[i] * (1 - k); px.data[i * 4 + 2] = px.data[i * 4 + 2] * k + fb[i] * (1 - k); px.data[i * 4 + 3] = 255; }
+  tg.putImageData(px, 0, 0);
+  const hole = new OffscreenCanvas(FW, FH), hg = hole.getContext("2d");
+  hg.filter = "blur(8px)"; hg.drawImage(tiny, 0, 0, FW, FH); hg.filter = "none";   // the app scales bilinear; a touch of blur hides the 12 px steps on video hg.globalCompositeOperation = "destination-in"; hg.drawImage(a, 0, 0);
+  return { bmp: out, src, hole };
+}
+const cutRect = cut => ({ l: cut.src.l * VS, t: cut.src.t * VS, r: cut.src.r * VS, b: cut.src.b * VS });
+
+// ---------- Show.kt ----------
+const Ease = { inQ: t => t * t, outQ: t => 1 - (1 - t) * (1 - t), inC: t => t * t * t, outC: t => 1 - (1 - t) ** 3,
+  sine: t => .5 - .5 * Math.cos(Math.PI * t), io: t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2, c01: t => clamp(t, 0, 1) };
+const pend = (a, t, w = .011, tau = 520) => a * Math.exp(-t / tau) * Math.sin(t * w);
+class CapClose {
+  constructor(fillMs) { this.fillMs = fillMs; this.fillAt = 150; this.lidAt = this.fillAt + fillMs + 60; this.lidEnd = this.lidAt + 190; this.end = this.lidEnd + 260; }
+  pop(t) { if (t >= 240) return [1, 0, 1]; const e = Ease.outQ(Ease.c01(t / 240));
+    if (e < .7) { const k = e / .7; return [.55 + .5 * k, 18 - 20 * k, k]; } const k = (e - .7) / .3; return [1.05 - .05 * k, -2 + 2 * k, 1]; }
+  fill(t) { return Ease.c01((t - this.fillAt) / this.fillMs); }
+  lid(t) {
+    if (t < this.lidAt) return 46;
+    if (t < this.lidEnd) return 46 * (1 - Ease.inQ((t - this.lidAt) / 190));
+    if (t < this.lidEnd + 240) { const e = Ease.outQ((t - this.lidEnd) / 240); return e < .25 ? -5 * e / .25 : e < .6 ? -5 + 7 * (e - .25) / .35 : 2 * (1 - (e - .6) / .4); }
+    return 0;
+  }
+  squash(t) { if (t < this.lidEnd || t >= this.end) return 1; const r = (t - this.lidEnd) / 260; return 1 + .17 * Math.exp(-r * 5) * Math.cos(r * 13); }
+}
+
+// ---------- Claw.kt ----------
+const TIP = 44, PRESS = 19, SETTLE = 5, SETTLE_MS = 200, CLOSE_MS = 120, GRIP_MS = 560, HOME_X = .1, HOME_SPEED = .0008;
+const DOWN_SPEED = .26, DOWN_BASE_MS = 650, DOWN_PER_PX = 2.4, DOWN_MAX_MS = 1700, HUB_HALF = 15, HUB_BOTTOM = 10;
+const upMs = lift => clamp(400 + 1.5 * lift, 500, 1100);
+const topInset = 28, bottomInset = 16, w = W, h = H;
+const railVis = topInset + 12, chipY = topInset + 43, rail = topInset + 62, clawRail = rail + 26;
+const screenH = h - bottomInset, restY = clawRail + 28, floorHub = screenH - 30 - TIP;
+const c = { st: "AIM", x: HOME_X, aimed: false, y: restY, open: 1, t: 0, result: null, hold: false, base: 0, goal: NaN, downMs: 0, stopY: NaN };
+let mask = null;
+const toMask = (x, y) => [Math.floor(x / W * GW), Math.floor(y / H * GH)];
+function touch(hubY) {
+  if (!mask) return null;
+  const [mx, my] = toMask(c.x * w, hubY + TIP), hubRow = toMask(c.x * w, hubY + HUB_BOTTOM)[1];
+  const hubHalf = Math.max(2, mx - toMask(c.x * w - HUB_HALF, hubY)[0]);
+  const col = mask.firstRow(mx), under = mask.firstRow(mx, hubHalf);
+  const row = col != null && my >= col ? col : under != null && hubRow >= under ? under : null;
+  return row == null ? null : row;
+}
+function clawStep(dt) {
+  c.t += dt;
+  if (c.st === "AIM") { if (!c.aimed) c.x = Math.max(HOME_X, c.x - dt * HOME_SPEED); }
+  else if (c.st === "DOWN") {
+    if (isNaN(c.goal)) {
+      let hy = restY; while (hy < floorHub && touch(hy) == null) hy += 2;
+      c.goal = hy >= floorHub ? floorHub : Math.min(floorHub, hy + PRESS);
+      c.downMs = Math.min(DOWN_MAX_MS, DOWN_BASE_MS + (c.goal - restY) * DOWN_PER_PX);
+    }
+    c.y = c.t <= c.downMs ? restY + (c.goal - restY) * Ease.sine(c.t / c.downMs) : Math.min(floorHub, c.y + dt * DOWN_SPEED);
+    if (!isNaN(c.stopY)) { if (c.y >= c.stopY || c.t >= c.downMs) { c.y = Math.min(c.y, c.stopY); grip(); } return; }
+    const row = touch(c.y);
+    if (row != null) {
+      c.result = { win: false, target: mask, row };
+      c.stopY = Math.min(c.y + PRESS, Math.max(c.y, c.goal));
+      if (c.y >= c.stopY || c.t >= c.downMs) grip();
+    }
+  } else if (c.st === "GRIP") {
+    c.y = c.stopY - SETTLE * Ease.outQ(Ease.c01(c.t / SETTLE_MS));
+    c.open = 1 - Ease.outC(Ease.c01((c.t - SETTLE_MS) / CLOSE_MS));
+    if (c.t > GRIP_MS) { c.st = "UP"; c.base = c.y; c.t = 0; c.result.win = true; }   // the reel's roll: a win
+  } else if (c.st === "UP") {
+    if (c.hold) { c.t = 0; return; }
+    const k = Ease.c01(c.t / upMs(c.base - restY));
+    c.y = c.base + (restY - c.base) * Ease.io(k);
+    if (k >= 1) c.st = "CARRY";
+  }
+}
+function grip() { c.st = "GRIP"; c.t = 0; }
+
+// ---------- Capsule.kt ----------
+const CAP_R = 45, CAP_W = 84, CAP_H = 90, CAP_G = .0042;
+class Capsule {
+  constructor(x, y, floorY) { Object.assign(this, { x, y, floorY, rot: 0, sx: 1, sy: 1, phase: "HANG", bounces: 0, vy: 0, vx: 0, squash: 0 }); }
+  hang(x, y, r) { if (this.phase === "HANG") { this.x = x; this.y = y; this.rot = r; } }
+  drop() { if (this.phase === "HANG") { this.phase = "DROP"; this.vy = 0; } }
+  step(dt) {
+    if (this.phase === "HANG" || this.phase === "GONE") return;
+    if (this.phase === "DROP") {
+      this.vy += dt * CAP_G; this.y += this.vy * dt;
+      const fl = this.floorY - CAP_R;
+      if (this.y > fl) { this.y = fl; this.squash = Math.min(.26, this.vy * .32); this.vy *= -.45; this.bounces++; if (this.bounces >= 3) { this.phase = "ROLL"; this.vx = .22; } }
+    } else if (this.phase === "ROLL") {
+      this.vx += dt * .0006; this.x += this.vx * dt; this.rot += this.vx * dt / CAP_R * 57.3;
+      if (this.x - CAP_R > w + 10) this.phase = "GONE";
+    }
+    if (this.phase === "DROP") this.rot *= .0001 ** (dt / 600);
+    this.squash *= .0001 ** (dt / 260);
+    this.sx = 1 + this.squash * .8; this.sy = 1 - this.squash;
+  }
+}
+
+// ---------- FeltArt.kt ----------
+const INK = "#3B2E22", CREAM = "#FBF3E2", PAPER = "#FFFAF0", SUN = "#F6C744", THREAD = "rgba(110,86,64,0.533)";
+const CLAW_W = 96, CLAW_TIP = 108, BTN_W = 104;
+let IMG = {}, clawH = 123.5, btnH = 98, texPat = null;
+const font = px => `700 ${px}px 'Noto Sans KR'`;
+function string(cx, top, bottom) {
+  if (bottom <= top) return;
+  const lg = g.createLinearGradient(cx - 1.5, 0, cx + 1.5, 0); lg.addColorStop(0, "#D8C7A5"); lg.addColorStop(.5, "#FFFAF0"); lg.addColorStop(1, "#CDB995");
+  g.fillStyle = lg; g.fillRect(cx - 1.5, top, 3, bottom - top);
+}
+function claw(cx, top, close, squash, front) {
+  g.save();
+  g.translate(cx, top + clawH * .28); g.scale(1 - .16 * close, 1 - squash); g.translate(-cx, -(top + clawH * .28));
+  if (front) { g.beginPath(); g.rect(cx - CLAW_W / 2 + CLAW_W * .39, top + clawH * .64, CLAW_W * .22, clawH * .36); g.clip(); }
+  g.drawImage(IMG.claw, cx - CLAW_W / 2, top, CLAW_W, clawH);
+  g.restore();
+}
+let capHue = 0;
+function capsuleArt(k) {
+  const b = IMG.cap, cw = CAP_W, ch = CAP_H;
+  if (!isNaN(k.floor)) {
+    const hh = clamp((k.floor - (k.y + ch / 2)) / 260, 0, 1), s = 1 - hh * .5, sy = k.floor - 5;
+    g.save(); g.filter = `blur(${4 * D}px)`; g.fillStyle = `rgba(29,20,12,${.55 * (1 - hh * .8)})`;
+    g.beginPath(); g.ellipse(k.x, sy, 35 * s, 7 * s, 0, 0, 7); g.fill(); g.restore();
+  }
+  g.save(); g.translate(k.x, k.y); g.rotate(k.rot * Math.PI / 180);
+  if (k.fromBottom) { g.translate(0, ch / 2); g.scale(k.sx, k.sy); g.translate(0, -ch / 2); } else g.scale(k.sx, k.sy);
+  g.translate(0, k.popDy); g.scale(k.popS, k.popS);
+  if (k.content && k.showContent) {   // contentBox: inset 21 % sides, 20 % top, 16 % bottom
+    const l = -cw / 2 + cw * .21, t = -ch / 2 + ch * .2, r = cw / 2 - cw * .21, bt = ch / 2 - ch * .16;
+    const s = Math.min((r - l) / k.content.width, (bt - t) / k.content.height), pw = k.content.width * s, ph = k.content.height * s;
+    g.drawImage(k.content, (l + r) / 2 - pw / 2, (t + bt) / 2 - ph / 2, pw, ph);
+  }
+  const hue = `hue-rotate(${capHue}deg)`;
+  g.save(); g.translate(k.botDx, k.botDy); g.rotate(k.botRot * Math.PI / 180);
+  g.beginPath(); g.rect(-cw / 2, -ch / 2 + ch * .52, cw, ch * .48); g.clip();
+  g.globalAlpha = k.popA * k.botA; g.filter = hue; g.drawImage(b, -cw / 2, -ch / 2, cw, ch); g.restore();
+  g.save(); g.translate(k.topDx, k.topDy); g.rotate(k.topRot * Math.PI / 180);
+  const hx = -cw / 2 + cw * .95, hy = -ch / 2 + ch * .53; g.translate(hx, hy); g.rotate(k.lid * Math.PI / 180); g.translate(-hx, -hy);
+  g.beginPath(); g.rect(-cw / 2, -ch / 2, cw, ch * .54); g.clip();
+  g.globalAlpha = .72 * k.popA * k.topA; g.filter = hue; g.drawImage(b, -cw / 2, -ch / 2, cw, ch); g.restore();
+  g.restore();
+}
+function button(x, y, ready, pressed) {
+  const bh = btnH;
+  g.save();
+  if (pressed && ready) { g.translate(0, 4); g.translate(x + BTN_W / 2, y + bh / 2); g.scale(.93, .93); g.translate(-(x + BTN_W / 2), -(y + bh / 2)); }
+  g.save(); g.filter = `blur(${4 * D}px)`; g.fillStyle = "rgba(29,20,12,0.275)"; g.beginPath(); g.ellipse(x + BTN_W / 2, y + bh - 7, BTN_W / 2 - 10, 11, 0, 0, 7); g.fill(); g.restore();
+  if (!ready) g.filter = "saturate(0.15) brightness(0.88)";
+  g.drawImage(IMG.button, x, y, BTN_W, bh); g.filter = "none";
+  g.restore();
+  g.font = font(14); g.textAlign = "center";
+  const tw = g.measureText("집기").width + 24, r = { l: x + BTN_W / 2 - tw / 2, t: y + bh - 6, r: x + BTN_W / 2 + tw / 2, b: y + bh + 16 };
+  pill(r, CREAM, 10, false);
+  g.fillStyle = INK; g.fillText("집기", (r.l + r.r) / 2, r.b - 6);
+}
+function pill(r, color, radius = (r.b - r.t) / 2, stitch = true, a = 1) {
+  const rr = (x0, y0, x1, y1, rad) => { g.beginPath(); g.roundRect(x0, y0, x1 - x0, y1 - y0, Math.min(rad, (y1 - y0) / 2, (x1 - x0) / 2)); };
+  g.save();
+  g.globalAlpha = a; g.fillStyle = "rgba(110,86,64,0.2)"; rr(r.l, r.t + 2, r.r, r.b + 2, radius); g.fill();
+  g.fillStyle = color; rr(r.l, r.t, r.r, r.b, radius); g.fill();
+  g.globalCompositeOperation = "soft-light"; g.globalAlpha = a * .9; g.fillStyle = texPat; rr(r.l, r.t, r.r, r.b, radius); g.fill();
+  g.globalCompositeOperation = "source-over"; g.globalAlpha = a;
+  if (stitch) { g.lineWidth = 1.4; g.strokeStyle = THREAD; g.setLineDash([4, 3]); const i = 3.5; rr(r.l + i, r.t + i, r.r - i, r.b - i, Math.max(0, radius - i)); g.stroke(); g.setLineDash([]); }
+  g.restore();
+}
+function railArt(y) {
+  g.fillStyle = "rgba(90,58,26,0.333)"; g.beginPath(); g.roundRect(-10, y - 5, w + 20, 16, 8); g.fill();
+  const lg = g.createLinearGradient(0, y - 8, 0, y + 8); lg.addColorStop(0, "#E7C79A"); lg.addColorStop(.55, "#C99A62"); lg.addColorStop(1, "#A87A47");
+  g.fillStyle = lg; g.beginPath(); g.roundRect(-10, y - 8, w + 20, 16, 8); g.fill();
+  g.lineWidth = 2; g.strokeStyle = "rgba(122,85,48,0.5)"; g.setLineDash([6, 8]); g.beginPath(); g.moveTo(14, y - 1); g.lineTo(w - 14, y - 1); g.stroke(); g.setLineDash([]);
+  g.lineWidth = 1; g.strokeStyle = "rgba(255,255,255,0.4)"; g.beginPath(); g.moveTo(0, y - 7.5); g.lineTo(w, y - 7.5); g.stroke();
+}
+// seeded random for the puffs (mulberry32)
+let seed = 5; const rnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const bits = [];
+function puff(x, y, n = 8, spread = 30) { for (let i = 0; i < n; i++) { const a = i / n * 6.283 + rnd() * .4, d = spread * (.7 + rnd() * .5); bits.push({ x, y, dx: Math.cos(a) * d, dy: Math.sin(a) * d * .7, s: .6 + rnd() * .8, dur: 480 + rnd() * 220, star: false, t: 0 }); } }
+function sparkle(x, y, n = 5) { for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + (i - (n - 1) / 2) * .55, d = 34 + rnd() * 18; bits.push({ x, y, dx: Math.cos(a) * d, dy: Math.sin(a) * d, s: 1, dur: 700, star: true, d2x: Math.cos(a) * d * 1.15, d2y: Math.sin(a) * d * 1.15, t: 0 }); } }
+function drawBits() {
+  for (const b of bits) {
+    const r = clamp(b.t / b.dur, 0, 1);
+    if (!b.star) { const e = 1 - (1 - r) ** 3, s = b.s * (.5 + .8 * e); g.fillStyle = `rgba(248,240,224,${242 / 255 * (1 - r)})`; g.beginPath(); g.arc(b.x + b.dx * e, b.y + b.dy * e, 6.5 * s, 0, 7); g.fill(); }
+    else {
+      const e = 1 - (1 - r) ** 2; let px, py, s, rot, a;
+      if (e < .6) { const k = e / .6; [px, py, s, rot, a] = [b.dx * k, b.dy * k, .2 + .8 * k, 90 * k, 1]; }
+      else { const k = (e - .6) / .4; [px, py, s, rot, a] = [b.dx + (b.d2x - b.dx) * k, b.dy + (b.d2y - b.dy) * k, 1 - .6 * k, 90 + 70 * k, 1 - k]; }
+      g.save(); g.translate(b.x + px, b.y + py); g.rotate(rot * Math.PI / 180); g.scale(s, s);
+      g.beginPath(); g.moveTo(0, -6); g.lineTo(1.5, -1.5); g.lineTo(6, 0); g.lineTo(1.5, 1.5); g.lineTo(0, 6); g.lineTo(-1.5, 1.5); g.lineTo(-6, 0); g.lineTo(-1.5, -1.5); g.closePath();
+      g.fillStyle = `rgba(255,216,77,${a})`; g.fill(); g.restore();
+    }
+  }
+}
+
+// ---------- CatchGame ----------
+const HANG = 30, ANTICIPATE = 110;
+const btnL = () => w - 18 - BTN_W, btnT = () => h - bottomInset - 46 - btnH;
+const floorY = h - bottomInset - 24;
+let swing = 0, vsw = 0, lastX = HOME_X, pulse = 0, toast = null, pressed = false, railTickX = -1, dexCount = DEX0;
+let close = 0, squash = 0, rigSwing = 0, rigDeg = 0, tipX = 0, tipY = 0, swingT = 0, closedBuzz = false;
+let catchT = -1, heldFrom = null, held = null, capClose = null, capT = 0, flashT = -1, flashX = 0, flashY = 0, topT = -1, released = false;
+let capsule = null, lidPuffed = false, kindReal = false;
+const labels = new Map();
+const caughtText = () => { const word = `고양이 ${NAME}`, ch = word.at(-1), bat = ch >= "가" && ch <= "힣" && (ch.charCodeAt(0) - 0xAC00) % 28 !== 0; return word + (bat ? "을" : "를") + " 뽑았다!"; };
+const say = (text, good) => { toast = { text, good, t: 0 }; };
+
+function input() {   // the finger drags the claw over the cat, then a tap on the button
+  if (c.st !== "AIM") return;
+  if (time >= AIM0 && time <= AIM1) { const k = (time - AIM0) / (AIM1 - AIM0), e = 1 - (1 - k) ** 3; c.x = clamp(HOME_X + (AIM_TO - HOME_X) * e, .06, .94); c.aimed = true; }
+  pressed = time >= PRESS_AT && time < PRESS_AT + 150;
+  if (time >= PRESS_AT + 150 && time < PRESS_AT + 150 + DT) { c.st = "DOWN"; c.t = 0; c.goal = NaN; c.stopY = NaN; }
+}
+let maskAt = -1e9;
+async function step(dt) {
+  time += dt;
+  input();
+  // the camera sees the cat: its mask (Segmenter's steady find), refreshed every 200 ms while aiming
+  if (c.st === "AIM" && time - maskAt >= 200) { mask = await maskOf(await frameImg(camIndex()), AIM_TO, KY); maskAt = time; }
+  const acc = (c.x - lastX) * w; lastX = c.x;
+  vsw += (-swing * .012 + acc * .0009) * dt; vsw *= .992 ** dt; swing = clamp(swing + vsw * dt * .06, -.3, .3);
+  pulse = Math.max(0, pulse - dt / 500);
+  if (toast) { toast.t += dt; if (toast.t > 1500) toast = null; }
+  const px = c.x * w;
+  if (c.st === "AIM") { if (railTickX < 0 || Math.abs(px - railTickX) > 22) { if (railTickX >= 0) sfx("rail", .25); railTickX = px; } }
+  const before = c.st;
+  clawStep(dt);
+  if (before === "AIM" && c.st === "DOWN") sfx("drop", .5);
+  if (before === "DOWN" && c.st === "GRIP") {
+    kindReal = true; c.hold = true; closedBuzz = false; catchT = -1; capClose = null; topT = -1; released = false; swingT = 0;
+    const img = await frameImg(camIndex()); const fm = await maskOf(img, c.x, KY); held = makeCut(img, fm);   // onGrip: re-segment the frozen frame
+  }
+  if (c.st === "GRIP" && !closedBuzz && c.t > SETTLE_MS + CLOSE_MS) { closedBuzz = true; sfx("grip", .6); }
+  if (before === "GRIP" && c.st === "UP") sfx("lift", .45);
+  if ((c.st === "UP" && !c.hold) || c.st === "CARRY") swingT += dt;
+  show(dt);
+  if (kindReal) real(dt);
+  if (capsule && capsule.phase !== "HANG") {
+    const b0 = capsule.bounces; capsule.step(dt);
+    if (capsule.bounces > b0 && capsule.bounces === 1) sfx("bounce", .4);
+    if (capsule.phase === "GONE") { sfx("win", .6); capsule = null; kindReal = false; Object.assign(c, { st: "AIM", aimed: false, open: 1, y: restY, result: null, t: 0, hold: false }); }
+  }
+  for (const b of bits) b.t += dt; for (let i = bits.length - 1; i >= 0; i--) if (bits[i].t >= bits[i].dur) bits.splice(i, 1);
+  if (flashT >= 0) { flashT += dt; if (flashT > 360) flashT = -1; }
+  stepLabels(dt);
+}
+function show(dt) {
+  let cl = 0, sq = 0, sw = 0;
+  if (c.st === "DOWN") { const k = c.downMs > 0 ? clamp(c.t / c.downMs, 0, 1) : 0; sw = -.8 * Math.sin(Math.PI * k); }
+  else if (c.st === "GRIP") { cl = 1 - c.open; const tc = c.t - (SETTLE_MS + CLOSE_MS); if (c.t >= SETTLE_MS && tc < 140) sq = .04; }
+  else if (c.st === "UP") { cl = 1; sw = pend(1.2, swingT, .012, 500); }
+  else if (c.st === "CARRY") { cl = released ? 0 : 1; sw = .6 * pend(1.2, swingT, .012, 500); }
+  const e = 1 - Math.exp(-dt / 35);
+  close += (cl - close) * e; squash += (sq - squash) * e; rigSwing += (sw - rigSwing) * e;
+  rigDeg = (c.st === "AIM" ? swing : swing * .6) * 180 / Math.PI + rigSwing;
+  const a = rigDeg * Math.PI / 180, l = c.y + TIP - railVis;
+  tipX = c.x * w - Math.sin(a) * l; tipY = railVis + Math.cos(a) * l;
+}
+const capAngle = () => c.st === "UP" ? pend(7, swingT, .012, 500) : c.st === "CARRY" ? pend(7, swingT, .012, 500) + (topT >= 0 ? pend(-6, topT, .016, 260) : 0) : 0;
+function real(dt) {
+  if (catchT < 0 && (c.st === "UP" || (c.st === "GRIP" && c.t >= SETTLE_MS + CLOSE_MS))) {
+    catchT = 0; heldFrom = cutRect(held); flashT = 0; flashX = (heldFrom.l + heldFrom.r) / 2; flashY = (heldFrom.t + heldFrom.b) / 2;
+  } else if (catchT >= 0) catchT += dt;
+  if (catchT >= ANTICIPATE && !capsule && !released && (c.st === "GRIP" || c.st === "UP")) { capsule = new Capsule(tipX, tipY + HANG, floorY); capClose = new CapClose(300); }
+  const cc = capClose;
+  if (capsule && cc) { capT = catchT - ANTICIPATE; if (c.hold && capT >= cc.end + 70) c.hold = false; }
+  if (c.st === "CARRY" && !released) { if (topT < 0) topT = 0; else topT += dt; if (topT >= 260) letGo(); }
+  if (capsule && capsule.phase === "HANG") { const a = capAngle(), r = a * Math.PI / 180; capsule.hang(tipX - Math.sin(r) * HANG, tipY + Math.cos(r) * HANG, a); }
+}
+function letGo() {   // carryReal -> sink.onCaught (dex + 1) -> letGo
+  released = true; capsule?.drop(); c.st = "DONE"; c.open = 1;
+  dexCount = DEX0 + 1; say(caughtText(), true); pulse = 1;
+}
+function stepLabels(dt) {
+  for (const l of labels.values()) l.seen = false;
+  const on = c.st === "AIM" && !capsule;
+  if (mask && mask.box.x1 >= 0) {
+    const b = mask.box, x = (b.x0 + b.x1 + 1) / 2 / GW * W, y = b.y0 / GH * H - 22;
+    let l = labels.get("cat0"); if (!l) { l = { x, y, a: 0 }; labels.set("cat0", l); }
+    l.text = "고양이 찾았다!";
+    const k = 1 - Math.exp(-dt / 120); l.x += (x - l.x) * k; l.y += (Math.max(rail + 20, y) - l.y) * k; l.seen = true;
+  }
+  const fade = 1 - Math.exp(-dt / 70);
+  for (const [key, l] of labels) { l.a += ((on && l.seen ? 1 : 0) - l.a) * fade; if (!l.seen && l.a < .02) labels.delete(key); }
+}
+const camIndex = () => START + Math.floor(time / DT);
+
+// ---------- render ----------
+function pic(b, x, y, pw, ph, rot, a) { g.save(); g.translate(x, y); g.rotate(rot * Math.PI / 180); g.globalAlpha = clamp(a, 0, 1); g.drawImage(b, -pw / 2, -ph / 2, pw, ph); g.restore(); }
+function contentScale(bw, bh) { return Math.min(CAP_W * .58 / Math.max(1, bw), CAP_H * .64 / Math.max(1, bh)); }
+function drawReal() {
+  if (!kindReal || catchT < 0 || !held) return;
+  const b = held.bmp, bw = heldFrom.r - heldFrom.l, bh = heldFrom.b - heldFrom.t, mini = contentScale(bw, bh), cap = capsule, cc = capClose;
+  if (cap && cc && capT >= cc.fillAt + cc.fillMs) return;
+  const bx = (heldFrom.l + heldFrom.r) / 2, by = (heldFrom.t + heldFrom.b) / 2;
+  if (!cap || !cc || capT < cc.fillAt) { const e = Ease.outQ(Math.min(1, catchT / ANTICIPATE)); pic(b, bx, by - 6 * e, bw * (1 + .05 * e), bh * (1 + .05 * e), 0, 1); }
+  else {
+    const r = cc.fill(capT), st = Math.sin(Math.PI * r), t = Ease.inC(r), s = 1.05 + (mini - 1.05) * t;
+    pic(b, bx + (cap.x - bx) * t, (by - 6) + (cap.y + 1.8 - by + 6) * t - st * 18, bw * s * (1 - .14 * st), bh * s * (1 + .2 * st), -10 * t, 1);
+  }
+}
+function drawCapsule(cap) {
+  const cc = capClose, k = { x: cap.x, y: cap.y, rot: cap.rot, fromBottom: cap.phase !== "HANG", sx: cap.sx, sy: cap.sy, floor: cap.phase === "HANG" ? NaN : cap.floorY,
+    content: held?.bmp, topDx: 0, topDy: 0, topRot: 0, topA: 1, botDx: 0, botDy: 0, botRot: 0, botA: 1, popS: 1, popDy: 0, popA: 1, lid: 0, showContent: true };
+  if (cc && cap.phase === "HANG") {
+    [k.popS, k.popDy, k.popA] = cc.pop(capT); k.lid = cc.lid(capT);
+    const q = cc.squash(capT); k.sx = q; k.sy = 2 - q; k.showContent = capT >= cc.fillAt + cc.fillMs;
+    if (capT >= cc.lidEnd && capT - cc.lidEnd < 30 && !lidPuffed) { lidPuffed = true; puff(cap.x, cap.y - 8, 7, 34); sparkle(cap.x, cap.y - 30, 4); }
+  }
+  if (cc && capT < cc.lidEnd) lidPuffed = false;
+  capsuleArt(k);
+}
+function drawFlash() {
+  if (flashT < 0) return;
+  const t = flashT, a = t < 90 ? t / 90 * .75 : .75 * (1 - (t - 90) / 270), r = Math.max(w, h) * .9;
+  const rg = g.createRadialGradient(flashX, flashY, 0, flashX, flashY, r);
+  rg.addColorStop(0, `rgba(255,255,255,${a})`); rg.addColorStop(.3, `rgba(255,255,255,${a * .53})`); rg.addColorStop(.7, "rgba(255,255,255,0)"); rg.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = rg; g.fillRect(0, 0, w, h);
+}
+function drawLabels() {
+  for (const l of labels.values()) {
+    if (l.a < .02) continue;
+    g.font = font(14); g.textAlign = "center";
+    const tw = g.measureText(l.text).width + 40, r = { l: l.x - tw / 2, t: l.y - 14, r: l.x + tw / 2, b: l.y + 14 };
+    g.fillStyle = PAPER; g.globalAlpha = l.a; g.beginPath(); g.moveTo(l.x - 7, r.b - 1); g.lineTo(l.x + 7, r.b - 1); g.lineTo(l.x, r.b + 7); g.closePath(); g.fill(); g.globalAlpha = 1;
+    pill(r, PAPER, 14, false, l.a);
+    const blink = .55 + .45 * (.5 + .5 * Math.cos(time / 1000 * 2 * Math.PI));
+    g.fillStyle = `rgba(226,87,76,${l.a * blink})`; g.beginPath(); g.arc(r.l + 15, (r.t + r.b) / 2, 4, 0, 7); g.fill();
+    g.fillStyle = `rgba(59,46,34,${l.a})`; g.fillText(l.text, l.x + 7, (r.t + r.b) / 2 + 5);
+  }
+}
+function topBar() {
+  const label = "카메라 끄기";
+  g.font = font(15); g.textAlign = "center";
+  const tw = g.measureText(label).width, chip = { l: 14, t: chipY - 15, r: 14 + tw + 52, b: chipY + 15 };
+  pill(chip, CREAM);
+  g.save(); g.translate(chip.l + 24, chipY); g.lineWidth = 1.6; g.strokeStyle = INK; g.lineCap = "round";
+  g.beginPath(); g.roundRect(-9, -5, 18, 12, 2.5); g.stroke(); g.beginPath(); g.arc(0, 1, 3, 0, 7); g.stroke();
+  g.beginPath(); g.moveTo(-3.5, -5); g.lineTo(-2, -7.5); g.lineTo(2, -7.5); g.lineTo(3.5, -5); g.stroke();
+  g.beginPath(); g.moveTo(-9, -9); g.lineTo(9, 9); g.stroke(); g.restore();
+  g.fillStyle = INK; g.fillText(label, chip.l + 36 + tw / 2, chipY + 5.5);
+  const dex = `도감 ${dexCount}`, dw = g.measureText(dex).width + 32, sc = 1 + .18 * Math.sin(Math.min(1, pulse) * Math.PI);
+  g.save(); g.translate(w - 14 - dw / 2, chipY); g.scale(sc, sc); g.translate(-(w - 14 - dw / 2), -chipY);
+  pill({ l: w - 14 - dw, t: chipY - 15, r: w - 14, b: chipY + 15 }, pulse > 0 ? SUN : CREAM);
+  g.fillStyle = INK; g.fillText(dex, w - 14 - dw / 2, chipY + 5.5); g.restore();
+}
+function drawToast() {
+  const t = toast; if (!t) return;
+  const inK = clamp(t.t / 300, 0, 1), outK = clamp((t.t - (1500 - 220)) / 220, 0, 1), a = Math.min(Math.min(1, t.t / 200), 1 - outK);
+  if (a <= 0) return;
+  const back = 1 + 2.7 * (inK - 1) ** 3 + 1.7 * (inK - 1) ** 2, s = .8 + .2 * back - .2 * outK;
+  g.font = font(20); g.textAlign = "center";
+  const tw = g.measureText(t.text).width + 40, cy = h - bottomInset - 150 - 22;
+  g.save(); g.translate(w / 2, cy); g.scale(s, s); g.translate(-w / 2, -cy);
+  pill({ l: w / 2 - tw / 2, t: cy - 22, r: w / 2 + tw / 2, b: cy + 22 }, t.good ? SUN : PAPER, 16, true, a);
+  g.fillStyle = `rgba(59,46,34,${a})`; g.fillText(t.text, w / 2, cy + 7); g.restore();
+}
+function chrome() {   // the system bars over the camera (dark icons, as the 0.7.9 store shot act-camera.png)
+  g.fillStyle = "#1F1F1F"; g.font = "500 14px 'Noto Sans KR'"; g.textAlign = "left"; g.fillText("9:41", 26, 20);
+  g.beginPath(); g.moveTo(W - 64, 20); g.lineTo(W - 50, 20); g.lineTo(W - 50, 7); g.closePath(); g.fill();
+  g.beginPath(); g.roundRect(W - 40, 7.5, 8, 13, 1.5); g.fill(); g.fillRect(W - 38, 6, 4, 2);
+  g.fillStyle = "rgba(31,31,31,0.85)"; g.beginPath(); g.roundRect(W / 2 - 54, H - 10, 108, 4, 2); g.fill();
+}
+async function render() {
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.drawImage(await frameImg(camIndex()), 0, 0, 1080, 1920);
+  g.setTransform(D, 0, 0, D, 0, 0); g.filter = "none"; g.globalAlpha = 1;
+  railArt(railVis);
+  const cx = c.x * w, top = c.y + TIP - CLAW_TIP;
+  const rot = () => { g.translate(cx, railVis); g.rotate(rigDeg * Math.PI / 180); g.translate(-cx, -railVis); };
+  g.save(); rot(); string(cx, railVis, top + 6); claw(cx, top, close, squash, false); g.restore();
+  drawReal(); drawFlash(); drawLabels();
+  if (capsule) drawCapsule(capsule);
+  g.save(); rot(); claw(cx, top, close, squash, true); g.restore();
+  drawBits(); topBar();
+  button(btnL(), btnT(), c.st === "AIM" && !capsule, pressed);
+  drawToast(); chrome();
+}
+
+window.ready = (async () => {
+  await Promise.all([document.fonts.load("700 17px 'Noto Sans KR'", "카메라 끄기 도감 집기 고양이 찾았다! 뽑았다 을를" + NAME), document.fonts.load("500 14px 'Noto Sans KR'", "9:41")]);
+  const R = "/works/2026-11-09-catch/app/app/src/main/res/drawable-nodpi/";
+  const load = s => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.src = s; });
+  [IMG.claw, IMG.cap, IMG.button, IMG.tex] = await Promise.all(["felt_claw", "felt_cap", "felt_button", "felt_tex"].map(n => load(R + n + ".webp")));
+  clawH = CLAW_W * IMG.claw.height / IMG.claw.width; btnH = BTN_W * IMG.button.height / IMG.button.width;
+  texPat = g.createPattern(IMG.tex, "repeat"); texPat.setTransform(new DOMMatrix().scale(150 / IMG.tex.width));
+  // FeltArt.hueOf: hue-rotate from the picture's pink (335) to the catch's colour
+  { const [r, gg, b] = [1, 3, 5].map(i => parseInt(CAPC.slice(i, i + 2), 16) / 255), mx = Math.max(r, gg, b), mn = Math.min(r, gg, b), d = mx - mn;
+    let hh = d === 0 ? 0 : mx === r ? 60 * (((gg - b) / d) % 6) : mx === gg ? 60 * ((b - r) / d + 2) : 60 * ((r - gg) / d + 4); if (hh < 0) hh += 360; capHue = hh - 335; }
+  const files = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
+  seg = await InteractiveSegmenter.createFromOptions(files, { baseOptions: { modelAssetPath: "/works/2026-11-09-catch/app/app/src/main/assets/models/magic_touch.tflite", delegate: "CPU" },
+    outputConfidenceMasks: true, outputCategoryMask: false });
+  return true;
+})();
+let n = 0;
+window.frame = async () => { if (n++ > 0) await step(DT); else { mask = await maskOf(await frameImg(camIndex()), AIM_TO, KY); maskAt = 0; stepLabels(1000); } await render(); return { url: cv.toDataURL("image/png"), st: c.st, cap: capsule?.phase ?? null, toast: !!toast, t: Math.round(time) }; };
+window.events = () => ({ events });
+</script>

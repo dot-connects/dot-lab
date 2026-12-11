@@ -71,7 +71,8 @@ function petCells(raw) {
 
 // ---------- PetBrain ----------
 const S = SIZE;
-const b = { act: "IDLE", t: 0, len: 1e9, x: V7 ? 96 : 130, y: FLOOR, dir: 1, zone: "FLOOR", vx: 0, vy: 0, slideFrom: 0, slideMs: 120 };
+const WX = Q.get("wx"), WXAT = +(Q.get("wxAt") ?? 600), ZOOM = +(Q.get("zoom") ?? 1);   // reel v11: the weather act (see wxScript)
+const b = { act: "IDLE", t: 0, len: 1e9, x: WX ? +(Q.get("x") ?? 150) : V7 ? 96 : 130, y: FLOOR, dir: 1, zone: "FLOOR", vx: 0, vy: 0, slideFrom: 0, slideMs: 120 };
 const start = (a, ms = 1e9, dir) => { b.act = a; b.t = 0; b.len = ms; if (dir) b.dir = dir; };
 const onWall = () => b.zone === "LEFT" || b.zone === "RIGHT";
 const topLimit = () => H * .2, bottomLimit = () => FLOOR - S;
@@ -101,11 +102,11 @@ function stepBrain(dt) {
     if (b.y >= FLOOR) { b.vy = 0; b.vx = 0; place("FLOOR"); start("DIZZY", 1800); events.push([time, "land"]); }
     return;
   }
-  if (["SMILE", "HOP", "DIZZY"].includes(b.act) && b.t >= b.len) start("WALK", 1e9, b.dir);
+  if (["SMILE", "HOP", "DIZZY", "WX"].includes(b.act) && b.t >= b.len) start("WALK", 1e9, b.dir);
   if (b.act === "WALK") { b.x += b.dir * .022 * dt; if (b.x < S / 2 || b.x > W - S / 2) { b.dir = -b.dir; b.x = clamp(b.x, S / 2, W - S / 2); } }
   if (b.act === "CLIMB") { b.y += b.dir * .018 * dt; if (b.y < topLimit() || b.y > bottomLimit()) { b.dir = -b.dir; b.y = clamp(b.y, topLimit(), bottomLimit()); } }
 }
-const frameKey = t => ({ IDLE: "front", SMILE: "smile", HOP: "smile", FALL: "holdA",
+const frameKey = t => ({ IDLE: "front", WX: "front", SMILE: "smile", HOP: "smile", FALL: "holdA",
   HANG: Math.floor(t / 160) % 2 === 0 ? "holdA" : "holdB", DIZZY: b.t < 700 ? "fall" : "dazed",
   WALK: `walk${Math.floor(t / 130) % 4 + 1}`, CLIMB: `walk${Math.floor(t / 130) % 4 + 1}` })[b.act];
 const rotation = () => (b.act === "HANG" || b.act === "FALL") ? 0 : b.zone === "LEFT" ? 90 : b.zone === "RIGHT" ? -90 : 0;
@@ -127,7 +128,7 @@ function feet(t) {
 function drawPet(t) {
   const bmp = cellsMap[frameKey(t)] ?? cellsMap.front;
   let sx = 1, sy = 1, sway = 0;
-  if (b.act === "IDLE") { const br = Math.sin(t / 420) * .035; sx = 1 - br * .5; sy = 1 + br; }
+  if (b.act === "IDLE" || b.act === "WX") { const br = Math.sin(t / 420) * .035; sx = 1 - br * .5; sy = 1 + br; }
   if (b.act === "DIZZY") { const a = b.t, land = Math.max(0, 1 - a / 160); sx = 1 + .16 * land; sy = 1 - .2 * land; sway = Math.sin(a / 95) * 13 * Math.max(0, 1 - a / 1800); }
   const k = S / unit, bw = bmp.width * k, bh = bmp.height * k, [fx, fy] = feet(t);
   g.save(); g.translate(fx, fy); g.rotate((rotation() + sway) * Math.PI / 180); g.scale(flip() ? -sx : sx, sy);
@@ -388,6 +389,7 @@ let grabStart = null, grabEnd = null;
 const centerOf = () => { const [x, y, w, h] = petRect(); return [x + w / 2, y + h / 2]; };
 const topOf = () => { const [x, y, w] = petRect(); return [x + w / 2, y - 30]; };
 function script() {
+  if (WX) return wxScript();
   if (V7) return script7();
   const t = time;
   if (t < 1 && b.act === "IDLE") start("WALK", 1e9, 1);
@@ -417,7 +419,13 @@ function script() {
 
 function render() {
   g.setTransform(D, 0, 0, D, 0, 0);
+  if (ZOOM > 1) {   // reel v11: the camera moves in on the pet (the canvas is drawn larger, so it stays sharp)
+    const fx = clamp(b.x, W / 2 / ZOOM, W - W / 2 / ZOOM), fy = clamp(FLOOR - 40, H / 2 / ZOOM, H - H / 2 / ZOOM);
+    g.setTransform(D * ZOOM, 0, 0, D * ZOOM, D * (W / 2 - fx * ZOOM), D * (H / 2 - fy * ZOOM));
+  }
   LOOK === "oneui" ? launcherOne() : launcher(); drawPet(time);
+  if (wxT >= 0) props(WX, faces(), ...petRect(), wxT, WX_MS);
+  if (wxT >= 0 && wxT < WX_MS) talk(WX_LINES[WX], 1);
   talk(`${NAME} 여기 있어`, talkA);
   appCloud(cloudA);
   for (const [t0, x, y] of tapAt) touch(x, y, (time - t0) / 350);
@@ -430,11 +438,95 @@ function render() {
   }
 }
 
+// ---------- the weather act of a photo pet (pet/WxAct.kt WxActView + Props, pet/FaceFit.kt, PetService.startWx) ----------
+// A photo pet has no baked frames: the pet stays (Act.WX = "front", breathing as IDLE, PetBrain.hold(4000)) and a 2D
+// prop pops on over 250 ms, bobs, and pops off in the last 250 ms (PROP_MS 4000); the talk bubble says the state's line
+// (Weather.STATES) for the same 4 s, over the pet's box. Faces: FaceFit.heads(front, 1) -> a round piece = an animal.
+const WX_MS = 4000;
+const WX_LINES = { sun: "햇볕 좋다~ 광합성 중", hot: "더워… 녹는다", cold: "추워! 목도리 꽁꽁", snow: "눈 온다! 뽀득뽀득", rain: "비 와! 우산 챙겨", dust: "미세먼지 나빠… 마스크!" };
+let wxT = -1, faceCache = null;
+function ofBox(l, r, top, bottom, headTop, fe, fn, fm) { const h = bottom - top; return { l, r, top, bottom, headTop, eyeY: top + fe * h, noseY: top + fn * h, mouthY: top + fm * h, eyeDx: (r - l) * .26 }; }
+const fmap = (f, ox, oy, k) => ({ l: ox + f.l * k, r: ox + f.r * k, top: oy + f.top * k, bottom: oy + f.bottom * k, headTop: oy + f.headTop * k, eyeY: oy + f.eyeY * k, noseY: oy + f.noseY * k, mouthY: oy + f.mouthY * k, eyeDx: f.eyeDx * k });
+function faces() {   // PetLook.faces(s, 1): the front cell's silhouette, mapped into the pet box (feet at its bottom centre)
+  const bmp = cellsMap.front, s = S;
+  if (!faceCache) {
+    const w = bmp.width, h = bmp.height, d = bmp.getContext("2d").getImageData(0, 0, w, h).data;
+    let top = h, bot = -1, l = w, r = -1;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 40) { top = Math.min(top, y); bot = Math.max(bot, y); l = Math.min(l, x); r = Math.max(r, x); }
+    const ch = bot - top + 1, cw = r - l + 1;
+    if (!(ch < cw * 1.5)) throw new Error("not a round piece");   // FaceFit.head: the cat is round (an animal)
+    faceCache = [ofBox(l + .12 * cw, r - .12 * cw, top + .14 * ch, top + .72 * ch, top, .60, .74, .83)];
+  }
+  const k = s / unit;
+  return faceCache.map(f => fmap(f, s / 2 - bmp.width * k / 2, s - bmp.height * k, k));
+}
+function props(key, fs, px, py, s, _s2, ms, len) {   // Props.draw with the window's origin folded in (ox, oy -> the pet box)
+  const pop = Math.min(1, Math.max(0, Math.min(ms, len - ms)) / 250), bob = Math.sin(ms / 260) * s * .015;
+  const gl = Math.min(...fs.map(f => f.l)), gr = Math.max(...fs.map(f => f.r));
+  const pcx = (gl + gr) / 2, pcy = (Math.min(...fs.map(f => f.top)) + Math.max(...fs.map(f => f.bottom))) / 2;
+  g.save(); g.translate(px, py + bob); g.translate(pcx, pcy); g.scale(pop, pop); g.translate(-pcx, -pcy);
+  g.lineCap = "round";
+  const W_ = f => f.r - f.l, H_ = f => f.bottom - f.top, CX = f => (f.l + f.r) / 2;
+  const rr = (x0, y0, x1, y1, rad) => { g.beginPath(); g.roundRect(x0, y0, x1 - x0, y1 - y0, rad); g.fill(); };
+  const ln = (x0, y0, x1, y1) => { g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); };
+  const circ = (x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+  const halfDome = (cx, cw, band, dome) => { g.beginPath(); g.ellipse(cx, band, cw / 2, dome, 0, Math.PI, 2 * Math.PI); g.closePath(); g.fill(); };
+  if (key === "rain") {
+    const fw = Math.max(...fs.map(W_)), cw = Math.max((gr - gl) * 1.15, fw * 1.5), cx = (gl + gr) / 2;
+    const rim = Math.min(...fs.map(f => f.headTop)) - .06 * cw, dome = cw * .4;
+    g.lineWidth = cw * .035; g.fillStyle = "#E8574A";
+    halfDome(cx, cw, rim, dome);
+    for (let i = 0; i <= 3; i++) circ(cx - cw / 2 + cw * (i + .5) / 4, rim, cw * .125);
+    circ(cx, rim - dome, cw * .035);
+    const sx = cx + cw * .4, foot = Math.max(...fs.map(f => f.mouthY)) + .25 * Math.max(...fs.map(H_));
+    g.strokeStyle = "#6E5640"; ln(sx, rim, sx, foot);
+    g.beginPath(); g.ellipse(sx + cw * .04, foot, cw * .04, cw * .04, 0, 0, Math.PI); g.stroke();
+  } else for (const f of fs) {
+    const w = W_(f), h = H_(f), cx = CX(f);
+    if (key === "cold") {
+      const y = f.bottom - .1 * h, t = .26 * h; g.fillStyle = "#D9483B";
+      rr(cx - .5 * w, y, cx + .5 * w, y + t, t / 2); rr(cx + .15 * w, y + .5 * t, cx + .35 * w, y + .5 * t + .45 * h, t / 4);
+      g.strokeStyle = "#FFFDF6"; g.lineWidth = w * .03;
+      for (let i = 0; i <= 2; i++) ln(cx - .33 * w + i * .25 * w, y + .1 * t, cx - .36 * w + i * .25 * w, y + .9 * t);
+    } else if (key === "dust") {
+      const top = Math.max(f.noseY - .13 * h, f.eyeY + .45 * f.eyeDx), bot = f.bottom + .02 * h, hw = .4 * w, sy = (top + bot) / 2;
+      g.strokeStyle = "#B8B0A2"; g.lineWidth = w * .04;
+      ln(cx - hw, sy, f.l - .06 * w, f.eyeY + .25 * h); ln(cx + hw, sy, f.r + .06 * w, f.eyeY + .25 * h);
+      g.fillStyle = "#F7F5F0"; rr(cx - hw, top, cx + hw, bot, w * .12);
+      g.strokeStyle = "#D8D2C6"; g.lineWidth = w * .025;
+      for (let i = 1; i <= 2; i++) { const y = top + (bot - top) * i / 3; ln(cx - .7 * hw, y, cx + .7 * hw, y); }
+    } else if (key === "sun") {
+      const lw = .36 * w, lh = .25 * w, y = f.eyeY; g.fillStyle = "#2A2622";
+      for (const sg of [-1, 1]) { const ex = cx + sg * f.eyeDx; rr(ex - lw / 2, y - lh / 2, ex + lw / 2, y + lh / 2, lh * .4); }
+      g.strokeStyle = "#2A2622"; g.lineWidth = w * .05; ln(cx - f.eyeDx + lw / 2, y - lh * .15, cx + f.eyeDx - lw / 2, y - lh * .15);
+      g.fillStyle = "rgba(255,255,255,0.4)";
+      for (const sg of [-1, 1]) circ(cx + sg * f.eyeDx - lw * .22, y - lh * .22, w * .04);
+    } else if (key === "snow") {
+      const cw = 1.15 * w, band = f.headTop + .6 * (f.eyeY - f.headTop), dome = band - f.headTop + .1 * cw;
+      g.fillStyle = "#5A8FD6"; halfDome(cx, cw, band, dome);
+      g.fillStyle = "#FFFDF6"; rr(cx - cw * .54, band - cw * .1, cx + cw * .54, band + cw * .1, cw * .08); circ(cx, band - dome - cw * .02, cw * .1);
+    } else if (key === "hot") {
+      g.fillStyle = "#7EC3F0";
+      for (const [x, y, z] of [[f.r + .14 * w, f.top + .05 * h, 1], [f.l - .1 * w, f.top + .35 * h, .7]]) {
+        const d = w * .1 * z; g.beginPath(); g.moveTo(x, y - d * 1.9);
+        g.quadraticCurveTo(x + d * 1.1, y - d * .2, x, y + d); g.quadraticCurveTo(x - d * 1.1, y - d * .2, x, y - d * 1.9); g.fill();
+      }
+    }
+  }
+  g.restore();
+}
+function wxScript() {   // walks in from the left, then the act (PetService.wxTick: on the floor, walking -> canAct)
+  const t = time;
+  if (t < 1 && b.act === "IDLE") start("WALK", 1e9, 1);
+  if (t >= WXAT && !b.w1) { b.w1 = 1; start("WX", WX_MS); }
+  wxT = b.w1 ? t - WXAT : -1;
+}
+
 window.ready = (async () => {
   await Promise.all([document.fonts.load("14px Jua"), document.fonts.load("700 13px 'Noto Sans KR'"), document.fonts.load("400 12px 'Noto Sans KR'"), document.fonts.load("500 14px 'Noto Sans KR'"),
     document.fonts.load("24px 'Material Symbols Rounded'", "photo_camera"),
     document.fonts.load("400 12px 'Google Sans Flex'", "9:41 17 14°C"), document.fonts.load("500 14px 'Google Sans Flex'", "9:41 17"),
-    ...[400, 700].map(w => document.fonts.load(`${w} 12px 'Noto Sans KR'`, "11월 17일 화요일 도감 뽑기 펫 설정 끄기 여기 있어" + NAME + "갤러리캘린더설정" + APPS.map(a => a[0]).join("") + CLOUD_APPS.map(a => a[0]).join("")))]);
+    ...[400, 700].map(w => document.fonts.load(`${w} 12px 'Noto Sans KR'`, "11월 17일 화요일 도감 뽑기 펫 설정 끄기 여기 있어" + Object.values(WX_LINES).join("") + NAME + "갤러리캘린더설정" + APPS.map(a => a[0]).join("") + CLOUD_APPS.map(a => a[0]).join("")))]);
   const [sheet, ic, wp, cs] = await Promise.all([load("../frames/" + (Q.get("sheet") ?? "pet-sheet-fluff-white.webp")),
     load("/works/2026-11-09-catch/app/app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png"),
     load(Q.get("wall") ?? "a10/0030.jpg"), load(Q.get("app") ?? "out-catch-a09/0040.png")]);
