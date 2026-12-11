@@ -58,7 +58,9 @@ for (const id of ids) {
     for (let f = 0; f < N; f++) {
       const b = bodyAt(f), p1 = bodyAt(f - 1), p2 = bodyAt(f - 2);
       act.props(f, st, r);
-      holder.rotation.set(b.pitch * D, b.turn * D, b.roll * D);
+      // bare: no turn, a flat photo pet cannot turn with its props (review 12-11); the pitch stays, it tilts the
+      // scarf's ring toward the camera so it reads as round the neck, not a hoop round the belly
+      holder.rotation.set(b.pitch * D, BARE ? 0 : b.turn * D, b.roll * D);
       const sx = b.sx ?? 1 / Math.sqrt(b.sq);
       holder.scale.set(sx, b.sq, sx); holder.position.set(b.x * H, b.y * H, 0);
       r.eyes.visible = !b.happy; r.happy.visible = b.happy; r.eyes.scale.y = b.eye;

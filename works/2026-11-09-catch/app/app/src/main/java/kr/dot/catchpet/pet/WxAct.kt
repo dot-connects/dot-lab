@@ -116,8 +116,14 @@ class WxActView(
         private val kb = bodyPx / rig.bodyH   // frame px -> screen px for the hops and slides
         private val chin = state.key == "snow"
         private val anchorY = if (chin) rig.scarfTop else rig.eyeY
-        private val fs = faces.ifEmpty { listOf(guess) }.map { f ->
-            Triple(pet.left + (if (flip) pet.width() - f.cx else f.cx), pet.top + (if (chin) f.mouthY + 0.35f * (f.bottom - f.mouthY) else f.eyeY), f.w / rig.faceW)
+        private val fs = faces.ifEmpty { listOf(guess) }.let { all ->
+            val one = all.map { f ->
+                Triple(pet.left + (if (flip) pet.width() - f.cx else f.cx), pet.top + (if (chin) f.mouthY + 0.35f * (f.bottom - f.mouthY) else f.eyeY), f.w / rig.faceW)
+            }
+            // rain: one umbrella over the whole group (as the 2D props), centred on it and as wide as the group
+            if (state.key != "rain" || all.size < 2) one
+            else listOf(Triple(one.map { it.first }.average().toFloat(), one.minOf { it.second },
+                max(all.maxOf { it.w }, all.maxOf { it.r } - all.minOf { it.l }) / rig.faceW))
         }
         private val m = Matrix()
         private val pts = FloatArray(8)
