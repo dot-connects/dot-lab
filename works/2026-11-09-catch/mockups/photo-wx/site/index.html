@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<title>사진 펫 날씨 연기 시안</title>
+<meta name="claude:search" content="Phone mockups comparing three ways a photo-based pet cat on an Android home screen could act out the weather: 3D felt props, the same props with weather effects, and painted felt 2D props. Pick a weather to watch each phone loop the act, then compare download size, memory and code changes in a table.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&display=swap">
+<style>
+/* VOICE: a plain review sheet for one decision, friendly not salesy
+   IDEA: a felt-toy shop window: three phones side by side, same cat, same weather
+   PICTURE: the three live phones are the picture, at the top
+   COLOUR and TYPE: warm felt cream ground, ink brown text, one tomato accent; Noto Sans KR
+   LAYOUT: title, weather switch, phones (swipe on a phone), then the cost table and the pick */
+:root{color-scheme:light dark;--bg:light-dark(#f6efe3,#1d1914);--card:light-dark(#fffaf1,#2a241d);--ink:light-dark(#2d2219,#f3ebdf);--dim:light-dark(#6b5a4a,#bcae9c);--line:light-dark(#e6d9c5,#3f362c);--acc:light-dark(#c8432f,#ff8a6f);--chip:light-dark(#f1e4cf,#3a3127)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1180px;margin:0 auto;padding:clamp(18px,3vw,40px) max(4vw,14px) 56px}
+h1{font-size:clamp(26px,4.2vw,40px);line-height:1.1;margin:0 0 8px;font-weight:900;text-wrap:balance}
+h2{font-size:22px;margin:40px 0 12px}
+.sub{color:var(--dim);margin:0 0 18px;max-width:62ch}
+.seg{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
+.seg button{font:700 16px "Noto Sans KR",sans-serif;min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.seg button.small{font-weight:400;font-size:14px;min-height:40px}
+.seg button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.seg button:focus-visible,.nav button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(12px,2vw,28px)}
+.ph{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:14px}
+.ph canvas{display:block;width:100%;aspect-ratio:9/16;border-radius:26px;border:7px solid #1b1612;background:#000}
+.ph h3{margin:12px 2px 2px;font-size:19px}.ph p{margin:0 2px 8px;color:var(--dim);font-size:15px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 2px}.chips span{background:var(--chip);border-radius:8px;padding:2px 8px;font-size:13px;white-space:nowrap}
+.pick{outline:3px solid var(--acc);outline-offset:-3px}
+.badge{display:inline-block;background:var(--acc);color:#fff;border-radius:6px;font-size:13px;padding:0 7px;margin-left:6px;vertical-align:3px}
+.nav{display:none;gap:8px;justify-content:center;margin-top:10px}
+.nav button{min-width:44px;min-height:44px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font-size:18px}
+@media(max-width:760px){.row{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;padding-bottom:4px}.ph{flex:0 0 86%;scroll-snap-align:center}.nav{display:flex}}
+table{width:100%;border-collapse:collapse;font-size:15px;background:var(--card);border-radius:14px;overflow:hidden}
+th:first-child,td:first-child{white-space:nowrap}th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{background:var(--chip)}
+td.n{white-space:nowrap}
+.rec{background:var(--card);border-left:5px solid var(--acc);border-radius:12px;padding:14px 18px;margin-top:14px}
+.note{color:var(--dim);font-size:14px;margin-top:10px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 10px;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-6.6em;font-weight:700}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){.ph canvas{animation:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
+<main>
+<h1>사진 펫 날씨 연기, 시안 3개</h1>
+<p class="sub">우리 고양이(사진으로 만든 펫)가 홈 화면에서 날씨를 몸으로 알려 줄 때의 모습이에요. 앱처럼 12fps로 켜짐 → 반복 두 번 → 꺼짐을 돌고, 말풍선 대사는 앱에 있는 그대로예요.</p>
+<div class="seg" role="group" aria-label="날씨">
+  <button data-k="snow" aria-pressed="true">눈</button><button data-k="rain">비</button><button data-k="sun">해</button>
+  <button class="small" data-k="hot">더움</button><button class="small" data-k="cold">추움</button><button class="small" data-k="dust">미세먼지</button>
+</div>
+<div class="row" id="row">
+  <section class="ph pick" id="pA"><canvas width="540" height="960" id="cA" aria-label="시안 A 미리보기"></canvas>
+    <h3>A. 3D 펠트 소품<span class="badge">추천</span></h3><p>뽑기 친구들 날씨 연기에 쓰는 3D 소품을 소품만 따로 구워서, 고양이 사진 위에 얹어요. 몸도 같은 박자로 움찔·통통.</p>
+    <div class="chips"><span>받기 약 330KB (6날씨 한 번)</span><span>메모리 = 지금 친구들과 같음</span></div></section>
+  <section class="ph" id="pB"><canvas width="540" height="960" id="cB" aria-label="시안 B 미리보기"></canvas>
+    <h3>B. A + 날씨 효과</h3><p>A에 펫 주변으로 눈송이, 빗줄기와 물 튐, 따뜻한 햇살을 더해요. 효과는 코드로 그려서 받을 건 A와 같아요.</p>
+    <div class="chips"><span>받기 A와 같음</span><span>창이 펫의 약 2배</span><span>그리기 매 프레임</span></div></section>
+  <section class="ph" id="pC"><canvas width="540" height="960" id="cC" aria-label="시안 C 미리보기"></canvas>
+    <h3>C. 펠트 2D 소품</h3><p>지금 2D 소품을 펠트 질감(보풀, 바느질선, 그림자)으로 다시 그리고, 떨어지고 펴지는 동작을 넣어요. 받을 것 없음.</p>
+    <div class="chips"><span>받기 0</span><span>APK +0</span><span>코드 그림만</span></div></section>
+</div>
+<div class="nav"><button id="prev" aria-label="이전 시안">‹</button><button id="next" aria-label="다음 시안">›</button></div>
+
+<h2>비용과 바뀌는 곳</h2>
+<table class="stack"><thead><tr><th>시안</th><th>받는 용량</th><th>실행 비용</th><th>바뀌는 코드</th></tr></thead><tbody>
+<tr><td><b>A</b></td><td>6날씨 194장(256px WebP q85) <b id="szA">330KB</b>. 사진 펫 전부가 함께 쓰는 팩 하나, 친구들 wx3d처럼 Wi-Fi에서 받음. 받기 전엔 지금 2D 소품.</td><td>창 = 친구 프레임과 같은 256px 비율(펫 약 1.8배). 연기하는 동안만 그 날씨 34장 디코드, 끝나면 recycle. 지금 친구들과 같은 규칙.</td><td>tools/bake-weather(.html/.mjs) 소품만 굽기(시안에서 이미 동작), pack-wx3d.py에 "props" 팩, WxPack(id 하나 추가), WxAct(사진 펫 분기: 펫 그림 + 몸 움직임 + 소품 프레임), PetService.startWx(사진 펫도 프레임 모드)</td></tr>
+<tr><td><b>B</b></td><td>A와 같음(효과는 코드)</td><td>창이 펫의 약 2배. 입자 30개 남짓 매 프레임 그리기(12fps라 가벼움). 가장자리를 흐리게 지워도 네모 창 안에 갇힌 느낌이 남음</td><td>A 전부 + WxAct에 날씨별 효과 그리기(6가지), 창 크기 계산</td></tr>
+<tr><td><b>C</b></td><td>0 (APK +0)</td><td>창 = 지금(펫 1.6×1.5배). 디코드 없음</td><td>WxAct.kt Props만 다시 그리기 + 켜짐/꺼짐 동작. 3D 쪽과 질감이 달라 친구들 옆에 서면 차이가 보임</td></tr>
+</tbody></table>
+<div class="rec"><b>추천: A.</b> 친구들과 똑같은 3D 펠트 소품이라 "허접함"의 원인(가벼운 2D)을 바로 없애고, 받는 양은 330KB 한 번, 실행 규칙(12fps, 연기 중에만 디코드, 프레임은 APK 밖)도 지금 그대로예요. B의 효과는 A가 나간 뒤 네모 창 문제를 풀 수 있을 때 더할 수 있어요.</div>
+<p class="note">시안 메모: A·B는 친구들 연기를 그대로 따라 눈 = 목도리, 추움 = 털모자예요(지금 2D는 반대). 소품은 몽글(양) 몸으로 구운 걸 고양이 키에 맞춰 발밑 기준으로 얹었어요(앱이 친구 프레임을 놓는 방식). 손에 드는 소품(우산, 부채)은 손을 지웠어요. 웃는 얼굴로 바뀌는 순간은 아직 안 넣었어요.</p>
+</main>
+<script>
+{
+const $ = id => document.getElementById(id);
+const LINES = { sun: "햇볕 좋다~ 광합성 중", hot: "더워… 녹는다", cold: "추워! 목도리 꽁꽁", snow: "눈 온다! 뽀득뽀득", rain: "비 와! 우산 챙겨", dust: "미세먼지 나빠… 마스크!" };
+const KEYS = ["snow", "rain", "sun", "hot", "cold", "dust"];
+const load = src => new Promise((r, j) => { const i = new Image(); i.onload = () => r(i); i.onerror = j; i.src = src; });
+const ctxs = { A: $("cA").getContext("2d"), B: $("cB").getContext("2d"), C: $("cC").getContext("2d") };
+let key = "snow", t0 = performance.now(), D, bg, pet, strips = {};
+const PH = 150, FEET = 596, CX = 270;   // the pet on the zoomed home: 150 px tall, feet at y 596 (same spot as the reel)
+const hash = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const ease = x => 1 - (1 - Math.min(1, Math.max(0, x))) ** 3;
+const back = x => { x = Math.min(1, Math.max(0, x)); const c = 1.9; return 1 + (c + 1) * (x - 1) ** 3 + c * (x - 1) ** 2; };
+
+// felt texture: a seeded speckle tile
+const noise = (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d"), id = g.createImageData(64, 64);
+  for (let i = 0; i < 64 * 64; i++) { const v = hash(i) * 255, a = hash(i + 9e3) * 110; id.data.set([v, v, v, a], i * 4); } g.putImageData(id, 0, 0); return c; })();
+
+function bubble(g, text, cx, y) {
+  g.font = "700 25px 'Noto Sans KR', sans-serif"; const w = g.measureText(text).width + 44, h = 54, x = cx - w / 2;
+  g.save(); g.shadowColor = "rgba(0,0,0,.22)"; g.shadowBlur = 10; g.shadowOffsetY = 3; g.fillStyle = "#fffdf6";
+  g.beginPath(); g.roundRect(x, y, w, h, 27); g.fill(); g.beginPath(); g.arc(cx, y + h + 12, 8, 0, 7); g.arc(cx + 9, y + h + 30, 5, 0, 7); g.fill(); g.restore();
+  g.fillStyle = "#2b2420"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(text, cx, y + h / 2 + 1);
+}
+const petW = () => PH * D.pet[0] / D.pet[1];
+function drawPet(g, p) {   // p = [sq, sx, roll, y(world)] from the bake, ppu = px per world unit in the 256 frame, k = frame -> screen
+  g.save(); g.translate(CX, FEET - (p ? p[3] * p.ppu * p.k : 0));
+  if (p) { g.rotate(-p[2] * Math.PI / 180); g.scale(p[1], p[0]); }
+  else { const br = Math.sin(performance.now() / 420) * .035; g.scale(1 - br * .5, 1 + br); }
+  g.drawImage(pet, -petW() / 2, -PH, petW(), PH); g.restore();
+}
+
+// ---- A / B: the baked prop frames, act -> loop x2 -> act backwards (WxActView.seq), then a short idle
+function seqAt(i) {
+  const a = D.acts[key + "-act"], l = D.acts[key + "-loop"], L = a.n * 2 + l.n * 2;
+  i %= L + 14; if (i >= L) return null;
+  if (i < a.n) return ["act", i, i / L]; if (i < a.n + 2 * l.n) return ["loop", (i - a.n) % l.n, i / L]; return ["act", L - 1 - i, i / L];
+}
+function frameRect() { const [x0, y0, x1, y1] = D.ref, k = PH / (y1 - y0); return { k, x: CX - (x0 + x1) / 2 * k, y: FEET - y1 * k, s: 256 * k }; }
+function fx(g, kind, r, ms, amp) {   // B only: weather around the pet, faded out toward the window's edge
+  if (amp <= 0) return;
+  const c = fx.c ||= document.createElement("canvas"); c.width = c.height = Math.ceil(r.s * 1.25); const q = c.getContext("2d"), W = c.width, s = ms / 1000;
+  q.globalAlpha = amp;
+  if (kind === "snow" || kind === "cold") for (let i = 0; i < 34; i++) {
+    const x = (hash(i) * W + Math.sin(s * 1.3 + i) * 10) % W, y = ((hash(i + 50) + s * (.12 + hash(i + 7) * .1)) % 1) * W, rr = 3 + hash(i + 3) * 4;
+    q.fillStyle = kind === "cold" ? "rgba(200,228,255,.95)" : "#fff"; q.shadowColor = "rgba(90,130,190,.5)"; q.shadowBlur = 4; q.beginPath(); q.arc(x, y, rr, 0, 7); q.fill();
+  } else if (kind === "rain") { q.strokeStyle = "rgba(110,165,225,.8)"; q.lineWidth = 2.5; q.lineCap = "round";
+    for (let i = 0; i < 30; i++) { const x = hash(i) * W, y = ((hash(i + 40) + s * 1.6) % 1) * W; q.beginPath(); q.moveTo(x, y); q.lineTo(x - 5, y + 22); q.stroke(); }
+    const fy = (FEET - r.y + r.s * .12) / r.s * W * .8 + W * .1; q.lineWidth = 2;
+    for (let i = 0; i < 6; i++) { const ph = (s * 1.8 + hash(i + 90)) % 1, x = W * (.15 + .7 * hash(i + 20)); q.globalAlpha = amp * (1 - ph); q.beginPath(); q.ellipse(x, fy, 4 + ph * 16, 2 + ph * 5, 0, 0, 7); q.stroke(); }
+  } else if (kind === "sun" || kind === "hot") { const gr = q.createRadialGradient(W / 2, W * .45, 0, W / 2, W * .45, W / 2);
+    gr.addColorStop(0, kind === "hot" ? "rgba(255,150,70,.55)" : "rgba(255,220,110,.6)"); gr.addColorStop(1, "rgba(255,200,90,0)"); q.fillStyle = gr; q.fillRect(0, 0, W, W);
+    q.save(); q.translate(W / 2, W * .45); q.rotate(s * .25); q.fillStyle = "rgba(255,236,170,.35)";
+    for (let i = 0; i < 10; i++) { q.rotate(Math.PI / 5); q.beginPath(); q.moveTo(0, 0); q.lineTo(-14, W * .48); q.lineTo(14, W * .48); q.fill(); } q.restore();
+    if (kind === "hot") { q.strokeStyle = "rgba(255,255,255,.5)"; q.lineWidth = 3; for (let i = 0; i < 5; i++) { const x = W * (.15 + i * .17); q.beginPath(); for (let y = W; y > W * .2; y -= 6) q.lineTo(x + Math.sin(y / 14 + s * 5 + i) * 5, y - (s * 60 % 30)); q.stroke(); } }
+  } else if (kind === "dust") { for (let i = 0; i < 46; i++) { const x = ((hash(i) + s * (.05 + hash(i + 2) * .05)) % 1) * W, y = hash(i + 30) * W + Math.sin(s + i) * 6; q.fillStyle = `rgba(150,128,96,${.35 + hash(i + 5) * .4})`; q.beginPath(); q.arc(x, y, 2 + hash(i + 8) * 5, 0, 7); q.fill(); }
+    q.fillStyle = "rgba(190,170,130,.22)"; q.fillRect(0, 0, W, W); }
+  q.globalAlpha = 1; q.globalCompositeOperation = "destination-in";
+  const m = q.createRadialGradient(W / 2, W / 2, W * .2, W / 2, W / 2, W / 2); m.addColorStop(0, "#000"); m.addColorStop(1, "rgba(0,0,0,0)"); q.fillStyle = m; q.fillRect(0, 0, W, W);
+  q.globalCompositeOperation = "source-over";
+  g.drawImage(c, CX - W / 2, r.y + r.s / 2 - W / 2 - r.s * .05);
+}
+function drawBaked(g, ms, withFx) {
+  g.drawImage(bg, 0, 0, 540, 960);
+  const i = Math.floor(ms * 12 / 1000), at = seqAt(i), r = frameRect();
+  if (!at) { drawPet(g); return; }
+  const [part, j, u] = at, A = D.acts[`${key}-${part}`], p = Object.assign([...A.poses[j]], { ppu: A.ppu, k: r.k });
+  const amp = withFx ? Math.min(1, u * 8, (1 - u) * 8) : 0;
+  if (withFx && (key === "sun" || key === "hot")) fx(g, key, r, ms, amp);
+  drawPet(g, p);
+  g.drawImage(strips[`${key}-${part}`], j * 256, 0, 256, 256, r.x, r.y, r.s, r.s);
+  if (withFx && key !== "sun" && key !== "hot") fx(g, key, r, ms, amp);
+  bubble(g, LINES[key], CX, FEET - PH - 150);
+}
+
+// ---- C: felt 2D props on the FaceFit face (a round piece = an animal: Face.ofBox(.12, .14, .72 / .60, .74, .83))
+function face() {
+  const w = petW(), l = CX - w / 2, top = FEET - PH, cw = w, ch = PH, f = { l: l + .12 * cw, r: l + cw - .12 * cw, top: top + .14 * ch, bottom: top + .72 * ch, headTop: top };
+  // ponytail: this cat's eyes sit higher than FaceFit's silhouette guess (.49 of the height); C uses the measured spot (.43)
+  const h = f.bottom - f.top; return Object.assign(f, { eyeY: top + .43 * ch, noseY: top + .52 * ch, mouthY: top + .58 * ch, bottom: top + .64 * ch, eyeDx: (f.r - f.l) * .26, w: f.r - f.l, h, cx: (f.l + f.r) / 2 });
+}
+function felt(g, path, col, stitch = true) {
+  g.save(); g.fillStyle = col; g.shadowColor = "rgba(60,40,20,.38)"; g.shadowBlur = 8; g.shadowOffsetY = 3; path(); g.fill(); g.restore();
+  g.save(); path(); g.clip(); g.fillStyle = g.createPattern(noise, "repeat"); g.globalCompositeOperation = "overlay"; g.fillRect(0, 0, 540, 960);
+  const lg = g.createLinearGradient(0, 0, 0, 960); g.globalCompositeOperation = "source-over"; g.restore();
+  if (stitch) { g.save(); path(); g.clip(); path(); g.setLineDash([6, 5]); g.lineWidth = 5; g.strokeStyle = "rgba(255,250,236,.55)"; g.stroke(); g.restore(); }
+}
+function feltProps(g, k, f, ms, len) {
+  const inn = ms / 1000, out = Math.max(0, (ms - (len - 300)) / 300), vis = 1 - ease(out), s = ms / 1000;
+  if (vis <= 0) return;
+  g.save(); g.globalAlpha = vis;
+  if (k === "snow") {
+    const drop = (1 - back(inn / .55)) * -120, cw = f.w * 1.2, band = f.headTop + .6 * (f.eyeY - f.headTop) + drop, dome = band - f.headTop - drop + .12 * cw;
+    g.translate(f.cx, band); g.rotate(Math.sin(s * 2.2) * .03); g.translate(-f.cx, -band);
+    felt(g, () => { g.beginPath(); g.ellipse(f.cx, band, cw / 2, dome, 0, Math.PI, 2 * Math.PI); g.closePath(); }, "#5A8FD6");
+    g.save(); g.strokeStyle = "rgba(30,60,120,.25)"; g.lineWidth = 3; for (let i = -3; i <= 3; i++) { g.beginPath(); g.moveTo(f.cx + i * cw * .12, band - 4); g.quadraticCurveTo(f.cx + i * cw * .1, band - dome * .55, f.cx + i * cw * .05, band - dome * .9); g.stroke(); } g.restore();
+    felt(g, () => { g.beginPath(); g.roundRect(f.cx - cw * .55, band - cw * .1, cw * 1.1, cw * .2, cw * .09); }, "#FFF6E4");
+    const pr = cw * .12, px = f.cx + Math.sin(s * 3) * 4, py = band - dome - pr * .6;
+    felt(g, () => { g.beginPath(); for (let i = 0; i < 14; i++) { const a = i / 14 * 2 * Math.PI, rr = pr * (.85 + .25 * hash(i)); g.lineTo(px + Math.cos(a) * rr, py + Math.sin(a) * rr); } g.closePath(); }, "#FFF6E4", false);
+  } else if (k === "rain") {
+    const open = back((inn - .25) / .45), cw = Math.max(f.w * 1.75, 10), cx = f.cx, rim = f.headTop - .02 * cw, dome = cw * .36;
+    const rise = (1 - ease(inn / .3)) * 160, sway = Math.sin(s * 1.6) * .04;
+    g.translate(cx + cw * .38, rim + rise); g.rotate(sway); g.translate(-(cx + cw * .38), -(rim + rise));
+    const foot = f.mouthY + .3 * f.h;
+    g.save(); g.strokeStyle = "#7a5a3c"; g.lineWidth = 7; g.lineCap = "round"; g.beginPath(); g.moveTo(cx + cw * .38, rim + rise); g.lineTo(cx + cw * .38, foot + rise); g.arc(cx + cw * .38 + 10, foot + rise, 10, Math.PI, 0, true); g.stroke(); g.restore();
+    const ow = Math.max(.08, open) * cw;
+    g.save(); g.translate(cx, rim + rise);
+    felt(g, () => { g.beginPath(); g.ellipse(0, 0, ow / 2, dome, 0, Math.PI, 2 * Math.PI); for (let i = 3; i >= 0; i--) { const x = -ow / 2 + ow * (i + .5) / 4; g.arc(x, 0, ow / 8, 0, Math.PI, true); } g.closePath(); }, "#E8574A");
+    g.strokeStyle = "rgba(255,240,220,.6)"; g.lineWidth = 3; for (const x of [-.25, 0, .25]) { g.beginPath(); g.moveTo(0, -dome); g.quadraticCurveTo(x * ow * .8, -dome * .6, x * ow * 1.6, 0); g.stroke(); }
+    g.fillStyle = "#c33d31"; g.beginPath(); g.arc(0, -dome - 4, 7, 0, 7); g.fill(); g.restore();
+    if (open > .9) { g.fillStyle = "#79b7ea"; for (let i = 0; i < 3; i++) { const ph = (s * 1.3 + i / 3) % 1; g.globalAlpha = vis * (1 - ph); g.beginPath(); g.arc(cx + (i - 1) * ow * .32 + ph * (i - 1) * 30, rim + rise - dome * .7 - ph * 30 + ph * ph * 60, 5, 0, 7); g.fill(); } }
+  } else if (k === "sun") {
+    const y = f.eyeY - (1 - ease((inn - .2) / .4)) * 90 + Math.sin(s * 2) * 2, lw = .4 * f.w, lh = .27 * f.w;
+    for (const sg of [-1, 1]) { const ex = f.cx + sg * f.eyeDx; felt(g, () => { g.beginPath(); g.roundRect(ex - lw / 2, y - lh / 2, lw, lh, lh * .42); }, "#2A2622", false);
+      g.save(); g.beginPath(); g.roundRect(ex - lw / 2, y - lh / 2, lw, lh, lh * .42); g.clip(); const gx = ex - lw + ((s * .6) % 1.6) * lw * 2; g.fillStyle = "rgba(255,255,255,.45)"; g.beginPath(); g.moveTo(gx, y - lh); g.lineTo(gx + 10, y - lh); g.lineTo(gx - 6, y + lh); g.lineTo(gx - 16, y + lh); g.fill(); g.restore(); }
+    g.strokeStyle = "#E8694C"; g.lineWidth = 6; g.beginPath(); g.moveTo(f.cx - f.eyeDx + lw / 2, y - lh * .2); g.quadraticCurveTo(f.cx, y - lh * .5, f.cx + f.eyeDx - lw / 2, y - lh * .2); g.stroke();
+  } else if (k === "cold") {
+    const wrap = ease(inn / .5), y = f.bottom - .1 * f.h, t = .28 * f.h, hw = .55 * f.w * wrap;
+    felt(g, () => { g.beginPath(); g.roundRect(f.cx - hw, y, hw * 2, t, t / 2); }, "#D9483B");
+    g.save(); g.beginPath(); g.roundRect(f.cx - hw, y, hw * 2, t, t / 2); g.clip(); g.fillStyle = "#FFF6E4"; for (let i = -3; i <= 3; i++) g.fillRect(f.cx + i * f.w * .16 - 5, y, 10, t); g.restore();
+    if (wrap > .9) { const sw = Math.sin(s * 2.4) * .12; g.translate(f.cx + .2 * f.w, y + t * .6); g.rotate(sw); felt(g, () => { g.beginPath(); g.roundRect(-t * .45, 0, t * .9, .55 * f.h, t / 4); }, "#D9483B"); }
+  } else if (k === "dust") {
+    const sc = back(inn / .45), top = Math.max(f.noseY - .13 * f.h, f.eyeY + .45 * f.eyeDx), bot = f.bottom + .03 * f.h, hw = .42 * f.w, sy = (top + bot) / 2;
+    g.translate(f.cx, sy); g.scale(sc, sc); g.translate(-f.cx, -sy);
+    g.strokeStyle = "#e9e3d8"; g.lineWidth = 4; for (const sg of [-1, 1]) { g.beginPath(); g.moveTo(f.cx + sg * hw, sy); g.quadraticCurveTo(f.cx + sg * (hw + .2 * f.w), f.eyeY, f.cx + sg * (hw - .02 * f.w), f.eyeY + .02 * f.h); g.stroke(); }
+    felt(g, () => { g.beginPath(); g.roundRect(f.cx - hw, top, hw * 2, bot - top, f.w * .14); }, "#F7F5F0");
+    g.strokeStyle = "rgba(160,150,135,.6)"; g.lineWidth = 3; for (let i = 1; i <= 2; i++) { const yy = top + (bot - top) * i / 3; g.beginPath(); g.moveTo(f.cx - .7 * hw, yy); g.lineTo(f.cx + .7 * hw, yy); g.stroke(); }
+  } else if (k === "hot") {
+    g.fillStyle = "rgba(255,120,120,.35)"; for (const sg of [-1, 1]) { g.beginPath(); g.ellipse(f.cx + sg * f.eyeDx * 1.15, f.noseY, f.w * .1, f.w * .06, 0, 0, 7); g.fill(); }
+    for (const [x, y, z, ph] of [[f.r + .1 * f.w, f.top, 1, 0], [f.l - .08 * f.w, f.top + .3 * f.h, .75, .5]]) { const d = f.w * .1 * z, fall = ((s * .7 + ph) % 1) * 30;
+      felt(g, () => { g.beginPath(); g.moveTo(x, y - d * 1.9 + fall); g.quadraticCurveTo(x + d * 1.1, y - d * .2 + fall, x, y + d + fall); g.quadraticCurveTo(x - d * 1.1, y - d * .2 + fall, x, y - d * 1.9 + fall); }, "#7EC3F0", false); }
+    const fr = f.w * .3, fx0 = f.r + .05 * f.w, fy0 = f.mouthY; g.translate(fx0, fy0); g.rotate(Math.sin(s * 9) * .35);
+    g.strokeStyle = "#c08a5a"; g.lineWidth = 6; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -fr * 1.2); g.stroke();
+    felt(g, () => { g.beginPath(); g.arc(0, -fr * 1.9, fr, 0, 7); }, "#5fb8c9");
+  }
+  g.restore();
+}
+function drawFelt(g, ms) {
+  g.drawImage(bg, 0, 0, 540, 960);
+  const len = 4500, cyc = ms % (len + 1200);
+  drawPet(g);
+  if (cyc < len) { feltProps(g, key, face(), cyc, len); bubble(g, LINES[key], CX, FEET - PH - 150); }
+}
+
+function tick(now) {
+  const ms = Q.has("t") ? +Q.get("t") : now - t0;
+  drawBaked(ctxs.A, ms, false); drawBaked(ctxs.B, ms, true); drawFelt(ctxs.C, ms);
+  if (!Q.has("t")) requestAnimationFrame(tick);
+}
+const Q = new URLSearchParams(location.search);
+document.querySelectorAll(".seg button").forEach(b => b.addEventListener("click", () => {
+  key = b.dataset.k; t0 = performance.now();
+  document.querySelectorAll(".seg button").forEach(x => x.setAttribute("aria-pressed", x === b));
+}));
+const row = $("row"), go = d => { const w = row.querySelector(".ph").offsetWidth + 12; row.scrollBy({ left: d * w, behavior: "smooth" }); };
+$("prev").addEventListener("click", () => go(-1)); $("next").addEventListener("click", () => go(1));
+document.addEventListener("keydown", e => { if (e.key === "ArrowLeft") go(-1); if (e.key === "ArrowRight") go(1); });
+(async () => {
+  D = await (await fetch("data.json")).json();
+  $("szA").textContent = Math.round(Object.values(D.sizes).reduce((a, b) => a + b, 0) / 1024) + "KB";
+  [bg, pet] = await Promise.all([load("bg.jpg"), load("pet.png")]);
+  await Promise.all(KEYS.flatMap(k => ["act", "loop"].map(async p => { strips[`${k}-${p}`] = await load(`${k}-${p}.webp`); })));
+  if (Q.has("k")) { key = Q.get("k"); document.querySelectorAll(".seg button").forEach(x => x.setAttribute("aria-pressed", x.dataset.k === key)); }
+  await document.fonts.load("700 25px 'Noto Sans KR'", LINES[key]);
+  requestAnimationFrame(tick);
+})();
+}
+</script>
+</body></html>

@@ -12,7 +12,7 @@ const dir = perCritter ? pathToFileURL(process.env.WX_OUT.replace(/\/?$/, "/")) 
 mkdirSync(sheets, { recursive: true });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const dbg = 9300 + process.pid % 600;
-const url = `http://127.0.0.1:${port}/works/2026-11-09-catch/tools/bake-weather.html?ids=${ids}${actions ? "&actions=" + actions : ""}`;
+const url = `http://127.0.0.1:${port}/works/2026-11-09-catch/tools/bake-weather.html?ids=${ids}${actions ? "&actions=" + actions : ""}${process.env.WX_BARE ? "&bare=1" : ""}`;   // WX_BARE=1: props only (photo pets)
 const p = spawn("C:/Program Files/Google/Chrome/Application/chrome.exe",
   ["--headless=new", `--remote-debugging-port=${dbg}`, `--user-data-dir=${prof}-${dbg}`, "--use-angle=swiftshader", "--enable-unsafe-swiftshader", url],
   { stdio: "ignore" });
@@ -36,6 +36,7 @@ try {
   for (const [name, u] of Object.entries(out)) {
     const buf = Buffer.from(u.split(",")[1], "base64");
     if (name.endsWith("-sheet")) { writeFileSync(new URL(`${name}.jpg`, sheets), buf); continue; }
+    if (name.endsWith("-pose")) { writeFileSync(new URL(`${name}.json`, dir), buf); continue; }
     const sub = perCritter ? new URL(`${name.split("-")[0]}/`, dir) : dir;
     if (perCritter) mkdirSync(sub, { recursive: true });
     const png = fileURLToPath(new URL(`${name}.png`, sub));
