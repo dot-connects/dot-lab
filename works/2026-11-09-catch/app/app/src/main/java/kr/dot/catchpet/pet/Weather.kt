@@ -23,7 +23,8 @@ import kotlin.math.roundToInt
 
 /**
  * The home pet's weather (phase C, mockup next7v4 screen 7): coarse location, taken only while the app is open, and
- * Open-Meteo (no key) asked at most once every 3 hours by WorkManager. Six states; the last answer is cached in prefs.
+ * Open-Meteo (no key) asked by WorkManager: at once while there is no answer yet (weather or the pet just turned on,
+ * a failed try retried with backoff), then at most once every 3 hours. Six states; the last answer is cached in prefs.
  */
 object Weather {
     /** key, label, the one-line bubble while the act plays (mockup wx.js STATES). */
@@ -114,7 +115,8 @@ object Weather {
         }.onFailure { Log.w("Weather", "locate", it) }
     }
 
-    private fun fetchSoon(ctx: Context) {
+    /** Ask now (behind the network): weather turned on, the location moved, the pet turned on without an answer. */
+    fun fetchSoon(ctx: Context) {
         val c = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
         WorkManager.getInstance(ctx).enqueueUniqueWork("wx-now", ExistingWorkPolicy.KEEP, OneTimeWorkRequestBuilder<Fetch>().setConstraints(c).build())
     }
@@ -128,22 +130,28 @@ object Weather {
         } finally { c.disconnect() }
     }
 
-    /** One Open-Meteo ask, if due. Skipped while the pet is not on screen (nobody would see it) or weather is off. */
+    /**
+     * One Open-Meteo ask. With a fresh answer it waits the 3 hours (a failure too, the old answer stays); with none
+     * (just turned on, or stale) it asks at once and a failure retries with WorkManager's backoff (30 s, 1 min, ...).
+     */
     class Fetch(ctx: Context, params: WorkerParameters) : Worker(ctx, params) {
         override fun doWork(): Result {
             val ctx = applicationContext
             val pr = p(ctx)
-            if (!on(ctx) || !PetPrefs.overlayOn(ctx) || !pr.contains("wx_lat")) return Result.success()
+            if (!on(ctx) || !pr.contains("wx_lat")) return Result.success()
             val now = System.currentTimeMillis()
-            if (!due(pr.getLong("wx_try_at", 0L), now)) return Result.success()
-            pr.edit().putLong("wx_try_at", now).apply()   // a failure waits the 3 hours too
+            val fresh = now(ctx, now) != null
+            if (fresh && !due(pr.getLong("wx_try_at", 0L), now)) return Result.success()
             val q = "latitude=${pr.getFloat("wx_lat", 0f)}&longitude=${pr.getFloat("wx_lon", 0f)}"
-            runCatching {
+            return runCatching {
                 val f = get("https://api.open-meteo.com/v1/forecast?$q&current=temperature_2m,weather_code")
                 val a = runCatching { get("https://air-quality-api.open-meteo.com/v1/air-quality?$q&current=pm10,pm2_5") }.getOrNull()
-                pr.edit().putString("wx_state", parse(f, a)).putLong("wx_at", now).apply()
-            }.onFailure { Log.w("Weather", "fetch", it) }
-            return Result.success()
+                pr.edit().putString("wx_state", parse(f, a)).putLong("wx_at", now).putLong("wx_try_at", now).apply()
+                Result.success()
+            }.getOrElse {
+                Log.w("Weather", "fetch", it)
+                if (fresh) { pr.edit().putLong("wx_try_at", now).apply(); Result.success() } else Result.retry()
+            }
         }
     }
 }

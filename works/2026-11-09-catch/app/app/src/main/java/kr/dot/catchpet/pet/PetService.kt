@@ -315,6 +315,7 @@ class PetService : Service() {
         petName = getSharedPreferences("catchpet", MODE_PRIVATE).getString("pet", null)?.let { kr.dot.catchpet.dex.Dex.get(this, it)?.name }.orEmpty()
         val entry = getSharedPreferences("catchpet", MODE_PRIVATE).getString("pet", null)?.let { kr.dot.catchpet.dex.Dex.get(this, it) }
         critter = entry?.critterId
+        if (Weather.on(this) && Weather.now(this) == null) Weather.fetchSoon(this)   // the pet came on without an answer yet
         kinds = entry?.kind?.split('+').orEmpty().ifEmpty { listOf("person") }
         wxAsked = false
         usageOk = PetPrefs.usageGranted(this)

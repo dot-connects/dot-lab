@@ -259,6 +259,10 @@ private fun WeatherPanel(critter: String?) {
         now = kr.dot.catchpet.pet.Weather.now(ctx)
         ready = kr.dot.catchpet.pet.WxPack.ready(ctx, set) != null
     }
+    // just turned on: the answer lands in a few seconds; show it without leaving the screen
+    androidx.compose.runtime.LaunchedEffect(on, now == null) {
+        while (on && now == null) { kotlinx.coroutines.delay(2000); now = kr.dot.catchpet.pet.Weather.now(ctx) }
+    }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         denied = !ok
         if (ok) { kr.dot.catchpet.pet.Weather.setOn(ctx, true); on = true; kr.dot.catchpet.pet.WxPack.request(ctx, set) }
