@@ -500,8 +500,8 @@
   },
   "wear": {
    "zip": "wear.zip",
-   "size": 370112,
-   "sha256": "70d689b36deb07461f3dd5e68ef059b7079091d3ba92af4b4e1dbcbf200620df",
+   "size": 377402,
+   "sha256": "c4847e71c64f291b5fdd3790631e7fd1dc1044834dc864d3269338335f15fc66",
    "states": {
     "sun": {
      "act": 24,

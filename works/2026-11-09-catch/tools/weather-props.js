@@ -196,6 +196,7 @@ function sweatDrop(r) {
   const hl = r.flat(new THREE.CircleGeometry(0.014, 10), "#ffffff"); hl.position.set(-0.016, 0.012, 0.05); g.add(hl);
   return outer;
 }
+const FAN_BARE = 1.2, FAN_LEAN = 0.25;   // bare: a bigger fan, its top leaning in toward the face
 function setupHot(r) {
   const f = r.face, flush = [-1, 1].map(s => {
     const yaw = s * (f.x + 0.18), m = r.flat(new THREE.CircleGeometry(0.11 * r.s, 24).scale(1, 0.62, 1), "#f0705e", 0.7);
@@ -204,9 +205,11 @@ function setupHot(r) {
   });
   const hand = paw(r), fanG = fan(r), drop = sweatDrop(r);
   r.model.add(...flush, hand, fanG, drop);
-  // bare: no flush (the picture has its own cheeks), the fan waves from behind the side of the head
-  const base = new V3(r.faceS.a * 0.85, r.at(0, r.face.y - 0.3).y, 0).add(r.faceS.c0.clone().setY(0));
-  return { flush, hand, fan: fanG, drop, base, layers: [{ fit: "side", z: "back", objs: [fanG], a: base }, { fit: "face", objs: [drop] }] };
+  // bare: no flush (the picture has its own cheeks); the fan stands beside the cheek, in front, leaning in toward the
+  // face (operator 12-11: behind the head it barely showed). Its anchor is the middle of the disc
+  const base = new V3(r.faceS.a * 1.05, r.at(0, r.face.y - 0.3).y - 0.25, 0.1).add(r.faceS.c0.clone().setY(0));
+  const reach = (0.2 + 0.17 * 0.8) * r.s * FAN_BARE, disc = base.clone().add(new V3(-Math.sin(FAN_LEAN) * reach, Math.cos(FAN_LEAN) * reach, 0));
+  return { flush, hand, fan: fanG, drop, base, layers: [{ fit: "side", objs: [fanG], a: disc }, { fit: "face", objs: [drop] }] };
 }
 // the paw holding the fan: at the right cheek, in front (on 몽글: [0.4, -0.2, 0.42])
 const fanAt = r => r.at(0.95, r.face.y - 0.3).add(new V3(0.04, -0.12, 0.17).multiplyScalar(r.s));
@@ -216,8 +219,8 @@ function placeHot(r, s, { flush, drop, dropSlide, fanT, fanRot }) {
   const pitch = lerp(0.62, 0.3, dropSlide) + Math.min(0.2, r.face.y - 0.05);
   s.drop.position.copy(r.at(-0.78, pitch, r.fur * 0.9)); s.drop.scale.setScalar(Math.max(drop, 1e-3)); s.drop.rotation.z = 0.35;
   if (r.bare) {
-    s.fan.visible = fanT > 0.02; s.fan.position.copy(s.base); s.fan.scale.setScalar(Math.max(1e-3, 0.3 + 0.7 * fanT));
-    s.fan.rotation.set(-0.1, fanRot, lerp(-1.9, -0.75, fanT) + 0.22 * fanRot);
+    s.fan.visible = fanT > 0.02; s.fan.position.copy(s.base); s.fan.scale.setScalar(Math.max(1e-3, FAN_BARE * (0.3 + 0.7 * fanT)));
+    s.fan.rotation.set(-0.1, fanRot, lerp(-1.2, FAN_LEAN, fanT) + 0.2 * fanRot);
     return;
   }
   const to = fanAt(r);

@@ -113,7 +113,7 @@ class WxActView(
      * the matching place on this picture, read from the face and the picture's outline, at that place's size: sunglasses
      * by the eye distance, the hat by the width of the head top, the scarf by the neck (the dip of the outline under the
      * chin), the umbrella by the head or the whole group. A tile is drawn through Q . M . P^-1, the "back" layers before
-     * the picture (the scarf's far half, the umbrella's stick, the fan), so the props are worn, not pasted on.
+     * the picture (the scarf's far half, the umbrella's stick), so the props are worn, not pasted on.
      * Poses: [sq, sx, roll deg, x px, y px up] in the 256 px frame. All fitting is done in the picture's own px, as shown
      * (mirrored when [flip]).
      */
@@ -208,8 +208,10 @@ class WxActView(
                     if (r <= l) { l = fs.minOf { it.l }.toInt(); r = fs.maxOf { it.r }.toInt() }
                     at((l + r) / 2f, fs.minOf { it.headTop }, (if (fs.size == 1) 1.3f else 1.12f) * (r - l) / lay.aw)
                 }
-                "side" -> if (i < fs.lastIndex) null else   // the fan: from behind the right edge of the last head
-                    at((span(f.mouthY.toInt(), lo, hi)?.get(1)?.toFloat() ?: f.r) - 0.04f * f.w, f.mouthY, f.w / lay.aw)
+                "side" -> if (i < fs.lastIndex) null else {   // the fan: its disc beside the last head's cheek, just off its edge
+                    val y = (f.noseY + f.mouthY) / 2
+                    at((span(y.toInt(), lo, hi)?.get(1)?.toFloat() ?: f.r) + 0.1f * f.w, y, f.w / lay.aw)
+                }
                 else -> null
             }
         }
