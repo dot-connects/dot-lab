@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>어디댔어 · D:OT lab</title>
+<meta name="description" content="&quot;지하 2층 C 37&quot; 한마디면 주차 자리가 큰 글씨로 남고, 가족 폰과 홈 화면 위젯에도 바로 떠요. 안드로이드 먼저.">
+<link rel="canonical" href="https://dot-connects.github.io/dot-lab/works/2026-11-02-parking-floor/page/">
+<meta property="og:title" content="어디댔어 — 주차 자리, 말 한마디면 가족 폰에 떠요">
+<meta property="og:description" content="&quot;지하 2층 C 37&quot; 한마디면 층이랑 번호가 큰 글씨로 남아요.">
+<meta property="og:url" content="https://dot-connects.github.io/dot-lab/works/2026-11-02-parking-floor/page/">
+<!-- DRAFT: swap to ../out/cover.png once the cover exists -->
+<meta property="og:image" content="https://dot-connects.github.io/dot-lab/works/2026-11-02-parking-floor/out/cover.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap">
+<style>
+/* Structure from works/2026-11-09-catch/page; colours = the app's default look (app-v2 core/Palette.kt ROW). The app ships only Latin numeral faces (assets/fonts), so Korean uses the lab's IBM Plex Sans KR */
+:root{--bg:#F4F3F0;--card:#FAF9F7;--ink:#161616;--sub:#5D5B57;--line:#DCD9D3;--acc:#FF6A13;
+  --f:"IBM Plex Sans KR","Malgun Gothic",sans-serif;color-scheme:light}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 var(--f);word-break:keep-all}
+main{max-width:460px;margin:0 auto;box-sizing:border-box;display:grid;gap:22px;
+  padding:28px max(18px,env(safe-area-inset-right)) calc(36px + env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}
+.top{font-size:12px;font-weight:700;letter-spacing:.06em;color:var(--sub);text-decoration:none}
+.name{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px}
+.name img{width:40px;height:40px;border-radius:10px}
+h1{font-size:34px;line-height:1.22;margin:0;letter-spacing:-.01em;text-wrap:balance}
+h1 em{font-style:normal;background:linear-gradient(transparent 70%,var(--acc) 70%)}
+.sub{margin:-10px 0 0;color:var(--sub)}
+.sub b{color:var(--ink);font-weight:600}
+.hero{margin:0;border-radius:28px;overflow:hidden;border:1px solid var(--line);background:#E9E7E3}
+.hero img,.hero video{display:block;width:100%;height:auto}
+.hero video{aspect-ratio:9/16;object-fit:cover;background:var(--ink)}
+.feat{display:grid;gap:10px}
+.feat h2{font-size:22px;line-height:1.3;margin:6px 0 0}
+.feat p{margin:0;color:var(--sub)}
+.feat figure{margin:4px 0 0;border-radius:22px;overflow:hidden;border:1px solid var(--line);background:var(--card)}
+.feat img{display:block;width:100%;height:auto}
+/* the exit notification, drawn with the app's own strings (car/ExitNotifier.kt) */
+.noti{margin:4px 0 0;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:16px 16px 14px;display:grid;gap:12px}
+.noti .who{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--sub)}
+.noti .who img{width:20px;height:20px;border-radius:5px}
+.noti b{display:block;font-size:16px}
+.noti .acts{display:flex;flex-wrap:wrap;gap:8px}
+.noti .acts span{font-size:14px;font-weight:600;border-radius:999px;padding:7px 14px;background:#E9E7E3}
+.noti .acts span:first-child{background:var(--ink);color:#fff}
+.facts{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.facts li{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:11px 14px;font-size:15px}
+.facts b{font-weight:700}
+.cta{display:block;width:100%;border:0;background:var(--acc);color:var(--ink);font:700 19px var(--f);
+  padding:17px 10px;border-radius:999px;cursor:pointer}
+.cta:active{transform:translateY(2px)}
+.cta:focus-visible,.steps a:focus-visible,.ghost:focus-visible,footer a:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.ask{margin:-12px 0 0;text-align:center;font-size:14.5px;color:var(--sub)}
+.steps{display:grid;gap:14px;background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px;font-size:15px}
+.steps b{font-size:17px}
+.steps a{display:inline-block;margin-top:6px;font-weight:700;color:#fff;background:var(--ink);border-radius:999px;padding:8px 16px;text-decoration:none}
+.no{margin:0;font-size:14px;color:var(--sub);text-align:center}
+.ghost{justify-self:center;border:1px solid var(--ink);background:none;color:var(--ink);font:600 15px var(--f);padding:10px 20px;border-radius:999px;cursor:pointer}
+.url{display:flex;gap:8px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:14px;padding:8px 8px 8px 12px}
+.url input{flex:1;min-width:0;border:0;background:none;color:var(--ink);font:13px var(--f)}
+.url button{flex:none;border:0;background:var(--ink);color:#fff;font:600 13.5px var(--f);border-radius:999px;padding:8px 14px;cursor:pointer}
+footer{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 14px;font-size:13px}
+footer a{color:var(--sub)}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion: reduce){.cta:active{transform:none}}
+</style>
+</head>
+<body>
+<main>
+  <a class="top" href="../../../">D:OT lab · 그냥 시켜봄</a>
+  <div class="name"><img src="img/icon.webp" width="40" height="40" alt="">어디댔어</div>
+  <h1>주차 자리, 말 한마디면<br><em>가족 폰에 떠요</em></h1>
+  <p class="sub"><b>"지하 2층 C 37"</b> 하고 말하면 층이랑 번호가 큰 글씨로 남아요. 가족 폰에도, 홈 화면 위젯에도 바로 보여요.</p>
+  <figure class="hero"><video src="../out/framed-v1.mp4" poster="../out/cover.png" controls playsinline preload="none"></video></figure>
+
+  <section class="feat">
+    <h2>말하면 저장돼요</h2>
+    <p>마이크를 누르고 평소 말투로 말하면, 층·구역·번호를 알아서 나눠 크게 적어 줘요. 틀리면 그 자리에서 고쳐요.</p>
+    <figure><img src="img/saved.webp" width="652" height="740" loading="lazy" alt="말한 뒤 화면. 저장했어요, B2 C 37, 지하 2층 C구역 37번 엘리베이터 옆."></figure>
+  </section>
+
+  <section class="feat">
+    <h2>내리면 먼저 물어봐요</h2>
+    <p>차 블루투스를 한 번 연결해 두면, 내려서 연결이 끊길 때 알림이 와요. 거기서 바로 말하면 끝이에요.</p>
+    <div class="noti" role="img" aria-label="알림: 흰 차에서 내렸어요. 어디에 댔어요? 버튼은 말하기, 층 고르기, 안 댔어요.">
+      <div class="who"><img src="img/icon.webp" width="20" height="20" alt="">어디댔어 · 지금</div>
+      <div><b>흰 차에서 내렸어요</b>어디에 댔어요?</div>
+      <div class="acts"><span>말하기</span><span>층 고르기</span><span>안 댔어요</span></div>
+    </div>
+  </section>
+
+  <section class="feat">
+    <h2>가족 폰에도, 위젯에도</h2>
+    <p>가족을 그룹에 초대하면 누가 언제 댔는지, 지금 누가 운행 중인지 같이 보여요. 홈 화면 위젯에 올려 두면 앱을 안 열어도 돼요.</p>
+    <figure><img src="img/widget.webp" width="704" height="448" loading="lazy" alt="홈 화면 위젯. 차 두 대의 자리 B2 C 37, B4 A 12와 누가 언제 댔는지가 보여요."></figure>
+  </section>
+
+  <section class="feat">
+    <h2>우리 차 모양 그대로</h2>
+    <p>차 모양 30가지에 색이 4가지씩 있어요. 고르기 귀찮으면 주사위를 굴려요. 위젯 모양도 바꿀 수 있어요.</p>
+    <figure><img src="img/looks.webp" width="652" height="574" loading="lazy" alt="차 꾸미기 화면. 차 그림 아래에 색 네 가지와 주사위 버튼이 있어요."></figure>
+    <figure><img src="img/cars.webp" width="1280" height="400" loading="lazy" alt="캠핑카, 오토바이, 버스, 스포츠카, 지프, 클래식카, 스쿠터, 픽업트럭 그림"></figure>
+  </section>
+
+  <ul class="facts">
+    <li><b>위치 권한을 안 써요.</b> 어디 있는지는 말한 것만 알아요.</li>
+    <li><b>말은 폰 안에서 알아들어요.</b></li>
+    <li><b>무료예요.</b> 안드로이드 13 이상, 한국어만 돼요.</li>
+  </ul>
+
+  <button class="cta" id="try" aria-expanded="false" aria-controls="steps">안드로이드 먼저 써 보기</button>
+  <p class="ask">지금은 테스트 중이에요. 많이 써 주시면 진짜 출시해 볼게요.</p>
+  <div class="steps" id="steps" hidden>
+    <div><b>1. 테스터 그룹 가입</b><br>Play 스토어에 쓰는 Google 계정으로 그룹에 들어와요.<br><span data-link="group"></span></div>
+    <div><b>2. 참여하고 받기</b><br>참여 링크에서 '테스터 되기'를 누르고 Play 스토어에서 받아요.<br><span data-link="optin"></span></div>
+  </div>
+  <p class="no">아이폰은 아직 안 돼요.</p>
+
+  <button class="ghost" id="share">이 페이지 공유하기</button>
+  <div class="url" id="url" hidden>
+    <input id="urlText" readonly aria-label="이 페이지 주소">
+    <button id="copy">복사</button>
+  </div>
+
+  <footer><a href="../privacy.html">개인정보 처리방침</a><a href="../../../testers/">다른 앱도 먼저 써 보기</a><a href="../../../">다른 작품</a></footer>
+</main>
+<script>
+// Same closed-test flow as works/2026-11-09-catch/page and testers/: one shared Google group, then the app's opt-in link.
+const LINKS = { group: "https://groups.google.com/g/dot-testers", optin: "https://play.google.com/apps/testing/kr.dot.wherepark" };
+const LABEL = { group: "그룹 가입하기 →", optin: "참여 링크 열기 →" };
+for (const el of document.querySelectorAll("[data-link]")) {
+  el.outerHTML = `<a href="${LINKS[el.dataset.link]}" target="_blank" rel="noopener">${LABEL[el.dataset.link]}</a>`;
+}
+const btn = document.getElementById("try"), steps = document.getElementById("steps");
+btn.addEventListener("click", () => { steps.hidden = !steps.hidden; btn.setAttribute("aria-expanded", String(!steps.hidden)); });
+
+const URL_ = "https://dot-connects.github.io/dot-lab/works/2026-11-02-parking-floor/page/";
+const urlBox = document.getElementById("url"), urlText = document.getElementById("urlText"), copy = document.getElementById("copy");
+urlText.value = URL_;
+document.getElementById("share").addEventListener("click", async () => {
+  if (navigator.share) {
+    try { await navigator.share({ title: "어디댔어", text: "주차 자리, 말 한마디면 가족 폰에 떠요", url: URL_ }); return; }
+    catch (e) { if (e.name === "AbortError") return; }  // closed the sheet: nothing to do; any other failure falls through to the URL
+  }
+  urlBox.hidden = false; urlText.select();
+});
+copy.addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(URL_); } catch { urlText.select(); document.execCommand("copy"); }
+  copy.textContent = "복사했어요";
+});
+</script>
+</body>
+</html>

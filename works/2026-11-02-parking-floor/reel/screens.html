@@ -1,0 +1,48 @@
+<!doctype html><meta charset="utf-8">
+<!-- Phone-screen layers the app cannot render (652x1412, same size as the app frames in reel/app/), from mockups/lab8/_work/screens.html.
+     ?s=lock  : Android lock screen at 14:32, no notification
+     ?s=card  : the exit notification alone on a transparent page (text and buttons from car/ExitNotifier.kt) - PLACEHOLDER, hand-drawn
+     ?s=wall  : 엄마's launcher with no widget (the widget render is drawn on top by reel.html)
+     ?s=home  : v2 home screen: a plain slate wallpaper (not anyone's real one), blank app icons, no widget (reel-v2.html draws it) -->
+<style>
+@font-face{font-family:IT;src:url(/app-v2/app/src/main/assets/fonts/InterTight-Variable.ttf);font-weight:100 900}
+*{box-sizing:border-box;margin:0}
+body{width:652px;height:1412px;overflow:hidden;font-family:"Noto Sans KR",sans-serif;color:#fff;background:transparent}
+.s{display:none;position:absolute;inset:0}
+.wall{position:absolute;inset:0;background:linear-gradient(175deg,#1e3a47 0%,#3d5a62 30%,#9a8f80 68%,#c9b096 100%)}
+.bar{position:absolute;top:22px;left:44px;right:44px;display:flex;justify-content:space-between;font:600 26px IT}
+#lock .wall{filter:brightness(.62)}
+.clock{position:absolute;top:150px;left:0;right:0;text-align:center;font:500 150px/1 IT;letter-spacing:-.02em}
+.date{position:absolute;top:318px;left:0;right:0;text-align:center;font-size:30px;font-weight:500;opacity:.9}
+.card{position:absolute;left:24px;right:24px;top:470px;background:#f4f3f0;color:#161616;border-radius:44px;padding:32px 36px 26px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.hd{display:flex;align-items:center;gap:14px;font-size:24px;color:#5d5b57;font-weight:500}
+.hd img{width:44px;height:44px;border-radius:50%}
+.tt{font-size:38px;font-weight:800;margin-top:16px;letter-spacing:-.01em}
+.tx{font-size:32px;font-weight:500;margin-top:4px;color:#333}
+.ac{display:flex;gap:14px;margin-top:26px}
+.ac span{flex:1;text-align:center;padding:18px 0;border-radius:999px;font-size:27px;font-weight:700;background:#e7e5e0;white-space:nowrap}
+.ac span:first-child{background:#ff6a13;color:#fff}
+#home .wall{background:linear-gradient(170deg,#161b26 0%,#232b3a 35%,#3a4458 72%,#566074 100%)}
+.grid{position:absolute;left:52px;right:52px;top:650px;display:grid;grid-template-columns:repeat(4,1fr);gap:54px 0;justify-items:center}
+.grid i{width:104px;height:104px;border-radius:30px;background:rgba(255,255,255,.16)}
+.grid i:nth-child(3n){background:rgba(255,255,255,.24)}
+#home .dock{display:flex;justify-content:space-around;align-items:center;padding:0 20px}
+#home .dock i{width:84px;height:84px;border-radius:26px;background:rgba(255,255,255,.28)}
+.dock{position:absolute;left:60px;right:60px;bottom:70px;height:110px;border-radius:40px;background:rgba(255,255,255,.18)}
+.pill{position:absolute;left:50%;bottom:22px;width:200px;height:8px;margin-left:-100px;border-radius:4px;background:rgba(255,255,255,.8)}
+</style>
+<div class="s" id="lock"><div class="wall"></div>
+  <div class="bar"><span>14:32</span><span>82%</span></div>
+  <div class="clock">14:32</div><div class="date">12월 14일 월요일</div><div class="pill"></div></div>
+<div class="s" id="card"><div class="card"><div class="hd"><img src="/store/icon-512.png">어디댔어 · 지금</div>
+    <div class="tt">흰 차에서 내렸어요</div><div class="tx">어디에 댔어요?</div>
+    <div class="ac"><span>말하기</span><span>층 고르기</span><span>안 댔어요</span></div></div></div>
+<div class="s" id="wall"><div class="wall"></div>
+  <div class="bar"><span>14:33</span><span>67%</span></div>
+  <div class="dock"></div><div class="pill"></div></div>
+<div class="s" id="home"><div class="wall"></div>
+  <div class="bar"><span>14:33</span><span>82%</span></div>
+  <div class="grid"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="dock"><i></i><i></i><i></i><i></i></div><div class="pill"></div></div>
+<script>document.getElementById(new URLSearchParams(location.search).get('s')).style.display='block';
+Promise.all([document.fonts.ready,...[...document.images].map(i=>i.decode().catch(()=>{}))]).then(()=>window.READY=1)</script>

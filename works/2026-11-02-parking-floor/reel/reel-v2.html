@@ -1,0 +1,181 @@
+<!doctype html><meta charset="utf-8">
+<!-- lab #8 「어디댔어」 reel preview v2 (operator 12-14: three equal points, not family-first), 20 s, 1080x1920 layout.
+     Every pixel is a pure function of t: render.py calls await window.seek(t). ?end=b|c swaps the end card copy (endcards still).
+     Beats: 0 garage | 2.5 exit notification | 4.3 (1) say it -> 7.2 big B2 C37 | 9 (2) home-screen widget: size, colour |
+     13 (3) family phone | 16 car looks | 18 end card. Built from reel.html (v1) by hand; v1 stays as it was. -->
+<style>
+@font-face{font-family:IT;src:url(/app-v2/app/src/main/assets/fonts/InterTight-Variable.ttf);font-weight:100 900}
+*{box-sizing:border-box;margin:0}
+:root{--bg:#f4f3f0;--ink:#161616;--sub:#5d5b57;--acc:#ff6a13}
+body{width:1080px;height:1920px;overflow:hidden;background:var(--bg);font-family:"Noto Sans KR",sans-serif;color:var(--ink)}
+.L{position:absolute;inset:0;overflow:hidden;opacity:0}
+#gl{position:absolute;inset:0;width:1080px;height:1920px;pointer-events:none}
+.cap{position:absolute;left:0;right:0;text-align:center;font-weight:900;font-size:92px;line-height:1.22;letter-spacing:-.035em;opacity:0}
+.cap b{color:var(--acc);font-weight:900}
+.cap small{display:block;font-size:46px;font-weight:600;color:var(--sub);letter-spacing:-.02em;margin-top:18px}
+.desk{background:radial-gradient(120% 70% at 50% 62%,#fbfaf7 0%,#f4f3f0 45%,#e4e1da 100%)}
+.tag{position:absolute;font-size:40px;font-weight:800;color:var(--sub);text-align:center;width:400px;opacity:0}
+#garage{background:#000;z-index:5}   /* above the desk and the phones: it fades out over them */
+#garage img{position:absolute;inset:0;width:1080px;height:1920px;transform-origin:50% 45%}
+#garage .sh{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.3) 0%,rgba(0,0,0,.05) 22%,rgba(0,0,0,.1) 42%,rgba(0,0,0,.62) 66%,rgba(0,0,0,.72) 100%)}
+#garage .cap{top:1180px;color:#fff;font-size:128px;text-shadow:0 4px 30px rgba(0,0,0,.5);opacity:1}
+#garage .cap span{display:block;opacity:0}
+#ping{position:absolute;width:44px;height:44px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 14px rgba(255,106,19,.22);opacity:0}
+#big{background:var(--bg)}
+#big .q{position:absolute;left:80px;top:190px;font-size:58px;font-weight:700;color:var(--sub);letter-spacing:-.02em}
+#big .wv{position:absolute;left:80px;right:80px;top:300px;height:110px;display:flex;align-items:center;gap:9px}
+#big .wv i{flex:1;background:var(--acc);border-radius:6px}
+#big .b2{position:absolute;left:52px;top:430px;font:900 760px/1 IT;letter-spacing:-.055em;transform-origin:8% 60%}
+#big .c37{position:absolute;left:64px;top:1090px;font:900 470px/1 IT;letter-spacing:-.045em;transform-origin:8% 40%}
+#big .ok{position:absolute;left:84px;font-size:60px;font-weight:700;letter-spacing:-.02em;opacity:0}
+#big .ok em{color:#2e8b57;font-style:normal}
+#looks{background:var(--bg)}
+#looks .cap{top:130px;opacity:1}
+#looks .card{position:absolute;left:70px;top:420px;width:940px;border-radius:92px;box-shadow:0 24px 60px rgba(0,0,0,.10)}
+#looks .ring{position:absolute;width:150px;height:150px;border-radius:50%;border:10px solid var(--acc);opacity:0}
+#looks .wg{position:absolute;left:60px;right:60px;top:1360px;display:flex;gap:30px;justify-content:center}
+#looks .wg img{width:300px;height:366px;filter:drop-shadow(0 14px 24px rgba(0,0,0,.16))}
+#end{background:var(--bg)}
+#end .ic{position:absolute;left:340px;top:560px;width:400px;height:400px;border-radius:92px;box-shadow:0 30px 70px rgba(0,0,0,.18)}
+#end .nm{position:absolute;left:0;right:0;top:1030px;text-align:center;font-size:150px;font-weight:900;letter-spacing:-.045em}
+#end .ln{position:absolute;left:0;right:0;top:1250px;text-align:center;font-size:58px;font-weight:600;color:var(--sub);letter-spacing:-.025em;line-height:1.4}
+#end .ln b{color:var(--acc)}
+
+#looks .card{top:560px}
+.cap{line-height:1.2}
+#end .ic{top:430px}
+#end .nm{top:890px}
+#end .ln{top:1120px;font-size:88px;font-weight:800;color:var(--ink);letter-spacing:-.035em;line-height:1.28}
+#end .sb{position:absolute;left:0;right:0;top:1300px;text-align:center;font-size:46px;font-weight:600;color:var(--sub);letter-spacing:-.02em}
+#end.c .ln{font-size:76px;top:1100px}
+</style>
+<body>
+<div class="L" id="garage"><img id="gimg"><div class="sh"></div><div class="cap"><span id="g1">분명 여기였는데</span><span id="g2">몇 층이었더라</span></div></div>
+<div class="L desk" id="desk"></div>
+<canvas id="gl" width="1080" height="1920"></canvas>
+<div class="cap" id="cap2" style="top:150px">차에서 내리면<br>폰이 <b>먼저</b> 물어봐요</div>
+<div class="cap" id="cap3" style="top:170px"><b>말</b>로 기억하고<small>“지하 2층 C 37” 한마디면 끝</small></div>
+<div class="cap" id="cap4" style="top:170px"><b>위젯</b>에서 바로 보고<small>크기도 색도 마음대로</small></div>
+<div class="cap" id="cap5" style="top:170px"><b>가족</b>이랑 바로 같이<small>한 명이 저장하면 다 같이 보여요</small></div>
+<div id="ping"></div>
+<div class="L" id="big"><div class="q" id="bq">“지하 2층 C 37”</div><div class="wv" id="wv"></div>
+  <div class="b2" id="b2">B2</div><div class="c37" id="c37">C37</div>
+  <div class="ok" id="ok1" style="top:1610px"><em>✓</em> 저장했어요</div>
+  <div class="ok" id="ok2" style="top:1700px;font-size:50px;font-weight:500;color:var(--sub)"><em>✓</em> 그룹에 보냈어요</div></div>
+<div class="L" id="looks"><div class="cap" style="top:170px">내 차 <b>모양</b> 그대로<small>모양 30가지 · 색 4가지</small></div>
+  <img class="card" id="lcard"><div class="ring" id="ring"></div></div>
+<div class="L" id="end"><img class="ic" id="eic" src="/store/icon-512.png"><div class="nm" id="enm">어디댔어</div>
+  <div class="ln" id="eln"></div><div class="sb" id="esb"></div></div>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+const $=id=>document.getElementById(id);
+const cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)), seg=(t,a,b)=>cl((t-a)/(b-a)), lerp=(a,b,u)=>a+(b-a)*u;
+const io=u=>u<.5?4*u*u*u:1-Math.pow(-2*u+2,3)/2, out=u=>1-Math.pow(1-u,3);
+const back=u=>{const c=1.70158;return 1+(c+1)*Math.pow(u-1,3)+c*Math.pow(u-1,2)};
+const fade=(t,a,b,din=.3,dout=.25)=>Math.min(io(seg(t,a,a+din)),1-io(seg(t,b-dout,b)));   // in at a, gone by b
+const img=src=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error(src));i.src=src});
+const pad=n=>String(n).padStart(3,'0');
+
+// ---------- timing (seconds) ----------
+const T={notif:2.5,listen:4.3,big:7.2,home:8.95,fam:13.0,sync:14.3,looks:15.9,end:18.0};
+const N_LISTEN=132, N_GARAGE=75, N_LOOKS=6, LOOK_START=16.2, LOOK_STEP=.3;
+// the home-screen widget over time: [from, picture]; each change is a 0.45 s eased cross-fade
+const WSEQ=[[0,'a-4x1-white'],[10.1,'a-4x2-white'],[11.0,'a-4x2-s1'],[11.6,'a-4x2-s0'],[12.2,'a-4x1-white']], WFADE=.45;
+const END={a:['주차 자리, <b>말 한마디</b>면 끝','말로 기억 · 위젯으로 확인 · 가족과 공유'],b:['몇 층이었더라,<br><b>이제 안 해요</b>',''],
+  c:['말하면 <b>기억</b>해요.<br>위젯에 <b>떠요</b>.<br>가족도 <b>알아요</b>.','']}[new URLSearchParams(location.search).get('end')||'a'];
+$('eln').innerHTML=END[0];$('esb').textContent=END[1];if(END[0].split('<br>').length>2)$('end').classList.add('c');
+
+// ---------- assets ----------
+const garage=await Promise.all([...Array(N_GARAGE)].map((_,i)=>img(`/reel/garage/g-${pad(i)}.jpg`)));
+const listen=await Promise.all([...Array(N_LISTEN)].map((_,i)=>img(`/reel/app/listen-${pad(i)}.png`)));
+const [lock,card,home]=await Promise.all(['lock','card','home'].map(n=>img(`/reel/layers/${n}.png`)));
+const W={};for(const n of [...new Set(WSEQ.map(w=>w[1])),'c-4x2-before','c-4x2-white'])W[n]=await img(`/reel/app/v2-${n}.png`);
+const looks=await Promise.all([...Array(N_LOOKS)].map((_,i)=>img(`/reel/looks/look-${i}.png`)));
+const wv=$('wv');for(let i=0;i<46;i++){const b=document.createElement('i');b.style.height=(18+82*Math.abs(Math.sin(i*1.7)*Math.cos(i*.53+1)))+'%';wv.appendChild(b)}
+
+// ---------- 3D phones ----------
+const renderer=new THREE.WebGLRenderer({canvas:$('gl'),antialias:true,alpha:true,preserveDrawingBuffer:true});
+renderer.setSize(1080,1920,false);renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;renderer.outputColorSpace=THREE.SRGBColorSpace;
+const scene=new THREE.Scene();scene.environment=new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(),.04).texture;
+const camera=new THREE.PerspectiveCamera(30,9/16,1,3000);camera.position.set(0,0,60);
+const key=new THREE.DirectionalLight(0xffffff,2.2);key.position.set(-20,40,50);scene.add(key,new THREE.AmbientLight(0xffffff,.15));
+function rshape(w,h,r){const s=new THREE.Shape(),x=-w/2,y=-h/2,q=Math.PI/2;s.moveTo(x+r,y);s.lineTo(x+w-r,y);s.absarc(x+w-r,y+r,r,-q,0);s.lineTo(x+w,y+h-r);s.absarc(x+w-r,y+h-r,r,0,q);s.lineTo(x+r,y+h);s.absarc(x+r,y+h-r,r,q,2*q);s.lineTo(x,y+r);s.absarc(x+r,y+r,r,2*q,3*q);return s}
+function rrect(w,h,r){const g=new THREE.ShapeGeometry(rshape(w,h,r),8),p=g.attributes.position,uv=g.attributes.uv;for(let i=0;i<p.count;i++)uv.setXY(i,(p.getX(i)+w/2)/w,(p.getY(i)+h/2)/h);return g}
+function slab(w,h,r,d,bv=.1){const g=new THREE.ExtrudeGeometry(rshape(w-2*bv,h-2*bv,Math.max(.05,r-bv)),{depth:d-2*bv,bevelEnabled:true,bevelThickness:bv,bevelSize:bv,bevelSegments:3,curveSegments:8});g.center();return g}
+const bodyMat=new THREE.MeshPhysicalMaterial({color:0xb4b0a8,metalness:1,roughness:.34,clearcoat:.25,clearcoatRoughness:.5,envMapIntensity:1.5});
+const blackMat=new THREE.MeshBasicMaterial({color:0x050505});
+const SHB=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),g=x.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.55,'rgba(255,255,255,.55)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,128,128);return new THREE.CanvasTexture(c)})();
+const shadowMat=new THREE.MeshBasicMaterial({map:SHB,color:0x2b2436,transparent:true,opacity:.3,depthWrite:false,toneMapped:false});
+const SW=7.1,SHH=SW*1412/652,BZ=.16,RAD=.8,D=.62;
+function phone(){const cv=document.createElement('canvas');cv.width=652;cv.height=1412;const tex=new THREE.CanvasTexture(cv);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=renderer.capabilities.getMaxAnisotropy();
+  const bw=SW+2*BZ,bh=SHH+2*BZ,R=RAD+BZ,z=D/2,g=new THREE.Group();
+  g.add(new THREE.Mesh(slab(bw,bh,R,D),bodyMat));
+  const front=new THREE.Mesh(rrect(bw-.17,bh-.17,R-.1),blackMat);front.position.z=z+.004;g.add(front);
+  const scr=new THREE.Mesh(rrect(SW,SHH,RAD),new THREE.MeshBasicMaterial({map:tex,toneMapped:false}));scr.position.z=z+.012;g.add(scr);
+  const sd=new THREE.Mesh(new THREE.PlaneGeometry(bw*1.5,bh*1.22),shadowMat);sd.position.set(.5,-bh*.06,-z-1.2);sd.renderOrder=-2;g.add(sd);
+  scene.add(g);return {g,tex,x:cv.getContext('2d')}}
+const A=phone(),B=phone(),DEG=Math.PI/180;
+// pose keys: [t, x, y, scale, rotY, rotX, rotZ]; eased between keys, so a phone never jumps
+const KA=[[2.35,0,-34,1.55,-30,16,8],[3.05,0,-6.6,1.55,-13,7,2.5],[4.25,0,-6.6,1.55,-13,7,2.5],[4.95,0,-3.0,1.42,12,5,-2],[7.25,0,-3.0,1.42,12,5,-2],
+  [7.9,1.5,5,2.3,0,0,0],[9.0,1.5,5,2.3,0,0,0],[9.7,0,-8.6,1.9,0,3,0],[12.85,0,-8.6,1.9,0,3,0],[13.55,-4.5,-2.2,1.08,17,4,-1.5],[14.75,-4.5,-2.2,1.08,17,4,-1.5],[15.35,-17,-2.2,1.08,34,4,-5]];
+const KB=[[13.0,17,-2.8,1.08,-42,4,6],[13.65,4.5,-2.8,1.08,-17,4,1.5],[14.75,4.5,-2.8,1.08,-17,4,1.5],[15.35,0,-7.2,1.75,0,3,0],[15.75,0,-7.2,1.75,0,3,0],[16.25,0,-44,1.75,0,12,0]];
+function pose(p,K,t){p.g.visible=t>=K[0][0]&&t<=K[K.length-1][0];if(!p.g.visible)return;
+  let i=0;while(i<K.length-2&&t>K[i+1][0])i++;const a=K[i],b=K[i+1],u=io(seg(t,a[0],b[0])),v=k=>lerp(a[k],b[k],u);
+  p.g.position.set(v(1),v(2)+.1*Math.sin(t*1.3),0);p.g.scale.setScalar(v(3));p.g.rotation.set(v(5)*DEG,(v(4)+.8*Math.sin(t*.9))*DEG,v(6)*DEG)}
+
+const TAP=[144,726], WX=26, WY=170, WW=600;   // 말하기 on the card layer; the widget's place on the home screen (600 px = 4 cells)
+function rr(x,X,Y,W_,H,R){x.beginPath();x.roundRect(X,Y,W_,H,R)}
+const wdraw=(x,im,a)=>{if(a<=0)return;x.globalAlpha=a;x.drawImage(im,WX,WY,WW,WW*im.height/im.width)};
+function drawHome(x,t){x.globalAlpha=1;x.drawImage(home,0,0);
+  let i=0;while(i<WSEQ.length-1&&t>=WSEQ[i+1][0])i++;
+  const cur=W[WSEQ[i][1]],prev=i>0?W[WSEQ[i-1][1]]:cur,u=i>0?io(seg(t,WSEQ[i][0],WSEQ[i][0]+WFADE)):1;
+  wdraw(x,prev,1-u);wdraw(x,cur,u);
+  if(prev.height!==cur.height&&u<1){   // a size change: the launcher's resize frame follows the height
+    const h=lerp(prev.height,cur.height,u)*WW/prev.width;x.globalAlpha=.75*Math.sin(Math.PI*seg(t,WSEQ[i][0]-.12,WSEQ[i][0]+WFADE+.12));
+    x.lineWidth=4;x.strokeStyle='#fff';rr(x,WX-10,WY-10,WW+20,h+20,48);x.stroke()}
+  x.globalAlpha=1}
+function drawA(t){const x=A.x;x.globalAlpha=1;
+  if(t>=T.home){drawHome(x,Math.min(t,T.fam));const s=io(seg(t,T.fam,T.fam+.35));if(s>0){x.globalAlpha=s;x.drawImage(listen[N_LISTEN-1],0,0);x.globalAlpha=1}
+    A.tex.needsUpdate=true;return}
+  x.drawImage(lock,0,0);
+  if(t<T.listen+.2){const a=out(seg(t,3.1,3.45));x.globalAlpha=a;x.drawImage(card,0,-(1-a)*80);
+    const r=seg(t,4.02,4.3);if(r>0&&r<1){x.globalAlpha=.55*(1-r);x.fillStyle='#fff';x.beginPath();x.arc(TAP[0],TAP[1],30+70*out(r),0,7);x.fill()}}
+  const la=seg(t,T.listen,T.listen+.2);if(la>0){x.globalAlpha=la;x.drawImage(listen[cl(Math.floor((t-T.listen)*30+1e-6),0,N_LISTEN-1)],0,0)}
+  x.globalAlpha=1;A.tex.needsUpdate=true}
+function drawB(t){const x=B.x;x.globalAlpha=1;x.drawImage(home,0,0);
+  const u=io(seg(t,T.sync,T.sync+.45));wdraw(x,W['c-4x2-before'],1-u);wdraw(x,W['c-4x2-white'],u);
+  const p=seg(t,T.sync,T.sync+.6);if(p>0&&p<1){x.globalAlpha=.7*(1-p);x.lineWidth=8;x.strokeStyle='#ff6a13';rr(x,WX-10-14*p,WY-10-14*p,WW+20+28*p,386+28*p,52);x.stroke()}
+  x.globalAlpha=1;B.tex.needsUpdate=true}
+
+const op=(id,v)=>{$(id).style.opacity=v};
+const rise=(id,v,dy=36)=>{const e=$(id);e.style.opacity=v;e.style.transform=`translateY(${(1-v)*dy}px)`};
+let gsrc=null;
+window.seek=async t=>{
+  const g=1-io(seg(t,2.35,2.7));op('garage',g);
+  if(g>0){const im=garage[cl(Math.floor(t*30+1e-6),0,N_GARAGE-1)];if(gsrc!==im.src){gsrc=im.src;$('gimg').src=gsrc;await $('gimg').decode()}
+    $('gimg').style.transform=`scale(${1.02+.05*t/2.6})`;rise('g1',out(seg(t,-.25,.1)));rise('g2',out(seg(t,.85,1.2)))}
+  op('desk',t>=2.3&&t<18.3?1:0);
+  rise('cap2',fade(t,2.75,4.4));rise('cap3',fade(t,4.7,7.35));rise('cap4',fade(t,9.45,12.9));rise('cap5',fade(t,13.2,15.85));
+  const pu=seg(t,13.85,T.sync),pe=io(pu);$('ping').style.opacity=pu>0&&pu<1?Math.min(1,pu*6,(1-pu)*6):0;
+  $('ping').style.transform=`translate(${lerp(330,700,pe)}px,${lerp(930,820,pe)-170*Math.sin(Math.PI*pe)}px)`;
+  pose(A,KA,t);pose(B,KB,t);if(A.g.visible)drawA(t);if(B.g.visible)drawB(t);renderer.render(scene,camera);
+  op('big',Math.min(io(seg(t,7.4,7.75)),1-io(seg(t,9.0,9.35))));
+  $('b2').style.transform=`scale(${lerp(.45,1,back(seg(t,7.4,8.0)))})`;$('c37').style.transform=`scale(${lerp(.45,1,back(seg(t,7.5,8.1)))})`;
+  op('bq',io(seg(t,7.7,8.0)));op('wv',io(seg(t,7.7,8.0)));rise('ok1',out(seg(t,8.15,8.45)));rise('ok2',out(seg(t,8.5,8.8)));
+  // car looks: one new look every LOOK_STEP, each a different car
+  op('looks',Math.min(io(seg(t,T.looks,T.looks+.3)),1-io(seg(t,17.85,18.1))));
+  const lf=(t-LOOK_START)/LOOK_STEP,li=cl(Math.floor(lf),0,N_LOOKS-1),lu=lf<0||lf>=N_LOOKS?1:lf-Math.floor(lf);
+  if($('lcard').src!==looks[li].src){$('lcard').src=looks[li].src;await $('lcard').decode()}
+  $('lcard').style.transform=`scale(${li===0?1:lerp(.955,1,back(seg(lu,0,.7)))})`;
+  const ru=lf>-.5&&lf<N_LOOKS-1?seg(lu,.55,1):0;$('ring').style.opacity=ru>0&&ru<1?.7*(1-ru):0;
+  $('ring').style.transform=`translate(${DICE[0]-75}px,${DICE[1]-75}px) scale(${.5+.7*ru})`;
+  // end card
+  op('end',io(seg(t,17.85,18.15)));$('eic').style.transform=`scale(${lerp(.7,1,back(seg(t,18.0,18.45)))})`;
+  rise('enm',out(seg(t,18.15,18.5)));rise('eln',out(seg(t,18.35,18.7)));rise('esb',out(seg(t,18.6,18.95)));
+};
+const DICE=[888,1228];   // dice button on the card picture
+await document.fonts.ready;await window.seek(0);window.READY=1;
+</script>

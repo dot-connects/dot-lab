@@ -1,0 +1,43 @@
+<!doctype html><meta charset="utf-8">
+<!-- lab #8 covers, 1080x1920 (covers.py renders ?c=a|b|c -> out/covers/). Key text stays inside the middle 1080x1350 (feed crop). -->
+<style>
+@font-face{font-family:IT;src:url(/app-v2/app/src/main/assets/fonts/InterTight-Variable.ttf);font-weight:100 900}
+*{box-sizing:border-box;margin:0}
+body{width:1080px;height:1920px;overflow:hidden;position:relative;background:#f4f3f0;font-family:"Noto Sans KR",sans-serif;color:#161616;letter-spacing:-.035em}
+b{color:#ff6a13;font-weight:inherit}
+.ph{position:absolute;left:0;top:0;width:1080px;background:url(/reel/garage-hd/g-000.jpg) 50% 38%/1080px auto}
+.ph:after{content:"";position:absolute;inset:0}
+.q,.t{white-space:nowrap}
+.q{position:absolute;left:0;right:0;text-align:center;font-weight:900;color:#fff;text-shadow:0 6px 34px rgba(0,0,0,.6)}
+.say{position:absolute;font-size:54px;font-weight:700;color:#5d5b57;letter-spacing:-.02em}
+.b2{position:absolute;font:900 560px/1 IT;letter-spacing:-.055em}
+.c37{position:absolute;font:900 350px/1 IT;letter-spacing:-.045em}
+.ok{position:absolute;font-size:56px;font-weight:800;letter-spacing:-.02em}.ok em{color:#2e8b57;font-style:normal}
+.t{position:absolute;left:0;right:0;text-align:center;font-weight:900;line-height:1.2}
+.mic{display:inline-block;width:84px;height:84px;border-radius:50%;background:#ff6a13;vertical-align:middle;margin-right:22px;position:relative;top:-6px}
+.mic:before{content:"";position:absolute;left:30px;top:16px;width:24px;height:36px;border-radius:12px;background:#fff}
+.mic:after{content:"";position:absolute;left:22px;top:34px;width:40px;height:26px;border:5px solid #fff;border-top:0;border-radius:0 0 22px 22px}
+</style>
+<body><script>
+const c=new URLSearchParams(location.search).get('c')||'a';
+document.body.innerHTML={
+// a: split like the #7 cover - the problem above (photo), the answer below (app)
+a:`<div class="ph" style="height:900px;background-position:50% 30%"></div><div class="ph" style="height:900px;background:linear-gradient(180deg,rgba(0,0,0,.15),rgba(0,0,0,.55))"></div>
+ <div class="q" style="top:330px;font-size:150px">몇 층이었더라?</div>
+ <div class="t" style="top:790px;font-size:112px;color:#fff;-webkit-text-stroke:16px #161616;paint-order:stroke fill">주차 자리,<br><span style="color:#ffd23f">말 한마디</span>면 끝</div>
+ <div class="say" style="left:90px;top:1130px"><span class="mic"></span>“지하 2층 C 37, 엘리베이터 옆”</div>
+ <div class="b2" style="left:76px;top:1270px;font-size:400px">B2</div><div class="c37" style="left:566px;top:1372px;font-size:268px;color:#ff6a13">C37</div>
+ <div class="ok" style="left:90px;top:1720px"><em>✓</em> 저장했어요</div>`,
+// b: the garage, the question, and the answer already on the home-screen widget
+b:`<div class="ph" style="height:1920px;background-size:auto 1920px;background-position:50% 0"></div><div class="ph" style="height:1920px;background:linear-gradient(180deg,rgba(0,0,0,.5),rgba(0,0,0,.25) 35%,rgba(0,0,0,.7) 70%,rgba(0,0,0,.8))"></div>
+ <div class="q" style="top:340px;font-size:118px;font-weight:800;opacity:.92">분명 여기였는데</div>
+ <div class="q" style="top:480px;font-size:146px;white-space:nowrap"><b>몇 층</b>이었더라?</div>
+ <img src="/reel/app/v2-a-4x2-white.png" style="position:absolute;left:60px;top:860px;width:960px;filter:drop-shadow(0 10px 40px rgba(0,0,0,.5))">
+ <div class="q" style="top:1500px;font-size:74px;font-weight:800">말 한마디면 폰이 기억해요</div>`,
+// c: the big card moment
+c:`<div class="t" style="top:300px;font-size:128px">주차 자리,<br><b>말 한마디</b>면 끝</div>
+ <div class="say" style="left:84px;top:690px"><span class="mic"></span>“지하 2층 C 37, 엘리베이터 옆”</div>
+ <div class="b2" style="left:56px;top:790px;font-size:620px">B2</div><div class="c37" style="left:66px;top:1300px;font-size:400px">C37</div>
+ <div class="ok" style="left:84px;top:1700px"><em>✓</em> 저장했어요</div>`}[c];
+document.fonts.ready.then(()=>{window.READY=1});
+</script>
