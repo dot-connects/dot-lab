@@ -318,6 +318,7 @@ fun Page(
                 Row(Modifier.fillMaxWidth().height(64.dp).padding(start = if (onBack != null) 4.dp else 20.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (onBack != null) { IconBtn(Ic.BACK, onBack, SK.text); Spacer(Modifier.width(2.dp)) }
                     TitleText(title, if (onBack != null) 22.sp else 29.sp, Modifier.weight(1f), maxLines = 1)
+                    LocalDraftBar.current?.invoke()
                     action?.invoke()
                 }
                 if (twoPane) {

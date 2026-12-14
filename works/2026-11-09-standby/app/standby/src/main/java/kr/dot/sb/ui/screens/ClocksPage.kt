@@ -82,7 +82,8 @@ private const val EDIT_SCALE = 0.67f
 /**
  * Clocks page: vertical pager over the built faces of `AppConfig.myClocks` (plan-r10), each face with its own style.
  * Long press = iPhone edit mode (spec C8): face card at 67 %, neighbour names above/below, dots right, colour circle →
- * bottom sheet for the face's first colour or preset row ([kr.dot.sb.ui.clock.ClockSpec.sheetRow]), 완료 top-right;
+ * bottom sheet for the face's first colour or preset row ([kr.dot.sb.ui.clock.ClockSpec.sheetRow]), 취소·저장 top-right
+ * (T-0214: picks stay a draft until 저장, [dirty] lights it);
  * vertical swipes still change the face. [page] (the shown face; null = the first) is hoisted so display-off keeps it.
  */
 @Composable
@@ -98,6 +99,9 @@ internal fun ClocksPage(
     /** 사진 위 시간 with no photos: its hint opens the photos settings (plan-r15 E4). */
     onPickPhotos: () -> Unit = {},
     onLockedEdit: (FaceId) -> Unit = {},
+    dirty: Boolean = false,
+    onSave: () -> Unit = { onEdit(false) },
+    onCancel: () -> Unit = { onEdit(false) },
 ) {
     val faces = remember(config.myClocks, config.rotateClocks) { MyClocks.pages(config) }
     val pager = rememberPagerState(MyClocks.page(faces, page.value, 0)) { faces.size }
@@ -168,14 +172,23 @@ internal fun ClocksPage(
                     Txt(stringResource(spec(it).label), cap, ink.ink, weight = 600, family = LocalTheme.current.words(600))
                 }
             }
-            // 완료 pill, centred in the top band, right edge on the margin.
+            // 취소 · 저장 pills, centred in the top band, right edge on the margin; 저장 is dim until a pick changed something
             val pillH = max(36.dp, s * 0.085f)
-            Box(
-                Modifier.align(Alignment.TopEnd).padding(top = (band - pillH) / 2, end = m)
-                    .alpha(k).height(pillH).clip(RoundedCornerShape(50)).background(ink.ink3).tap { edit(false) }
-                    .padding(horizontal = pillH * 0.5f),
-                contentAlignment = Alignment.Center,
-            ) { Txt(stringResource(R.string.card_done), pillH * 0.42f, ink.ink, weight = 700, family = LocalTheme.current.words(700)) }
+            Row(
+                Modifier.align(Alignment.TopEnd).padding(top = (band - pillH) / 2, end = m).alpha(k),
+                horizontalArrangement = Arrangement.spacedBy(pillH * 0.25f),
+            ) {
+                Box(
+                    Modifier.height(pillH).clip(RoundedCornerShape(50)).background(ink.ink3).tap { onCancel() }
+                        .padding(horizontal = pillH * 0.5f),
+                    contentAlignment = Alignment.Center,
+                ) { Txt(stringResource(R.string.board_cancel), pillH * 0.42f, ink.ink, weight = 700, family = LocalTheme.current.words(700)) }
+                Box(
+                    Modifier.height(pillH).alpha(if (dirty) 1f else 0.45f).clip(RoundedCornerShape(50)).background(ink.ink)
+                        .tap { if (dirty) onSave() }.padding(horizontal = pillH * 0.5f),
+                    contentAlignment = Alignment.Center,
+                ) { Txt(stringResource(R.string.board_save), pillH * 0.42f, ink.bg, weight = 700, family = LocalTheme.current.words(700)) }
+            }
             // Face dots right of the card.
             val dot = max(6.dp, s * 0.018f)
             AutoHideDots(

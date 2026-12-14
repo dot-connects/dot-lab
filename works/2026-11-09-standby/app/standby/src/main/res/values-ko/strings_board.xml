@@ -212,4 +212,8 @@
     <string name="board_te_discard">버리기</string>
     <string name="board_te_name_taken">같은 이름이 있어요. 다른 이름을 써 주세요.</string>
     <string name="board_te_overwrite">덮어쓰기</string>
+    <string name="draft_leave_title">저장하지 않고 나갈까요?</string>
+    <string name="draft_leave_body">바꾼 내용이 사라져요.</string>
+    <string name="draft_leave">나가기</string>
+    <string name="draft_saved">저장했어요</string>
 </resources>

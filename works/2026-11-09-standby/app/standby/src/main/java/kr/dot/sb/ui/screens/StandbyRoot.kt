@@ -180,6 +180,19 @@ internal fun RootImpl(
         }
     }
     val edits = remember { mutableStateMapOf<FaceId, ClockStyle>() }
+    // each face's style when its first pick was made: 저장 lays only the picked fields over the style as it is then
+    val editBase = remember { mutableMapOf<FaceId, ClockStyle>() }
+    // edits are a draft (T-0214): whatever ends the edit mode without 저장 drops them; the saved ones are in the config by then
+    var leaveEdit by remember { mutableStateOf(false) }
+    var saved by remember { mutableStateOf(false) }
+    LaunchedEffect(editing) { if (editing) saved = false else { editBase.clear(); if (!saved) edits.clear() } }
+    // after 저장 the picks cover the face until the stored config comes back (or 2 s), so the old colour never flashes
+    val savedAt = remember { mutableStateOf<AppConfig?>(null) }
+    LaunchedEffect(saved, editing, config) {
+        if (!saved || editing) return@LaunchedEffect
+        if (savedAt.value == null) savedAt.value = config
+        if (savedAt.value !== config) edits.clear() else { kotlinx.coroutines.delay(2000); edits.clear() }
+    }
     // unfolded + 무드등: the dream that survives the unfold turns into the glow in place (spec M1); a tap goes back to the board
     var moodOff by remember { mutableStateOf(false) }
     LaunchedEffect(state.unfolded) { if (!state.unfolded) moodOff = false }
@@ -216,7 +229,7 @@ internal fun RootImpl(
 
     BoxWithConstraints(
         modifier.fillMaxSize()
-            .pointerInput(Unit) { rootGestures({ act.userActivity() }, { act.exit() }, { canBar }, { barOpen() }, { barSlide(it) }, { barUp() }) },
+            .pointerInput(Unit) { rootGestures({ act.userActivity() }, { if (editing && edits.isNotEmpty()) leaveEdit = true else act.exit() }, { canBar }, { barOpen() }, { barSlide(it) }, { barUp() }) },
     ) {
         // Display off: pure black, nothing else composed; the root gesture above is the tap catcher (spec E14).
         if (state.displayOff) return@BoxWithConstraints
@@ -263,7 +276,11 @@ internal fun RootImpl(
                         2 -> ClocksPage(
                             state, config, clockPage, editing, { editing = it }, start.sheet,
                             styleOf = { f -> edits[f] ?: config.clockStyle(f) },
-                            onPick = { f, s -> edits[f] = s; onStyleChange(f, s) },
+                            onPick = { f, s -> editBase.getOrPut(f) { config.clockStyle(f) }; edits[f] = s },
+                            // T-0214: picks stay a draft until 저장; 취소 with picks asks first
+                            dirty = edits.isNotEmpty(),
+                            onSave = { edits.forEach { (f, s) -> onStyleChange(f, editBase[f]?.let { b -> kr.dot.sb.settings.ConfigCodec.mergeStyle(b, s, config.clockStyle(f)) } ?: s) }; savedAt.value = null; saved = true; editing = false },
+                            onCancel = { if (edits.isEmpty()) editing = false else leaveEdit = true },
                             onPickPhotos = { actions.openSettings("photos") },
                             onLockedEdit = { face -> actions.openSettings(kr.dot.sb.settings.Routes.clock(face)) },
                         )
@@ -280,6 +297,21 @@ internal fun RootImpl(
                     )
                 }
                 Overlays(state, config, boardActions, layer, editing, onNowPlaying = { npOpen = it })
+                if (leaveEdit) androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { leaveEdit = false },
+                    title = { androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(R.string.draft_leave_title)) },
+                    text = { androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(R.string.draft_leave_body)) },
+                    confirmButton = {
+                        androidx.compose.material3.TextButton({
+                            leaveEdit = false; edits.forEach { (f, s) -> onStyleChange(f, editBase[f]?.let { b -> kr.dot.sb.settings.ConfigCodec.mergeStyle(b, s, config.clockStyle(f)) } ?: s) }; savedAt.value = null; saved = true; editing = false
+                        }) { androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(R.string.board_save)) }
+                    },
+                    dismissButton = {
+                        androidx.compose.material3.TextButton({ leaveEdit = false; editing = false }) {
+                            androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(R.string.draft_leave))
+                        }
+                    },
+                )
                 // plan-r15 F10: one tip per session for the page on screen
                 // operator 2026-11-19: 지금 보기 has one day/night button at the top right
                 if (state.showNow && !editing && !mood && layer == Layer.NONE) {

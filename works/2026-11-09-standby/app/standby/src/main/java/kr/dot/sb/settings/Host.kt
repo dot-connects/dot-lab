@@ -114,7 +114,10 @@ fun RouteHost(route: String, config: AppConfig, update: Update, nav: Nav, env: S
     val pageBar = androidx.compose.runtime.saveable.rememberSaveable(saver = PreviewState.Saver) { PreviewState() }
     CompositionLocalProvider(LocalSettingsEnv provides env, LocalPageBar provides pageBar) {
         // one state per route: nav.replace to the next board's settings must not reuse this one's remembered state
-        androidx.compose.runtime.key(route) { Route(route, config, update, nav, env) }
+        androidx.compose.runtime.key(route) {
+            if (drafted(route)) Drafted(config, update, nav) { c, u, n -> Route(route, c, u, n, env) }
+            else Route(route, config, update, nav, env)
+        }
     }
 }
 

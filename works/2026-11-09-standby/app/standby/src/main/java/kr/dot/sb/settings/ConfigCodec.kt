@@ -322,6 +322,10 @@ object ConfigCodec {
     private fun effect(o: JSONObject, def: Effect): Effect =
         if (o.optString("effect") in OLD_EFFECTS) Effect.SOLID else enumOf(o, "effect", def)
 
+    /** T-0214: the clock edit's picks ([draft] against [base]) laid over the face's style as it is now ([latest]). */
+    fun mergeStyle(base: ClockStyle, draft: ClockStyle, latest: ClockStyle): ClockStyle =
+        style(Draft.mergeJson(style(base), style(draft), style(latest)), latest)
+
     private fun style(s: ClockStyle) = JSONObject().apply {
         put("font", s.font.name); put("weight", s.weight); put("sizePct", s.sizePct); put("widthPct", s.widthPct)
         put("color", s.color); put("color2", s.color2); put("effect", s.effect.name)
