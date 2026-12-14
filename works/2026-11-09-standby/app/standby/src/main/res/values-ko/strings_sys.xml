@@ -14,7 +14,7 @@
     <string name="sys_no_title">(제목 없음)</string>
     <string name="sys_photos_pick_folder">폴더를 골라 주세요</string>
     <string name="sys_photos_pick_again">다시 골라 주세요</string>
-    <string name="sys_charge_tap_open">탭하면 스탠드 스크린이 열려요</string>
+    <string name="sys_charge_tap_grant">충전해도 자동으로 안 켜져요. 탭해서 권한을 다시 켜 주세요</string>
     <string name="sys_glow_title">무드등</string>
     <string name="sys_alarm_snooze">다시 알림</string>
     <string name="sys_action_off">끄기</string>

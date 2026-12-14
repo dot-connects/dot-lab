@@ -28,6 +28,8 @@ import kr.dot.sb.data.StartEvent
 import kr.dot.sb.data.StartPolicy
 import kr.dot.sb.data.StartState
 import kr.dot.sb.model.AppConfig
+import kr.dot.sb.settings.Perm
+import kr.dot.sb.settings.Perms
 import kr.dot.sb.settings.ConfigStore
 
 /** Whether StandBy is on screen right now (same process as the job, so a plain flag is enough). */
@@ -281,7 +283,8 @@ object ChargeStart {
 
     /**
      * Post the full-screen intent that brings StandbyActivity up over the lock screen. Not an alarm (Play policy, 12-05):
-     * without the full-screen grant Android shows the same notification as a heads-up, so it says to tap it.
+     * without the full-screen grant (an app update can drop it, 12-14) Android shows the same notification as a heads-up,
+     * so it asks for the grant and a tap opens that settings page.
      */
     private fun launch(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
@@ -290,14 +293,19 @@ object ChargeStart {
             ctx, 13, Intent(ctx, StandbyActivity::class.java).putExtra(EXTRA, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
+        val granted = nm.canUseFullScreenIntent()
+        val tap = if (granted) open else PendingIntent.getActivity(
+            ctx, 14, Perms.intents(ctx, Perm.FULL_SCREEN).first().addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
         nm.notify(
             NOTIF_ID,
             Notification.Builder(ctx, Channels.CHARGE)
                 .setSmallIcon(android.R.drawable.ic_lock_idle_charging)
                 .setContentTitle(ctx.getString(R.string.app_name))
-                .apply { if (!nm.canUseFullScreenIntent()) setContentText(ctx.getString(R.string.sys_charge_tap_open)) }
+                .apply { if (!granted) setContentText(ctx.getString(R.string.sys_charge_tap_grant)) }
                 .setFullScreenIntent(open, true)
-                .setContentIntent(open)
+                .setContentIntent(tap)
                 .setAutoCancel(true)
                 .setTimeoutAfter(2 * 60_000L)
                 .build(),

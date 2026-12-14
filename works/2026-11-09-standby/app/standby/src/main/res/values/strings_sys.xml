@@ -14,7 +14,7 @@
     <string name="sys_no_title">(No title)</string>
     <string name="sys_photos_pick_folder">Pick a folder</string>
     <string name="sys_photos_pick_again">Pick the folder again</string>
-    <string name="sys_charge_tap_open">Tap to open Stand Screen</string>
+    <string name="sys_charge_tap_grant">Won\'t open on charge. Tap to turn the permission back on</string>
     <string name="sys_glow_title">Mood light</string>
     <string name="sys_alarm_snooze">Snooze</string>
     <string name="sys_action_off">Turn off</string>
