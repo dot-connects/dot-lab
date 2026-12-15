@@ -126,7 +126,7 @@ fun PetScreen(onBack: () -> Unit) {
         confirmButton = { InkPill("저장", Book.Sun, onClick = { asking = false; save() }) },
         dismissButton = { InkPill("나가기", onClick = { asking = false; onBack() }) },
     )
-    BookPage {
+    BookPage(scroll = false) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             InkPill("‹ 도감", onClick = { leave() })
             Spacer(Modifier.weight(1f))
@@ -134,6 +134,8 @@ fun PetScreen(onBack: () -> Unit) {
                 modifier = Modifier.clip(RoundedCornerShape(50)).clickable { leave() }.padding(horizontal = 12.dp, vertical = 8.dp))
             Box(Modifier.alpha(if (dirty) 1f else 0.45f)) { InkPill("저장", if (dirty) Book.Sun else Book.Field, onClick = if (dirty) ({ save() }) else null) }
         }
+        // the 취소·저장 row above stays pinned; only the settings below scroll
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Heading("펫", modifier = Modifier.pointerInput(Unit) { detectTapGestures(onLongPress = { dev = true }) })
             if (dirty) Box(Modifier.padding(start = 10.dp).size(10.dp).background(Book.Sun, CircleShape).border(1.5.dp, Book.Ink, CircleShape))
@@ -238,6 +240,7 @@ fun PetScreen(onBack: () -> Unit) {
         Text("기기 번호 ${remember { kr.dot.catchpet.ai.AiClient.deviceId(ctx) }}", fontFamily = Book.Body, fontSize = 12.sp, color = Book.Muted,
             modifier = Modifier.align(Alignment.CenterHorizontally))
         Spacer(Modifier.height(24.dp))
+        }
     }
 }
 
