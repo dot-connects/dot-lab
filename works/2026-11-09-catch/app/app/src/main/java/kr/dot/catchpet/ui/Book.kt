@@ -93,7 +93,7 @@ fun BookPage(scroll: Boolean = true, sky: Float = 0.28f, content: @Composable Co
     remember { FeltArt.load(res) }
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Book.Sky, sky to Book.Sky, sky to Book.Grass, 1f to Book.Grass))
         .drawBehind { drawIntoCanvas { c -> FeltArt.cloth(c.nativeCanvas, size.width, size.height, 180f * density) } }) {
-        CompositionLocalProvider(LocalTextStyle provides TextStyle(fontFamily = Book.Body, color = Book.Ink, fontSize = 15.sp)) {
+        CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.merge(TextStyle(fontFamily = Book.Body, color = Book.Ink, fontSize = 15.sp))) {
             val m = Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 16.dp, vertical = 8.dp)
             Column(if (scroll) m.verticalScroll(rememberScrollState()) else m, verticalArrangement = Arrangement.spacedBy(14.dp), content = content)
         }
@@ -104,7 +104,7 @@ fun BookPage(scroll: Boolean = true, sky: Float = 0.28f, content: @Composable Co
 @Composable
 fun Heading(text: String, size: TextUnit = 38.sp, modifier: Modifier = Modifier) {
     Text(text, modifier, fontFamily = Book.Display, fontSize = size, color = Book.Ink,
-        style = TextStyle(shadow = Shadow(Book.Paper, Offset(0f, 5f), 0f)))
+        style = LocalTextStyle.current.copy(shadow = Shadow(Book.Paper, Offset(0f, 5f), 0f)))
 }
 
 @Composable

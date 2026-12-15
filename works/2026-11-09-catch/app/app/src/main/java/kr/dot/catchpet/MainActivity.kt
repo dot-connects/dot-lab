@@ -5,7 +5,10 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.text.style.LineBreak
 import kr.dot.catchpet.ui.App
 
 class MainActivity : ComponentActivity() {
@@ -17,7 +20,12 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (savedInstanceState == null) take(intent)
-        setContent { App(openSeq.intValue, openTo) }
+        setContent {
+            // Korean wraps at word (eojeol) boundaries, not mid-word, app-wide (big-font testers saw "허/용해")
+            CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(lineBreak = LineBreak.Simple.copy(wordBreak = LineBreak.WordBreak.Phrase))) {
+                App(openSeq.intValue, openTo)
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
