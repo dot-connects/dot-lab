@@ -2,6 +2,8 @@ package kr.dot.sb.settings
 
 import androidx.compose.ui.res.stringResource
 import kr.dot.sb.R
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -352,7 +354,8 @@ internal fun FullPreview(p: Preview, st: PreviewState, pager: PagerState, phone:
                 overlay = { if (look.dim > 0f) Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = look.dim))) /* literal-ok: dims the preview */ },
             ) {
                 p.slides[i].draw(this, look)
-                if (p.full) Box(Modifier.matchParentSize().clickable(onClickLabel = fullDesc) { onFull(i) })
+                val name = stringResource(R.string.a11y_clock_preview, i + 1, p.slides.size)
+                if (p.full) Box(Modifier.matchParentSize().clickable(onClickLabel = fullDesc) { onFull(i) }.semantics { contentDescription = name })
             }
         }
         if (p.slides.size > 1) PageDots(p.slides.size, pager.currentPage, Modifier.padding(top = 6.dp))

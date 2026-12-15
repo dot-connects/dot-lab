@@ -5,10 +5,16 @@ import kr.dot.sb.ui.theme.Contrast
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** WCAG AA floor (4.5:1) for every text pair the light settings palette uses; floors only, never hex equality. */
+/** WCAG AA floor (4.5:1) for every text pair the light and dark settings palettes use; floors only, never hex equality. */
 class SettingsPaletteContrastTest {
     @Test
     fun textPairsMeetAa() {
+        val fails = listOf(false, true).flatMap { dark -> SK.dark = dark; fails().map { "${if (dark) "dark" else "light"}: $it" } }
+        SK.dark = false
+        assertTrue(fails.joinToString("\n"), fails.isEmpty())
+    }
+
+    private fun fails(): List<String> {
         val grounds = listOf("cream" to SK.bg, "paper" to SK.surface, "sunk" to SK.surface2)
         val inks = listOf("text" to SK.text, "muted" to SK.muted, "accentText" to SK.accentText, "why" to SK.why, "danger" to SK.danger)
         val fails = buildList {
@@ -22,6 +28,6 @@ class SettingsPaletteContrastTest {
             if (Contrast.ratio(SK.onStage, SK.stage) < 4.5f) add("onStage on stage")
             if (Contrast.ratio(Color.White, SK.stage) < 4.5f) add("white on stage")
         }
-        assertTrue(fails.joinToString("\n"), fails.isEmpty())
+        return fails
     }
 }

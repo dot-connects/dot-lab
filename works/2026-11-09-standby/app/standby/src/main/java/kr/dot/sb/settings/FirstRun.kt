@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -183,7 +184,7 @@ private fun ThemeTile(th: Theme, config: AppConfig, state: StandbyState, on: Boo
     SelectCell(on, modifier, onClick, label = stringResource(R.string.clock_select, stringResource(th.label))) {
         kr.dot.sb.ui.theme.ProvideTheme(cfg) {
             val (long, short) = screenDp()
-            PreviewFrame(long, short, Modifier.fillMaxWidth(), radius = 10.dp) {
+            PreviewFrame(long, short, Modifier.fillMaxWidth().clearAndSetSemantics {}, radius = 10.dp) {   // the tile reads as its name
                 ClockFace(FaceId.DIGITAL, cfg.clockStyle(FaceId.DIGITAL), state, Modifier.fillMaxSize(), analog = cfg.analogStyle)
             }
         }

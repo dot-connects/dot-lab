@@ -47,6 +47,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -105,32 +107,36 @@ import kr.dot.sb.ui.theme.Fonts
 
 /** Settings palette (design-system §6). Settings is its own dark UI, not a StandBy surface. */
 object SK {
+    /** The phone is in dark mode: set by [SettingsTheme] (the activity restarts when the mode changes). */
+    var dark = false
     // 12-02 r5 "받침대 위의 물건" (mockups/redesign-r5/obj.html): a warm light grey desk, white cards, navy, one coral.
-    val bg = Color(0xFFE9E6E0)
-    val surface = Color(0xFFFBFAF7)
-    val surface2 = Color(0xFFE2DED6)
-    val line = Color(0xFFE3DFD7)
-    val text = Color(0xFF1B2238)
-    val muted = Color(0xFF545A6D)
-    val danger = Color(0xFFB02B24)
-    val ok = Color(0xFF2E8B57)
+    val bg get() = if (dark) Color(0xFF14161C) else Color(0xFFE9E6E0)
+    val surface get() = if (dark) Color(0xFF1F222B) else Color(0xFFFBFAF7)
+    val surface2 get() = if (dark) Color(0xFF2B2F3A) else Color(0xFFE2DED6)
+    val line get() = if (dark) Color(0xFF353A47) else Color(0xFFE3DFD7)
+    val text get() = if (dark) Color(0xFFECEAE4) else Color(0xFF1B2238)
+    val muted get() = if (dark) Color(0xFFA9AEBD) else Color(0xFF545A6D)
+    val danger get() = if (dark) Color(0xFFFF8A80) else Color(0xFFB02B24)
+    val ok get() = if (dark) Color(0xFF5CC98A) else Color(0xFF2E8B57)
     val scrim = Color(0xB3000000)
     /** Text and glyphs on [scrim] (a badge over a preview). */
     val onScrim = Color.White
     /** Reason a row is disabled (mockup .why). */
-    val why = Color(0xFF7A4F0E)
+    val why get() = if (dark) Color(0xFFE6B566) else Color(0xFF7A4F0E)
     /** The one accent: fills, switches, primary buttons. */
     val accent = Color(0xFFFF6F59)
     /** Accent as text on cream (4.5:1) and the soft tint of a selected tile; ink on an accent fill. */
-    val accentText = Color(0xFF1B2238)
-    val accentSoft = Color(0xFFE2DED6)
+    val accentText get() = if (dark) Color(0xFFECEAE4) else Color(0xFF1B2238)
+    val accentSoft get() = if (dark) Color(0xFF2B2F3A) else Color(0xFFE2DED6)
     val onAccent = Color(0xFF1B2238)
     /** Selected segment / chip: navy with cream text. */
-    val sel = Color(0xFF1B2238)
-    val onSel = Color(0xFFF4EEE3)
+    val sel get() = if (dark) Color(0xFFECEAE4) else Color(0xFF1B2238)
+    val onSel get() = if (dark) Color(0xFF1B2238) else Color(0xFFF4EEE3)
     /** The black hero screen and the muted text on it. */
     val stage = Color(0xFF000000)
     val onStage = Color(0xFFB8B8BE)
+    /** The coral tint behind a row icon that needs the operator (r5 `--tint`). */
+    val alertTint get() = if (dark) Color(0x33FF8A80) else Color(0xFFFFE4DC)
 }
 
 /** True inside a black hero (first run): the preview draws without its cream edge. */
@@ -161,8 +167,10 @@ fun Color.toLongArgb(): Long = toArgb().toLong() and 0xFFFFFFFFL
 
 @Composable
 fun SettingsTheme(accent: Color, content: @Composable () -> Unit) {
+    SK.dark = isSystemInDarkTheme()
     MaterialTheme(
-        colorScheme = lightColorScheme(primary = accent, onPrimary = SK.onAccent, background = SK.bg, surface = SK.surface, onSurface = SK.text),
+        colorScheme = if (SK.dark) darkColorScheme(primary = accent, onPrimary = SK.onAccent, background = SK.bg, surface = SK.surface, onSurface = SK.text)
+        else lightColorScheme(primary = accent, onPrimary = SK.onAccent, background = SK.bg, surface = SK.surface, onSurface = SK.text),
     ) {
         CompositionLocalProvider(LocalAccent provides accent) { content() }
     }
@@ -260,7 +268,9 @@ fun Icon(ic: Ic, tint: Color = SK.muted, size: Dp = 22.dp, modifier: Modifier = 
 
 @Composable
 fun IconBtn(ic: Ic, onClick: () -> Unit, tint: Color = SK.muted, enabled: Boolean = true, modifier: Modifier = Modifier) {
-    Box(modifier.size(48.dp).clip(CircleShape).clickable(enabled = enabled, onClick = onClick), Alignment.Center) {
+    val back = if (ic == Ic.BACK) stringResource(kr.dot.sb.R.string.a11y_back) else null
+    Box(modifier.size(48.dp).clip(CircleShape).clickable(enabled = enabled, onClick = onClick)
+        .then(if (back != null) Modifier.semantics { contentDescription = back } else Modifier), Alignment.Center) {
         Icon(ic, if (enabled) tint else SK.line)
     }
 }

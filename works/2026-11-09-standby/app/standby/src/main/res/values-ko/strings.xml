@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">스탠드 스크린</string>
+    <string name="a11y_back">뒤로</string>
+    <string name="a11y_clock_preview">시계 미리보기, %2$d개 중 %1$d번째</string>
 </resources>

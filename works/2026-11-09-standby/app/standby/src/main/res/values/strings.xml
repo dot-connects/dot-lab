@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Stand Screen</string>
+    <string name="a11y_back">Back</string>
+    <string name="a11y_clock_preview">Clock preview, %1$d of %2$d</string>
 </resources>

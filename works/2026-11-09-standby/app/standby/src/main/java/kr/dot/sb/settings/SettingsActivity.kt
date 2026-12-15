@@ -64,7 +64,7 @@ class SettingsActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         kr.dot.sb.model.NewNames.load(this)
         kr.dot.sb.settings.ConfigStore.update(this) { kr.dot.sb.model.NewNames.relocalize(this, it) }
-        enableEdgeToEdge(statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT), navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT))
+        enableEdgeToEdge(statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT), navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT))
         granted.value = Perms.granted(this)
         val fresh = runCatching { packageManager.getPackageInfo(packageName, 0).let { it.firstInstallTime == it.lastUpdateTime } }.getOrDefault(false)
         firstRun = PermWalk.starts(fresh, walkDoneFile().exists(), ConfigStore.storedVersion(this), again = againFile().exists())

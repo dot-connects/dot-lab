@@ -2,6 +2,9 @@ package kr.dot.sb.settings
 
 import androidx.compose.ui.res.stringResource
 import kr.dot.sb.R
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -151,7 +154,7 @@ private fun AccentPill(text: String, onClick: () -> Unit) {
 @Composable
 private fun LookCard(title: String, sub: String, modifier: Modifier, onClick: () -> Unit, picture: @Composable () -> Unit) {
     Column(modifier.clip(RoundedCornerShape(26.dp)).background(SK.surface).clickable(onClickLabel = stringResource(R.string.clock_open, title), onClick = onClick).padding(12.dp)) {
-        Box(Modifier.fillMaxWidth()) { picture() }
+        Box(Modifier.fillMaxWidth().clearAndSetSemantics {}) { picture() }   // reads as its title and sub, not "9:41" per card
         T(title, 16.sp, 800, SK.text, Modifier.padding(start = 4.dp, top = 12.dp), maxLines = 1)
         T(sub, 12.5.sp, 500, SK.muted, Modifier.padding(start = 4.dp, top = 2.dp), maxLines = 1)
     }
@@ -238,7 +241,7 @@ private fun HowRow(
         Modifier.fillMaxWidth().heightIn(min = 68.dp).clickable(onClick = onClick).padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(if (alert) ALERT_TINT else SK.bg), Alignment.Center) {
+        Box(Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(if (alert) SK.alertTint else SK.bg), Alignment.Center) {
             if (glyph != null) glyph() else if (ic != null) Icon(ic, if (alert) SK.danger else SK.text, 21.dp)
         }
         Column(Modifier.weight(1f).padding(start = 14.dp, end = 8.dp)) {
@@ -250,8 +253,6 @@ private fun HowRow(
     }
 }
 
-/** The coral tint behind a row icon that needs the operator (r5 `--tint`). */
-private val ALERT_TINT = androidx.compose.ui.graphics.Color(0xFFFFE4DC)
 
 /** 팁 / 정보 at the foot: a quiet pill link; [alert] = a missing permission (red text). */
 @Composable
@@ -414,7 +415,8 @@ internal fun ThemeThumb(
             // r5: the tile has this phone's own proportions
             val (long, short) = screenDp()
             if (cfg != null) kr.dot.sb.ui.theme.ProvideTheme(cfg) {
-                PreviewFrame(long, short, Modifier.fillMaxWidth(), radius = 11.dp) {
+                // silent to TalkBack: the tile reads as its name (below), not the thumbnail's clock and cards
+                PreviewFrame(long, short, Modifier.fillMaxWidth().clearAndSetSemantics {}, radius = 11.dp) {
                     BoardView(board, state, cfg, StandbyActions.NONE, Modifier.fillMaxSize())
                 }
             } else Box(
@@ -427,12 +429,12 @@ internal fun ThemeThumb(
                 Box(Modifier.size(38.dp).clip(CircleShape).background(acc), Alignment.Center) { Icon(Ic.EDIT, SK.onAccent, 20.dp) }
             }
             // the thumbnail's own cards must not take the tap
-            Box(Modifier.matchParentSize().clickable(onClick = onTap))
+            Box(Modifier.matchParentSize().clickable(onClick = onTap).clearAndSetSemantics {})
         }
         if (onMore == null) StripLabel(name, on, acc)
         else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { StripLabel(name, on, acc) }
-            Box(Modifier.size(36.dp).clip(CircleShape).clickable(onClickLabel = menuDesc, onClick = onMore), Alignment.Center) { Icon(Ic.MORE, SK.muted, 20.dp) }
+            Box(Modifier.size(36.dp).clip(CircleShape).clickable(onClickLabel = menuDesc, onClick = onMore).semantics { contentDescription = menuDesc }, Alignment.Center) { Icon(Ic.MORE, SK.muted, 20.dp) }
         }
     }
 }
