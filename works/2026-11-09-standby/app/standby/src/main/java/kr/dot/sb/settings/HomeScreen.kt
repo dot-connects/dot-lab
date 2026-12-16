@@ -429,7 +429,7 @@ internal fun ThemeThumb(
                 Box(Modifier.size(38.dp).clip(CircleShape).background(acc), Alignment.Center) { Icon(Ic.EDIT, SK.onAccent, 20.dp) }
             }
             // the thumbnail's own cards must not take the tap
-            Box(Modifier.matchParentSize().clickable(onClick = onTap).clearAndSetSemantics {})
+            Box(Modifier.matchParentSize().clearAndSetSemantics {}.clickable(onClick = onTap))   // silent: the tile itself is the button
         }
         if (onMore == null) StripLabel(name, on, acc)
         else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
