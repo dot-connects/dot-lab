@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>오타니 vs 은가누</title>
+<meta name="claude:search" content="물리 인형 격투 시뮬레이션 프로토타입. 배트를 든 야구 선수 인형과 글러브를 낀 격투기 선수 인형이 3D 링에서 흐물흐물하게 싸운다. 누가 이길지 먼저 고르고, 물리 엔진이 결과를 정한 뒤 KO와 결과 카드가 나온다. TABS 같은 래그돌 배틀 시뮬레이터.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
+<style>
+html,body{height:100%;margin:0;background:#0b0d12;color:#fff;font-family:Pretendard,system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+*{box-sizing:border-box}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:manipulation}
+#hud{position:fixed;left:0;right:0;top:0;padding:max(12px,env(safe-area-inset-top)) 14px 0;display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:start;pointer-events:none}
+.pl b{font-size:16px;display:block}.pl.r{text-align:right}
+.hp{height:10px;border-radius:5px;background:#ffffff26;overflow:hidden;margin-top:5px}.hp i{display:block;height:100%;width:100%;border-radius:5px;transition:width .15s}
+.pl.r .hp i{margin-left:auto}
+#vs{font-weight:900;font-size:18px;opacity:.7;padding-top:2px}
+#clock{position:fixed;top:calc(max(12px,env(safe-area-inset-top)) + 44px);left:0;right:0;text-align:center;font-size:13px;opacity:.6;pointer-events:none}
+.ov{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:0 16px max(20px,env(safe-area-inset-bottom));background:linear-gradient(#0000 35%,#000c 75%)}
+.ov[hidden]{display:none}
+.card{background:#15171ee6;border:1px solid #ffffff1a;border-radius:20px;padding:16px;backdrop-filter:blur(6px)}
+h1{margin:0 0 4px;font-size:28px;line-height:1.1}
+.sub{opacity:.7;font-size:14px;margin:0 0 12px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td{padding:5px 0;border-top:1px solid #ffffff14}td:nth-child(2){text-align:center;opacity:.6;font-size:12px}td:last-child{text-align:right}
+.as{font-size:11px;color:#ffcf6b}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+button{font:inherit;font-weight:800;font-size:17px;border:0;border-radius:14px;padding:14px 10px;min-height:52px;cursor:pointer;color:#fff}
+.a{background:#1f4fd8}.b{background:#c8312b}.g{background:#ffffff1f}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#pop{position:fixed;left:0;top:0;pointer-events:none;font-weight:900;font-size:40px;color:#fff;text-shadow:0 3px 0 #000,0 0 18px #ff6a00;opacity:0;transform:translate(-50%,-50%)}
+#ko{position:fixed;inset:0;display:grid;place-items:center;font-size:120px;font-weight:900;color:#ffd60a;text-shadow:0 6px 0 #000;opacity:0;pointer-events:none;letter-spacing:-.04em}
+#res .big{font-size:30px;font-weight:900;margin:2px 0 6px}
+.stat{display:grid;grid-template-columns:1fr auto;gap:4px 10px;font-size:15px;margin-top:8px}.stat span:nth-child(even){font-weight:800;text-align:right}
+#err{position:fixed;inset:auto 10px 10px;background:#a00;padding:8px;font-size:12px;display:none}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><div class="pl"><b>오타니</b><div class="hp"><i id="hpA" style="background:#3d7bff"></i></div></div><div id="vs">VS</div><div class="pl r"><b>은가누</b><div class="hp"><i id="hpB" style="background:#ff4b3e"></i></div></div></div>
+<div id="clock"></div>
+<div id="pop"></div><div id="ko">KO</div>
+<div class="ov" id="intro"><div class="card">
+ <h1>오타니 vs 은가누</h1><p class="sub">배트 든 오타니와 맨주먹 은가누. 링 위에서 붙으면?</p>
+ <table>
+  <tr><td>193cm · 95kg</td><td>키 · 체중</td><td>193cm · 116kg</td></tr>
+  <tr><td>배트 끝 33.5m/s <span class="as">가정</span></td><td>무기 속도</td><td>주먹 10m/s <span class="as">가정</span></td></tr>
+  <tr><td>배트 0.9kg + 팔</td><td>때리는 무게</td><td>주먹 + 팔 4kg <span class="as">가정</span></td></tr>
+ </table>
+ <p class="sub" style="margin:10px 0 0">누가 이길까요? 고르면 바로 시작합니다. 결과는 물리 엔진이 정합니다.</p>
+ <div class="btns"><button class="a" id="pickA">오타니</button><button class="b" id="pickB">은가누</button></div>
+</div></div>
+<div class="ov" id="res" hidden><div class="card">
+ <div id="rWho" style="font-size:14px;opacity:.7"></div><div class="big" id="rWin"></div>
+ <div class="stat" id="rStat"></div>
+ <div class="btns"><button class="g" id="again">다시 붙이기</button><button class="a" id="repick">다시 고르기</button></div>
+</div></div>
+<div id="err"></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import * as CANNON from 'https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js';
+{
+const $=i=>document.getElementById(i);
+addEventListener('error',e=>{$('err').style.display='block';$('err').textContent=e.message});
+
+// ---------- constants (assumptions are labelled on the intro card) ----------
+const C={
+ batTip:33.5,        // m/s, bat sweet-spot speed cap (assumption: MLB-level swing ~75 mph)
+ fist:10,            // m/s, punch speed cap (assumption)
+ mBat:2.0,           // kg, effective striking mass of bat + arms (assumption)
+ mFist:4.0,          // kg, effective striking mass of punch (assumption)
+ koHead:300,         // J of head impact energy for KO (assumption)
+ koBody:900,        // J of body impact energy for KO (assumption)
+ headMul:1, bodyMul:1, limbMul:.35
+};
+
+const FL={pose:1};
+// ---------- seeded random ----------
+let seed=1;const rnd=()=>{seed=(seed*16807)%2147483647;return (seed-1)/2147483646};
+
+// ---------- three ----------
+const cv=$('c');
+const R=new THREE.WebGLRenderer({canvas:cv,antialias:true});
+R.setPixelRatio(Math.min(devicePixelRatio,2));R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
+R.toneMapping=THREE.ACESFilmicToneMapping;R.outputColorSpace=THREE.SRGBColorSpace;
+const S=new THREE.Scene();S.background=new THREE.Color(0x0b0d12);S.fog=new THREE.Fog(0x0b0d12,9,22);
+const cam=new THREE.PerspectiveCamera(50,1,.1,60);
+S.add(new THREE.HemisphereLight(0x9fb4ff,0x201810,.55));
+const key=new THREE.SpotLight(0xfff1dc,260,30,Math.PI/5,.45,1.6);key.position.set(2,9,4);key.castShadow=true;key.shadow.mapSize.set(1024,1024);key.shadow.bias=-.0004;S.add(key);S.add(key.target);
+const rim=new THREE.DirectionalLight(0x6f8cff,.9);rim.position.set(-4,3,-5);S.add(rim);
+// ring mat
+{
+ const t=document.createElement('canvas');t.width=t.height=1024;const g=t.getContext('2d');
+ g.fillStyle='#2a2d36';g.fillRect(0,0,1024,1024);
+ const grd=g.createRadialGradient(512,512,40,512,512,520);grd.addColorStop(0,'#3a3e4a');grd.addColorStop(1,'#1d2027');g.fillStyle=grd;
+ g.beginPath();for(let i=0;i<8;i++){const a=Math.PI/8+i*Math.PI/4;g.lineTo(512+470*Math.cos(a),512+470*Math.sin(a))}g.closePath();g.fill();
+ g.strokeStyle='#c8312b';g.lineWidth=14;g.stroke();
+ g.strokeStyle='#ffffff22';g.lineWidth=4;g.beginPath();g.arc(512,512,110,0,7);g.stroke();
+ g.fillStyle='#ffffff18';g.font='900 120px Pretendard, sans-serif';g.textAlign='center';g.fillText('VS',512,560);
+ const tex=new THREE.CanvasTexture(t);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=4;
+ const m=new THREE.Mesh(new THREE.CircleGeometry(9,64),new THREE.MeshStandardMaterial({map:tex,roughness:.85}));
+ m.rotation.x=-Math.PI/2;m.receiveShadow=true;S.add(m);
+}
+
+// ---------- physics ----------
+const W=new CANNON.World({gravity:new CANNON.Vec3(0,-9.82,0)});
+W.broadphase=new CANNON.NaiveBroadphase();W.allowSleep=false;
+W.defaultContactMaterial.friction=.5;W.defaultContactMaterial.restitution=.08;W.solver.iterations=20;
+W.defaultContactMaterial.contactEquationStiffness=4e6;W.defaultContactMaterial.contactEquationRelaxation=4;
+// safety net: no body may move faster than this (stops tunnelling blow-ups)
+W.addEventListener('postStep',()=>{for(const b of W.bodies){if(!b.mass)continue;const v=b.velocity,w=b.angularVelocity;const lv=v.length(),la=w.length();const cap=b===bat?40:25;if(lv>cap)v.scale(cap/lv,v);if(la>60)w.scale(60/la,w)}});
+const G_GROUND=1,G_A=2,G_B=4,G_BAT=8;
+const ground=new CANNON.Body({mass:0,shape:new CANNON.Plane(),collisionFilterGroup:G_GROUND,collisionFilterMask:G_A|G_B|G_BAT});
+ground.quaternion.setFromEuler(-Math.PI/2,0,0);W.addBody(ground);
+// invisible octagon walls
+for(let i=0;i<8;i++){const a=i*Math.PI/4,r=4.6;const b=new CANNON.Body({mass:0,shape:new CANNON.Box(new CANNON.Vec3(.5,2,2.1)),collisionFilterGroup:G_GROUND,collisionFilterMask:G_A|G_B|G_BAT});b.position.set(r*Math.cos(a),2,r*Math.sin(a));b.quaternion.setFromEuler(0,-a,0);W.addBody(b)}
+
+const V=(x,y,z)=>new CANNON.Vec3(x,y,z);
+const mat=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:.6,...o});
+
+// Part layout for a 1.93 m doll standing at origin, facing +x, shoulders along z.
+const L={
+ head:{r:.115,y:1.85},
+ chest:{h:[.13,.26,.19],y:1.42},
+ pelvis:{h:[.12,.11,.17],y:1.05},
+ uLeg:{h:[.08,.23,.08],y:.71,z:.095},
+ lLeg:{h:[.065,.24,.065],y:.24,z:.095},
+ uArm:{h:[.06,.16,.06],y:1.48,z:.25},
+ lArm:{h:[.05,.17,.05],y:1.15,z:.25}
+};
+const FR={head:.08,chest:.3,pelvis:.14,uLeg:.1,lLeg:.06,uArm:.03,lArm:.025};
+
+function capsuleMesh(h,m){const r=Math.min(h[0],h[2]);const g=new THREE.CapsuleGeometry(r*1.05,Math.max(.01,h[1]*2-r*2),6,12);const me=new THREE.Mesh(g,m);me.castShadow=true;return me}
+function boxMesh(h,m,rad=.05){const g=new THREE.BoxGeometry(h[0]*2,h[1]*2,h[2]*2,2,2,2);// round the box a little
+ const p=g.attributes.position,v=new THREE.Vector3();for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);const ax=Math.abs(v.x)/h[0],ay=Math.abs(v.y)/h[1],az=Math.abs(v.z)/h[2];const k=1-rad*(ax*ay+ay*az+az*ax)/3;p.setXYZ(i,v.x*k,v.y*k,v.z*k)}g.computeVertexNormals();
+ const me=new THREE.Mesh(g,m);me.castShadow=true;return me}
+
+function makeDoll(o){
+ const {x,face,group,mask,M,look}=o;
+ const parts={},links=[];
+ const add=(name,shape,pos,mesh,frac)=>{
+  const b=new CANNON.Body({mass:M*frac,shape,collisionFilterGroup:group,collisionFilterMask:mask,linearDamping:.08,angularDamping:.45});
+  b.position.set(x+pos[0]*face,pos[1],pos[2]*face);b.quaternion.setFromEuler(0,face>0?0:Math.PI,0);
+  b.part=name;W.addBody(b);S.add(mesh);parts[name]={b,mesh};links.push([b,mesh]);return b};
+ const skin=mat(look.skin);
+ add('head',new CANNON.Sphere(L.head.r),[0,L.head.y,0],(()=>{const g=new THREE.Group();const h=new THREE.Mesh(new THREE.SphereGeometry(L.head.r,24,16),skin);h.castShadow=true;g.add(h);look.headgear?.(g);return g})(),FR.head);
+ add('chest',new CANNON.Box(V(...L.chest.h)),[0,L.chest.y,0],(()=>{const g=new THREE.Group();g.add(boxMesh(L.chest.h,mat(look.top)));look.chestDeco?.(g);return g})(),FR.chest);
+ add('pelvis',new CANNON.Box(V(...L.pelvis.h)),[0,L.pelvis.y,0],boxMesh(L.pelvis.h,mat(look.bottom)),FR.pelvis);
+ for(const s of [-1,1]){const k=s<0?'L':'R';
+  add('uLeg'+k,new CANNON.Box(V(...L.uLeg.h)),[0,L.uLeg.y,L.uLeg.z*s],capsuleMesh(L.uLeg.h,mat(look.bottom)),FR.uLeg);
+  add('lLeg'+k,new CANNON.Box(V(...L.lLeg.h)),[0,L.lLeg.y,L.lLeg.z*s],(()=>{const g=new THREE.Group();g.add(capsuleMesh(L.lLeg.h,mat(look.sock)));const sh=new THREE.Mesh(new THREE.BoxGeometry(.24,.08,.11),mat(look.shoe));sh.position.set(.05,-L.lLeg.h[1]+.04,0);sh.castShadow=true;g.add(sh);return g})(),FR.lLeg);
+  add('uArm'+k,new CANNON.Box(V(...L.uArm.h)),[0,L.uArm.y,L.uArm.z*s],capsuleMesh(L.uArm.h,mat(look.sleeve)),FR.uArm);
+  add('lArm'+k,new CANNON.Box(V(...L.lArm.h)),[0,L.lArm.y,L.lArm.z*s],(()=>{const g=new THREE.Group();g.add(capsuleMesh(L.lArm.h,skin));look.hand?.(g);return g})(),FR.lArm);
+ }
+ const P=n=>parts[n].b;
+ const joint=(a,b,pa,pb,angle,twist)=>W.addConstraint(new CANNON.ConeTwistConstraint(P(a),P(b),{pivotA:V(...pa),pivotB:V(...pb),axisA:CANNON.Vec3.UNIT_Y,axisB:CANNON.Vec3.UNIT_Y,angle,twistAngle:twist,collideConnected:false}));
+ joint('chest','head',[0,L.chest.h[1],0],[0,-L.head.r-.06,0],Math.PI/6,Math.PI/8);
+ joint('pelvis','chest',[0,L.pelvis.h[1],0],[0,-L.chest.h[1],0],Math.PI/9,Math.PI/10);
+ for(const s of [-1,1]){const k=s<0?'L':'R';
+  joint('pelvis','uLeg'+k,[0,-L.pelvis.h[1],L.uLeg.z*s],[0,L.uLeg.h[1],0],Math.PI/3.5,Math.PI/10);
+  joint('uLeg'+k,'lLeg'+k,[0,-L.uLeg.h[1],0],[0,L.lLeg.h[1],0],Math.PI/4,Math.PI/12);
+  joint('chest','uArm'+k,[0,L.chest.h[1]-.05,(L.chest.h[2]+.06)*s],[0,L.uArm.h[1],0],Math.PI/1.6,Math.PI/4);
+  joint('uArm'+k,'lArm'+k,[0,-L.uArm.h[1],0],[0,L.lArm.h[1],0],Math.PI/2.4,Math.PI/10);
+ }
+ return {parts,links,P,M,face,alive:true,hpHead:0,hpBody:0,hits:0,maxE:0,state:'walk',t:0,step:0,name:o.name,group};
+}
+
+// ---------- looks ----------
+const helmet=g=>{const h=new THREE.Mesh(new THREE.SphereGeometry(L.head.r*1.12,24,12,0,Math.PI*2,0,Math.PI/1.85),mat(0x0b2a8a,{roughness:.25,metalness:.2}));h.position.y=.01;h.castShadow=true;g.add(h);
+ const br=new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,.012,20,1,false,-Math.PI/2,Math.PI),mat(0x0b2a8a,{roughness:.25}));br.rotation.y=Math.PI/2;br.position.set(.08,0,0);br.scale.set(1,1,1.2);g.add(br)};
+const num17=g=>{const t=document.createElement('canvas');t.width=256;t.height=256;const c=t.getContext('2d');c.fillStyle='#f4f4f4';c.fillRect(0,0,256,256);c.fillStyle='#0b2a8a';c.font='900 150px Pretendard, sans-serif';c.textAlign='center';c.fillText('17',128,185);
+ const tex=new THREE.CanvasTexture(t);tex.colorSpace=THREE.SRGBColorSpace;const p=new THREE.Mesh(new THREE.PlaneGeometry(.3,.3),new THREE.MeshStandardMaterial({map:tex,roughness:.7}));p.position.set(-L.chest.h[0]-.002,.04,0);p.rotation.y=-Math.PI/2;g.add(p)};
+const glove=g=>{const s=new THREE.Mesh(new THREE.SphereGeometry(.075,16,12),mat(0x8b1010,{roughness:.35}));s.position.y=-L.lArm.h[1]-.02;s.castShadow=true;g.add(s)};
+const lookA={skin:0xe8b996,top:0xf4f4f4,bottom:0xf4f4f4,sleeve:0x0b2a8a,sock:0x0b2a8a,shoe:0x15151a,headgear:helmet,chestDeco:num17};
+const lookB={skin:0x5a3a28,top:0x5a3a28,bottom:0x16161a,sleeve:0x5a3a28,sock:0x5a3a28,shoe:0x2a2a2e,hand:glove};
+
+// ---------- game state ----------
+let A,B,bat,batMesh,batCons=[],time=0,scale=1,slowT=0,shake=0,over=false,running=false,pick=null,camT=new THREE.Vector3(),koT=0;
+const stats={tip:0};
+const hitCool=new Map();
+
+function clearWorld(){
+ for(const c of [...W.constraints])W.removeConstraint(c);
+ for(const b of [...W.bodies])if(b.mass>0){W.removeBody(b)}
+ for(const d of [A,B])d&&d.links.forEach(([,m])=>S.remove(m));
+ batMesh&&S.remove(batMesh);
+}
+function setup(){
+ clearWorld();
+ A=makeDoll({x:-1.5,face:1,group:G_A,mask:G_GROUND|G_B,M:95,look:lookA,name:'오타니'});
+ B=makeDoll({x:1.5,face:-1,group:G_B,mask:G_GROUND|G_A|G_BAT,M:116,look:lookB,name:'은가누'});
+ // bat: 0.86 m, held in both hands in front of the chest
+ const hl=.43;
+ bat=new CANNON.Body({mass:.9,shape:new CANNON.Cylinder(.022,.034,hl*2,10),collisionFilterGroup:G_BAT,collisionFilterMask:G_GROUND|G_B,linearDamping:.02,angularDamping:.1});
+ const rh=A.P('lArmR');const hp=rh.pointToWorldFrame(V(0,-L.lArm.h[1],0));
+ bat.position.set(hp.x+.05,hp.y+hl-.05,hp.z);W.addBody(bat);
+ batMesh=new THREE.Group();const bm=new THREE.Mesh(new THREE.CylinderGeometry(.034,.019,hl*2,16),mat(0xc98d4c,{roughness:.45}));bm.castShadow=true;batMesh.add(bm);
+ const knob=new THREE.Mesh(new THREE.SphereGeometry(.024,10,8),mat(0x7a4a22));knob.position.y=-hl;batMesh.add(knob);S.add(batMesh);
+ batCons=[];{const c=new CANNON.PointToPointConstraint(A.P('lArmR'),V(0,-L.lArm.h[1],0),bat,V(0,-hl+.08,0),3000);W.addConstraint(c);batCons.push(c)}
+ bat.part='bat';
+ // collision → damage
+ for(const d of [A,B])for(const n in d.parts)d.parts[n].b.addEventListener('collide',e=>onHit(d,d.parts[n].b,e));
+ time=0;scale=1;slowT=0;over=false;koT=0;stats.tip=0;hitCool.clear();
+ for(const d of [A,B]){d.t=rnd()*.4;d.state='walk';d.stun=0;d.downs=0}
+ updHP();
+}
+
+function onHit(victim,part,e){
+ if(!running||!victim.alive)return;
+ const o=e.body;const att=victim===A?B:A;
+ let m=0,who='';
+ if(o===bat&&victim===B){m=C.mBat;who='bat'}
+ else if(victim===A&&(o===B.P('lArmL')||o===B.P('lArmR'))&&B.punching){m=C.mFist;who='fist'}
+ else return;
+ const key2=o.id+'-'+part.id;if(time-(hitCool.get(key2)||-9)<.12)return;hitCool.set(key2,time);
+ const vn=Math.abs(e.contact.getImpactVelocityAlongNormal());if(vn<2)return;
+ const E=.5*m*vn*vn;
+ const n=part.part;const mul=n==='head'?C.headMul:(n==='chest'||n==='pelvis')?C.bodyMul:C.limbMul;
+ const eff=E*mul;
+ if(n==='head')victim.hpHead+=eff;else victim.hpBody+=eff;
+ att.hits++;att.maxE=Math.max(att.maxE,E);
+ const ci=e.contact,bi=ci.bi===part?ci.bi:ci.bj,ri=ci.bi===part?ci.ri:ci.rj;
+ const wp=new THREE.Vector3(bi.position.x+ri.x,bi.position.y+ri.y,bi.position.z+ri.z);
+ popAt(wp,who==='bat'?(E>500?'딱!!':'딱!'):(E>150?'퍽!!':'퍽!'),E);
+ if(E>160){slowT=.9;shake=Math.min(.25,E/2500)}else shake=Math.max(shake,.05);
+ // knock-back kick so big hits fly
+ const dir=new CANNON.Vec3(victim.face*-1,.12,0);part.applyImpulse(dir.scale(Math.min(30,E*.03)));
+ if(eff>90){victim.stun=Math.max(victim.stun||0,Math.min(1.6,.35+eff/250));victim.downs=(victim.downs||0)+(eff>180?1:0)}
+ if(victim.hpHead>=C.koHead||victim.hpBody>=C.koBody)ko(victim);
+ updHP();
+}
+function updHP(){
+ const f=d=>Math.max(0,1-Math.max(d.hpHead/C.koHead,d.hpBody/C.koBody));
+ $('hpA').style.width=f(A)*100+'%';$('hpB').style.width=f(B)*100+'%';
+}
+function ko(d){
+ if(!d.alive)return;d.alive=false;koT=time;
+ if(d===A)for(const c of batCons)W.removeConstraint(c);
+ const k=$('ko');k.animate([{opacity:0,transform:'scale(2.4)'},{opacity:1,transform:'scale(1)',offset:.25},{opacity:1,transform:'scale(1)',offset:.8},{opacity:0,transform:'scale(.9)'}],{duration:1600,easing:'ease-out'});
+ setTimeout(showRes,2100);
+}
+const pv=new THREE.Vector3();
+function popAt(wp,txt,E){
+ pv.copy(wp).project(cam);const x=(pv.x*.5+.5)*innerWidth,y=(-pv.y*.5+.5)*innerHeight;
+ const p=$('pop');p.textContent=txt;p.style.left=x+'px';p.style.top=y+'px';p.style.fontSize=(30+Math.min(40,E/20))+'px';
+ p.animate([{opacity:1,transform:'translate(-50%,-50%) scale(.4) rotate(-8deg)'},{opacity:1,transform:'translate(-50%,-90%) scale(1.15) rotate(4deg)',offset:.3},{opacity:0,transform:'translate(-50%,-140%) scale(1)'}],{duration:900,easing:'ease-out'});
+ flash.position.copy(wp);flash.material.opacity=1;flash.scale.setScalar(.2+Math.min(1.2,E/600));
+}
+const flash=new THREE.Mesh(new THREE.SphereGeometry(.25,16,12),new THREE.MeshBasicMaterial({color:0xfff2b0,transparent:true,opacity:0,depthWrite:false}));S.add(flash);
+
+// ---------- controllers ----------
+const up=V(0,1,0),tmp=V(0,0,0),tmp2=V(0,0,0);
+function uprightTorque(b,kp,kd,yawDir,kyaw){
+ // gains are angular accelerations; scale by the body's inertia so light parts stay stable
+ const I=(b.inertia.x+b.inertia.y+b.inertia.z)/3;
+ const u=b.quaternion.vmult(up);const err=u.cross(up);
+ const t=err.scale(kp*I).vsub(b.angularVelocity.scale(kd*I));
+ if(yawDir){const f=b.quaternion.vmult(V(1,0,0));f.y=0;f.normalize();const cr=f.cross(yawDir);t.y+=(cr.y*kyaw-b.angularVelocity.y*kd*.5)*I}
+ b.torque.vadd(t,b.torque);
+}
+function control(d,o,dt){
+ const ch=d.P('chest'),pe=d.P('pelvis'),hd=d.P('head');
+ if(!d.alive)return;
+ const M=d.M,g=9.82;
+ d.t-=dt;
+ if(d.stun>0){d.stun-=dt;const k=Math.max(0,1-d.stun*1.4);
+  if(k>0){ch.applyForce(V(0,M*g*.95*k+M*30*k*(L.chest.y-ch.position.y)-M*6*ch.velocity.y,0));uprightTorque(ch,420*k,34,null,0);uprightTorque(pe,260*k,26,null,0)}
+  d.state='walk';d.punching=false;return}
+ // stand: PD on chest height
+ const tgt=L.chest.y-(d.state==='windup'?.05:0);
+ const fy=Math.max(0,Math.min(2.2*M*g,M*g*.82+M*70*(tgt-ch.position.y)-M*9*ch.velocity.y));
+ ch.applyForce(V(0,fy,0));
+ pe.applyForce(V(0,M*g*.12,0));
+ // facing
+ const op=o.P('chest').position;const to=V(op.x-ch.position.x,0,op.z-ch.position.z);const dist=to.length();to.normalize();
+ let yawK=60,yawDir=to;
+ if(d===A&&d.state==='windup')yawDir=rotY(to,-1.1);
+ if(d===A&&d.state==='swing')yawDir=rotY(to,1.3),yawK=400;
+ uprightTorque(ch,420,34,yawDir,yawK);
+ uprightTorque(pe,260,26,to,40);
+ uprightTorque(hd,90,12);
+ if(FL.pose)pose(d,o,to);
+ if(!running)return;
+ // feet: little steps while moving
+ const range=d===A?1.45:.85;
+ const moving=dist>range&&d.state==='walk';
+ if(moving){
+  const sp=d===A?1.2:1.6;const v=ch.velocity;const ax=(to.x*sp-v.x)*M*3,az=(to.z*sp-v.z)*M*3;
+  ch.applyForce(V(ax*.7,0,az*.7));pe.applyForce(V(ax*.3,0,az*.3));
+  d.step+=dt*4.5;const k=Math.sin(d.step*Math.PI)>0?'L':'R';const f=d.P('lLeg'+k);
+  f.applyForce(V(to.x*M*.6,M*.9,to.z*M*.6));
+ }
+ // backpedal for the batter when too close
+ if(d===A&&dist<1.15&&d.state==='walk'){ch.applyForce(V(-to.x*M*6,0,-to.z*M*6));pe.applyForce(V(-to.x*M*2,0,-to.z*M*2))}
+ if(dist<.62){ch.applyForce(V(-to.x*M*8,0,-to.z*M*8))}
+ // attacks
+ if(d===A){
+  const tip=bat.pointToWorldFrame(V(0,.43,0));const tipR=tip.vsub(bat.position);
+  const tv=bat.getVelocityAtWorldPoint(tip,tmp);stats.tip=Math.max(stats.tip,Math.hypot(tv.x,tv.y,tv.z));
+  if(d.state==='walk'&&dist<=range+.2&&d.t<=0){d.state='windup';d.t=.34+rnd()*.12}
+  else if(d.state==='windup'){
+   // pull the bat back over the shoulder (target tip velocity, not raw force)
+   const want=V(-to.x*4+(-to.z)*2.5,1.2,-to.z*4+to.x*2.5);
+   {const f=V((want.x-tv.x)*8,(want.y-tv.y)*8,(want.z-tv.z)*8);const fl=f.length();if(fl>120)f.scale(120/fl,f);bat.applyForce(f,tipR)}
+   if(d.t<=0){d.state='swing';d.t=.22}
+  } else if(d.state==='swing'){
+   const c=ch.position;const r=V(tip.x-c.x,0,tip.z-c.z);
+   let tan=up.cross(r);if(tan.dot(to)<0)tan=tan.scale(-1);tan.normalize();
+   const want=V(tan.x*C.batTip,-2,tan.z*C.batTip);
+   const f=V((want.x-tv.x)*14,(want.y-tv.y)*14,(want.z-tv.z)*14);
+   const fl=f.length();if(fl>420)f.scale(420/fl,f);
+   bat.applyForce(f,tipR);
+   if(d.t<=0){d.state='recover';d.t=.7+rnd()*.4}
+  } else if(d.state==='recover'&&d.t<=0){d.state='walk';d.t=.1}
+ } else {
+  d.punching=d.state==='punch';
+  if(d.state==='walk'&&dist<=range+.1&&d.t<=0){d.state='punch';d.t=.13;d.side=d.side==='R'?'L':'R'}
+  else if(d.state==='punch'){
+   const f=d.P('lArm'+d.side);const head=o.P('head').position;
+   const aim=V(head.x-f.position.x,head.y-f.position.y+(rnd()-.5)*.2,head.z-f.position.z);aim.normalize();
+   const sp=f.velocity.length();
+   if(sp<C.fist){f.applyForce(aim.scale(M*7));d.P('uArm'+d.side).applyForce(aim.scale(M*2.5))}
+   ch.applyForce(V(to.x*M*2,0,to.z*M*2));
+   if(d.t<=0){d.state='recover';d.t=.3+rnd()*.3}
+  } else if(d.state==='recover'&&d.t<=0){d.state='walk'}
+ }
+}
+function pull(b,p,k,c,at){const f=V((p.x-b.position.x)*k-b.velocity.x*c,(p.y-b.position.y)*k-b.velocity.y*c,(p.z-b.position.z)*k-b.velocity.z*c);b.applyForce(f)}
+function pose(d,o,to){
+ const ch=d.P('chest').position;const side=V(-to.z,0,to.x);
+ if(d===B&&d.state!=='punch'){for(const [k,sg] of [['L',-1],['R',1]]){const t=V(ch.x+to.x*.32+side.x*.13*sg*d.face,ch.y+.28,ch.z+to.z*.32+side.z*.13*sg*d.face);pull(d.P('lArm'+k),t,320,26)}}
+ if(d===A&&(d.state==='walk'||d.state==='recover')&&d.alive){
+  const tip=bat.pointToWorldFrame(V(0,.43,0));const t=V(ch.x-to.x*.15+side.x*.25,ch.y+.95,ch.z-to.z*.15+side.z*.25);
+  const tv=bat.getVelocityAtWorldPoint(tip,V(0,0,0));bat.applyForce(V((t.x-tip.x)*40-tv.x*5,(t.y-tip.y)*40-tv.y*5,(t.z-tip.z)*40-tv.z*5),tip.vsub(bat.position));
+  pull(A.P('lArmR'),V(ch.x+to.x*.15+side.x*.22,ch.y+.18,ch.z+to.z*.15+side.z*.22),200,20);
+ }
+}
+const rotY=(v,a)=>V(v.x*Math.cos(a)-v.z*Math.sin(a),0,v.x*Math.sin(a)+v.z*Math.cos(a));
+
+// ---------- result ----------
+function showRes(){
+ if(over)return;over=true;running=false;
+ const win=A.alive?A:B,lose=win===A?B:A;
+ $('rWho').textContent=pick===win.name?'맞혔습니다':'틀렸습니다';
+ $('rWin').textContent=`${win.name} 승 · ${koT.toFixed(1)}초 KO`;
+ const rows=[['오타니 배트 끝 최고 속도',(stats.tip*3.6).toFixed(0)+' km/h'],['오타니 적중',A.hits+'번 · 최대 '+A.maxE.toFixed(0)+' J'],['은가누 적중',B.hits+'번 · 최대 '+B.maxE.toFixed(0)+' J'],['KO 기준 (가정)','머리 '+C.koHead+' J · 몸 '+C.koBody+' J 누적']];
+ $('rStat').innerHTML=rows.map(r=>`<span>${r[0]}</span><span>${r[1]}</span>`).join('');
+ $('res').hidden=false;
+}
+function start(p){pick=p;seed=(Date.now()%100000)+1;setup();$('intro').hidden=true;$('res').hidden=true;running=true}
+$('pickA').onclick=()=>start('오타니');$('pickB').onclick=()=>start('은가누');
+$('again').onclick=()=>start(pick);
+$('repick').onclick=()=>{$('res').hidden=true;$('intro').hidden=false;setup();running=false};
+
+// ---------- loop ----------
+function resize(){const w=innerWidth,h=innerHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.fov=w<h?62:45;cam.updateProjectionMatrix()}
+addEventListener('resize',resize);resize();
+setup();
+cam.position.set(.8,1.9,5.6);camT.set(0,1.05,0);
+const camSide=new THREE.Vector3(.15,0,1).normalize();
+let last=performance.now(),acc=0;const H=1/120;
+function frame(now){
+ const rdt=Math.min(.05,(now-last)/1000);last=now;
+ const target=slowT>0?.18:1;scale+=(target-scale)*Math.min(1,rdt*10);slowT=Math.max(0,slowT-rdt);
+ acc+=rdt*scale;let n=0;
+ while(acc>=H&&n<8){
+  control(A,B,H);control(B,A,H);
+  W.step(H);if(running)time+=H;acc-=H;n++;
+ }
+ if(n===8)acc=0;
+ for(const d of [A,B])for(const [b,m] of d.links){m.position.copy(b.position);m.quaternion.copy(b.quaternion)}
+ batMesh.position.copy(bat.position);batMesh.quaternion.copy(bat.quaternion);
+ flash.material.opacity*=.86;
+ // camera: side view of the pair, closer during slow motion
+ const a=A.P('chest').position,b=B.P('chest').position;
+ const mid=new THREE.Vector3((a.x+b.x)/2,1.05,(a.z+b.z)/2);camT.lerp(mid,.08);
+ const span=Math.min(4,Math.hypot(a.x-b.x,a.z-b.z));
+ const dist=(slowT>0?3.2:4.6)+span*.4;
+ // stay side-on to the line between the two fighters
+ let px=-(b.z-a.z),pz=b.x-a.x;const pl=Math.hypot(px,pz)||1;px/=pl;pz/=pl;
+ if(px*camSide.x+pz*camSide.z<0){px=-px;pz=-pz}camSide.set(px,0,pz).lerp(camSide,.9).normalize();
+ const want=new THREE.Vector3(camT.x+camSide.x*dist,camT.y+.75,camT.z+camSide.z*dist);
+ cam.position.lerp(want,slowT>0?.12:.05);
+ if(shake>0){cam.position.x+=(Math.random()-.5)*shake;cam.position.y+=(Math.random()-.5)*shake;shake*=.88;if(shake<.003)shake=0}
+ cam.lookAt(camT);
+ key.target.position.copy(camT);
+ $('clock').textContent=running?time.toFixed(1)+'초':'';
+ // timeout: whoever took less damage wins
+ if(running&&time>25&&A.alive&&B.alive){const da=A.hpHead/C.koHead+A.hpBody/C.koBody,db=B.hpHead/C.koHead+B.hpBody/C.koBody;ko(da>db?A:B)}
+ R.render(S,cam);
+ requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+window.__v={FL,get A(){return A},get B(){return B},get t(){return time},get over(){return over},stats,start};
+}
+</script>
+</body>
+</html>
