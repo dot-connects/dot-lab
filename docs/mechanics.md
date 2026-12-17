@@ -175,3 +175,24 @@ sound classification (YAMNet 4 MB), full-body pose. Not picked yet.
 | 브랜드 색 기억 | Dialed (26M plays) | rebuild 카카오 노랑, 소주병 초록, 신호등 초록 on sliders -> colour distance, same-seed challenge link | same "from memory" family as #001; verb differs (slider) |
 | 사진 연도 맞히기 | WenWare (Vibe Jam most played) | old Korean photo -> guess year + place pin -> years/km off | public-domain photo set (국가기록원 etc.) needed |
 | AI 대신 사람한테 시켜봄 | Your AI Slop Bores Me (25M visitors in a month) | answer one stranger's question as if you were AI, then you may ask one -> answers given | async queue, Worker + D1; moderation needed |
+
+## New ideas by Fable 2026-12-17 (novelty-checked)
+
+Three Fable agents, 60+ ideas, 5 kept each; every kept idea was web-searched (Korean + English) and dropped if it
+already existed (chopstick judge: KIPS 2025 paper). Mockups: works/2026-12-17-ai-candidates/new.html. Not picked yet.
+
+| Work | Strange question | Mechanic (input -> result) | Closest existing |
+|---|---|---|---|
+| 냉장고 안에서 본 나 | does the fridge light really go off? | phone inside, close door -> seconds until dark + 2 s clip of you from inside | forum posts, Arduino experiment |
+| 세배 심사 | how much is my bow worth? | full-body pose + one vision call -> 세뱃돈 amount + grandma's nag | posture apps only; 설 2027-02 |
+| 아이고 측정기 | how early do I say 아이고? | accelerometer + mic, sound-to-stand gap -> "소리 나이" | noise meters, hearing-age tests |
+| 코끼리코 경로 | what line do I walk after 10 spins? | gyro spins + step detection -> drawn path, deviation degrees | Spinnner (spin speed only) |
+| 한입 판정 | does a 싸이버거 fit my mouth? | face mesh, iris as ruler -> mouth cm, food dex stamps | FaceOSC burger contest 2013 |
+| 복 누수 계측기 | how much luck leaks when I shake my leg? | phone on thigh, frequency -> Hz + won lost | SPINDLES research |
+| 마지막 구호는 생략한다 | can I skip the last count? | motion count + mic loudness -> pass or "다시, 20회" | none |
+| 인사 각도기 | how deep is my bow? | tilt angle + hold time -> rank card | protractor apps |
+| 사과 영상 심사 | how sincere is my apology? | face expressions + LLM -> sincerity % + comments | Apology Hero 2019 (script reading) |
+| 사투리 능력 고사 | where does my 부산말 sound from? | mic + audio LLM -> region guess | dialect research only; LLM accuracy untested |
+| 고양이 불러 보기 | why won't the cat come? | voice tone/loudness/interval -> cat reacts + excuse letter | cat translators |
+| 지금 내 심장은 무슨 동물 | which animal's beat is my heart? | fingertip PPG on rear camera -> bpm + animal | worksheets, heart-rate apps |
+| 의자 한 번 밀기 | how many turns from one push? | gyro yaw -> turns, decay curve, chair grade | Rotation Count (weakest novelty) |
