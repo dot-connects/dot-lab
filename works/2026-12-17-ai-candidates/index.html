@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>다음 작품 후보 9개</title>
+<meta name="claude:search" content="휴대폰 세로 화면 시안 9개를 나란히 보여 주는 페이지. 각 시안은 브라우저 장난감 후보(성대모사로 폰 속이기, 본인인증 패러디, 관상 카드, 무궁화 꽃이 피었습니다, 눈싸움, 남이 안 한 답, 색 기억, 사진 연도 맞히기, 사람이 AI 흉내)의 플레이 중 화면을 그린 목업이다.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ecebe7,#16171a);--ink:light-dark(#141414,#ececec);--mut:light-dark(#555,#a8a8a8);--card:light-dark(#fff,#202226);--acc:#ff4f00}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Pretendard,system-ui,sans-serif;overflow-x:clip}
+header,main{max-width:1240px;margin:auto;padding:0 max(16px,4vw)}
+header{padding-top:36px;padding-bottom:8px}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 12px;letter-spacing:-.02em}
+header p{margin:0;color:var(--mut);max-width:62ch}
+main{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:20px;padding-top:24px;padding-bottom:60px}
+.it{background:var(--card);border-radius:22px;padding:20px 18px 22px;display:flex;flex-direction:column;align-items:center}
+.it h2{font-size:22px;margin:16px 0 4px;align-self:stretch;display:flex;gap:8px;align-items:center}
+.tag{font-size:13px;font-weight:700;background:var(--acc);color:#fff;border-radius:99px;padding:2px 10px}
+.it dl{margin:6px 0 0;align-self:stretch;display:grid;grid-template-columns:4.2em 1fr;gap:4px 10px;font-size:15px}
+.it dt{color:var(--mut)}.it dd{margin:0}
+.ph{width:300px;height:620px;background:#0c0c0c;border-radius:44px;padding:10px;box-shadow:0 18px 40px #0003;flex:none}
+.s{position:relative;height:100%;border-radius:35px;overflow:hidden;font-size:14px}
+.s .nt{position:absolute;top:8px;left:50%;translate:-50%;width:84px;height:22px;background:#000;border-radius:20px;z-index:9}
+.row{display:flex;align-items:center;gap:8px}
+.bar{height:10px;border-radius:9px;background:#ffffff22;overflow:hidden}.bar i{display:block;height:100%;border-radius:9px}
+@keyframes wv{0%,100%{transform:scaleY(.25)}50%{transform:scaleY(1)}}
+@keyframes pl{0%{box-shadow:0 0 0 0 #ffd60a88}100%{box-shadow:0 0 0 22px #ffd60a00}}
+@keyframes conf{0%,100%{width:54%}50%{width:78%}}
+@keyframes blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+@keyframes turn{0%,45%{transform:scaleX(1)}50%,95%{transform:scaleX(-1)}100%{transform:scaleX(1)}}
+@keyframes ty{from{width:0}to{width:100%}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+
+/* 1 */
+.s1{background:radial-gradient(circle at 50% 30%,#22304d,#0d1322 70%);color:#fff;padding:44px 20px 20px}
+.s1 .wave{display:flex;gap:4px;height:56px;align-items:center;justify-content:center;margin:14px 0}
+.s1 .wave b{width:5px;height:100%;background:#ffd60a;border-radius:3px;animation:wv .9s ease-in-out infinite}
+.s1 .mic{width:76px;height:76px;border-radius:50%;background:#ffd60a;margin:16px auto 6px;display:grid;place-items:center;animation:pl 1.4s infinite}
+/* 2 */
+.s2{background:#f4f6f9;color:#1b1f27;font-size:13px}
+.s2 .hd{background:#1a4fa0;color:#fff;padding:40px 16px 12px;font-weight:700}
+.s2 .ck{padding:4px 16px}.s2 .ck div{padding:7px 0;border-bottom:1px solid #dde2ea;display:flex;gap:8px}
+.s2 .bx{width:16px;height:16px;border:1.5px solid #8a94a6;border-radius:3px;flex:none;margin-top:1px}
+.s2 .bx.on{background:#1a4fa0;border-color:#1a4fa0}
+.s2 .pop{position:absolute;background:#fff;border-radius:12px;box-shadow:0 10px 30px #0004;padding:14px;border:1px solid #c9d1de}
+.s2 .pop h4{margin:0 0 8px;font-size:14px}
+.s2 .btn{background:#1a4fa0;color:#fff;border-radius:8px;text-align:center;padding:9px;font-weight:700;margin-top:10px}
+/* 3 */
+.s3{background:#2a0b0b;color:#f6e7c8}
+.s3 .cam{height:300px;background:linear-gradient(#3a1c18,#1a0a08);position:relative}
+.s3 .card{position:absolute;left:14px;right:14px;bottom:14px;background:#f3e3bd;color:#5a1010;border:3px double #a11a1a;border-radius:6px;padding:14px 16px;font-family:serif}
+/* 4 */
+.s4{background:#f2e6d0;color:#2b1d12}
+.s4 .doll{position:absolute;top:44px;left:50%;translate:-50%;animation:turn 6s infinite}
+/* 5 */
+.s5{background:#0b0b0b;color:#fff}
+/* 6 */
+.s6{background:linear-gradient(#0f4c75 0%,#06243b 45%,#020a14 100%);color:#e8f6ff;padding:44px 18px 18px}
+/* 7 */
+.s7{background:#fafafa;color:#151515;padding:46px 20px 20px}
+.s7 input[type=range]{width:100%;height:28px;-webkit-appearance:none;appearance:none;border-radius:14px;margin:6px 0 12px}
+.s7 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;background:#fff;border:3px solid #111}
+.s7 input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid #111}
+/* 8 */
+.s8{background:#1c1712;color:#f1e6d4}
+/* 9 */
+.s9{background:#fff;color:#1d1d1f}
+.s9 .msg{max-width:82%;padding:10px 13px;border-radius:18px;margin:8px 14px;line-height:1.45}
+</style>
+</head>
+<body>
+<header>
+<h1>다음 작품 후보 9개</h1>
+<p>각 폰 화면은 플레이하는 도중의 모습입니다. 실제로 동작하지는 않고 움직임만 흉내 냈습니다(이 페이지에서는 카메라와 마이크가 막혀 있습니다). 화면 속 숫자와 문구는 전부 예시입니다.</p>
+</header>
+<main id="m"></main>
+
+<template id="t1"><div class="s s1"><div class="nt"></div>
+ <div class="row" style="justify-content:space-between;font-size:13px;opacity:.8"><span>폰을 속여라</span><span>3 / 5</span></div>
+ <svg viewBox="0 0 120 100" width="120" style="display:block;margin:22px auto 0"><ellipse cx="60" cy="58" rx="36" ry="32" fill="#c98b4f"/><ellipse cx="27" cy="40" rx="12" ry="24" fill="#7a4a24" transform="rotate(18 27 40)"/><ellipse cx="93" cy="40" rx="12" ry="24" fill="#7a4a24" transform="rotate(-18 93 40)"/><ellipse cx="60" cy="72" rx="18" ry="13" fill="#f1d3ad"/><circle cx="46" cy="52" r="4.5" fill="#111"/><circle cx="74" cy="52" r="4.5" fill="#111"/><ellipse cx="60" cy="66" rx="6" ry="4.5" fill="#111"/><path d="M60 70v6M53 78q7 5 14 0" stroke="#111" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>
+ <div style="text-align:center;font-size:22px;font-weight:800;margin-top:8px">개 짖는 소리를 내 보세요</div>
+ <div class="wave" id="wv"></div>
+ <div style="font-size:13px;opacity:.75;margin-bottom:6px">폰이 지금 듣고 있는 것</div>
+ <div class="row"><span style="width:84px">개 짖는 소리</span><div class="bar" style="flex:1;height:14px"><i style="background:#ffd60a;animation:conf 2.4s ease-in-out infinite"></i></div></div>
+ <div class="row" style="margin-top:8px;opacity:.7"><span style="width:84px">사람 목소리</span><div class="bar" style="flex:1"><i style="width:18%;background:#9fb3d1"></i></div><span>18%</span></div>
+ <div class="row" style="margin-top:6px;opacity:.7"><span style="width:84px">늑대 울음</span><div class="bar" style="flex:1"><i style="width:6%;background:#9fb3d1"></i></div><span>6%</span></div>
+ <div class="mic"><svg width="30" height="30" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="13" rx="4" fill="#111"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4" stroke="#111" stroke-width="2" fill="none"/></svg></div>
+ <div style="text-align:center;font-size:13px;opacity:.75">내 최고 기록 81% · 다음은 고양이</div>
+</div></template>
+
+<template id="t2"><div class="s s2"><div class="nt"></div>
+ <div class="hd"><div style="font-size:12px;opacity:.8">통합 본인확인 서비스</div><div class="row" style="justify-content:space-between"><span style="font-size:17px">본인인증</span><span>7 / 30 단계</span></div></div>
+ <div class="ck">
+  <div><span class="bx on"></span><b>전체 동의 (필수 47개 중 46개)</b></div>
+  <div><span class="bx on"></span>[필수] 서비스 이용약관 (1/9)</div>
+  <div><span class="bx on"></span>[필수] 개인정보 수집·이용 동의</div>
+  <div><span class="bx"></span>[필수] 위 동의에 동의함에 대한 동의</div>
+  <div><span class="bx on"></span>[필수] 통신사 이용약관 (SKT/KT/LG U+/알뜰폰)</div>
+  <div><span class="bx on"></span>[선택이지만 필수] 마케팅 수신</div>
+ </div>
+ <div class="pop" style="left:22px;right:30px;top:250px"><h4>보안 프로그램 설치가 필요합니다</h4>
+  <div class="row" style="justify-content:space-between"><span>키보드 보안</span><b style="color:#1a7f37">설치됨</b></div>
+  <div class="row" style="justify-content:space-between"><span>공동인증서 모듈</span><b style="color:#c22">미설치</b></div>
+  <div class="row" style="justify-content:space-between"><span>통합 설치 관리자</span><b style="color:#c22">미설치</b></div>
+  <div class="btn">설치하기 (2 / 7)</div></div>
+ <div class="pop" style="left:40px;right:14px;top:380px"><h4>자동입력 방지문자</h4>
+  <svg viewBox="0 0 200 48" style="width:100%;background:#eef0f4;border-radius:6px"><path d="M0 30 Q50 5 100 28 T200 20" stroke="#99a" fill="none"/><text x="18" y="36" font-size="30" font-family="serif" fill="#333" transform="rotate(-6 40 30)">7k</text><text x="80" y="34" font-size="28" font-family="monospace" fill="#555" transform="rotate(9 100 30)">2Q</text><text x="140" y="38" font-size="31" font-family="serif" fill="#333" transform="rotate(-12 160 30)">9ㅋ</text></svg>
+  <div style="border:1px solid #c9d1de;border-radius:6px;padding:8px;margin-top:8px;color:#999">대소문자와 한글을 구분합니다</div></div>
+ <div style="position:absolute;left:12px;right:12px;bottom:14px;background:#2b2f36;color:#fff;border-radius:10px;padding:10px 12px;font-size:12px">세션 만료까지 <b id="sess" style="color:#ffb4a8">0:09</b> · 만료되면 1단계부터 다시</div>
+</div></template>
+
+<template id="t3"><div class="s s3"><div class="nt"></div>
+ <div class="cam">
+  <svg viewBox="0 0 280 300" width="100%" height="300"><g fill="none" stroke="#f6e7c8" stroke-opacity=".5" stroke-width="1.4"><path d="M140 40c-52 0-78 40-78 96 0 66 36 118 78 118s78-52 78-118c0-56-26-96-78-96z"/><path d="M100 128q16-10 30 0M150 128q16-10 30 0"/><path d="M140 140v40l-10 8h20"/><path d="M118 214q22 12 44 0"/></g>
+  <g fill="#ffd27a" id="dots"></g>
+  <g stroke="#ffd27a" stroke-width="1.2" stroke-dasharray="3 3"><path d="M114 112h52"/><path d="M60 84h160"/><path d="M140 188v24"/></g>
+  <g fill="#ffd27a" font-size="11" font-family="Pretendard,sans-serif"><text x="168" y="108">눈 사이 1.04</text><text x="170" y="80">이마 상위 12%</text><text x="148" y="206">인중 0.31</text></g></svg>
+  <div style="position:absolute;top:44px;left:14px;font-size:12px;opacity:.8">얼굴 비율 측정 중 · 사진은 저장하지 않음</div>
+ </div>
+ <div class="card">
+  <div class="row" style="justify-content:space-between"><b style="font-size:20px">2027 정미년 관상</b><span style="border:2px solid #a11a1a;color:#a11a1a;padding:2px 5px;font-size:15px;transform:rotate(-8deg);display:inline-block">丁未</span></div>
+  <div style="margin:8px 0 4px;font-size:12.5px;white-space:nowrap">재물 ★★★★☆ · 연애 ★★☆☆☆ · 건강 ★★★★★</div>
+  <div style="font-size:17px;font-weight:700;margin:8px 0">"말년에 동네 국밥집 사장이 될 상"</div>
+  <div style="font-size:13px">올해 조심할 것: 계단, 단톡방 첫 메시지<br>사주는 만세력으로 계산 · 1996.03.14 생</div>
+ </div>
+</div></template>
+
+<template id="t4"><div class="s s4"><div class="nt"></div>
+ <svg class="doll" viewBox="0 0 120 120" width="110"><circle cx="60" cy="62" r="40" fill="#f2c9a0"/><path d="M20 58q0-46 40-46t40 46q-8-22-40-22T20 58z" fill="#2a1a10"/><circle cx="46" cy="64" r="5" fill="#111"/><circle cx="74" cy="64" r="5" fill="#111"/><path d="M50 84q10 6 20 0" stroke="#a33" stroke-width="3" fill="none"/><path d="M28 104h64l8 16H20z" fill="#f2a23a"/></svg>
+ <div style="position:absolute;top:168px;left:0;right:0;text-align:center;font-size:22px;font-weight:900;letter-spacing:.02em" id="mg">무궁화 꽃이</div>
+ <div style="position:absolute;left:16px;right:16px;top:212px;height:250px;border-radius:16px;background:#3b3128;overflow:hidden">
+  <svg viewBox="0 0 268 250" width="100%" height="250"><path d="M0 190h268" stroke="#5a4c3e"/><rect x="190" y="70" width="50" height="120" fill="#4a3e33"/><g stroke="#7cff9b" stroke-width="3" stroke-linecap="round" fill="none"><circle cx="110" cy="70" r="13"/><path d="M110 83v55M110 95l-26 22M110 95l24 18M110 138l-18 48M110 138l20 46"/></g><g fill="#7cff9b"><circle cx="84" cy="117" r="4"/><circle cx="134" cy="113" r="4"/><circle cx="92" cy="186" r="4"/><circle cx="130" cy="184" r="4"/></g></svg>
+  <div style="position:absolute;top:10px;left:10px;background:#0009;color:#7cff9b;border-radius:8px;padding:4px 8px;font-size:12px">움직임 0.8% · 안전</div>
+ </div>
+ <div style="position:absolute;left:16px;right:16px;bottom:24px">
+  <div class="row" style="justify-content:space-between;font-weight:700"><span>폰까지 남은 거리</span><span>2.1m</span></div>
+  <div class="bar" style="background:#d9c9ad;height:12px;margin-top:6px"><i style="width:64%;background:#e0336f"></i></div>
+  <div style="font-size:12px;margin-top:8px;color:#6b5a48">폰을 벽에 세우고 3m 뒤에서 시작 · 폰에 손이 닿으면 끝</div>
+ </div>
+</div></template>
+
+<template id="t5"><div class="s s5"><div class="nt"></div>
+ <div style="position:absolute;top:50px;left:0;right:0;text-align:center"><div style="font-size:13px;opacity:.7">눈 깜빡이면 끝</div><div style="font-size:64px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1" id="tm">14.32</div></div>
+ <svg viewBox="0 0 280 160" width="100%" style="position:absolute;top:170px"><g style="transform-origin:140px 80px;animation:blink 4s infinite"><path d="M30 80q50-46 100 0q-50 40-100 0z" fill="#f3f3f3"/><circle cx="80" cy="78" r="17" fill="#3a2a1e"/><circle cx="80" cy="78" r="8" fill="#000"/><path d="M150 80q50-46 100 0q-50 40-100 0z" fill="#f3f3f3"/><circle cx="200" cy="78" r="17" fill="#3a2a1e"/><circle cx="200" cy="78" r="8" fill="#000"/></g><g fill="#ff3b30" id="ed"></g></svg>
+ <div style="position:absolute;left:18px;right:18px;top:350px">
+  <div class="row" style="justify-content:space-between;font-size:13px"><span>눈 뜬 정도</span><span>91%</span></div>
+  <div class="bar" style="margin-top:6px"><i style="width:91%;background:#fff"></i></div>
+  <div class="row" style="justify-content:space-between;font-size:13px;margin-top:14px"><span>웃음</span><span style="color:#ff9f0a">위험 42%</span></div>
+  <div class="bar" style="margin-top:6px"><i style="width:42%;background:#ff9f0a"></i></div>
+ </div>
+ <div style="position:absolute;left:14px;right:14px;bottom:18px;background:#1d1d1f;border-radius:14px;padding:12px 14px"><div style="font-size:12px;opacity:.6">링크를 보낸 친구의 기록</div><div class="row" style="justify-content:space-between"><b>민지 21.80초</b><span style="color:#ff3b30">7.48초 남음</span></div></div>
+</div></template>
+
+<template id="t6"><div class="s s6"><div class="nt"></div>
+ <div style="font-size:13px;opacity:.75">오늘의 질문 3 / 7</div>
+ <div style="font-size:24px;font-weight:800;line-height:1.25;margin:4px 0 12px">치킨 브랜드<br>하나만 대 보세요</div>
+ <div class="row" style="background:#ffffff1a;border-radius:12px;padding:10px 12px;justify-content:space-between"><b>또래오래</b><span style="font-size:12px;opacity:.7">내 답</span></div>
+ <div class="row" style="margin-top:16px;align-items:stretch;gap:14px">
+  <div style="width:34px;background:linear-gradient(#5fb0e8,#02101f);border-radius:17px;position:relative;height:190px"><div style="position:absolute;left:-4px;right:-4px;top:68%;height:6px;background:#ffd60a;border-radius:3px"></div></div>
+  <div style="flex:1"><div style="font-size:13px;opacity:.75">남들이 낸 답</div>
+   <div id="ans"></div></div>
+ </div>
+ <div style="margin-top:14px;text-align:center"><div style="font-size:13px;opacity:.7">이 답을 쓴 사람 2%</div><div style="font-size:36px;font-weight:900">수심 4,820m</div></div>
+</div></template>
+
+<template id="t7"><div class="s s7"><div class="nt"></div>
+ <div style="font-size:13px;color:#666">기억으로 만들기 2 / 5</div>
+ <div style="font-size:23px;font-weight:800;margin:2px 0 14px">카카오톡 노랑</div>
+ <div style="display:flex;height:150px;border-radius:20px;overflow:hidden"><div id="mine" style="flex:1;background:#f2cf24;display:flex;align-items:flex-end;padding:10px;font-weight:700">내 색</div><div style="flex:1;background:#fee500;display:flex;align-items:flex-end;justify-content:flex-end;padding:10px;font-weight:700">진짜</div></div>
+ <div style="font-size:13px;margin-top:16px">색상</div><input type="range" id="h7" min="30" max="70" value="50" style="background:linear-gradient(90deg,#e8a31b,#f2d31c,#c8e21b)">
+ <div style="font-size:13px">채도</div><input type="range" id="s7" min="40" max="100" value="88" style="background:linear-gradient(90deg,#c9c08a,#ffe600)">
+ <div style="font-size:13px">밝기</div><input type="range" id="l7" min="35" max="70" value="55" style="background:linear-gradient(90deg,#6b5c00,#fff6a6)">
+ <div class="row" style="justify-content:space-between;margin-top:4px"><span style="color:#666">색 차이 <b id="de">6.1</b></span><b style="font-size:30px" id="sc">92점</b></div>
+ <div style="font-size:12px;color:#888;margin-top:6px">슬라이더를 움직여 보세요 · 다음: 소주병 초록, 신호등 초록</div>
+</div></template>
+
+<template id="t8"><div class="s s8"><div class="nt"></div>
+ <svg viewBox="0 0 280 230" width="100%" style="filter:sepia(.75) contrast(.95)"><rect width="280" height="230" fill="#b9b2a4"/><rect y="150" width="280" height="80" fill="#8d8577"/><rect x="0" y="40" width="90" height="110" fill="#6d665a"/><rect x="190" y="30" width="90" height="120" fill="#7a7266"/><rect x="12" y="60" width="66" height="16" fill="#e8e1d2"/><text x="18" y="72" font-size="11" fill="#333">양 화 점</text><rect x="200" y="54" width="70" height="16" fill="#e8e1d2"/><text x="206" y="66" font-size="11" fill="#333">다 방</text><rect x="96" y="112" width="92" height="52" rx="6" fill="#4d473d"/><rect x="104" y="120" width="20" height="16" fill="#cfc8b8"/><rect x="130" y="120" width="20" height="16" fill="#cfc8b8"/><rect x="156" y="120" width="20" height="16" fill="#cfc8b8"/><path d="M142 112V70M120 70h44" stroke="#333" stroke-width="2"/><circle cx="110" cy="166" r="7" fill="#222"/><circle cx="172" cy="166" r="7" fill="#222"/><g fill="#3a352c"><circle cx="40" cy="170" r="6"/><rect x="35" y="176" width="10" height="24"/><circle cx="236" cy="172" r="6"/><rect x="231" y="178" width="10" height="22"/></g></svg>
+ <div style="padding:14px 18px">
+  <div style="font-size:13px;opacity:.7">이 사진은 언제, 어디일까요?</div>
+  <div class="row" style="justify-content:space-between;margin-top:6px"><span>연도</span><b style="font-size:26px" id="yr">1966</b></div>
+  <div class="bar" style="background:#ffffff22;height:8px;margin:6px 0 14px"><i style="width:42%;background:#e9b872"></i></div>
+  <div class="row" style="gap:10px"><div style="flex:1;background:#2a231b;border-radius:10px;padding:10px;font-size:13px">장소 핀<br><b style="font-size:15px">서울 종로 근처</b></div><div style="flex:1;background:#e9b872;color:#1c1712;border-radius:10px;padding:10px;font-size:13px">정답<br><b style="font-size:15px">1968 · 종로2가</b></div></div>
+  <div style="text-align:center;margin-top:14px"><b style="font-size:30px">870점</b><div style="font-size:13px;opacity:.7">2년, 1.2km 차이 · 5장 중 3번째</div></div>
+ </div>
+</div></template>
+
+<template id="t9"><div class="s s9"><div class="nt"></div>
+ <div style="background:#111;color:#fff;padding:42px 16px 12px"><div class="row" style="justify-content:space-between"><b style="font-size:16px">지금 당신은 AI입니다</b><svg width="40" height="40" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" stroke="#333" stroke-width="5" fill="none"/><circle cx="20" cy="20" r="16" stroke="#ff4f00" stroke-width="5" fill="none" stroke-dasharray="100" stroke-dashoffset="36" transform="rotate(-90 20 20)"/><text x="20" y="25" font-size="12" text-anchor="middle" fill="#fff" id="t9t">48</text></svg></div><div style="font-size:12px;opacity:.7">모르는 사람이 AI한테 묻는 줄 알아요 · 75초 안에 답하기</div></div>
+ <div class="msg" style="background:#f0f0f2">자취방 냉장고 김치 냄새 빼는 법 알려줘</div>
+ <div class="msg" style="background:#f0f0f2">급함 ㅠㅠ 내일 엄마 옴</div>
+ <div class="msg" style="background:#ff4f00;color:#fff;margin-left:auto;overflow:hidden;white-space:nowrap"><span style="display:inline-block;overflow:hidden;vertical-align:bottom;animation:ty 3s steps(26) infinite">좋은 질문입니다! 베이킹소다를 그릇에…</span></div>
+ <div style="position:absolute;left:14px;right:14px;bottom:72px;border:1px solid #ddd;border-radius:22px;padding:11px 14px;color:#aaa">AI처럼 답하기…</div>
+ <div style="position:absolute;left:0;right:0;bottom:22px;text-align:center;font-size:13px;color:#555">답하면 질문권 +1 · 지금 128명 접속 중</div>
+</div></template>
+
+<script>
+{
+const W=[
+ [1,'폰을 속여라',true,'마이크로 개·고양이·사이렌 소리를 흉내 내서 폰이 진짜라고 믿게 만든다','폰이 믿은 % (소리마다 최고 기록)','소리 분류 모델(4MB, 521종). 마이크는 우리가 거의 안 쓴 입력','아이폰 Safari 실기기 확인 먼저'],
+ [3,'2027 관상 카드',true,'앞 카메라로 얼굴 비율을 재고, 생일로 사주를 계산해 정미년 카드 한 장','숫자 없음, 공유용 카드','AI 관상 로봇 가게(3천~8천 원), 점신 월 97만 명, "AI가 본 나" 유행','12-31 전에 올려야 함. 사진은 저장 안 함'],
+ [2,'본인인증 지옥',false,'약관 동의, 보안 프로그램, 보안문자가 끝없이 심해지는 한국식 본인인증','몇 단계까지 갔나','neal.fun 「I\'m Not a Robot」 250만 명+, 완주 1% 미만','예전 후보 "가짜 X 닫기·해지 미로"와 결이 같음'],
+ [4,'무궁화 꽃이 피었습니다',false,'폰을 벽에 세우면 폰이 술래. 고개 돌렸을 때 움직이면 탈락','남은 거리 m','웹캠 동작 카운트 게임 67 Speed(530만, 자체 발표)','온몸이 화면에 들어와야 함. 달고나와 같은 오징어게임 소재'],
+ [5,'눈싸움 / 웃음참기',false,'앞 카메라가 깜빡임과 웃음을 잡는다. 친구가 보낸 기록을 깨기','버틴 초','눈싸움 웹 게임(eieio), 구글 Staring Contest','11월에 보류해 둔 후보에 근거 추가'],
+ [6,'남이 안 한 답',false,'하루 질문 7개. 남이 덜 쓴 답일수록 깊이 내려간다','수심 m','Krillion 하루 ~600만 명(자체 발표)','사람 수를 세는 서버 필요'],
+ [7,'브랜드 색 기억',false,'카카오 노랑, 소주병 초록을 기억만으로 슬라이더로 만든다','100점 만점 (색 차이)','Dialed 2,600만 판','한반도 그리기와 같은 "기억해서" 계열'],
+ [8,'사진 연도 맞히기',false,'옛 한국 사진 한 장 → 연도와 장소를 찍는다','몇 년, 몇 km 차이 → 점수','WenWare (Vibe Jam 최다 플레이)','공개 사진 모음 확보 필요'],
+ [9,'AI 대신 사람한테 시켜봄',false,'모르는 사람 질문에 AI인 척 75초 안에 답하면 나도 하나 물을 수 있다','답한 수','Your AI Slop Bores Me 한 달 2,500만 방문','서버와 신고 기능 필요']
+];
+const e=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+document.getElementById('m').innerHTML=W.map(([n,t,r,d,num,ref,note])=>`<section class="it"><div class="ph">${document.getElementById('t'+n).innerHTML}</div><h2>${e(t)}${r?'<span class="tag">추천</span>':''}</h2><dl><dt>하는 것</dt><dd>${e(d)}</dd><dt>숫자</dt><dd>${e(num)}</dd><dt>근거</dt><dd>${e(ref)}</dd><dt>걸리는 점</dt><dd>${e(note)}</dd></dl></section>`).join('');
+const $=i=>document.getElementById(i);
+$('wv').innerHTML=Array.from({length:22},(_,i)=>`<b style="animation-delay:${(i*0.07)%0.9}s;opacity:${.5+(i%3)*.25}"></b>`).join('');
+const dots=[[100,124],[130,124],[150,124],[180,124],[140,180],[118,214],[162,214],[140,220],[66,140],[214,140],[140,44],[86,200],[194,200],[140,252]];
+$('dots').innerHTML=dots.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="2.6"/>`).join('');
+$('ed').innerHTML=[[30,80],[55,58],[80,52],[105,58],[130,80],[80,98],[150,80],[175,58],[200,52],[225,58],[250,80],[200,98]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="2.4"/>`).join('');
+$('ans').innerHTML=[['교촌',28],['BBQ',24],['BHC',21],['굽네',9],['처갓집',6],['또래오래',2,1]].map(([a,p,me])=>`<div class="row" style="margin-top:6px;font-size:13px"><span style="width:52px;${me?'color:#ffd60a;font-weight:700':''}">${a}</span><div class="bar" style="flex:1"><i style="width:${p*3}%;background:${me?'#ffd60a':'#7fc4ee'}"></i></div><span style="width:30px;text-align:right">${p}%</span></div>`).join('');
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+let t=14.32,ss=9,t9=48,k=0;const ph=['무궁화 꽃이','피었습니다!','움직이지 마'];
+if(!still)setInterval(()=>{t+=.05;if(t>21.8)t=3;$('tm').textContent=t.toFixed(2);k++;if(k%20==0){ss=ss>0?ss-1:9;$('sess').textContent='0:0'+ss;t9=t9>1?t9-1:75;$('t9t').textContent=t9;$('mg').textContent=ph[(k/20|0)%3];$('yr').textContent=1960+((k/20|0)*3)%14}},50);
+const hsl=(h,s,l)=>{s/=100;l/=100;const f=n=>{const q=(n+h/30)%12,a=s*Math.min(l,1-l);return l-a*Math.max(-1,Math.min(q-3,9-q,1))};return[f(0),f(8),f(4)].map(v=>v*255)};
+const lab=([r,g,b])=>{const L=v=>(v/=255)<=.04045?v/12.92:((v+.055)/1.055)**2.4;[r,g,b]=[L(r),L(g),L(b)];let x=(r*.4124+g*.3576+b*.1805)/.9505,y=r*.2126+g*.7152+b*.0722,z=(r*.0193+g*.1192+b*.9505)/1.089;const F=v=>v>.008856?Math.cbrt(v):7.787*v+16/116;return[116*F(y)-16,500*(F(x)-F(y)),200*(F(y)-F(z))]};
+const real=lab([254,229,0]);
+const up=()=>{const c=hsl(+$('h7').value,+$('s7').value,+$('l7').value);$('mine').style.background=`rgb(${c.map(Math.round)})`;const a=lab(c),d=Math.hypot(a[0]-real[0],a[1]-real[1],a[2]-real[2]);$('de').textContent=d.toFixed(1);$('sc').textContent=Math.max(0,Math.round(100-d*1.3))+'점'};
+['h7','s7','l7'].forEach(i=>$(i).addEventListener('input',up));up();
+}
+</script>
+</body>
+</html>
