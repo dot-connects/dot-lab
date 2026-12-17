@@ -156,3 +156,22 @@ date; the page must be live and shared before it. Check overlap with 폰 멍때�
 | 새해 카운트다운 멍 | 1-1 00:00 (ship by ~12-26) | 멍 while a shared countdown runs; staying still adds to the scene | at 00:00 KST it bursts (fireworks), held seconds on a keepsake card |
 
 Open: which date (or both with one engine), whether "everyone watching" needs a server count (모두의 버튼 note).
+
+## AI references 2026-12-17
+
+Research: docs/archive/2026-12-17-lab-ai-references (C:\DC\DD), six Fable agents. Common finding: what scales is "a
+verdict about me from one input" and "same puzzle + one number + beat-me link"; AI video is winner-take-all; the open
+lane is AI judging in the back while the hand, body or voice plays in front. Unused inputs: face expression scores,
+sound classification (YAMNet 4 MB), full-body pose. Not picked yet.
+
+| Work | Reference (scale) | Mechanic (verb -> score) | Note |
+|---|---|---|---|
+| 폰을 속여라 (성대모사) | YAMNet 521 sounds; mic least-used input | make a dog/cat/siren/baby sound until the phone believes it -> confidence %, per-sound best | iOS Safari mic + model on a real device first |
+| 본인인증 지옥 | neal.fun I'm Not a Robot (2.5M+, <1% finish) | Korean annoying UI escalated: 약관 전체동의, 공인인증서, ActiveX, 보안문자, 간편인증 -> stage reached | overlaps 가짜 X 닫기 / 해지 미로 (2026-11-01); this is a level ladder |
+| 2027 관상 카드 | AI 관상 로봇 (3-8천원), 점신 MAU 97만, "AI가 본 나" trend | front camera face landmarks -> measured ratios -> 정미년 card; saju by real 만세력 code | seasonal: live before 12-31; self-insertion verdict |
+| 무궁화 꽃이 피었습니다 | 67 Speed (5.3M self-reported), Eyes Never Wake | phone is 술래, propped up; move only when it looks away -> distance reached / caught | needs full body in frame; Squid Game topic as #004 |
+| 눈싸움 / 웃음참기 | Stranger Video, Google Staring Contest | face blink/smile score -> seconds held, friend's record by link | already parked 2026-11-01 batch 2; evidence added |
+| 남이 안 한 답 | Krillion (~6M daily self-reported) | one Korean prompt a day ("치킨 브랜드 하나"), rarer valid answer scores deeper -> one depth number | needs a server count (Worker + D1) |
+| 브랜드 색 기억 | Dialed (26M plays) | rebuild 카카오 노랑, 소주병 초록, 신호등 초록 on sliders -> colour distance, same-seed challenge link | same "from memory" family as #001; verb differs (slider) |
+| 사진 연도 맞히기 | WenWare (Vibe Jam most played) | old Korean photo -> guess year + place pin -> years/km off | public-domain photo set (국가기록원 etc.) needed |
+| AI 대신 사람한테 시켜봄 | Your AI Slop Bores Me (25M visitors in a month) | answer one stranger's question as if you were AI, then you may ask one -> answers given | async queue, Worker + D1; moderation needed |
