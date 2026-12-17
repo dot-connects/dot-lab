@@ -20,6 +20,7 @@ failure, comparison, a funny label, the player's own input decides the result.
 | flick to flip a cube, cook all faces | dropped: "too close to Mario Party" (operator 2026-10-23) | works/2026-10-22-steak |
 | hold to pour, release at a hidden line (라면 물 550ml) | rejected: "no fun" (operator 2026-11-01) | was candidate 1 |
 | pinch to size next to a person (대왕고래 실제 크기) | rejected: operator 2026-11-01 | was candidate 4 |
+| pick a winner, watch a ragdoll fight (오타니 vs 은가누) | shelved: ragdoll "funny" but not a game; AI-animated 33s film "별로" (operator 2026-12-17) | works/2026-12-17-versus |
 
 ## Candidates (each a different mechanic; 2026-10-20)
 
