@@ -1,6 +1,7 @@
 """Sound for the final reel: voice take + licensed sfx + one music bed, muxed onto out/reel-silent.mp4 (video copied).
 
-python mix_final.py [a|b]   -> out/reel.mp4 (a = Lo-Fi 02, the default) / out/reel-musicB.mp4 (b = Just Walk)
+python mix_final.py [c|a|b] -> out/reel.mp4 (c = Lyria bank track, the default since 2026-12-18) /
+                             out/reel-musicA.mp4 (a = Lo-Fi 02) / out/reel-musicB.mp4 (b = Just Walk)
 Times follow reel-final.html. Voice: voice/take-Charon-final.wav ("지하 이층, 씨 삼십칠, 엘리베이터 옆."), its 0.8 s pause before
 "엘리베이터 옆" cut to 0.3 s, played 1.08x from 4.45 s. The music sits under everything and is ducked further under the voice.
 Sources and licences: SOURCES.md. Only the garage room tone is made here (filtered noise).
@@ -16,7 +17,7 @@ HERE = Path(__file__).resolve().parent
 OUT = HERE.parent / "out"
 SR, SECONDS = 48000, 21
 VOICE_AT, TEMPO, PAUSE = 4.45, 1.08, .3
-MUSIC = {"a": ("mixkit-764.mp3", 0.0, "reel.mp4"), "b": ("mixkit-497.mp3", 1.0, "reel-musicB.mp4")}   # file, start in the track, output
+MUSIC = {"c": ("lyria-20261218-29b1d309.mp3", 0.0, "reel.mp4"), "a": ("mixkit-764.mp3", 0.0, "reel-musicA.mp4"), "b": ("mixkit-497.mp3", 1.0, "reel-musicB.mp4")}   # file, start in the track, output
 BED, DUCK = .055, .02          # music RMS: normally / under the voice (the voice is about .12)
 # [time, file, gain]: the hit of each file is within its first 0.1 s (the door: 0.12 s)
 SFX = [(2.4, "mixkit-1564.mp3", .5),                                   # car door
@@ -58,7 +59,7 @@ def voice() -> np.ndarray:
 
 
 def main() -> None:
-    which = sys.argv[1] if len(sys.argv) > 1 else "a"
+    which = sys.argv[1] if len(sys.argv) > 1 else "c"
     name, start, out = MUSIC[which]
     n = SR * SECONDS
     t = np.arange(n) / SR

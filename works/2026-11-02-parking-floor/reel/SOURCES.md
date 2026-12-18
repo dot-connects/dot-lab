@@ -87,3 +87,9 @@ Picked by Mixkit's tags (chillout / relaxed / lounge, not corporate-upbeat) and 
 Saved-sheet frames: after the Gradle run `fix_sent_line.py` copied the "그룹에 보냈어요" line strip from frame 120 onto 14 of the
 45 saved frames where the app had put "신호가 잡히면 그룹에 보내요" back (the test's fake network never answers). Same app
 pixels, same run; no other frame was touched.
+
+## Music (2026-12-18)
+
+`music/lyria-20261218-29b1d309.mp3` is now the default bed (`mix_final.py c`): made by Google Lyria 3.5 via Replicate for the
+content-system music bank (T-0227), prompt and description in `content-system/private-assets/music/lyria/bank.json`.
+AI-generated, SynthID watermark, Google claims no ownership. The Mixkit Lo-Fi 02 mix stays as `out/reel-musicA.mp4`.
