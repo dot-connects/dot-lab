@@ -44,6 +44,7 @@ Operator 2026-11-01: none of these appeal. Kept for the record; do not pitch the
 | 17 | 착시 이기기 (2026-10-26) | slide until two parts look equal | % fooled | new illusion each round, best | classic illusions with a measurable truth (Müller-Lyer, checker shadow, colour contrast); feed post = the illusion still as hook, share card = % fooled + link |
 | 17 | 3초 보고 없어진 것 | memorise a shelf, find the missing item | found count | shelf grows | own drawings |
 | 18 | 내 하루 24시간 나누기 | split a fixed total across sliders | distance from the national average | change and compare | time-use survey (source) |
+| 19 | 오늘의 KBO 선수 맞히기 (2026-12-19, 옛 T-0079) | daily guess-the-player, 6 tries, hints per try (team ✓/✗, position, age ↑↓) -> emoji grid share + streak | tries used | one player a day, streak | KBO player table (team·position·age·number); no Korean version exists. Off-season 4 months — best launched before the late-March opener |
 
 Pick for the next (Claude's view): 8 (streak, cheap to build, data-driven).
 
