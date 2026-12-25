@@ -25,7 +25,7 @@
     <string name="more_alarm_glow_color_note">알람이 울릴 때 안쪽 화면이 이 색으로 켜져요.</string>
     <string name="more_night_title">밤 화면</string>
     <string name="more_night_never_why">화면을 끄지 않기로 해 두면 쓸 수 없어요.</string>
-    <string name="more_night_footer">밤에는 눈이 편하게 화면이 붉고 어두워져요.</string>
+    <string name="more_night_footer">밤에는 화면이 따뜻한 색으로 은은하게 어두워져요.</string>
     <string name="more_night_off_sub">밤에도 낮과 같은 화면이에요.</string>
     <string name="more_night_light_why">%1$s 테마는 밝아서 밤에는 꼭 어두운 화면으로 바뀌어요.</string>
     <string name="more_night_auto_sub">불을 끄면 알아서 밤 화면으로 바뀌어요.</string>
@@ -187,4 +187,5 @@
         <item>11월</item>
         <item>12월</item>
     </string-array>
+    <string name="more_unfold_wait">이 페이지는 사진 폴더를 고르면 켜져요.</string>
 </resources>

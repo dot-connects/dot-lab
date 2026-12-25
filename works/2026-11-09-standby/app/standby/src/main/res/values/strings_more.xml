@@ -25,7 +25,7 @@
     <string name="more_alarm_glow_color_note">The inner screen lights up in this color when the alarm rings.</string>
     <string name="more_night_title">Night screen</string>
     <string name="more_night_never_why">Not available while the screen is set to never turn off.</string>
-    <string name="more_night_footer">At night the screen turns dark and red so it\'s easy on the eyes.</string>
+    <string name="more_night_footer">At night the screen dims to a soft, warm color that\'s easy on the eyes.</string>
     <string name="more_night_off_sub">The screen looks the same at night as during the day.</string>
     <string name="more_night_light_why">The %1$s theme is bright, so it always switches to a dark screen at night.</string>
     <string name="more_night_auto_sub">When you turn off the lights, it switches to the night screen on its own.</string>
@@ -41,12 +41,12 @@
     <string name="more_night_threshold_lo">Slightly dark</string>
     <string name="more_night_threshold_hi">Pitch dark only</string>
     <string name="more_night_banner_title">Night screen is unavailable</string>
-    <string name="more_night_banner_body">The screen is set to never turn off · Change it in Auto start and screen off</string>
+    <string name="more_night_banner_body">The screen is set to never turn off · Change it in Auto on &amp; off</string>
     <string name="more_lux_now">Room brightness now</string>
     <string name="more_lux_night">Night</string>
     <string name="more_lux_day">Day</string>
     <string name="more_lux_mid">In between</string>
-    <string name="more_onoff_title">Auto start and screen off</string>
+    <string name="more_onoff_title">Auto on &amp; off</string>
     <string name="more_onoff_wake">To wake a screen that is off, double-tap it or press the side button. The lock screen comes up first.</string>
     <string name="more_onoff_note_dark">While charging, the screen stays on and switches to the night screen if the room is dark. Without a charger, it turns off after 20 seconds in a dark room, or after 10 minutes untouched in a bright one.</string>
     <string name="more_onoff_note_20s">While charging, the screen stays on. Without a charger, it turns off after 20 seconds untouched.</string>
@@ -192,4 +192,5 @@
         <item>Nov</item>
         <item>Dec</item>
     </string-array>
+    <string name="more_unfold_wait">Pick a photo folder to turn that page on.</string>
 </resources>

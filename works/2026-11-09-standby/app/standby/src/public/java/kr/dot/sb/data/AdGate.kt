@@ -2,22 +2,14 @@ package kr.dot.sb.data
 
 import android.app.Activity
 import android.content.Context
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.google.android.gms.ads.AdError
 import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.FullScreenContentCallback
@@ -25,6 +17,7 @@ import com.google.android.gms.ads.LoadAdError
 import com.google.android.gms.ads.MobileAds
 import com.google.android.gms.ads.rewarded.RewardedAd
 import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback
+import com.google.android.ump.ConsentInformation
 import com.google.android.ump.ConsentRequestParameters
 import com.google.android.ump.UserMessagingPlatform
 import kotlinx.coroutines.Dispatchers
@@ -32,18 +25,18 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kr.dot.sb.BuildConfig
-import kr.dot.sb.R
-import kr.dot.sb.settings.ActionButton
-import kr.dot.sb.settings.SK
-import kr.dot.sb.settings.T
+import kr.dot.sb.settings.AdSheet
+import kr.dot.sb.settings.ConfigStore
 
 object AdGate {
     private const val PREFS = "ad_gate"
     private const val UNTIL = "unlockedUntil"
 
-    fun isOpen(ctx: Context): Boolean = AdUnlock.isOpen(
-        System.currentTimeMillis(), ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(UNTIL, 0L),
-    )
+    private fun until(ctx: Context): Long = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(UNTIL, 0L)
+
+    fun isOpen(ctx: Context): Boolean = AdUnlock.isOpen(System.currentTimeMillis(), until(ctx))
+
+    fun minutesLeft(ctx: Context): Int = AdUnlock.minutesLeft(System.currentTimeMillis(), until(ctx))
 
     fun grant(ctx: Context) {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
@@ -51,77 +44,62 @@ object AdGate {
     }
 }
 
+/** An ad that is not there after this long lets the user through. */
+private const val LOAD_MS = 8_000L
+
+/**
+ * Runs an action at once while the 30 minutes are open, else asks with [AdSheet] first. The ad starts only from its
+ * [광고 보기]; one that cannot load lets the action through, one closed early does not.
+ */
 @Composable
 fun rememberAdGate(): (() -> Unit) -> Unit {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    var pending by remember { mutableStateOf<(() -> Unit)?>(null) }
-    var loading by remember { mutableStateOf(false) }
-    var showing by remember { mutableStateOf(false) }
-    var requestId by remember { mutableIntStateOf(0) }
+    val flow = remember { AdFlow() }
+    val config by ConfigStore.flow(ctx).collectAsState()
 
-    fun finish(rewarded: Boolean, run: Boolean) {
-        requestId++
-        if (rewarded) AdGate.grant(ctx)
-        val action = pending
-        pending = null
-        loading = false
-        showing = false
-        if (run) action?.invoke()
-    }
+    LaunchedEffect(flow.phase, flow.reading) { if (flow.phase == AdFlow.Phase.LOADING && !flow.reading) { delay(LOAD_MS); flow.end(run = true) } }
+    DisposableEffect(flow) { onDispose { flow.abandon() } }
 
-    LaunchedEffect(loading) {
-        if (loading) {
-            delay(8_000)
-            if (loading) finish(rewarded = false, run = true)
-        }
-    }
-
-    if (pending != null && !showing) AlertDialog(
-        shape = RoundedCornerShape(8.dp),
-        onDismissRequest = { if (!loading) finish(rewarded = false, run = false) },
-        containerColor = SK.surface,
-        title = { T(stringResource(R.string.ad_gate_title), 18.sp, 700) },
-        text = { T(stringResource(R.string.ad_gate_body), 15.sp, 400) },
-        confirmButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ActionButton(stringResource(R.string.ad_gate_watch) + if (loading) "…" else "", {
-                    if (!loading) {
-                        loading = true
-                        val id = ++requestId
-                        val active = { loading && requestId == id }
-                        // LocalContext may be a wrapper; no activity = no ad, let the user through
-                        val activity = generateSequence(ctx) { (it as? android.content.ContextWrapper)?.baseContext }.firstNotNullOfOrNull { it as? Activity }
-                        val consent = UserMessagingPlatform.getConsentInformation(ctx)
-                        val requestAd = {
-                            if (active() && consent.canRequestAds()) scope.launch {
-                                withContext(Dispatchers.IO) { MobileAds.initialize(ctx) }
-                                if (active()) RewardedAd.load(ctx, BuildConfig.REWARDED_AD_UNIT_ID, AdRequest.Builder().build(), object : RewardedAdLoadCallback() {
-                                    override fun onAdFailedToLoad(error: LoadAdError) { if (active()) finish(false, true) }
-                                    override fun onAdLoaded(ad: RewardedAd) {
-                                        if (!active()) return
-                                        loading = false
-                                        showing = true
-                                        var earned = false
-                                        ad.fullScreenContentCallback = object : FullScreenContentCallback() {
-                                            override fun onAdDismissedFullScreenContent() { if (showing && requestId == id) finish(earned, earned) }
-                                            override fun onAdFailedToShowFullScreenContent(error: AdError) { if (showing && requestId == id) finish(false, true) }
-                                        }
-                                        activity?.let { a -> ad.show(a) { earned = true } }
-                                    }
-                                })
-                            } else if (active()) finish(false, true)
+    fun watch() {
+        if (flow.phase != AdFlow.Phase.ASKING) return
+        val load = flow.load()
+        fun pass() { if (flow.loading(load)) flow.end(run = true) }
+        // LocalContext may be a wrapper; no activity = no ad, let the user through
+        val activity = generateSequence(ctx) { (it as? android.content.ContextWrapper)?.baseContext }.firstNotNullOfOrNull { it as? Activity } ?: return pass()
+        val consent = UserMessagingPlatform.getConsentInformation(ctx)
+        fun request() {
+            if (!flow.loading(load)) return
+            if (!consent.canRequestAds()) return pass()
+            scope.launch {
+                withContext(Dispatchers.IO) { MobileAds.initialize(ctx) }
+                if (flow.loading(load)) RewardedAd.load(ctx, BuildConfig.REWARDED_AD_UNIT_ID, AdRequest.Builder().build(), object : RewardedAdLoadCallback() {
+                    override fun onAdFailedToLoad(error: LoadAdError) = pass()
+                    override fun onAdLoaded(ad: RewardedAd) {
+                        if (!flow.show(load)) return // cancelled or timed out meanwhile
+                        var earned = false
+                        ad.fullScreenContentCallback = object : FullScreenContentCallback() {
+                            override fun onAdDismissedFullScreenContent() { if (flow.showing(load)) { if (earned) AdGate.grant(ctx); flow.end(run = earned) } }
+                            override fun onAdFailedToShowFullScreenContent(error: AdError) { if (flow.showing(load)) flow.end(run = true) }
                         }
-                        if (activity == null) finish(false, true)
-                        else consent.requestConsentInfoUpdate(activity, ConsentRequestParameters.Builder().build(), {
-                            if (active()) UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity) { requestAd() }
-                        }, { requestAd() })
+                        ad.show(activity) { earned = true }
                     }
-                }, enabled = !loading, padH = 14.dp)
-                ActionButton(stringResource(R.string.ad_gate_cancel), { finish(false, false) }, primary = false, enabled = !loading, padH = 14.dp)
+                })
             }
-        },
-    )
+        }
+        consent.requestConsentInfoUpdate(activity, ConsentRequestParameters.Builder().build(), {
+            when {
+                !flow.loading(load) -> {}
+                consent.consentStatus != ConsentInformation.ConsentStatus.REQUIRED -> request()
+                else -> UserMessagingPlatform.loadConsentForm(activity, { form ->
+                    if (flow.loading(load)) { flow.reading = true; form.show(activity) { flow.reading = false; request() } }
+                }, { request() })
+            }
+        }, { request() })
+    }
 
-    return remember(ctx) { { action -> if (AdGate.isOpen(ctx)) action() else pending = action } }
+    if (flow.phase == AdFlow.Phase.ASKING || flow.phase == AdFlow.Phase.LOADING)
+        AdSheet(config, flow.phase == AdFlow.Phase.LOADING, ::watch) { flow.end(run = false) }
+
+    return remember(ctx) { { action -> if (AdGate.isOpen(ctx)) action() else flow.ask(action) } }
 }

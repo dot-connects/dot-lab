@@ -29,8 +29,8 @@ android {
         applicationId = "kr.dot.standby"
         minSdk = 34
         targetSdk = 36
-        versionCode = 34
-        versionName = "0.8.3"
+        versionCode = 35
+        versionName = "0.8.4"
     }
     // personal = the operator's phone (usage card + PC feed + secrets); public = release builds, no secret anywhere
     // (tools/check_secrets.py scans both APKs and the AAB). Different ids so both can sit on one phone.

@@ -35,9 +35,9 @@ internal fun CacheDrawScope.compact(p: TimePainter, d: FaceData, look: Look): Ca
 /** Below 120 dp on the short side every r10 face draws [compact]. */
 internal val COMPACT_MIN = 120.dp
 
-/** "월요일 · 11월 9일 · 7°" (the one-line info of 가는 선 / 공 숫자). */
+/** "월요일 · 11월 9일 · 서울 7°" (the one-line info of 가는 선 / 공 숫자). */
 internal fun FaceData.infoLine(date: Boolean = true): String =
-    listOfNotNull(weekdayLong, if (date) dateMd else null, temp).joinToString(" · ")
+    listOfNotNull(weekdayLong, if (date) dateMd else null, tempPlace).joinToString(" · ")
 
 /* ------------------------------------------------------------------ 가는 선 */
 
@@ -93,7 +93,7 @@ internal fun ThinFace(style: ClockStyle, d: FaceData, ink: Ink, inSlot: Boolean,
 
 /**
  * 시·분 나눔 (c-split): hour left in [ClockStyle.hourColor], minute right in [ClockStyle.minuteColor], no colon; a 2 dp
- * rule between them carries 오전/오후 at its top and "월 9 · 7°" at its bottom, turned 90°. Tall boxes stack hour over
+ * rule between them carries 오전/오후 at its top and "9일 (월) · 7°" at its bottom, turned 90°. Tall boxes stack hour over
  * minute with a horizontal rule. Needs 160 × 120 dp (either way round), else [CompactTime].
  */
 @Composable
@@ -115,7 +115,7 @@ internal fun SplitFace(style: ClockStyle, d: FaceData, ink: Ink, inSlot: Boolean
         val hourEm = p.hourEm(d.h.length, d.use24h) * 1.03f
         val minEm = p.minuteEm * 1.03f
         val top = if (d.use24h) null else d.ampm
-        val bottom = if (style.showInfo) listOfNotNull("${d.weekday} ${d.day}", d.temp).joinToString(" · ") else null
+        val bottom = if (style.showInfo) listOfNotNull(d.dayRuns.joinToString(""), d.temp).joinToString(" · ") else null
         ui.textSize = max(13.dp.toPx(), 15 * k)
         ui.letterSpacing = 0.2f
         ui.color = dim

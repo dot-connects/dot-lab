@@ -2,6 +2,9 @@
 
 package kr.dot.sb.settings
 
+import kr.dot.sb.ui.theme.readAs
+import kr.dot.sb.ui.theme.wordsWhole
+
 import androidx.compose.ui.res.stringResource
 import kr.dot.sb.R
 
@@ -132,6 +135,8 @@ object SK {
     /** Selected segment / chip: navy with cream text. */
     val sel get() = if (dark) Color(0xFFECEAE4) else Color(0xFF1B2238)
     val onSel get() = if (dark) Color(0xFF1B2238) else Color(0xFFF4EEE3)
+    /** The coral as text on [sel] (되돌리기 in the undo bar). */
+    val onSelAccent get() = if (dark) Color(0xFFB02B24) else Color(0xFFFF9A88)
     /** The black hero screen and the muted text on it. */
     val stage = Color(0xFF000000)
     val onStage = Color(0xFFB8B8BE)
@@ -163,6 +168,8 @@ fun Long.c(): Color = Color(this)
 
 /** [this] + 을/를 by its last syllable's final consonant (장작불을, 파도를). */
 fun String.obj(): String = this + if (lastOrNull()?.let { it in '가'..'힣' && (it - '가') % 28 != 0 } == true) "을" else "를"
+/** [this] + 로/으로 by its last syllable (모듈로, 디지털로, 플립으로); a name ending in Latin letters takes 로. */
+fun String.ro(): String = this + if (lastOrNull()?.let { it in '가'..'힣' && (it - '가') % 28 !in listOf(0, 8) } == true) "으로" else "로"
 fun Color.toLongArgb(): Long = toArgb().toLong() and 0xFFFFFFFFL
 
 @Composable
@@ -176,6 +183,8 @@ fun SettingsTheme(accent: Color, content: @Composable () -> Unit) {
     }
 }
 
+internal val PHRASE = androidx.compose.ui.text.style.LineBreak.Paragraph.copy(wordBreak = androidx.compose.ui.text.style.LineBreak.WordBreak.Phrase)
+
 /** Every string in settings goes through here so Samsung's system font never leaks in (Fonts.ui = Pretendard). */
 @Composable
 fun T(
@@ -188,9 +197,14 @@ fun T(
     align: TextAlign? = null,
     lineHeight: TextUnit = TextUnit.Unspecified,
     mono: Boolean = false,
+    /** Korean lines break between words, not inside one (short copy the user reads once: first run, the ad sheet). */
+    phrase: Boolean = false,
 ) {
+    val raw = androidx.compose.ui.text.AnnotatedString(text)
+    val drawn = if (phrase) raw.wordsWhole() else raw
     Text(
-        text, modifier, color = color, fontSize = size, fontFamily = if (mono) MonoFamily else Fonts.ui(weight), fontWeight = FontWeight(weight.coerceIn(100, 900)),
+        drawn, modifier.readAs(raw, drawn), style = if (phrase) androidx.compose.material3.LocalTextStyle.current.copy(lineBreak = PHRASE) else androidx.compose.material3.LocalTextStyle.current,
+        color = color, fontSize = size, fontFamily = if (mono) MonoFamily else Fonts.ui(weight), fontWeight = FontWeight(weight.coerceIn(100, 900)),
         maxLines = maxLines, overflow = TextOverflow.Ellipsis, textAlign = align, lineHeight = lineHeight,
     )
 }
@@ -303,6 +317,8 @@ fun Page(
     after: (@Composable ColumnScope.() -> Unit)? = null,
     /** r5: a control at the right end of the title bar (Home's 지금 보기). */
     action: (@Composable () -> Unit)? = null,
+    /** false = nothing sticks to the top once the preview has scrolled away (Home). */
+    mini: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     // plan-r15 F2: the preview follows this window (cover / inner, rotation)
@@ -331,6 +347,7 @@ fun Page(
                     LocalDraftBar.current?.invoke()
                     action?.invoke()
                 }
+                if (LocalAdTime.current) AdTimeLine(Modifier.padding(start = if (onBack != null) 54.dp else 20.dp, bottom = 6.dp))
                 if (twoPane) {
                     Row(Modifier.weight(1f).fillMaxWidth()) {
                         BoxWithConstraints(Modifier.weight(0.55f).fillMaxHeight()) {
@@ -351,13 +368,13 @@ fun Page(
                     var miniH by remember { mutableIntStateOf(0) }
                     val gap = with(LocalDensity.current) { 64.dp.roundToPx() }
                     val past by remember { derivedStateOf { pvH > 0 && scroll.value > pvH - gap } }
-                    val mini = preview != null && past
+                    val showMini = mini && preview != null && past
                     Box(Modifier.weight(1f).fillMaxWidth()) {
-                        StickyScroll(scroll, Modifier.fillMaxSize(), if (mini) miniH else 0, sticky, after) {
+                        StickyScroll(scroll, Modifier.fillMaxSize(), if (showMini) miniH else 0, sticky, after) {
                             if (preview != null) Box(Modifier.fillMaxWidth().onSizeChanged { pvH = it.height }) { fullPreview() }
                             content()
                         }
-                        if (mini && preview != null) {
+                        if (showMini && preview != null) {
                             val scope = rememberCoroutineScope()
                             Box(Modifier.fillMaxWidth().onSizeChanged { miniH = it.height }) {
                                 MiniPreview(preview, st, pager, phone, { scope.launch { scroll.animateScrollTo(0) } }, miniActions, if (short) 56.dp else 96.dp)
@@ -430,14 +447,14 @@ fun NavRow(
 ) {
     Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).clickable(enabled = enabled, onClick = onClick).padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         if (lead != null) { Box(Modifier.size(24.dp), Alignment.Center) { lead() }; Spacer(Modifier.width(14.dp)) }
-        // with a value the title keeps its own width and the value takes what is left (one line, ellipsis)
-        Column(if (value == null) Modifier.weight(1f) else Modifier) {
-            T(title, 16.sp, 500, if (enabled) SK.text else SK.muted, maxLines = if (value == null) Int.MAX_VALUE else 1)
+        // the value (one line, ellipsis) takes its own width first, at most 160 dp; the title wraps in what is left
+        Column(Modifier.weight(1f)) {
+            T(title, 16.sp, 500, if (enabled) SK.text else SK.muted, maxLines = if (value == null) Int.MAX_VALUE else 2)
             if (subtitle != null) T(subtitle, 13.sp, 400, SK.muted, Modifier.padding(top = 2.dp), maxLines = 2)
             if (!enabled && why != null) T(why, 13.sp, 400, SK.why, Modifier.padding(top = 2.dp), lineHeight = 18.sp)
         }
         val dim = if (enabled) 1f else 0.38f
-        if (value != null) Box(Modifier.weight(1f).padding(start = 12.dp), Alignment.CenterEnd) { T(value, 13.sp, 400, SK.muted.copy(alpha = dim), maxLines = 1, mono = true) }
+        if (value != null) T(value, 13.sp, 400, SK.muted.copy(alpha = dim), Modifier.padding(start = 12.dp).widthIn(max = 160.dp), maxLines = 1, mono = value.none { it.isLetter() })
         if (badge != null) Pill(badge, if (badgeOk) SK.ok else SK.danger, Modifier.padding(start = 8.dp))
         Icon(Ic.CHEVRON, SK.muted.copy(alpha = 0.7f * dim), 20.dp, Modifier.padding(start = 4.dp))
     }
@@ -462,21 +479,31 @@ fun PermLine(perms: List<Perm>, modifier: Modifier = Modifier) {
     PermLineRow(first, modifier) { env.onPermWalkOf(perms) }
 }
 
+/** A grant that only makes the feature better: [text] says what it adds, in the quiet colour. */
 @Composable
-private fun PermLineRow(perm: Perm, modifier: Modifier, onClick: () -> Unit) {
+fun PermHint(perm: Perm, text: String) {
+    val env = LocalSettingsEnv.current
+    if (env.granted[perm] == true) return
+    PermLineRow(perm, Modifier, text, SK.muted) { env.onPerm(perm) }
+}
+
+@Composable
+private fun PermLineRow(perm: Perm, modifier: Modifier, text: String = perm.need, color: Color = SK.danger, onClick: () -> Unit) {
     Row(
         modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClickLabel = stringResource(R.string.more_perm_allow_label, perm.ko), onClick = onClick).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(8.dp).clip(CircleShape).background(SK.danger))
-        Text(
-            buildAnnotatedString {
+        Box(Modifier.size(8.dp).clip(CircleShape).background(color))
+        val raw = buildAnnotatedString {
                 // plan-r15 F7: the line names what the grant is for
-                append(perm.need + " · ")
+                append("$text · ")
                 // plan-r16 T9: the screen saver line is a warning ("끄러 가기"), not a grant
                 withStyle(SpanStyle(fontFamily = Fonts.ui(700), fontWeight = FontWeight.Bold, textDecoration = TextDecoration.Underline)) { append(if (perm == Perm.SCREEN_SAVER) perm.button else stringResource(R.string.more_perm_allow)) }
-            },
-            color = SK.danger, fontSize = 13.sp, fontFamily = Fonts.ui(500), fontWeight = FontWeight(500),
+        }
+        val drawn = raw.wordsWhole()
+        Text(
+            drawn, Modifier.readAs(raw, drawn), style = androidx.compose.material3.LocalTextStyle.current.copy(lineBreak = PHRASE),
+            color = color, fontSize = 13.sp, fontFamily = Fonts.ui(500), fontWeight = FontWeight(500),
         )
     }
 }
@@ -697,7 +724,7 @@ fun ActionButton(
  * corner. [content] is the tile's inside (a thumbnail and its name).
  */
 @Composable
-fun SelectCell(on: Boolean, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, label: String? = null, content: @Composable ColumnScope.() -> Unit) {
+fun SelectCell(on: Boolean, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, label: String? = null, dot: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
     val shape = RoundedCornerShape(16.dp)
     Box(modifier) {
         Column(
@@ -705,7 +732,7 @@ fun SelectCell(on: Boolean, modifier: Modifier = Modifier, onClick: (() -> Unit)
                 .then(if (onClick != null) Modifier.clickable(onClickLabel = label, onClick = onClick) else Modifier).padding(5.dp),
             content = content,
         )
-        if (on) Box(Modifier.align(Alignment.TopEnd).offset(4.dp, (-4).dp).size(13.dp).clip(CircleShape).background(SK.accent).border(2.dp, SK.bg, CircleShape))
+        if (on && dot) Box(Modifier.align(Alignment.TopEnd).offset(4.dp, (-4).dp).size(13.dp).clip(CircleShape).background(SK.accent).border(2.dp, SK.bg, CircleShape))
     }
 }
 
@@ -849,12 +876,12 @@ fun UndoBar(text: String, key: Any, onUndo: () -> Unit, onGone: () -> Unit) {
     val gone by rememberUpdatedState(onGone)
     LaunchedEffect(key) { kotlinx.coroutines.delay(4_000); gone() }
     Row(
-        Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(6.dp)).background(SK.surface2).padding(start = 16.dp, end = 4.dp),
+        Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(16.dp)).background(SK.sel).padding(start = 16.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        T(text, 14.sp, 500, SK.text, Modifier.weight(1f), maxLines = 1)
+        T(text, 14.sp, 500, SK.onSel, Modifier.weight(1f).padding(vertical = 8.dp), maxLines = 2)
         Box(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable { onUndo(); gone() }.padding(horizontal = 14.dp), Alignment.Center) {
-            T(stringResource(R.string.more_undo), 14.sp, 700, SK.accentText)
+            T(stringResource(R.string.more_undo), 14.sp, 700, SK.onSelAccent)
         }
     }
 }

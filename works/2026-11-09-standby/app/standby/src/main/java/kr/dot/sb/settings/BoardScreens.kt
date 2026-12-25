@@ -1,5 +1,6 @@
 package kr.dot.sb.settings
 
+import kr.dot.sb.ui.board.currentFace
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import kr.dot.sb.R
@@ -124,10 +125,10 @@ fun PagesScreen(config: AppConfig, update: Update, nav: Nav, back: () -> Unit) {
     var editing by rememberSaveable { mutableStateOf(false) }
     val visible = Pages.visible(config)
     val start = visible.getOrNull(Pages.start(config))
-    val face = kr.dot.sb.ui.clock.ClockRegistry.pages(config.myClocks).first()
+    val face = currentFace(config)
     Box(Modifier.fillMaxSize()) {
         Page(stringResource(R.string.board_pages), back) {
-            Section(null) { item { NavRow(stringResource(R.string.board_start_page), { starting = true }, value = start?.let { pageName(it) }) } }
+            Section(null) { item { NavRow(stringResource(R.string.board_start_page), { starting = true }, value = if (config.startFixed) start?.let { pageName(it) } else stringResource(R.string.board_start_last)) } }
             Row(Modifier.fillMaxWidth().padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                 T(stringResource(R.string.board_pages), 18.sp, 800, SK.text, Modifier.weight(1f).padding(start = 6.dp))
                 Box(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable { editing = !editing }.padding(horizontal = 14.dp), Alignment.Center) {
@@ -144,7 +145,8 @@ fun PagesScreen(config: AppConfig, update: Update, nav: Nav, back: () -> Unit) {
                 }
             }
             val subOf: @Composable (PageRef) -> String = { p ->
-                when (p.index) {
+                if (!Pages.isOn(config, p)) offText(config, p)
+                else when (p.index) {
                     0 -> (config.widgetLeft.size + config.widgetRight.size).let { pluralStringResource(R.plurals.board_cards_count, it, it) }
                     1 -> if (config.photoFolders.isEmpty()) stringResource(R.string.board_pick_folder) else pluralStringResource(R.plurals.board_folders_count, config.photoFolders.size, config.photoFolders.size)
                     Pages.CLOCK -> pluralStringResource(R.plurals.board_clocks_in_use, config.myClocks.size, config.myClocks.size)
@@ -214,6 +216,19 @@ fun PagesScreen(config: AppConfig, update: Update, nav: Nav, back: () -> Unit) {
     }
 }
 
+/** An off page's line: "끔", and what would switch it on while it waits for a grant or a folder. */
+@Composable
+private fun offText(c: AppConfig, p: PageRef): String {
+    val off = stringResource(R.string.board_off)
+    if (p.id !in c.pagesWaiting) return off
+    val how = when (p.id) {
+        "music" -> R.string.board_wait_music
+        "modular" -> R.string.board_wait_modular
+        else -> R.string.board_wait_folder
+    }
+    return "$off · ${stringResource(how)}"
+}
+
 /** r5: one page at rest: its picture at this phone's proportions, name (+ 처음), what it holds; off = faded, "끔". */
 @Composable
 private fun PageTile(long: Int, short: Int, thumb: @Composable () -> Unit, title: String, subtitle: String, start: Boolean, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
@@ -225,7 +240,7 @@ private fun PageTile(long: Int, short: Int, thumb: @Composable () -> Unit, title
             }
         }
         T(title, 14.5.sp, 700, if (on) SK.text else SK.muted, Modifier.padding(start = 4.dp, top = 8.dp), maxLines = 1)
-        T(if (on) subtitle else stringResource(R.string.board_off), 12.5.sp, 500, SK.muted, Modifier.padding(start = 4.dp, top = 1.dp), maxLines = 1)
+        T(subtitle, 12.5.sp, 500, SK.muted, Modifier.padding(start = 4.dp, top = 1.dp), maxLines = if (on) 1 else 3, lineHeight = 17.sp, phrase = true)
     }
 }
 
@@ -276,7 +291,7 @@ internal fun PageRow(
                     T(title, 16.sp, 600, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
                     if (start && on) Pill(stringResource(R.string.board_start_pill), SK.text, Modifier.padding(start = 6.dp))
                 }
-                T(if (on) subtitle else stringResource(R.string.board_off), 13.sp, 400, SK.muted, Modifier.padding(top = 2.dp), maxLines = 1)
+                T(subtitle, 13.sp, 400, SK.muted, Modifier.padding(top = 2.dp), maxLines = if (on) 1 else 3, lineHeight = 17.sp)
             }
         }
         if (!editing) Icon(Ic.CHEVRON, SK.muted.copy(alpha = 0.7f), 20.dp, Modifier.padding(end = 8.dp))
@@ -304,24 +319,23 @@ internal fun PageRow(
     }
 }
 
-/** 처음 보이는 페이지 (plan-r13 B8: a sheet): the pages that are on; a tap sets the start page and closes. */
+/** 처음 보이는 페이지 (plan-r13 B8: a sheet): 마지막에 보던 페이지, or one of the pages that are on for good; a tap closes. */
 @Composable
 private fun StartPageSheet(config: AppConfig, update: Update, onDismiss: () -> Unit) {
     val visible = Pages.visible(config)
     val start = visible.getOrNull(Pages.start(config))
+    @Composable
+    fun choice(name: String, on: Boolean, pick: (AppConfig) -> AppConfig) = Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable { update(pick); onDismiss() }.padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        T(name, 16.sp, 500, SK.text, Modifier.weight(1f))
+        if (on) Icon(Ic.CHECK, LocalAccent.current)
+    }
     Sheet(stringResource(R.string.board_start_page), onDismiss) {
         Group {
-            visible.forEach { p ->
-                item {
-                    Row(
-                        Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable { update { it.copy(startPage = p.index) }; onDismiss() }.padding(horizontal = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        T(pageName(p), 16.sp, 500, SK.text, Modifier.weight(1f))
-                        if (p == start) Icon(Ic.CHECK, LocalAccent.current)
-                    }
-                }
-            }
+            item { choice(stringResource(R.string.board_start_last), !config.startFixed) { it.copy(startFixed = false) } }
+            visible.forEach { p -> item { choice(pageName(p), config.startFixed && p == start) { it.copy(startPage = p.index, startFixed = true) } } }
         }
         T(stringResource(R.string.board_start_page_note), 13.sp, 400, SK.muted, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), lineHeight = 18.sp)
     }
@@ -523,6 +537,11 @@ fun BoardEditorScreen(id: String, config: AppConfig, update: Update, nav: Nav, e
                     onRemove = { j -> removeAt(s, j) },
                 )
             }
+            // what this page's cards still need, asked here (a waiting page comes on with it)
+            val cards = board.slots.flatten()
+            if (CardType.MUSIC in cards) PermHint(Perm.NOTIFICATIONS, stringResource(R.string.board_music_need))
+            if (CardType.AGENDA in cards) PermLine(Perm.CALENDAR)
+            if (CardType.MEMORIES in cards && config.photoFolders.isEmpty()) Section(null) { item { NavRow(stringResource(R.string.board_pick_folder), { nav.push(Routes.PHOTOS) }) } }
             if (board.slots.any { it.size > 1 }) TipLine(Tip.STACK_SWIPE.line)
 
             More {

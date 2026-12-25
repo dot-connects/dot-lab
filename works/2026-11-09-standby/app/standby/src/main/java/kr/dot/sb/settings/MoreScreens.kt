@@ -2,6 +2,7 @@
 
 package kr.dot.sb.settings
 
+import kr.dot.sb.ui.board.currentFace
 import androidx.annotation.StringRes
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
@@ -72,7 +73,7 @@ import java.time.temporal.ChronoUnit
 
 /** The whole StandBy surface at [state] on page [page] (notification and alarm previews draw the real overlays). */
 private fun rootSlide(name: String, config: AppConfig, page: Int = Pages.CLOCK, state: (kr.dot.sb.ui.state.StandbyState) -> kr.dot.sb.ui.state.StandbyState) = Slide(name) { l ->
-    RootImpl(state(l.state), config.copy(startPage = page), StandbyActions.NONE, Modifier.fillMaxSize(), { _, _ -> }, RootStart())
+    RootImpl(state(l.state), config.copy(startPage = page), StandbyActions.NONE, Modifier.fillMaxSize(), { _, _ -> }, RootStart(face = currentFace(config)))
 }
 
 /** A stand-in where StandBy draws nothing of its own (mockup `.stand`). */
@@ -280,8 +281,12 @@ fun OnOffScreen(config: AppConfig, update: Update, nav: Nav, env: SettingsEnv, b
             item {
                 Column {
                     SwitchRow(stringResource(R.string.more_onoff_charge), config.startOnCharge, { v -> update { it.copy(startOnCharge = v) } }, subtitle = stringResource(R.string.more_onoff_charge_sub))
-                    // plan-r15 B4/F3: the four grants charge-start needs, asked in turn from one line
-                    if (config.startOnCharge) PermLine(Perm.CHARGE_START)
+                    // what stops the charge start first, then the screen saver warning, then what only makes it quicker
+                    if (config.startOnCharge) {
+                        PermLine(Perm.START_NEEDS)
+                        PermLine(Perm.SCREEN_SAVER)
+                        PermHint(Perm.NOTIFICATIONS, stringResource(R.string.clock_perm_notif_start))
+                    }
                 }
             }
             item {
@@ -340,7 +345,9 @@ private fun UnfoldSection(config: AppConfig, update: Update, env: SettingsEnv) {
     Section(null) {
         item {
             Column {
-                ControlRow(stringResource(R.string.more_unfold_when), note = stringResource(if (moodOn) R.string.more_unfold_note_mood else R.string.more_unfold_note_board)) {
+                ControlRow(stringResource(R.string.more_unfold_when), note = stringResource(if (moodOn) R.string.more_unfold_note_mood else R.string.more_unfold_note_board) +
+                    // a new install has that page off until it has photos to show
+                    if (!moodOn && "book" in config.pagesWaiting && config.photoFolders.isEmpty()) " " + stringResource(R.string.more_unfold_wait) else "") {
                     Segmented(listOf(stringResource(R.string.model_unfold_board), stringResource(R.string.model_unfold_mood)), config.onUnfold.ordinal, { i -> update { it.copy(onUnfold = UnfoldAction.entries[i]) } })
                 }
                 PermLine(Perm.FULL_SCREEN)
@@ -734,7 +741,7 @@ private val FONT_NAMES = mapOf(
 @Composable
 fun AboutScreen(config: AppConfig, nav: Nav, env: SettingsEnv, back: () -> Unit) {
     var resetting by rememberSaveable { mutableStateOf(false) }
-    val missing = Perms.forConfig(config).filter { env.granted[it] != true }
+    val missing = Perms.wanted(config, env.granted)
     Page(stringResource(R.string.more_about_title), back) {
         Section(stringResource(R.string.lang_title)) { item { LanguagePicker(Modifier.fillMaxWidth().padding(16.dp)) } }
         Section(null, footer = stringResource(R.string.more_about_footer)) {

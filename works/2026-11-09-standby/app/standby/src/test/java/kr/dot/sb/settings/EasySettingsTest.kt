@@ -1,5 +1,6 @@
 package kr.dot.sb.settings
 
+import kr.dot.sb.ui.theme.wordsWhole
 import kr.dot.sb.model.AppConfig
 import kr.dot.sb.model.DisplayOff
 import kr.dot.sb.model.Layout
@@ -59,11 +60,43 @@ class EasySettingsTest {
         assertFalse(PermWalk.starts(fresh = false, done = true, storedVersion = 15, again = true))
     }
 
+    /** r56: only the two grants ChargeRules.decide refuses without count; the listener and the screen saver do not. */
+    @Test fun startNeedsAreWhatTheChargeStartRefusesWithout() {
+        fun shows(post: Boolean, full: Boolean) = kr.dot.sb.platform.ChargeRules.decide(true, true, false, true, false, post, full) == kr.dot.sb.platform.ChargeVerdict.LAUNCH
+        for (post in listOf(true, false)) for (full in listOf(true, false)) for (rest in listOf(true, false)) {
+            val granted = Perm.entries.associateWith { rest } + mapOf(Perm.POST to post, Perm.FULL_SCREEN to full)
+            assertEquals("$granted", shows(post, full), Perm.startLeft(granted) == 0)
+        }
+    }
+
+    /** r56: a new install with its two grants has nothing left to allow; a page that is on counts what it shows empty. */
+    @Test fun onlyWhatIsOnIsCounted() {
+        val none = Perm.entries.associateWith { it == Perm.SCREEN_SAVER }
+        val f = kr.dot.sb.model.Presets.fresh()
+        assertEquals(Perm.START_NEEDS, Perms.wanted(f, none))
+        assertEquals(emptyList<Perm>(), Perms.wanted(f, none + Perm.START_NEEDS.associateWith { true }))
+        assertFalse(Perms.wantsFolder(f))
+        assertEquals(emptyList<Perm>(), Perms.wanted(f.copy(startOnCharge = false), none))
+        assertEquals(Perm.START_NEEDS + listOf(Perm.NOTIFICATIONS, Perm.CALENDAR), Perms.wanted(AppConfig(), none)) // every page on
+        assertTrue(Perms.wantsFolder(AppConfig()))
+    }
+
+    @Test fun koreanWordsStayWholeAndReadPlain() {
+        fun whole(s: String) = androidx.compose.ui.text.AnnotatedString(s).wordsWhole(on = true).text
+        assertEquals("수\u2060면 소\u2060리, D-day 7일", whole("수면 소리, D-day 7일"))
+        assertEquals("plain", whole("plain"))
+        assertEquals("", whole(""))
+    }
+
     /** plan-r15 F10: the pull-down nudge comes first; a seen tip never comes back; the tent gets only its own. */
     @Test fun tipsNeverRepeat() {
         val clock = TipContext(Pages.CLOCK)
-        assertEquals(Tip.PULL_DOWN, Tips.pick(AppConfig(), clock))
-        val seen = AppConfig(tipsSeen = setOf(Tip.PULL_DOWN.name))
+        // r56: first the pages at the sides, until swiped or said often enough; nothing to say with one page
+        assertEquals(Tip.PAGE_SWIPE, Tips.pick(AppConfig(), clock))
+        assertEquals(Tip.PULL_DOWN, Tips.pick(AppConfig(), clock, sideShown = Tips.SIDE_MAX))
+        assertEquals(Tip.PULL_DOWN, Tips.pick(AppConfig(boards = emptyList(), pagesOff = setOf("widgets", "photos")), clock))
+        assertEquals(Tip.PULL_DOWN, Tips.pick(AppConfig(tipsSeen = setOf(Tip.PAGE_SWIPE.name)), clock))
+        val seen = AppConfig(tipsSeen = setOf(Tip.PAGE_SWIPE.name, Tip.PULL_DOWN.name))
         assertEquals(Tip.CLOCK_SWIPE, Tips.pick(seen, clock))
         assertEquals(Tip.CLOCK_HOLD, Tips.pick(seen.copy(tipsSeen = seen.tipsSeen + Tip.CLOCK_SWIPE.name), clock))
         assertNull(Tips.pick(AppConfig(tipsSeen = Tip.entries.map { it.name }.toSet()), clock))

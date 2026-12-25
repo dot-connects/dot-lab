@@ -189,8 +189,8 @@
     <!-- NightMode / DisplayOff / UnfoldAction / SleepSound / TimerAlert -->
     <string name="model_night_auto">When the room gets dark</string>
     <string name="model_night_schedule">At set times</string>
-    <string name="model_displayoff_auto">When the room is dark</string>
-    <string name="model_displayoff_20s">After 20 seconds</string>
+    <string name="model_displayoff_auto">Dark room</string>
+    <string name="model_displayoff_20s">20 sec</string>
     <string name="model_displayoff_never">Never</string>
     <string name="model_unfold_board">Unfolded screen</string>
     <string name="model_unfold_mood">Mood light</string>

@@ -37,6 +37,37 @@ class PagesTest {
         assertNull(Pages.position(noWidgets, 0))
     }
 
+    private val none = Perm.entries.associateWith { false }
+
+    @Test fun aNewInstallHasFourPagesAndNoCardTwice() {
+        val f = kr.dot.sb.model.Presets.fresh()
+        assertEquals(listOf("widgets", "clock", "desk", "bed"), Pages.visible(f).map { it.id })
+        assertEquals(8, Pages.all(f).size)
+        for (b in f.boards) assertEquals(b.id, b.slots.flatten().distinct().size, b.slots.flatten().size)
+        assertEquals(f, ConfigCodec.decode(ConfigCodec.encode(f)))
+    }
+
+    @Test fun waitingPagesComeOnWithTheirGrant() {
+        val f = kr.dot.sb.model.Presets.fresh()
+        assertEquals(f, Pages.openWaiting(f, none, foldable = true))
+        val heard = Pages.openWaiting(f, none + (Perm.NOTIFICATIONS to true), foldable = true)
+        assertEquals(listOf("widgets", "clock", "desk", "music", "bed"), Pages.visible(heard).map { it.id })
+        val photos = f.withPhotoFolders(listOf("content://t/tree/a"))
+        assertEquals(listOf("widgets", "photos", "clock", "desk", "bed"), Pages.visible(Pages.openWaiting(photos, none, foldable = false)).map { it.id })
+        assertTrue("book" in Pages.visible(Pages.openWaiting(photos, none, foldable = true)).map { it.id })
+        assertTrue("modular" in Pages.visible(Pages.openWaiting(f, none + mapOf(Perm.NOTIFICATIONS to true, Perm.CALENDAR to true), foldable = false)).map { it.id })
+    }
+
+    @Test fun aPageTheUserSwitchedOffStaysOff() {
+        val f = Pages.openWaiting(kr.dot.sb.model.Presets.fresh(), none + (Perm.NOTIFICATIONS to true), foldable = false)
+        val off = Pages.setOn(f, Pages.all(f).first { it.id == "music" }, false)
+        assertEquals(off, Pages.openWaiting(off, none + (Perm.NOTIFICATIONS to true), foldable = false))
+        // an older save has no waiting pages: a grant changes nothing there
+        val old = ConfigCodec.decode("""{"v":17,"pagesOff":["photos"],"photoFolders":["content://t/tree/a"]}""")
+        assertEquals(old, Pages.openWaiting(old, Perm.entries.associateWith { true }, foldable = true))
+        assertEquals(false, old.startFixed)
+    }
+
     @Test fun deskIsNeverDeletedOtherBoardsAre() {
         val desk = c.boards.indexOfFirst { it.id == BoardOps.DESK }
         assertEquals(c, BoardOps.delete(c, desk))

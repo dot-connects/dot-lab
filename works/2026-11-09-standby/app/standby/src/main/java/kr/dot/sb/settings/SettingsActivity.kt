@@ -75,7 +75,9 @@ class SettingsActivity : ComponentActivity() {
             val adGate = kr.dot.sb.data.rememberAdGate()
             val config by ConfigStore.flow(this).collectAsState()
             // app start and every toggle: the job exists iff the option is on
-            androidx.compose.runtime.LaunchedEffect(config.startOnCharge) { kr.dot.sb.platform.ChargeStart.sync(this@SettingsActivity) }
+            androidx.compose.runtime.LaunchedEffect(config.startOnCharge, granted.value) { kr.dot.sb.platform.ChargeStart.sync(this@SettingsActivity) }
+            // a grant or a picked folder switches on the pages that waited for it
+            androidx.compose.runtime.LaunchedEffect(config, granted.value) { update { Pages.openWaiting(it, granted.value, Perms.isFoldable(this@SettingsActivity)) } }
             // StandBy opens settings at a section: "board:<id>", "clock:<FACE>", "photos" (the folder list), or a permission need
             val section = intent.getStringExtra("section")
             var stack by rememberSaveable {
@@ -106,6 +108,8 @@ class SettingsActivity : ComponentActivity() {
             val endFirstRun = {
                 runCatching { walkDoneFile().createNewFile(); againFile().delete() }
                 firstRun = false
+                // a restored backup still holds the last page of the old phone: start on the clock unless a page was picked
+                update { if (it.startFixed) it else it.copy(startPage = Pages.CLOCK) }
                 stack = listOf(Routes.HOME)
             }
             restart = { stack = listOf(Routes.FIRST_RUN) }
@@ -233,7 +237,8 @@ class SettingsActivity : ComponentActivity() {
         contentResolver.persistedUriPermissions.forEach { p ->
             runCatching { contentResolver.releasePersistableUriPermission(p.uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
         }
-        update { AppConfig() }
+        update { kr.dot.sb.model.Presets.fresh() }
+        kr.dot.sb.ui.board.LastCard.write(this, kr.dot.sb.ui.board.LastCard.CLOCK_FACE, "")
         runCatching { walkDoneFile().delete(); againFile().createNewFile() }
         firstRun = true
         restart()

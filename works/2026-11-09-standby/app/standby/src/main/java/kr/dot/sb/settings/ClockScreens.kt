@@ -1,5 +1,6 @@
 package kr.dot.sb.settings
 
+import kr.dot.sb.ui.board.currentFace
 import androidx.compose.ui.res.stringResource
 import kr.dot.sb.R
 import androidx.compose.foundation.background
@@ -78,15 +79,16 @@ internal val MAIN_FACES = listOf(FaceId.DIGITAL, FaceId.FLIP, FaceId.ANALOG, Fac
 
 @Composable
 fun ClockScreen(config: AppConfig, update: Update, nav: Nav, back: () -> Unit) {
-    var sel by rememberSaveable { mutableStateOf(config.myClocks.firstOrNull() ?: FaceId.DIGITAL) }
+    // a tile tap is the change itself: the stand opens on this clock (it remembers its last clock in the same place)
+    val sel = currentFace(config)
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var undo by remember { mutableStateOf<Pair<FaceId, FaceId>?>(null) } // from, to
+    fun use(f: FaceId) = kr.dot.sb.ui.board.LastCard.write(ctx, kr.dot.sb.ui.board.LastCard.CLOCK_FACE, f.name)
     val own = rememberOwnPhotos(config.photoFolders)
     val state = remember(config, own) { Sample.state(config).withPhotos(own) }
     val first = Slide(stringResource(spec(sel).label)) { l -> ClockFace(sel, config.clockStyle(sel), l.state.withPhotos(own), Modifier.fillMaxSize(), analog = config.analogStyle) }
     var citySheet by remember { mutableStateOf(false) }
     var weatherSheet by remember { mutableStateOf(false) }
-    LaunchedEffect(config.myClocks) {
-        if (sel !in config.myClocks) sel = config.myClocks.firstOrNull() ?: FaceId.DIGITAL
-    }
     Box(Modifier.fillMaxSize()) {
     // plan-r15 F2: only this screen's clock (no swipe to the other pages' settings)
     Page(
@@ -97,13 +99,13 @@ fun ClockScreen(config: AppConfig, update: Update, nav: Nav, back: () -> Unit) {
         // r5: my clocks as big tiles, two to a row, in the order the clock screen swipes through them
         config.myClocks.chunked(2).forEachIndexed { r, pair ->
             Row(Modifier.fillMaxWidth().padding(top = if (r == 0) 6.dp else TILE_GAP), horizontalArrangement = Arrangement.spacedBy(TILE_GAP)) {
-                pair.forEach { f -> GalleryCard(f, f == sel, config, state, Modifier.weight(1f)) { sel = f } }
+                pair.forEach { f -> GalleryCard(f, f == sel, config, state, Modifier.weight(1f), pill = true) { if (f != sel) { undo = sel to f; use(f) } } }
                 if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
         }
         Section(null) {
-            item { NavRow(stringResource(R.string.clock_add), { nav.push(Routes.CLOCKS_ROTATE) }, lead = { T("01", 11.sp, 500, SK.muted, mono = true) }) }
-            item { NavRow(stringResource(R.string.clock_customize), { nav.push(Routes.clock(sel)) }, subtitle = stringResource(spec(sel).label), value = stringResource(R.string.clock_customize_value), lead = { T("02", 11.sp, 500, SK.muted, mono = true) }) }
+            item { NavRow(stringResource(R.string.clock_add), { nav.push(Routes.CLOCKS_ROTATE) }, lead = { Icon(Ic.PLUS, SK.text, 20.dp) }) }
+            item { NavRow(stringResource(R.string.clock_customize), { nav.push(Routes.clock(sel)) }, subtitle = stringResource(spec(sel).label) + " · " + stringResource(R.string.clock_customize_value), lead = { Icon(Ic.EDIT, SK.text, 20.dp) }) }
         }
         // plan-r15 F1b: the global time and place settings (날씨 지역 feeds the info line, 하루 막대 and the weather card)
         Section(null) {
@@ -119,6 +121,10 @@ fun ClockScreen(config: AppConfig, update: Update, nav: Nav, back: () -> Unit) {
         }
         TipLine(Tip.CLOCK_SWIPE.line)
         More { WorldCitiesSection(config, update) { citySheet = true } }
+    }
+    undo?.let { (from, to) ->
+        val name = stringResource(spec(to).label)
+        Box(Modifier.align(Alignment.BottomCenter).padding(16.dp)) { UndoBar(stringResource(R.string.clock_switched, name, name.ro()), undo!!, { use(from) }) { undo = null } }
     }
     if (weatherSheet) CitySheet(stringResource(R.string.clock_weather_place), taken = emptySet(), onDismiss = { weatherSheet = false }) { c -> update { it.copy(city = c) }; weatherSheet = false }
     if (citySheet) {
@@ -226,11 +232,15 @@ private fun MyStrip(my: List<FaceId>, config: AppConfig, state: StandbyState, up
 }
 
 @Composable
-internal fun GalleryCard(face: FaceId, on: Boolean, config: AppConfig, state: StandbyState, modifier: Modifier, index: Int? = null, onClick: () -> Unit) {
-    SelectCell(on, modifier, onClick, label = stringResource(R.string.clock_select, stringResource(spec(face).label))) {
+internal fun GalleryCard(face: FaceId, on: Boolean, config: AppConfig, state: StandbyState, modifier: Modifier, index: Int? = null, pill: Boolean = false, onClick: () -> Unit) {
+    SelectCell(on, modifier, onClick, label = stringResource(R.string.clock_select, stringResource(spec(face).label)), dot = !pill) {
         Thumb(face, config, state, inSlot = true, border = null)
         Row(Modifier.fillMaxWidth().padding(start = 2.dp, end = 2.dp, top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             T(stringResource(spec(face).label), 12.5.sp, 500, SK.text, Modifier.weight(1f, fill = false), maxLines = 1)
+            // beside the name: over the picture it hid the first digit
+            if (on && pill) Box(Modifier.padding(start = 6.dp).clip(RoundedCornerShape(50)).background(SK.accent).padding(horizontal = 8.dp, vertical = 2.dp)) {
+                T(stringResource(R.string.clock_now_pill), 11.5.sp, 800, SK.onAccent, maxLines = 1)
+            }
             if (index != null) T("%02d".format(index), 10.5.sp, 500, SK.muted, mono = true)
         }
     }

@@ -154,6 +154,15 @@ private fun BoxScope.Scene(tip: Tip, config: AppConfig, state: StandbyState, fac
             }
             Touch(0.5f, 0.06f + 0.62f * ease(t, 0.3f, 1.1f), visible(t, 0.12f, 1.2f))
         }
+        Tip.PAGE_SWIPE -> {
+            val move = ease(t, 0.5f, 1.1f) * (1f - ease(t, 2.6f, 3.2f))
+            repeat(2) { i ->
+                Box(Modifier.fillMaxSize().graphicsLayer { translationX = (i - move) * size.width }) {
+                    if (i == 0) DemoClock(face, config, state) else BoardView(widgetsBoard(config), state, config, StandbyActions.NONE, Modifier.fillMaxSize())
+                }
+            }
+            Touch(0.77f - 0.52f * move, 0.5f, visible(t, 0.2f, 1.2f))
+        }
         Tip.CLOCK_SWIPE -> {
             val step = (t / 2f).toInt().coerceAtMost(2)
             val local = t - step * 2f

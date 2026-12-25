@@ -51,7 +51,9 @@
     <string name="card_date_dow_md">%1$s %2$s</string>
     <string name="card_date_md_dow">%1$s %2$s</string>
     <string name="card_day_pct">하루의 %1$d%%</string>
-    <string name="card_dday_add">D-day를 추가해 주세요</string>
+    <string name="card_dday_add">설정에서 내 날짜로 바꿔요</string>
+    <string name="card_dday_new_year">새해</string>
+    <string name="card_info_day">%1$d일 |(%2$s)</string>
     <plurals name="card_dday_elapsed">
         <item quantity="other">%1$d일 지남</item>
     </plurals>
@@ -101,7 +103,6 @@
         <item quantity="other">%1$d년 전 이맘때</item>
     </plurals>
     <string name="card_mem_none">보여줄 사진이 없어요</string>
-    <string name="card_mem_pick">%1$s · 눌러서 고르기</string>
     <plurals name="card_mem_today">
         <item quantity="other">%1$d년 전 오늘</item>
     </plurals>

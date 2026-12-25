@@ -29,6 +29,17 @@ class ConfigStoreTest {
         assertEquals(NightMode.OFF, c.nightMode)
     }
 
+    private fun updated() {
+        val i = ctx.packageManager.getPackageInfo(ctx.packageName, 0).apply { firstInstallTime = 1; lastUpdateTime = 2 }
+        org.robolectric.Shadows.shadowOf(ctx.packageManager).installPackage(i)
+    }
+
+    /** An app updated from a version that never saved anything was showing every page: they stay. */
+    @Test fun anUpdateWithNothingSavedKeepsEveryPage() {
+        updated()
+        assertEquals(8, Pages.visible(ConfigStore.flow(ctx).value).size)
+    }
+
     // ---- plan-r15 C8: a save that does not decode never costs the user their settings ----
 
     @Test fun aBrokenSaveRestoresTheBackupAndKeepsTheRawText() {
@@ -57,8 +68,12 @@ class ConfigStoreTest {
         assertEquals("{broken", prefs.getString(ConfigStore.BACKUP, null))
     }
 
+    /** r56: a new install starts with the four full pages; saved at once, so an update right after keeps them. */
     @Test fun nothingSavedIsNotAFailure() {
-        assertEquals(kr.dot.sb.model.AppConfig(), ConfigStore.flow(ctx).value)
+        assertEquals(kr.dot.sb.model.Presets.fresh(), ConfigStore.flow(ctx).value)
+        updated()
+        ConfigStore.forgetMemory()
+        assertEquals(kr.dot.sb.model.Presets.fresh(), ConfigStore.flow(ctx).value)
         assertNull(prefs.getString(ConfigStore.BROKEN, null))
         ConfigStore.update(ctx) { it.copy(startPage = 3) }
         assertEquals(3, ConfigCodec.decode(prefs.getString(ConfigStore.BACKUP, null)).startPage)

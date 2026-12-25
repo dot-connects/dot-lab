@@ -112,7 +112,7 @@ private class BatteryLook(val e: Env, val b: BatteryInfo) {
 
 @Composable
 internal fun BatteryCard(e: Env, state: StandbyState, config: AppConfig, actions: StandbyActions) {
-    val b = state.battery ?: return StateCard(e, Ic.BATT, stringResource(R.string.card_battery), Ic.BATT, null, null, null)
+    val b = state.battery ?: return EmptyCard(e, Ic.BATT, stringResource(R.string.card_battery), null, null)
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val l = remember(e, b) { BatteryLook(e, b) }
     val frac by animateFloatAsState(if (b.kind == ChargeKind.PROTECT || b.kind == ChargeKind.FULL) 1f else b.pct / 100f, tween(800), label = "fill")

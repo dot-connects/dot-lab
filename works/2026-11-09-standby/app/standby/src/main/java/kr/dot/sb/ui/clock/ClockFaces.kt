@@ -185,7 +185,11 @@ internal data class FaceData(
     val dateShort: String,
     val day: Int,
     val month: Int,
+    /** The "9일 (월)" / "Mon 9" of an info line, cut into runs; the odd ones are the weekday (accent). */
+    val dayRuns: List<String>,
     val temp: String?,
+    /** "서울 7°": a bare number does not say where. */
+    val tempPlace: String?,
     /** Weather condition (theme C pills draw its glyph). */
     val cond: kr.dot.sb.ui.state.WeatherCondition? = null,
     val weatherLine: String?,
@@ -233,7 +237,9 @@ internal data class FaceData(
                 alarmShortLabel = a?.let { ctx.getString(R.string.card_alarm_short, if (s.use24h) "${it.hour}:${timeParts(it, true).second}" else timeParts(it, false).let { (ah, am) -> "$ah:$am" }) },
                 dateShort = ctx.dateMdDow(s.now.toLocalDate(), ctx.dowShort(s.now.toLocalDate())),
                 day = s.now.dayOfMonth, month = s.now.monthValue,
+                dayRuns = ctx.getString(R.string.card_info_day, s.now.dayOfMonth, ctx.dowShort(s.now.toLocalDate())).split('|'),
                 temp = s.weather?.let { "${it.tempC}°" },
+                tempPlace = s.weather?.let { "${it.city} ${it.tempC}°".trim() },
                 cond = s.weather?.condition,
                 weatherLine = s.weather?.let { "${it.tempC}° ${ctx.getString(it.condition.label)}" },
                 city = s.weather?.city,

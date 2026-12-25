@@ -92,9 +92,12 @@ object ChargeRules {
 object ChargeStart {
     const val EXTRA = "kr.dot.sb.CHARGE_START"
     private const val JOB_ID = 4101
+    internal const val WATCH_ID = 4102
+    private const val WATCH_MS = 5 * 60_000L
     private const val NOTIF_ID = 8
     private const val HANDLED_KEY = "plugHandled"
     private const val USED_KEY = "used"
+    private const val SHOWN_KEY = "shown"
     /** Last ACTION_SCREEN_ON (elapsedRealtime), to tell a phone with no lock from a real unlock. */
     @Volatile var screenOnAt = 0L
 
@@ -108,10 +111,85 @@ object ChargeStart {
         js.schedule(b.build())
     }
 
-    /** App start, boot, package update, option change: make the job exist iff the option is on. */
+    /** App start, boot, package update, a changed option or grant: make the job exist iff the option is on. */
     fun sync(ctx: Context) {
-        if (on(ctx)) arm(ctx, 0, replace = false) else ctx.getSystemService(JobScheduler::class.java).cancel(JOB_ID)
+        if (!on(ctx)) return ctx.getSystemService(JobScheduler::class.java).run { cancel(JOB_ID); cancel(WATCH_ID) }
+        // off the charger there is no plug session: a stale "handled" (its unplug was never heard) ends here
+        if (plugged(ctx) == 0) onEvent(ctx, StartEvent.UNPLUG_CONFIRMED) else { arm(ctx, 0, replace = false); watch(ctx, now = true) }
     }
+
+    /**
+     * Without a connected listener nobody hears the screen go off or the charger come out. This job stands in for it while
+     * plugged in: [now] = it first stays up for [WATCH_MS] and hears both at once ([listen]; after a plug-in, a closed
+     * stand, an opened app), otherwise it looks once every [WATCH_MS] ([look]). It ends at the unplug, which arms the
+     * charging job. Nothing to do while the listener is there, the option is off or no notification may be posted.
+     */
+    internal fun watch(ctx: Context, now: Boolean) {
+        if (!on(ctx) || heard() || !mayPost(ctx)) return
+        val b = JobInfo.Builder(WATCH_ID, ComponentName(ctx, ChargeJobService::class.java)).setPersisted(true)
+            .setExtras(android.os.PersistableBundle().apply { putInt(NOW, if (now) 1 else 0) })
+            .setMinimumLatency(if (now) 0 else WATCH_MS)
+        ctx.getSystemService(JobScheduler::class.java).schedule(b.build())
+    }
+
+    private const val NOW = "now"
+    private fun heard() = ListenerBus.listener?.get() != null
+    private fun mayPost(ctx: Context) = ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+    private var stopWatch: (() -> Unit)? = null
+    internal fun stopWatch() { stopWatch?.invoke() }
+
+    /** The watch job. [finish] ends it; only then is the next one scheduled (the same id would stop the running one). */
+    internal fun onWatch(ctx: Context, now: Boolean, finish: () -> Unit) = if (now) listen(ctx, finish) else look(ctx, finish)
+    internal fun isNow(extras: android.os.PersistableBundle?) = extras?.getInt(NOW) == 1
+
+    /** One look ([StartPolicy.watch]). An unplug counts only when it lasts [StartPolicy.FLAP_MS] (a pad flaps). */
+    private fun look(ctx: Context, finish: () -> Unit) {
+        val next = { finish(); watch(ctx, now = false) }
+        when (decideWatch(ctx)) {
+            StartPolicy.Watch.UNPLUGGED -> Handler(Looper.getMainLooper()).postDelayed({
+                if (plugged(ctx) == 0) { finish(); onEvent(ctx, StartEvent.UNPLUG_CONFIRMED) } else next()
+            }, StartPolicy.FLAP_MS)
+            StartPolicy.Watch.SHOW -> if (heard() || !fire(ctx, "start 판단 · 확인 작업", next)) next()
+            StartPolicy.Watch.WAIT -> next()
+        }
+    }
+
+    private fun decideWatch(ctx: Context) = StartPolicy.watch(
+        plugged(ctx) != 0, ctx.getSystemService(PowerManager::class.java).isInteractive, StandbyPresence.alive, prefs(ctx).getBoolean(SHOWN_KEY, false),
+    )
+
+    /** [WATCH_MS] of hearing the screen go off (look then, once the lock is on) and the charger come out. */
+    private fun listen(ctx: Context, finish: () -> Unit) {
+        val app = ctx.applicationContext
+        val h = Handler(Looper.getMainLooper())
+        var over = false
+        lateinit var rx: BroadcastReceiver
+        fun end(then: () -> Unit) {
+            if (over) return
+            over = true
+            h.removeCallbacksAndMessages(null)
+            runCatching { app.unregisterReceiver(rx) }
+            stopWatch = null
+            then()
+        }
+        val unplugged = Runnable { if (plugged(app) == 0) end { finish(); onEvent(app, StartEvent.UNPLUG_CONFIRMED) } }
+        val dark = Runnable { if (decideWatch(app) == StartPolicy.Watch.SHOW) end { look(app, finish) } }
+        rx = object : BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) {
+                if (i.action == Intent.ACTION_SCREEN_OFF) { h.removeCallbacks(dark); h.postDelayed(dark, 1_500) }
+                else { h.removeCallbacks(unplugged); h.postDelayed(unplugged, StartPolicy.FLAP_MS) }
+            }
+        }
+        app.registerReceiver(rx, android.content.IntentFilter(Intent.ACTION_SCREEN_OFF).apply { addAction(Intent.ACTION_POWER_DISCONNECTED) }, Context.RECEIVER_NOT_EXPORTED)
+        stopWatch = { end {} }
+        h.postDelayed({ end { look(app, finish) } }, WATCH_MS)
+        // what may have happened just before
+        h.postDelayed(unplugged, StartPolicy.FLAP_MS)
+        h.postDelayed(dark, StartPolicy.FLAP_MS)
+    }
+
+    /** The stand is up in this plug session (or was asked for): the watch job leaves it at that. */
+    internal fun markShown(ctx: Context) = prefs(ctx).edit().putBoolean(SHOWN_KEY, true).apply()
 
     /**
      * One start event through [StartPolicy]. [sessionAlive] for SCREEN_OFF is what the listener saw when the screen
@@ -123,6 +201,7 @@ object ChargeStart {
         val s = StartState(p.getBoolean(USED_KEY, false), p.getBoolean(HANDLED_KEY, false))
         val (n, launch) = StartPolicy.next(s, e, sessionAlive)
         if (n != s) p.edit().putBoolean(USED_KEY, n.used).putBoolean(HANDLED_KEY, n.plugHandled).apply()
+        if (e == StartEvent.UNPLUG_CONFIRMED) p.edit().putBoolean(SHOWN_KEY, false).apply()
         if (e == StartEvent.UNPLUG_CONFIRMED && on(ctx)) arm(ctx, 0, replace = true)
         // plan-r15 C7: a screen-off with no charger has nothing to start (no log line)
         if (e == StartEvent.SCREEN_OFF && plugged(ctx) == 0) return false
@@ -293,6 +372,7 @@ object ChargeStart {
             ctx, 13, Intent(ctx, StandbyActivity::class.java).putExtra(EXTRA, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
+        markShown(ctx)
         val granted = nm.canUseFullScreenIntent()
         val tap = if (granted) open else PendingIntent.getActivity(
             ctx, 14, Perms.intents(ctx, Perm.FULL_SCREEN).first().addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
@@ -315,8 +395,20 @@ object ChargeStart {
 
 class ChargeJobService : JobService() {
     // plan-r15 C2: true while the posture window runs; the window calls jobFinished. Never re-armed here (plan-r16 T1).
-    override fun onStartJob(params: JobParameters): Boolean = ChargeStart.onEvent(this, StartEvent.JOB, jobDone = { jobFinished(params, false) })
-    override fun onStopJob(params: JobParameters): Boolean { ChargeStart.stopJob(); return false }
+    override fun onStartJob(params: JobParameters): Boolean {
+        if (params.jobId == ChargeStart.WATCH_ID) {
+            ChargeStart.onWatch(applicationContext, ChargeStart.isNow(params.extras)) { jobFinished(params, false) }
+            return true
+        }
+        ChargeStart.watch(this, now = true)
+        return ChargeStart.onEvent(this, StartEvent.JOB, jobDone = { jobFinished(params, false) })
+    }
+    /** The system took the job back: a watch runs again later, a charging job had its one chance. */
+    override fun onStopJob(params: JobParameters): Boolean {
+        if (params.jobId == ChargeStart.WATCH_ID) { ChargeStart.stopWatch(); return true }
+        ChargeStart.stopJob()
+        return false
+    }
 }
 
 /** BOOT_COMPLETED / MY_PACKAGE_REPLACED: persisted jobs normally survive, this is the belt for the cases they do not. */

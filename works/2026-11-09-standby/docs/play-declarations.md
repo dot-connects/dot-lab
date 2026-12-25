@@ -24,18 +24,18 @@ manifest before the next upload.
 ## 2. Full-screen intent (USE_FULL_SCREEN_INTENT declaration)
 
 Category to pick: **Alarm-related / calling is not it → "Other" with the explanation below** (the form asks whether the
-app's core function is alarms or calls; answer honestly: alarm-adjacent).
+app's core function is alarms or calls; answer honestly: neither, the user grants it).
 
 **KO**
-> 풀스크린 인텐트는 알람과 맞물린 두 기능에만 씁니다. (1) 알람 전 미리 밝히기: 사용자가 정한 알람 시각 몇 분 전에 잠금 화면
-> 위로 무드등을 서서히 밝혀 깨워 줍니다. (2) 충전 시작 시계: 화면이 꺼진 채 충전기를 꽂으면 잠금 화면 위에 탁상시계를 띄웁니다.
-> 둘 다 사용자가 켠 설정일 때만 동작하며, 광고나 홍보에는 쓰지 않습니다.
+> 충전을 시작하면 나타나는 시계를 위해 씁니다. 화면이 꺼진 채 충전 중이면 잠금 화면 위에 탁상시계를 띄웁니다. 사용자가 시스템
+> 화면에서 전체 화면 알림을 직접 허용한 뒤에만 띄우고, 거절하면 앱은 사용자가 손으로 여는 시계로 그대로 동작합니다. 폴더블
+> 폰에서는 같은 허용으로 안쪽 화면 무드등(펼쳤을 때, 알람이 울릴 때와 그 전)도 띄웁니다. 광고나 홍보에는 쓰지 않습니다.
 
 **EN**
-> The full-screen intent is used only for two alarm-adjacent features: (1) wake-up glow — a few minutes before the alarm
-> time the user set, a light fades in over the lock screen; (2) charge-start clock — when the charger is plugged in with
-> the screen off, a desk clock is shown over the lock screen. Both run only when the user turned them on, and never for
-> ads or promotion.
+> It is used for the clock that appears when charging starts: while the phone charges with its screen off, a desk clock is
+> shown over the lock screen. This happens only after the user has allowed full-screen notifications on the system screen;
+> if they refuse, the app keeps working as a clock the user opens by hand. On foldable phones the same permission also
+> shows the inner-screen mood light (on unfolding, and at or just before an alarm). It is never used for ads or promotion.
 
 ## 3. Foreground service: mediaPlayback (FOREGROUND_SERVICE_MEDIA_PLAYBACK)
 

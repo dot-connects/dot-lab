@@ -1,7 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="ad_gate_title">Watch an ad to customize</string>
-    <string name="ad_gate_body">Watch one ad and customize freely for 30 minutes</string>
+    <string name="ad_gate_title">One ad, 30 minutes to customize</string>
+    <string name="ad_gate_body">Opens clock colors, fonts and sizes, your own theme, and new pages.</string>
+    <string name="ad_gate_free">Picking clocks and themes is always free.</string>
+    <string name="ad_gate_loading">Loading</string>
+    <plurals name="ad_gate_left">
+        <item quantity="one">%d min left to customize</item>
+        <item quantity="other">%d min left to customize</item>
+    </plurals>
     <string name="ad_gate_watch">Watch ad</string>
-    <string name="ad_gate_cancel">Cancel</string>
+    <string name="ad_gate_cancel">Not now</string>
 </resources>

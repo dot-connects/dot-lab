@@ -1,5 +1,6 @@
 package kr.dot.sb.settings
 
+import kr.dot.sb.ui.board.currentFace
 import androidx.compose.ui.res.stringResource
 import kr.dot.sb.R
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -80,7 +81,7 @@ fun HomeScreen(config: AppConfig, nav: Nav, env: SettingsEnv) {
     val need = stringResource(R.string.clock_need_setup)
     Page(
         stringResource(R.string.app_name), null, preview = Preview(config, pageSlides(config), initial = Pages.start(config)),
-        action = { PlayPill(stringResource(R.string.clock_show_now), env.onShowNow) },
+        action = { PlayPill(stringResource(R.string.clock_show_now), env.onShowNow) }, mini = false,
     ) {
         HomeHeading(stringResource(R.string.clock_home_look))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -92,23 +93,23 @@ fun HomeScreen(config: AppConfig, nav: Nav, env: SettingsEnv) {
         Group {
             item {
                 val saver = Perm.SCREEN_SAVER in missing
-                val badge = if (config.startOnCharge && Perm.CHARGE_START.any { it in missing }) need else null
-                val v = stringResource(if (config.startOnCharge) R.string.clock_on_charge else R.string.clock_manual)
-                HowRow(
-                    stringResource(R.string.clock_auto_onoff), if (saver) stringResource(R.string.clock_saver_warn) else v, Ic.BOLT, { nav.push(Routes.ONOFF) },
-                    alert = saver || badge != null,
-                ) {
-                    if (saver) AccentPill(Perm.SCREEN_SAVER.button) { env.onPerm(Perm.SCREEN_SAVER) }
-                    else if (badge != null) Pill(badge, SK.danger)
+                // what plugging in does right now: a missing grant comes before the screen saver (it does not start at all)
+                val blocked = config.startOnCharge && Perm.startLeft(env.granted) > 0
+                val sub = when {
+                    blocked -> R.string.clock_not_yet
+                    saver -> R.string.clock_saver_warn
+                    config.startOnCharge -> R.string.clock_on_charge
+                    else -> R.string.clock_manual
+                }
+                HowRow(stringResource(R.string.clock_auto_onoff), stringResource(sub), Ic.BOLT, { nav.push(Routes.ONOFF) }, alert = saver || blocked) {
+                    if (blocked) Pill(need, SK.danger)
+                    else if (saver) AccentPill(Perm.SCREEN_SAVER.button) { env.onPerm(Perm.SCREEN_SAVER) }
                 }
             }
             item { HowRow(stringResource(R.string.clock_night_screen), nightValue(config), null, { nav.push(Routes.NIGHT) }, glyph = { HomeIcon(kr.dot.sb.ui.cards.Ic.MOON) }) }
             item {
-                // operator 2026-11-18: 사진 (the folders) moved into 카드 › 추억; its "설정 필요" shows on 카드
-                val used = kr.dot.sb.data.Needs.photos(config) || kr.dot.sb.data.Needs.memory(config)
-                // operator 2026-11-19: 알림·알람 live in 카드 now, so their missing permission shows here too
-                val alerts = (config.showNotifications || config.alarmScreen) && Perm.NOTIFICATIONS in missing
-                val badge = alerts || used && config.photoFolders.isEmpty()
+                // only what a page that is on shows empty: a grant for one of its cards, or the photo folder
+                val badge = Perms.wantsFolder(config) || Perms.wanted(config, env.granted).any { it == Perm.NOTIFICATIONS || it == Perm.CALENDAR || it == Perm.USAGE }
                 HowRow(stringResource(R.string.clock_cards), stringResource(R.string.clock_cards_sub), Ic.GEAR, { nav.push(Routes.CARD_LIST) }) { if (badge) Pill(need, SK.danger) }
             }
         }
@@ -116,9 +117,9 @@ fun HomeScreen(config: AppConfig, nav: Nav, env: SettingsEnv) {
         Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val res = androidx.compose.ui.platform.LocalContext.current.resources
             val fresh = Tip.entries.count { it.name !in config.tipsSeen }
-            FootLink(Ic.TIP, stringResource(R.string.clock_tips_title), if (fresh > 0) res.getQuantityString(R.plurals.clock_new_tips, fresh, fresh) else null, false) { nav.push(Routes.TIPS) }
-            val perms = Perms.forConfig(config).count { env.granted[it] != true }
-            FootLink(Ic.INFO, stringResource(R.string.clock_about), if (perms > 0) res.getQuantityString(R.plurals.clock_perms_needed, perms, perms) else env.versionName.ifEmpty { null }, perms > 0) { nav.push(Routes.ABOUT) }
+            FootLink(Ic.TIP, stringResource(R.string.clock_tips_title), if (fresh > 0) res.getQuantityString(R.plurals.clock_new_tips, fresh, fresh) else null) { nav.push(Routes.TIPS) }
+            val perms = Perms.wanted(config, env.granted).size
+            FootLink(Ic.INFO, stringResource(R.string.clock_about), if (perms > 0) res.getQuantityString(R.plurals.clock_perms_needed, perms, perms) else env.versionName.ifEmpty { null }) { nav.push(Routes.ABOUT) }
         }
     }
 }
@@ -156,7 +157,7 @@ private fun LookCard(title: String, sub: String, modifier: Modifier, onClick: ()
     Column(modifier.clip(RoundedCornerShape(26.dp)).background(SK.surface).clickable(onClickLabel = stringResource(R.string.clock_open, title), onClick = onClick).padding(12.dp)) {
         Box(Modifier.fillMaxWidth().clearAndSetSemantics {}) { picture() }   // reads as its title and sub, not "9:41" per card
         T(title, 16.sp, 800, SK.text, Modifier.padding(start = 4.dp, top = 12.dp), maxLines = 1)
-        T(sub, 12.5.sp, 500, SK.muted, Modifier.padding(start = 4.dp, top = 2.dp), maxLines = 1)
+        T(sub, 12.5.sp, 500, SK.muted, Modifier.padding(start = 4.dp, top = 2.dp), maxLines = 2, lineHeight = 17.sp)
     }
 }
 
@@ -170,7 +171,7 @@ private fun miniLook(config: AppConfig): PreviewLook {
 
 @Composable
 private fun ClockCard(config: AppConfig, modifier: Modifier, onClick: () -> Unit) {
-    val face = config.myClocks.firstOrNull() ?: kr.dot.sb.model.FaceId.DIGITAL
+    val face = currentFace(config)
     val look = miniLook(config)
     val more = config.myClocks.size - 1
     val faceName = stringResource(kr.dot.sb.ui.clock.spec(face).label)
@@ -245,7 +246,7 @@ private fun HowRow(
             if (glyph != null) glyph() else if (ic != null) Icon(ic, if (alert) SK.danger else SK.text, 21.dp)
         }
         Column(Modifier.weight(1f).padding(start = 14.dp, end = 8.dp)) {
-            T(title, 15.5.sp, 700, SK.text, maxLines = 1)
+            T(title, 15.5.sp, 700, SK.text, maxLines = 2)
             T(sub, 12.5.sp, 500, if (alert) SK.danger else SK.muted, Modifier.padding(top = 2.dp), maxLines = 2, lineHeight = 17.sp)
         }
         end()
@@ -254,16 +255,15 @@ private fun HowRow(
 }
 
 
-/** 팁 / 정보 at the foot: a quiet pill link; [alert] = a missing permission (red text). */
+/** 팁 / 정보 at the foot: a quiet pill link, "팁 · 새 팁 3개" (a second line rather than a cut word). */
 @Composable
-private fun androidx.compose.foundation.layout.RowScope.FootLink(ic: Ic, title: String, value: String?, alert: Boolean, onClick: () -> Unit) {
+private fun androidx.compose.foundation.layout.RowScope.FootLink(ic: Ic, title: String, value: String?, onClick: () -> Unit) {
     Row(
         Modifier.weight(1f).heightIn(min = 52.dp).clip(RoundedCornerShape(18.dp)).background(SK.surface).clickable(onClick = onClick).padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(ic, SK.text, 19.dp)
-        T(title, 14.5.sp, 700, SK.text, Modifier.padding(start = 8.dp), maxLines = 1)
-        if (value != null) T(value, 12.5.sp, 600, if (alert) SK.danger else SK.muted, Modifier.weight(1f).padding(start = 8.dp), maxLines = 1, align = TextAlign.End)
+        T(if (value != null) "$title · $value" else title, 14.sp, 600, SK.text, Modifier.weight(1f).padding(start = 8.dp, top = 6.dp, bottom = 6.dp), maxLines = 2, lineHeight = 18.sp)
     }
 }
 

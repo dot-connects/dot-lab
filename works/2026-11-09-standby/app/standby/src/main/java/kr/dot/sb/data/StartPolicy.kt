@@ -21,4 +21,16 @@ object StartPolicy {
         StartEvent.POWER_CONNECTED, StartEvent.JOB -> s.copy(plugHandled = true) to (!s.plugHandled && !sessionAlive)
         StartEvent.UNPLUG_CONFIRMED -> s.copy(plugHandled = false) to false
     }
+
+    enum class Watch { UNPLUGGED, SHOW, WAIT }
+
+    /**
+     * A look while plugged in with no listener connected. SHOW once per plug session: a stand that came up ([shown]) and
+     * was closed stays closed until the next plug-in. A lit screen is someone at the phone.
+     */
+    fun watch(plugged: Boolean, screenOn: Boolean, sessionAlive: Boolean, shown: Boolean): Watch = when {
+        !plugged -> Watch.UNPLUGGED
+        screenOn || sessionAlive || shown -> Watch.WAIT
+        else -> Watch.SHOW
+    }
 }

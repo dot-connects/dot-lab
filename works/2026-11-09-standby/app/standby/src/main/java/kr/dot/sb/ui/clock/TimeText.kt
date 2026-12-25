@@ -79,6 +79,8 @@ internal class Look(
     val shadow: Int = 0,
     /** [Effect.GLOW] strength: blur radius and alpha scale (ThemeTokens.digitGlow). */
     val glow: Float = 1f,
+    /** Blur of [shadow] in em. */
+    val shadowBlur: Float = 0.04f,
 ) {
     companion object {
         fun of(style: ClockStyle, ink: Ink, base: Color = Color(style.color), base2: Color = Color(style.color2), effects: Boolean = true, glow: Float = 1f): Look {
@@ -202,7 +204,7 @@ internal class TimePainter(
             c.drawText(s, x, baseline, paint)
             paint.clearShadowLayer()
         }
-        if (look.shadow != 0) paint.setShadowLayer(size * 0.04f, 0f, size * 0.01f, look.shadow)
+        if (look.shadow != 0) paint.setShadowLayer(size * look.shadowBlur, 0f, size * 0.01f, look.shadow)
         if (rails) {
             // Outline = stroke, then the fill is cleared so overlapping contours of the variable font never show.
             paint.style = Paint.Style.STROKE

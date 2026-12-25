@@ -66,6 +66,8 @@ import kr.dot.sb.ui.theme.LocalInk
 import kr.dot.sb.ui.theme.effectFade
 import kr.dot.sb.ui.theme.LocalTheme
 import kr.dot.sb.ui.theme.drawnTheme
+import kr.dot.sb.ui.theme.readAs
+import kr.dot.sb.ui.theme.wordsWhole
 import kr.dot.sb.ui.theme.StandbyTheme
 import kr.dot.sb.ui.theme.Themes
 import kr.dot.sb.ui.theme.SizeClass
@@ -191,6 +193,8 @@ internal fun Txt(
     num: Boolean = false,
     tracking: Float = 0f,
     leading: Float = 1.15f,
+    /** Words over a photo: a soft dark shadow, so they read on a bright sky. */
+    overPhoto: Boolean = false,
 ) {
     // r13: M PLUS digits only in the Pretendard card font (or an explicit family); 명조/둥근 고딕 draw their own digits.
     // A theme Latin font (TERMINAL mono) takes every Latin/digit run of Pretendard card text, num or not.
@@ -199,7 +203,7 @@ internal fun Txt(
     // 손글씨 (Nanum Pen) draws Latin/digits at about half Pretendard's height: they go to the numeral font (review r13 M4)
     val pen = family == null && tk.cardFont == CardFont.PEN
     val spans = latin || pen || num && (family != null || tk.cardFont == CardFont.GOTHIC)
-    Txt(if (spans) numSpans(text, LocalTheme.current.numerals, weight) else AnnotatedString(text), size, color, modifier, weight, family, cap, lines, align, tnum, maxW, maxCapH, tracking, leading)
+    Txt(if (spans) numSpans(text, LocalTheme.current.numerals, weight) else AnnotatedString(text), size, color, modifier, weight, family, cap, lines, align, tnum, maxW, maxCapH, tracking, leading, overPhoto)
 }
 
 /** Runs of Latin/digits ("11°", "9:30", "C") in the theme's numeral font; Hangul stays in the words font. */
@@ -231,6 +235,8 @@ internal fun Txt(
     tracking: Float = 0f,
     /** Line height / size; multi-line Hangul sentences read better at 1.35 (r7). */
     leading: Float = 1.15f,
+    /** Words over a photo: a soft dark shadow, so they read on a bright sky. */
+    overPhoto: Boolean = false,
 ) {
     val t = LocalTheme.current
     val w = if (family == null) t.cardWeight(weight) else weight
@@ -238,7 +244,7 @@ internal fun Txt(
     val capF = cap ?: if (family == null) t.cardCap else CAP_UI
     val density = LocalDensity.current
     // r13 text glow on card text (not on OUTLINE themes, which glow their plates): faded with the dusk ramp
-    val shadow = (if (family == null) t.tokens.textShadow else null)?.let { g ->
+    val shadow = if (overPhoto) Shadow(Color.Black.copy(alpha = 0.6f), with(density) { Offset(0f, 2.dp.toPx()) }, with(density) { 10.dp.toPx() }) else (if (family == null) t.tokens.textShadow else null)?.let { g ->
         val ink = LocalInk.current
         val f = effectFade(ink.night)
         if (f <= 0f) null else Shadow(ink.ink.copy(alpha = (0.4f + 0.5f * g) * f), Offset.Zero, with(density) { (4f + 14f * g).dp.toPx() })
@@ -266,8 +272,9 @@ internal fun Txt(
     }
     // a slot too small for any text still never asks for a negative or zero size (TextStyle throws on a negative lineHeight)
     fs = fs.coerceAtLeast(1.dp)
+    val drawn = if (lines > 1 && maxW == null) text.wordsWhole() else text
     BasicText(
-        text, modifier.capBox(capF, fs), style = styleOf(fs), maxLines = lines,
+        drawn, modifier.readAs(text, drawn).capBox(capF, fs), style = styleOf(fs), maxLines = lines,
         // Fitted values never ellipsize (§1.5): they were already shrunk to [maxW].
         overflow = if (maxW != null) TextOverflow.Visible else TextOverflow.Ellipsis, softWrap = lines > 1 && maxW == null,
     )
@@ -362,14 +369,20 @@ internal fun TextCard(e: Env, modifier: Modifier = Modifier, horizontal: Alignme
     ) { content() }
 }
 
-/** §5.4 empty / permission / no-data state in the same template: label, icon or text value, detail. */
+/** §5.4 empty / permission / no-data state: icon, [title] and what to do, in the middle of the card. */
 @Composable
-internal fun StateCard(e: Env, icon: Ic, label: String, valueIcon: Ic?, valueText: String?, detail: String?, onTap: (() -> Unit)?) {
-    TextCard(e, Modifier.tap(onTap)) {
-        LabelRow(e, icon, label)
-        if (valueIcon != null) IconView(valueIcon, e.ink.ink3, Modifier.size(min(e.sz.value, e.ch * 0.4f)), e.ink.bg, stroke = true)
-        if (valueText != null) Txt(valueText, e.sz.title, e.ink.ink2, weight = 700, maxW = e.cw)
-        if (detail != null && e.atLeastS) Detail(e, detail)
+internal fun EmptyCard(e: Env, icon: Ic, title: String, detail: String?, onTap: (() -> Unit)?) {
+    Column(
+        Modifier.fillMaxSize().tap(onTap).padding(e.pad),
+        verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        IconView(icon, e.ink.ink2, Modifier.size(min(40.dp, e.ch * 0.3f)), e.ink.bg, stroke = true)
+        Spacer(Modifier.height(max(10.dp, e.gap)))
+        Txt(title, max(16.dp, e.read), e.ink.ink, weight = 700, maxW = e.cw, align = TextAlign.Center)
+        if (detail != null) {
+            Spacer(Modifier.height(10.dp))
+            Txt(detail, max(14.dp, e.meta), e.readInk2, weight = 500, maxW = e.cw, align = TextAlign.Center)
+        }
     }
 }
 

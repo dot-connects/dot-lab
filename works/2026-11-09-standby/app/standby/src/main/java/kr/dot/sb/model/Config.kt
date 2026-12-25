@@ -426,6 +426,8 @@ data class AppConfig(
     val boards: List<Board> = Presets.boards(),
     /** Horizontal page order: widgets, photos, clocks are fixed first three pages (iPhone), then [boards]. */
     val startPage: Int = 2,
+    /** The user picked [startPage] (처음 보이는 페이지): the stand opens on it every time. false = it follows the last page seen. */
+    val startFixed: Boolean = false,
     val use24h: Boolean? = null, // null = follow system
     val nightMode: NightMode = NightMode.AUTO,
     val nightStartHour: Int = 22,
@@ -504,6 +506,11 @@ data class AppConfig(
     val photoIntervalSec: Int = 15,
     /** Fixed pages switched off in 페이지 구성: [PAGE_WIDGETS] / [PAGE_PHOTOS] (the clock page is always on). */
     val pagesOff: Set<String> = emptySet(),
+    /**
+     * Pages ([kr.dot.sb.settings.PageRef.id]) a new install starts without because they would be empty: they come on by
+     * themselves once their grant or folder is there ([kr.dot.sb.settings.Pages.openWaiting]). Empty in every older save.
+     */
+    val pagesWaiting: Set<String> = emptySet(),
     /** plan-r15 B1: SAF tree URIs the user picked (photos page, 추억, 사진 흐림); write with [withPhotoFolders]. */
     val photoFolders: List<String> = emptyList(),
     /** Photos-page chip: one of [photoFolders], null = every folder. A view filter only, never rewrites the list. */
@@ -533,11 +540,22 @@ object Presets {
     fun boards(): List<Board> = listOf(
         b("modular", "한눈에", Layout.TWO2, CardType.WEATHER, CardType.AGENDA, CardType.MUSIC),
         // the usage card exists only in the personal build
-        b("desk", "작업 책상", Layout.BIG2, CardType.CLOCK, CardType.TIMER, if (kr.dot.sb.data.UsageFeature.enabled) CardType.USAGE else CardType.TIMER),
+        b("desk", "작업 책상", Layout.BIG2, CardType.CLOCK, CardType.TIMER, if (kr.dot.sb.data.UsageFeature.enabled) CardType.USAGE else CardType.DDAY),
         b("music", "음악", Layout.TWO, CardType.CLOCK, CardType.MUSIC),
         b("bed", "잠자리", Layout.TWO, CardType.CLOCK, CardType.SLEEP),
         b("book", "펼친 화면", Layout.BIG2,
  CardType.MEMORIES, CardType.WEATHER, CardType.CALENDAR),
+    )
+
+    /** Pages of [fresh] that stay off until their grant or folder is there. */
+    val WAITING = setOf(PAGE_PHOTOS, "modular", "music", "book")
+
+    /**
+     * A new install: 기본 페이지 (시계와 달력), 시계, 작업 책상, 잠자리, all full without a single grant. [AppConfig]'s own
+     * defaults keep every page on: they are what an older save's missing fields read as.
+     */
+    fun fresh(): AppConfig = AppConfig(
+        boards = boards().map { if (it.id in WAITING) it.copy(on = false) else it }, pagesOff = setOf(PAGE_PHOTOS), pagesWaiting = WAITING,
     )
 }
 

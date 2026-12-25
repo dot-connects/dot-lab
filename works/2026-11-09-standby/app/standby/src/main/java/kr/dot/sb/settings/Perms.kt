@@ -46,19 +46,47 @@ enum class Perm(@StringRes val koRes: Int, @StringRes val whyRes: Int, @StringRe
 
     companion object {
         /**
-         * plan-r15 B4/F3 step 3: what "충전하면 자동으로 켜기" needs, checked in this order (screen saver off, then the
-         * listener that sees the plug-in, then the two that let it open over a dark screen).
+         * What "충전하면 자동으로 켜기" cannot do without (ChargeRules.decide): no POST = nothing is posted, no FULL_SCREEN =
+         * only a notification that waits for a tap.
          */
-        val CHARGE_START = listOf(SCREEN_SAVER, NOTIFICATIONS, POST, FULL_SCREEN)
+        val START_NEEDS = listOf(POST, FULL_SCREEN)
+
+        /**
+         * The first run's walk: [START_NEEDS], then the listener. Without the listener the charging job alone starts it:
+         * later (up to minutes), and only when the phone was not in use at the plug-in (nothing hears the screen go off).
+         */
+        val CHARGE_START = START_NEEDS + NOTIFICATIONS
+
+        /** How many of [START_NEEDS] are still to allow; 0 = plugging in really brings the clock up. */
+        fun startLeft(granted: Map<Perm, Boolean>): Int = START_NEEDS.count { granted[it] != true }
     }
 }
 
 object Perms {
+    /**
+     * What is still to allow for what is on now: the charge start, a set-early glow, and the card on top of each slot of the
+     * pages that are on. Everything else is asked where its feature is and never counted.
+     */
+    fun wanted(c: AppConfig, granted: Map<Perm, Boolean>): List<Perm> {
+        val pages = Pages.visible(c).flatMap { p -> p.board?.slots ?: if (p.index == 0) listOf(c.widgetLeft, c.widgetRight) else emptyList() }
+        val cards = pages.mapNotNull { it.firstOrNull() }.toSet()
+        return buildList {
+            if (c.startOnCharge) { addAll(Perm.START_NEEDS); add(Perm.SCREEN_SAVER) }
+            if (CardType.MUSIC in cards || CardType.NOTIF in cards) add(Perm.NOTIFICATIONS)
+            if (CardType.AGENDA in cards) add(Perm.CALENDAR)
+            if (CardType.APPS in cards && c.appsCard.appSource != AppSource.PICKED) add(Perm.USAGE)
+            if (c.glowStartMinBefore > 0) add(Perm.EXACT_ALARM)
+        }.filter { granted[it] != true }
+    }
+
+    /** A page that is on shows photos and no folder is picked. */
+    fun wantsFolder(c: AppConfig): Boolean = c.photoFolders.isEmpty() && (kr.dot.sb.data.Needs.photos(c) || kr.dot.sb.data.Needs.memory(c))
+
     /** Usage access is listed only while an app card takes its apps from usage history. */
     fun forConfig(config: AppConfig): List<Perm> {
         val cards = config.widgetLeft + config.widgetRight + config.boards.flatMap { it.slots.flatten() }
         val usage = CardType.APPS in cards && config.appsCard.appSource != AppSource.PICKED
-        return Perm.entries.filter { it != Perm.USAGE || usage }
+        return (Perm.START_NEEDS + Perm.entries).distinct().filter { it != Perm.USAGE || usage }
     }
 
     fun granted(ctx: Context): Map<Perm, Boolean> {
@@ -100,7 +128,12 @@ object Perms {
     /** Intent that opens the system page for [p]; null for runtime permissions (requested in-app). */
     fun intents(ctx: Context, p: Perm): List<Intent> = when (p) {
         Perm.SCREEN_SAVER -> dreamIntents()
-        Perm.NOTIFICATIONS -> listOf(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        // this app's own switch; the list of every app where a phone has no such page
+        Perm.NOTIFICATIONS -> listOf(
+            Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+                .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, ComponentName(ctx, kr.dot.sb.platform.Listener::class.java).flattenToString()),
+            Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS),
+        )
         Perm.USAGE -> listOf(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, pkg(ctx)), Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
         Perm.FULL_SCREEN -> listOf(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, pkg(ctx)), Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg(ctx)))
         Perm.EXACT_ALARM -> listOf(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, pkg(ctx)), Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg(ctx)))

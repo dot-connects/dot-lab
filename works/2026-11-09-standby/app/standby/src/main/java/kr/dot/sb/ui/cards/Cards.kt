@@ -402,7 +402,7 @@ private fun MediaCard(e: Env, state: StandbyState, actions: StandbyActions, clos
     // r8 (operator "음악이랑 유튜브를 하나로"): one media card shows whatever plays
     val m = state.media
     if (m == null) {
-        StateCard(e, Ic.NOTE, stringResource(R.string.card_media), Ic.NOTE, null, stringResource(R.string.card_media_hint), actions::openMediaApp)
+        EmptyCard(e, Ic.NOTE, stringResource(R.string.card_media), stringResource(R.string.card_media_hint), actions::openMediaApp)
         return
     }
     // r9 (operator, YouTube Music / YouTube refs): one look for music and video in every theme, picked by the slot's shape
@@ -969,11 +969,11 @@ private fun SleepOne(e: Env, state: StandbyState, config: AppConfig, actions: St
 @Composable
 private fun DdayCard(e: Env, config: AppConfig) {
     val ctx = LocalContext.current
-    val dd = config.ddays.filter { !it.date.isBefore(e.today) }.minByOrNull { it.date } ?: config.ddays.firstOrNull()
-    if (dd == null) {
-        StateCard(e, Ic.CALENDAR, "D-day", null, stringResource(R.string.card_dday_add), null, null)
-        return
-    }
+    // no date of the user's own yet: the next New Year's Day, so the card counts from the first look
+    val own = config.ddays.filter { !it.date.isBefore(e.today) }.minByOrNull { it.date } ?: config.ddays.firstOrNull()
+    val dd = own ?: kr.dot.sb.model.DDay(
+        stringResource(R.string.card_dday_new_year), LocalDate.of(if (e.today.dayOfYear == 1) e.today.year else e.today.year + 1, 1, 1),
+    )
     val n = ChronoUnit.DAYS.between(e.today, dd.date)
     val txt = when { n > 0 -> "D-$n"; n == 0L -> "D-DAY"; else -> "D+${-n}" }
     val p = e.p7
@@ -1001,13 +1001,15 @@ private fun DdayCard(e: Env, config: AppConfig) {
         }
         if (showBar) {
             // ponytail: a fixed 100-day countdown window (DDay has no start date); store one if the operator wants it
-            val start = dd.date.minusDays(100)
+            // (the New Year of an empty list runs over the whole year)
+            val span = if (own == null) ChronoUnit.DAYS.between(dd.date.minusYears(1), dd.date) else 100L
+            val start = dd.date.minusDays(span)
             fun days(plural: Int, v: Long) = ctx.resources.getQuantityString(plural, v.toInt(), v.toInt())
-            val left = if (n > 0) days(R.plurals.card_dday_elapsed, (100 - n).coerceAtLeast(0)) + " · " + days(R.plurals.card_dday_left, n)
+            val left = if (n > 0) days(R.plurals.card_dday_elapsed, (span - n).coerceAtLeast(0)) + " · " + days(R.plurals.card_dday_left, n)
                 else if (n == 0L) ctx.getString(R.string.card_today) else days(R.plurals.card_dday_elapsed, -n)
-            val from = ctx.getString(R.string.card_dday_from, ctx.dateMd(start))
+            val from = if (own == null) ctx.getString(R.string.card_dday_add) else ctx.getString(R.string.card_dday_from, ctx.dateMd(start))
             Spacer(Modifier.height(p * 0.8f))
-            Bar(e, (100 - n) / 100f, e.ink.acc, Modifier.height(barH))
+            Bar(e, (span - n) / span.toFloat(), e.ink.acc, Modifier.height(barH))
             Spacer(Modifier.height(LG))
             Row(Modifier.fillMaxWidth()) {
                 if (fitsOneLine("$from    $left", e.meta, 500, iw)) {
@@ -1029,34 +1031,32 @@ private fun DdayCard(e: Env, config: AppConfig) {
 @Composable
 private fun AgendaCard(e: Env, state: StandbyState, actions: StandbyActions) {
     val items = state.agenda
+    if (items == null) return EmptyCard(e, Ic.CALENDAR, stringResource(R.string.model_card_agenda), stringResource(R.string.card_agenda_tap_allow)) { actions.openSettings("calendar") }
+    if (items.isEmpty()) return EmptyCard(e, Ic.CALENDAR, stringResource(R.string.card_agenda_none_left), null, null)
     val p = e.p7
     val cols = if (e.w / e.h >= 1.6f || (e.w >= 560.dp && e.w / e.h >= 1.2f)) 2 else 1
     val room = e.h - p * 2 - e.metaCap - LG * 2 + 12.dp // the last row needs no gap under it
     var rows = (room / e.evStep).toInt().coerceAtLeast(1)
-    if (items != null && items.size > rows * cols) rows = ((room - e.metaCap - LG) / e.evStep).toInt().coerceAtLeast(1)
-    val shown = items.orEmpty().take(rows * cols)
-    val more = items.orEmpty().size - shown.size
+    if (items.size > rows * cols) rows = ((room - e.metaCap - LG) / e.evStep).toInt().coerceAtLeast(1)
+    val shown = items.take(rows * cols)
+    val more = items.size - shown.size
     val ctx = LocalContext.current
     val head = buildAnnotatedString {
         withStyle(SpanStyle(color = e.ink.accText)) { append(ctx.dowLong(e.today)) }
         append(" ${e.today.dayOfMonth}")
-        if (!items.isNullOrEmpty()) withStyle(SpanStyle(color = e.readInk2, fontWeight = FontWeight.Medium)) { append(" · " + ctx.resources.getQuantityString(R.plurals.card_agenda_left, items.size, items.size)) }
+        withStyle(SpanStyle(color = e.readInk2, fontWeight = FontWeight.Medium)) { append(" · " + ctx.resources.getQuantityString(R.plurals.card_agenda_left, items.size, items.size)) }
     }
-    if (!items.isNullOrEmpty() && e.h < 220.dp) return AgendaOne(e, items, head)
-    if (items != null && items.size >= 2 && e.w >= 400.dp && e.w / e.h >= 1.2f) return AgendaWide(e, items, head)
-    Column(Modifier.fillMaxSize().padding(p).tap(if (items == null) ({ actions.openSettings("calendar") }) else null)) {
+    if (e.h < 220.dp) return AgendaOne(e, items, head)
+    if (items.size >= 2 && e.w >= 400.dp && e.w / e.h >= 1.2f) return AgendaWide(e, items, head)
+    Column(Modifier.fillMaxSize().padding(p)) {
         Txt(head, e.meta, e.ink.ink, weight = 700)
         Spacer(Modifier.height(LG * 2))
-        when {
-            items == null -> Txt(stringResource(R.string.card_agenda_tap_allow), e.read, e.readInk2, weight = 500, lines = 2)
-            items.isEmpty() -> Txt(stringResource(R.string.card_agenda_none_left), e.read, e.readInk2, weight = 500)
-            // r15 §2: the rows spread over the height instead of piling up at the top
-            else -> Column(Modifier.weight(1f), verticalArrangement = Arrangement.SpaceEvenly) {
-                shown.chunked(cols).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(p)) {
-                        row.forEach { Box(Modifier.weight(1f)) { EventRow(e, it, it.start) } }
-                        if (row.size < cols) Spacer(Modifier.weight(1f))
-                    }
+        // r15 §2: the rows spread over the height instead of piling up at the top
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.SpaceEvenly) {
+            shown.chunked(cols).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(p)) {
+                    row.forEach { Box(Modifier.weight(1f)) { EventRow(e, it, it.start) } }
+                    if (row.size < cols) Spacer(Modifier.weight(1f))
                 }
             }
         }
@@ -1146,6 +1146,16 @@ internal fun WxIcon(e: Env, ic: Ic, modifier: Modifier) {
 
 /** Weather / calendar inset (mockup P(s)): 7 % of the short side, 12–28 dp. */
 internal val Env.p7: Dp get() = (min(w, h) * 0.07f).coerceIn(12.dp, 28.dp)
+/** The high/low line of the weather card: read from across the room, so a step over the other small lines. */
+private val Env.hiLo: Dp get() = meta * 1.45f
+
+/** "최고 11° · 최저 2°" at [hiLo]; a column too narrow for the words at that size keeps the size and says "11° / 2°". */
+@Composable
+private fun HiLo(e: Env, wx: WeatherInfo, maxW: Dp) {
+    val long = stringResource(R.string.card_wx_hi_lo, wx.highC, wx.lowC)
+    Txt(if (fitsOneLine(long, e.hiLo, 600, maxW * 0.97f)) long else "${wx.highC}° / ${wx.lowC}°", e.hiLo, e.readInk2, weight = 600, num = true, maxW = maxW)
+}
+
 /** One meta line (cap height) and the gap that separates header lines from the hero number. */
 private val Env.metaCap: Dp get() = meta * cap
 private val LG = 8.dp
@@ -1186,7 +1196,7 @@ private fun WeatherBody(e: Env, wx: WeatherInfo, actions: StandbyActions) {
     val p = e.p7
     val iw = e.w - p * 2
     val ih = e.h - p * 2
-    val head = e.metaCap * 2 + LG * 2 // city line + high/low line around the number
+    val head = e.metaCap + e.hiLo * e.cap + LG * 2 // city line + high/low line around the number
     val hours = wx.hourly.take(5)
     val mod = Modifier.fillMaxSize().padding(p).tap(if (wx.offline) actions::retryFeeds else null)
     val now = @Composable { cap: Dp, maxW: Dp, sky: Boolean ->
@@ -1195,14 +1205,14 @@ private fun WeatherBody(e: Env, wx: WeatherInfo, actions: StandbyActions) {
             Spacer(Modifier.height(LG))
             TempRow(e, wx, cap, maxW, tc)
             Spacer(Modifier.height(LG))
-            Txt(stringResource(R.string.card_wx_hi_lo, wx.highC, wx.lowC), e.meta, e.readInk2, weight = 500, num = true)
+            HiLo(e, wx, maxW)
         }
     }
     when (weatherShape(e.w.value, e.h.value)) {
         WeatherShape.TINY -> Column(mod, verticalArrangement = Arrangement.SpaceBetween) {
             CityLine(e, wx, sky = false)
             TempRow(e, wx, ih - head, iw, tc)
-            Txt("${wx.highC}° / ${wx.lowC}°", e.meta, e.readInk2, weight = 500, num = true)
+            Txt("${wx.highC}° / ${wx.lowC}°", e.hiLo, e.readInk2, weight = 600, num = true, maxW = iw)
         }
         // temperature left, 4–5 hours right (fewer than 3 hours fit: the number takes the width)
         WeatherShape.SHORT_WIDE -> {
@@ -1237,7 +1247,7 @@ private fun WeatherBody(e: Env, wx: WeatherInfo, actions: StandbyActions) {
                     CityLine(e, wx, true)
                     // r15 §2: the number from the height (0.28 h cap ≈ 40 % font), so the icon and ring fit beside it
                     TempRow(e, wx, minOf(ih - head, lw * 0.75f, e.h * 0.28f), lw, tc)
-                    Txt(stringResource(R.string.card_wx_hi_lo, wx.highC, wx.lowC), e.meta, e.readInk2, weight = 500, num = true)
+                    HiLo(e, wx, lw)
                 }
                 Spacer(Modifier.width(p))
                 // r15 §2: hours on top, the days spread down to the bottom
@@ -1607,9 +1617,9 @@ private fun MemoriesCard(e: Env, state: StandbyState, actions: StandbyActions) {
     if (p == null) {
         val hint = state.photoHint
         if (hint != null) {
-            StateCard(e, Ic.PHOTO, stringResource(R.string.card_memories), null, null, stringResource(R.string.card_mem_pick, hint)) { actions.openSettings("photos") }
+            EmptyCard(e, Ic.PHOTO, hint, stringResource(R.string.card_tap_to_pick)) { actions.openSettings("photos") }
         } else {
-            StateCard(e, Ic.PHOTO, stringResource(R.string.card_memories), null, stringResource(R.string.card_mem_none), null, null)
+            EmptyCard(e, Ic.PHOTO, stringResource(R.string.card_memories), stringResource(R.string.card_mem_none), null)
         }
         return
     }

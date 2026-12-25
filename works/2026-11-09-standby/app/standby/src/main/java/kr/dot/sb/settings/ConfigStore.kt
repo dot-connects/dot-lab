@@ -29,11 +29,20 @@ object ConfigStore {
         }
     }
 
+    /**
+     * Nothing saved yet: a new install starts with [kr.dot.sb.model.Presets.fresh]; an app updated from a version that never saved
+     * keeps every page it was showing. Written at once, so a later update never asks this again.
+     */
+    private fun first(context: Context): AppConfig {
+        val updated = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).let { it.firstInstallTime != it.lastUpdateTime } }.getOrDefault(false)
+        return if (updated) AppConfig() else kr.dot.sb.model.Presets.fresh()
+    }
+
     /** The saved config; a save that does not decode = its backup (written back), else the defaults. */
     private fun load(context: Context): AppConfig {
         val p = prefs(context)
         val raw = p.getString(KEY, null)
-        if (raw.isNullOrBlank()) return AppConfig()
+        if (raw.isNullOrBlank()) return first(context).also { c -> p.edit().putString(KEY, ConfigCodec.encode(c)).apply() }
         ConfigCodec.decodeOrNull(raw)?.let { return it }
         val backup = p.getString(BACKUP, null)
         val restored = backup?.let { ConfigCodec.decodeOrNull(it) }

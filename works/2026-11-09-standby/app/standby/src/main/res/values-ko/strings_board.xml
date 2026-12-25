@@ -36,7 +36,12 @@
     <!-- pages screen -->
     <string name="board_pages">페이지</string>
     <string name="board_start_page">처음 보이는 페이지</string>
-    <string name="board_start_page_note">스탠드 스크린이 켜질 때 처음 보이는 페이지예요. 끈 페이지는 여기에 없어요.</string>
+    <string name="board_start_page_note">고른 페이지로 늘 시작해요. 끈 페이지는 여기에 없어요.</string>
+    <string name="board_start_last">마지막에 보던 페이지</string>
+    <string name="board_music_need">미디어 카드에 듣는 음악을 띄우려면 알림 읽기가 필요해요</string>
+    <string name="board_wait_folder">사진 폴더를 고르면 켜져요</string>
+    <string name="board_wait_music">알림 읽기를 허용하면 켜져요</string>
+    <string name="board_wait_modular">캘린더와 알림 읽기를 허용하면 켜져요</string>
     <string name="board_pages_off_note">끈 페이지는 보이지 않아요.</string>
     <string name="board_add_page">페이지 추가</string>
     <string name="board_blank_page">빈 페이지</string>

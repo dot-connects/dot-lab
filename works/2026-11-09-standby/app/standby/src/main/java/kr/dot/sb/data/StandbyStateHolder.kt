@@ -823,8 +823,8 @@ class StandbyStateHolder(
 
     fun onPage(p: Int) {
         page = p
-        // "first entry = clock, then the last viewed page": remembered through startPage (not while the unfold rule steers it)
-        if (!_state.value.unfolded) ConfigStore.update(ctx) { it.copy(startPage = p) }
+        // no 처음 보이는 페이지 picked: the last page seen is remembered through startPage (not while the unfold rule steers it)
+        if (!_state.value.unfolded) ConfigStore.update(ctx) { if (it.startFixed) it else it.copy(startPage = p) }
         if (photosShowing() && el() - lastPhotosAt > 30_000) scope.launch { reloadPhotos() }
     }
     /** Photos page chip swipe: null = every folder, else one picked folder; a view filter, the folder list stays. */

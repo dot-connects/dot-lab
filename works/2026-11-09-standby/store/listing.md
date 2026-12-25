@@ -27,7 +27,7 @@
 ■ 시계 28가지
 - 디지털, 플립, 아날로그, 문자 시계(한국어·영어), 전광판, 액정, 입체 시계 등.
 - 새 시계 4종: 달력·날씨·시계를 한 장에 담은 모듈, 숫자가 은은하게 흐려지는 시계, 큰 숫자 아날로그, 내 사진 위의 유리 시계.
-- 고른 시계들을 위아래로 넘겨 가며 봐요. 색·글꼴·크기는 시계를 길게 눌러 그 자리에서 바꿔요.
+- 고른 시계들을 위아래로 넘겨 가며 봐요. 시계를 길게 누르면 색·글꼴·크기를 바꾸는 꾸미기가 열려요.
 
 ■ 카드로 만드는 내 화면
 - 날씨, 오늘 일정, 달력, D-day, 집중 타이머, 미디어, 수면 소리, 알림, 알람, 배터리, 추억(N년 전 오늘), 앱 바로가기.
@@ -44,6 +44,7 @@
 
 ■ 테마
 - 기본·종이·라디오·무드등·하늘·네온·터미널 7가지 테마, 배경·카드·글자를 직접 꾸미는 내 테마.
+- 색·글꼴·크기 바꾸기, 내 테마, 새 페이지 추가는 광고 하나를 보면 30분 동안 열려요. 시계와 테마 고르기는 늘 무료예요.
 
 ■ 폴드도, 플립도
 - 갤럭시 폴드·플립의 바깥 화면에 맞춰 그려요. 폴드를 펼치면 안쪽 화면을 무드등으로 쓸 수도 있어요.
@@ -88,7 +89,7 @@ Put your phone on the charger and it becomes a big desk clock — on your desk, 
 ■ 28 clocks
 - Digital, flip, analog, word clock (English or Korean), LED board, LCD, 3D and more.
 - A module with calendar, weather and clock on one card, a softly fading clock, big-number analog, a glass clock over your own photo.
-- Swipe up and down through the clocks you picked. Long-press a clock to change its color, font and size right there.
+- Swipe up and down through the clocks you picked. Long-press a clock to open its color, font and size settings.
 
 ■ Your screen, made of cards
 - Weather, today's events, calendar, countdown, focus timer, media, sleep sounds, notifications, alarm, battery, memories (this day N years ago), app shortcuts.
@@ -105,6 +106,7 @@ Put your phone on the charger and it becomes a big desk clock — on your desk, 
 
 ■ Themes
 - Seven themes — Default, Paper, Radio, Mood light, Sky, Neon, Terminal — plus your own theme with your background, cards and text.
+- Changing colors, fonts and sizes, making your own theme and adding pages open for 30 minutes when you watch one ad. Picking clocks and themes is always free.
 
 ■ Fold and Flip
 - Drawn for the cover screens of Galaxy Fold and Flip. Unfold a Fold and the inner screen can be a mood light.

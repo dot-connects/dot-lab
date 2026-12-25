@@ -112,7 +112,7 @@ object Routes {
 fun RouteHost(route: String, config: AppConfig, update: Update, nav: Nav, env: SettingsEnv) = kr.dot.sb.ui.theme.ProvideTheme(config, androidx.compose.runtime.remember { java.time.LocalTime.now() }) {
     // the page-settings screens share one 낮|밤 state, so it survives a swipe to the next page's settings
     val pageBar = androidx.compose.runtime.saveable.rememberSaveable(saver = PreviewState.Saver) { PreviewState() }
-    CompositionLocalProvider(LocalSettingsEnv provides env, LocalPageBar provides pageBar) {
+    CompositionLocalProvider(LocalSettingsEnv provides env, LocalPageBar provides pageBar, LocalAdTime provides showsAdTime(route)) {
         // one state per route: nav.replace to the next board's settings must not reuse this one's remembered state
         androidx.compose.runtime.key(route) {
             if (drafted(route)) Drafted(config, update, nav) { c, u, n -> Route(route, c, u, n, env) }

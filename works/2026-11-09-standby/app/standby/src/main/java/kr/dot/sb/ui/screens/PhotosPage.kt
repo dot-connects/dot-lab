@@ -114,6 +114,8 @@ internal fun PhotosPage(state: StandbyState, config: AppConfig, actions: Standby
                 Crossfade(photos[idx % photos.size], Modifier.fillMaxSize().burnInBleed(), animationSpec = tween(1_000), label = "photo") { ph ->
                     KenBurns(ph, ink.night, active, shuffleMs)
                 }
+                // and a soft one over the top third: the white time sits there, usually on a bright sky
+                Box(Modifier.fillMaxSize().burnInBleed().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.45f), 0.38f to Color.Transparent))) // scrim
                 // Scrim: transparent until 55 % height, then to 60 % black (design §2.1).
                 Box(Modifier.fillMaxSize().burnInBleed().background(Brush.verticalGradient(0.55f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.6f)))) // scrim
                 val p = photos[idx % photos.size]
@@ -124,9 +126,9 @@ internal fun PhotosPage(state: StandbyState, config: AppConfig, actions: Standby
                         .tap(p.uri?.let { u -> { act.openPhoto(u) } }), // spec P5: caption tap opens the gallery
                     horizontalAlignment = Alignment.End,
                 ) {
-                    Txt(p.place, s * 0.09f, fg, weight = 700, maxW = w * if (port) 0.8f else 0.5f, align = TextAlign.End)
+                    Txt(p.place, s * 0.09f, fg, weight = 700, maxW = w * if (port) 0.8f else 0.5f, align = TextAlign.End, overPhoto = true)
                     Spacer(Modifier.height(s * 0.035f))
-                    Txt(p.date, max(18.dp, s * 0.048f), fg, weight = 600, tnum = true, align = TextAlign.End)
+                    Txt(p.date, max(18.dp, s * 0.048f), fg, weight = 600, tnum = true, align = TextAlign.End, overPhoto = true)
                 }
             }
         }

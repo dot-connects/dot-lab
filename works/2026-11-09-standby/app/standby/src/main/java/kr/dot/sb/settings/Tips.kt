@@ -40,7 +40,7 @@ import kr.dot.sb.model.AppConfig
 import kr.dot.sb.model.CardType
 
 /** Static pictograms shared by the tips list and the one-time pill. */
-enum class Gesture { PULL_DOWN, UP_DOWN, HOLD, LEFT, UP, PRESS_KEY, TENT }
+enum class Gesture { SIDE, PULL_DOWN, UP_DOWN, HOLD, LEFT, UP, PRESS_KEY, TENT }
 
 enum class TipGroup(@StringRes val label: Int) {
     SCREEN(R.string.clock_tip_group_screen), CARD(R.string.clock_tip_group_card), FOLD(R.string.clock_tip_group_fold)
@@ -55,6 +55,8 @@ enum class Tip(
     val group: TipGroup, @StringRes val titleRes: Int, @StringRes val subRes: Int, val gesture: Gesture,
     @StringRes val pillRes: Int?, @StringRes val lineRes: Int,
 ) {
+    /** First of all; [pillRes] takes the names of the other pages ([Tips.pageWords]). Seen = the user has swiped, not "was shown". */
+    PAGE_SWIPE(TipGroup.SCREEN, R.string.clock_tip_page_swipe_title, R.string.clock_tip_page_swipe_sub, Gesture.SIDE, R.string.clock_tip_page_swipe_pill, R.string.clock_tip_page_swipe_line),
     PULL_DOWN(TipGroup.SCREEN, R.string.clock_tip_pull_down_title, R.string.clock_tip_pull_down_sub, Gesture.PULL_DOWN, R.string.clock_tip_pull_down_pill, R.string.clock_tip_pull_down_line),
     CLOCK_SWIPE(TipGroup.SCREEN, R.string.clock_tip_clock_swipe_title, R.string.clock_tip_clock_swipe_sub, Gesture.UP_DOWN, R.string.clock_tip_clock_swipe_pill, R.string.clock_tip_clock_swipe_line),
     CLOCK_HOLD(TipGroup.SCREEN, R.string.clock_tip_clock_hold_title, R.string.clock_tip_clock_hold_sub, Gesture.HOLD, R.string.clock_tip_clock_hold_pill, R.string.clock_tip_clock_hold_line),
@@ -83,14 +85,35 @@ enum class Tip(
 data class TipContext(val page: Int, val cards: List<List<CardType>> = emptyList(), val tent: Boolean = false)
 
 object Tips {
+    const val SIDE_MAX = 5
+    private const val PREFS = "tips"
+    private const val SIDE = "sideShown"
+    fun sideShown(ctx: android.content.Context): Int = ctx.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).getInt(SIDE, 0)
+    fun countSide(ctx: android.content.Context) = ctx.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).edit().putInt(SIDE, sideShown(ctx) + 1).apply()
+
+    /** One word for each page that is on (but [here]), in pager order, three at most: its first card that is not a clock. */
+    internal fun words(c: AppConfig, here: Int = Pages.CLOCK): List<Int> = Pages.visible(c).filter { it.index != here }.mapNotNull { p ->
+        when (p.index) {
+            Pages.CLOCK -> R.string.board_page_clock
+            1 -> R.string.board_page_photos
+            else -> (p.board?.slots ?: listOf(c.widgetLeft, c.widgetRight)).mapNotNull { it.firstOrNull() }.firstOrNull { it != CardType.CLOCK }
+                ?.let { if (it == CardType.TIMER) R.string.clock_word_timer else it.label }
+        }
+    }.distinct().take(3)
+
+    /** "달력, 타이머, 수면 소리": only pages that are on. */
+    fun pageWords(ctx: android.content.Context, c: AppConfig, here: Int = Pages.CLOCK): String = words(c, here).joinToString(", ") { ctx.getString(it) }
+
     /**
      * plan-r15 F10 ①: the one tip to show now, or null. One per session (the caller asks once); a seen tip never
-     * again. The very first Stand Screen gets the pull-down nudge; later sessions the page's own gesture.
+     * again. The first sessions say there are pages at the sides, until the user swipes to one ([sideShown] = how often
+     * it was said, [SIDE_MAX] at most); then the pull-down nudge; later sessions the page's own gesture.
      */
-    fun pick(c: AppConfig, at: TipContext): Tip? {
+    fun pick(c: AppConfig, at: TipContext, sideShown: Int = 0): Tip? {
         fun Tip.fresh() = name !in c.tipsSeen
         // the outer screen of a tent has one thing to learn
         if (at.tent) return Tip.TENT.takeIf { it.fresh() }
+        if (Tip.PAGE_SWIPE.fresh() && sideShown < SIDE_MAX && words(c, at.page).isNotEmpty()) return Tip.PAGE_SWIPE
         if (Tip.PULL_DOWN.fresh()) return Tip.PULL_DOWN
         val cards = at.cards.flatten()
         val candidates = when {
@@ -118,6 +141,11 @@ fun GestureGlyph(g: Gesture, color: Color, modifier: Modifier = Modifier, size: 
         fun up(y: Float) { line(9f, y + 4, 13f, y); line(13f, y, 17f, y + 4) }
         fun down(y: Float) { line(9f, y - 4, 13f, y); line(13f, y, 17f, y - 4) }
         when (g) {
+            Gesture.SIDE -> {
+                line(3.5f, 13f, 22.5f, 13f)
+                line(3.5f, 13f, 7.5f, 9f); line(3.5f, 13f, 7.5f, 17f); line(22.5f, 13f, 18.5f, 9f); line(22.5f, 13f, 18.5f, 17f)
+                drawCircle(color, 2.6f * s, point(13f, 13f))
+            }
             Gesture.PULL_DOWN -> { line(6f, 4f, 20f, 4f); line(13f, 8f, 13f, 20f); down(20f) }
             Gesture.UP_DOWN -> {
                 line(13f, 3.5f, 13f, 22.5f); up(3.5f); down(22.5f)
@@ -155,7 +183,7 @@ fun TipsScreen(config: AppConfig, update: Update, back: () -> Unit) {
     val expandedDesc = stringResource(R.string.clock_tips_expanded)
     val collapsedDesc = stringResource(R.string.clock_tips_collapsed)
     Page(stringResource(R.string.clock_tips_title), back) {
-        val first = listOf(Tip.STACK_SWIPE, Tip.CLOCK_CARD, Tip.PULL_DOWN, Tip.PHOTOS_SWIPE, Tip.CLOCK_SWIPE, Tip.TIMER_HOLD)
+        val first = listOf(Tip.PAGE_SWIPE, Tip.STACK_SWIPE, Tip.CLOCK_CARD, Tip.PULL_DOWN, Tip.PHOTOS_SWIPE, Tip.CLOCK_SWIPE, Tip.TIMER_HOLD)
         val order = (first + Tip.entries.filter { it !in first }).filter { it.group != TipGroup.FOLD || fold }
         run {
             Section(null) {

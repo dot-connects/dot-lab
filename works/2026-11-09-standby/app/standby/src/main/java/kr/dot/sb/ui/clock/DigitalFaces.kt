@@ -157,8 +157,8 @@ internal fun rememberUi(weight: Int): TextPaint {
 
 /**
  * 디지털, full screen and in a board card (plan-r14 A1): digits with one info row under them, centred as one block:
- * [오전/오후 ·] 월 9 · 7° · alarm 6:30 (weather and alarm only when known; alarm dropped first, then weather, when the
- * row is wider than the block). Options 가운데 숫자 색 / 꽉 채우기 / 살짝 겹치기 = [ClockStyle.accentMiddle] / fill / overlap.
+ * [오전/오후 ·] 9일 (월) · 서울 7° · alarm 6:30 (weather and alarm only when known; when the row is wider than the block
+ * the place name goes first (the user picked it), then the alarm, then the weather). Options 가운데 숫자 색 / 꽉 채우기 / 살짝 겹치기 = [ClockStyle.accentMiddle] / fill / overlap.
  */
 @Composable
 internal fun DigitalFace(style: ClockStyle, d: FaceData, ink: Ink, inSlot: Boolean, modifier: Modifier) {
@@ -199,10 +199,10 @@ internal fun DigitalFace(style: ClockStyle, d: FaceData, ink: Ink, inSlot: Boole
         // row height: its cap + 0.7 × the text size of air above it
         fun rowH() = ui.textSize * (capR + 0.7f)
         val sep = Seg(" · ", grey)
-        fun row(weather: Boolean, alarm: Boolean): List<Seg> = buildList {
+        fun row(weather: String?, alarm: Boolean): List<Seg> = buildList {
             if (!d.use24h) { add(Seg(d.ampm, white)); add(sep) }
-            add(Seg(d.weekday + " ", accent)); add(Seg(d.day.toString(), white))
-            if (weather) d.temp?.let { add(sep); add(Seg(it, white)) }
+            d.dayRuns.forEachIndexed { i, s -> if (s.isNotEmpty()) add(Seg(s, if (i % 2 == 1) accent else white)) }
+            weather?.let { add(sep); add(Seg(it, white)) }
             if (alarm) d.alarmShort?.let { add(sep); add(alarmSeg(white)); add(Seg(it, white)) }
         }
         var fs = fit(maxCap(0f))
@@ -211,7 +211,7 @@ internal fun DigitalFace(style: ClockStyle, d: FaceData, ink: Ink, inSlot: Boole
             ui.textSize = infoSize(fs)
             fs = fit(maxCap(rowH()))
             ui.textSize = infoSize(fs) // smaller digits: a row no taller than the space kept for it
-            val r = listOf(row(true, true), row(true, false)).firstOrNull { ui.width(it) <= maxW } ?: row(false, false)
+            val r = listOf(row(d.tempPlace, true), row(d.temp, true), row(d.temp, false)).firstOrNull { ui.width(it) <= maxW } ?: row(null, false)
             if (ui.width(r) > maxW) ui.textSize *= maxW / ui.width(r)
             info = r
         }
@@ -346,6 +346,9 @@ internal fun SolarFace(style: ClockStyle, d: FaceData, ink: Ink, inSlot: Boolean
     }
 }
 
+/** Behind the time on a photo: 70 % black, wide enough to darken a bright cloud between the digits. */
+private const val PHOTO_SHADOW = 0xB3000000.toInt()
+
 /** Solar low-contrast shadow: 6 % black was invisible on the pastel plate (review C4); 22 % gives the digits an edge. */
 private const val SOLAR_SHADOW = 0x38000000
 
@@ -360,11 +363,13 @@ private const val SOLAR_SHADOW = 0x38000000
 internal fun PhotosTime(style: ClockStyle, d: FaceData, ink: Ink, modifier: Modifier) {
     val p = rememberTimePainter(style)
     val look = Look.of(style, ink)
+    val shade = Look(Effect.SOLID, look.c1, look.c2, shadow = PHOTO_SHADOW, shadowBlur = 0.12f)
     FaceCanvas(modifier) {
         val w = size.width; val h = size.height
         val fs = min(0.15f * h / p.capEm, 0.26f * w / p.widestEm(d.h.length, d.use24h)) * style.sizePct.coerceAtMost(100) / 100f
         val tw = p.measureHm(d.h, d.m, fs)
-        return@FaceCanvas { p.drawHm(this, d.h, d.m, 0.92f * w - tw, 0.10f * h + p.capEm * fs, fs, look) }
+        // twice: the shadow of a digit falls on the one before it, so the clean digits go over all the shadows
+        return@FaceCanvas { for (l in listOf(shade, look)) p.drawHm(this, d.h, d.m, 0.92f * w - tw, 0.10f * h + p.capEm * fs, fs, l) }
     }
 }
 

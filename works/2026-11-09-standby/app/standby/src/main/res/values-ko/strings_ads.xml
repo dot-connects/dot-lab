@@ -1,7 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="ad_gate_title">광고 보고 꾸미기</string>
-    <string name="ad_gate_body">광고 보면 30분 동안 자유롭게 꾸밀 수 있어요</string>
+    <string name="ad_gate_title">광고 하나 보고 30분 꾸미기</string>
+    <string name="ad_gate_body">시계 색·글꼴·크기, 내 테마, 새 페이지가 열려요.</string>
+    <string name="ad_gate_free">시계와 테마 고르기는 늘 무료예요.</string>
+    <string name="ad_gate_loading">불러오는 중</string>
+    <plurals name="ad_gate_left">
+        <item quantity="other">꾸미기 %d분 남음</item>
+    </plurals>
     <string name="ad_gate_watch">광고 보기</string>
-    <string name="ad_gate_cancel">취소</string>
+    <string name="ad_gate_cancel">나중에</string>
 </resources>

@@ -79,6 +79,8 @@ import kr.dot.sb.data.MoodTimer
 import kr.dot.sb.platform.Brightness
 import kr.dot.sb.ui.board.BoardView
 import kr.dot.sb.ui.board.LastCard
+import kr.dot.sb.settings.Tip
+import androidx.compose.foundation.gestures.animateScrollBy
 import kr.dot.sb.settings.MyClocks
 import androidx.compose.ui.platform.LocalContext
 import kr.dot.sb.ui.state.StandbyActions
@@ -200,7 +202,17 @@ internal fun RootImpl(
     val mood = state.unfolded && config.onUnfold == UnfoldAction.MOOD_LIGHT && !moodOff && !editing && !MoodLatch.done
     LaunchedEffect(mood) { act.moodShowing(mood) }
 
-    LaunchedEffect(pager) { snapshotFlow { pager.settledPage }.collect { p -> pages.getOrNull(p)?.let { act.pageChanged(it.index) } } }
+    // a finger moved the pager (the unfold rule and a tapped notification also change the page)
+    val dragged = remember { booleanArrayOf(false) }
+    LaunchedEffect(pager) { pager.interactionSource.interactions.collect { if (it is androidx.compose.foundation.interaction.DragInteraction.Start) dragged[0] = true } }
+    LaunchedEffect(pager) {
+        val first = pager.settledPage
+        snapshotFlow { pager.settledPage }.collect { p ->
+            pages.getOrNull(p)?.let { act.pageChanged(it.index) }
+            // whoever swiped to another page knows there are pages at the sides
+            if (dragged[0] && p != first && Tip.PAGE_SWIPE.name !in cfg.tipsSeen) act.tipSeen(Tip.PAGE_SWIPE.name)
+        }
+    }
     LaunchedEffect(state.unfolded, config.onUnfold) {
         if (state.unfolded && config.onUnfold == UnfoldAction.BOOK_BOARD) {
             val i = config.boards.indexOfFirst { it.id == "book" }
@@ -251,7 +263,18 @@ internal fun RootImpl(
         }
         // plan-r15 D2: a banner or live pill over a short screen shrinks the pages (pinned at the bottom) below it
         val band = if (h > w) 0.dp else overlayBand(state, config, layer, editing, w, h)
-        val fit by animateFloatAsState(((h - band - 4.dp) / h).coerceAtMost(1f), tween(Motion.LAYER_FADE_MS), label = "band")
+        // a tip pill on a wide screen: the page steps back from it (the photo page keeps its full picture)
+        var tip by remember { mutableStateOf<Tip?>(null) }
+        val photoPage = pages.getOrNull(pager.settledPage)?.index == 1
+        val under = max(18.dp, Grid.margin(min(w, h)) / 2 + 10.dp)
+        val clear = h <= w && tip != null && !photoPage
+        val pull = tip?.gesture == kr.dot.sb.settings.Gesture.PULL_DOWN
+        val head = if (clear && pull) max(band, TIP_BAND) else band
+        val foot = if (clear && !pull) under + 34.dp else 0.dp
+        LaunchedEffect(tip) { if (tip == Tip.PAGE_SWIPE) nudge(pager) }
+        val fit by animateFloatAsState(((h - head - foot - 4.dp) / h).coerceAtMost(1f), tween(Motion.LAYER_FADE_MS), label = "band")
+        // where the shrunk page sits: 1 = on the bottom edge (a pill on top), 0 = on the top edge
+        val seat by animateFloatAsState(if (foot == 0.dp) 1f else head / (head + foot), tween(Motion.LAYER_FADE_MS), label = "seat")
         CompositionLocalProvider(LocalInk provides ink, LocalNotifOpen provides notifOpen) {
             Box(Modifier.fillMaxSize().offset(state.shiftX.dp, state.shiftY.dp)) {
                 // sleep wins over mood: at DONE the holder sleeps the display and a touch wakes to the board
@@ -260,7 +283,7 @@ internal fun RootImpl(
                 else HorizontalPager(
                     pager,
                     Modifier.fillMaxSize().graphicsLayer {
-                        if (fit < 1f) { scaleX = fit; scaleY = fit; transformOrigin = TransformOrigin(0.5f, 1f) }
+                        if (fit < 1f) { scaleX = fit; scaleY = fit; transformOrigin = TransformOrigin(0.5f, seat) }
                     }.burnInBleed(),
                     userScrollEnabled = !editing,
                     flingBehavior = PagerDefaults.flingBehavior(pager, snapAnimationSpec = spring(dampingRatio = 1f, stiffness = 400f)),
@@ -324,7 +347,7 @@ internal fun RootImpl(
                         Alignment.Center,
                     ) { kr.dot.sb.ui.cards.IconView(if (nightNow) kr.dot.sb.ui.cards.Ic.SUN else kr.dot.sb.ui.cards.Ic.MOON, ink.ink2, Modifier.size(d * 0.55f)) }
                 }
-                TipOverlay(config, pages.getOrNull(pager.settledPage)?.let { p -> kr.dot.sb.settings.TipContext(p.index, (p.board ?: widgets.takeIf { p.index == 0 })?.slots.orEmpty()) }, editing || mood || npOpen || layer != Layer.NONE) { act.tipSeen(it) }
+                TipOverlay(config, pages.getOrNull(pager.settledPage).takeIf { remembers }?.let { p -> kr.dot.sb.settings.TipContext(p.index, (p.board ?: widgets.takeIf { p.index == 0 })?.slots.orEmpty()) }, editing || mood || npOpen || layer != Layer.NONE || config.showNotifications && state.notification != null, { tip = it }, foot = under) { act.tipSeen(it) }
             }
             val a by animateFloatAsState(if (barOn) 1f else 0f, tween(200), label = "bar")
             if (a > 0f) Box(Modifier.fillMaxSize().alpha(a)) {
@@ -337,6 +360,19 @@ internal fun RootImpl(
             Box(Modifier.align(Alignment.CenterStart).size(24.dp, 200.dp).systemGestureExclusion())
             Box(Modifier.align(Alignment.CenterEnd).size(24.dp, 200.dp).systemGestureExclusion())
         }
+    }
+}
+
+/** Room the pull-down pill takes at the top: 18 dp and its 40 dp, minus the air a page already has there. */
+private val TIP_BAND = 52.dp
+
+/** Once with the side-pages tip: the next page peeks in and goes back. A finger on the pager ends it (it then snaps as usual). */
+private suspend fun nudge(pager: PagerState) {
+    delay(700)
+    if (pager.isScrollInProgress) return
+    val d = pager.layoutInfo.pageSize * 0.08f * if (pager.canScrollForward) 1 else -1
+    kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+        runCatching { pager.animateScrollBy(d, tween(450)); pager.animateScrollBy(-d, tween(450)) }
     }
 }
 
@@ -407,7 +443,7 @@ fun TentClock(
         val th = LocalTheme.current
         val bw = maxWidth
         val bh = maxHeight
-        val face = config.myClocks.firstOrNull() ?: FaceId.DIGITAL
+        val face = kr.dot.sb.ui.board.currentFace(config)
         val ink = remember(th, config) { Ink.of(1f, null, th) }
         CompositionLocalProvider(LocalInk provides ink) {
             ThemeBackground(th, 1f)
@@ -419,7 +455,7 @@ fun TentClock(
                     extra = { MoodPanel(config.mood, onMood) }, onClose = { barOn = false },
                 )
             }
-            TipOverlay(config, kr.dot.sb.settings.TipContext(-1, tent = true), barOn, onTipSeen) // plan-r15 F10: first tent
+            TipOverlay(config, kr.dot.sb.settings.TipContext(-1, tent = true), barOn, onSeen = onTipSeen) // plan-r15 F10: first tent
         }
     }
 }

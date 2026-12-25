@@ -1,5 +1,6 @@
 package kr.dot.sb.settings
 
+import kr.dot.sb.ui.board.currentFace
 import androidx.compose.ui.res.stringResource
 import kr.dot.sb.R
 import androidx.compose.ui.semantics.contentDescription
@@ -418,7 +419,6 @@ internal fun FullScreenPreview(p: Preview, st: PreviewState, phone: Phone, index
  */
 fun pageSlides(config: AppConfig, include: Int? = null): List<Slide> {
     val widgets = widgetsBoard(config)
-    val face = ClockRegistry.pages(config.myClocks).first()
     val pages = pagesWith(config, include)
     val start = Pages.visible(config).getOrNull(Pages.start(config))?.index
     return pages.map { p ->
@@ -431,7 +431,10 @@ fun pageSlides(config: AppConfig, include: Int? = null): List<Slide> {
                     kr.dot.sb.ui.screens.PhotosPage(l.state, config, StandbyActions.NONE, active = false)
                 }
             }
-            Pages.CLOCK -> Slide(kr.dot.sb.model.NewNames.clockPage, start == Pages.CLOCK, r) { l -> ClockFace(face, config.clockStyle(face), l.state, Modifier.fillMaxSize(), analog = config.analogStyle) }
+            Pages.CLOCK -> Slide(kr.dot.sb.model.NewNames.clockPage, start == Pages.CLOCK, r) { l ->
+                val face = currentFace(config)
+                ClockFace(face, config.clockStyle(face), l.state, Modifier.fillMaxSize(), analog = config.analogStyle)
+            }
             else -> Slide(p.board!!.name, start == p.index, r) { l -> BoardView(p.board, l.state, config, StandbyActions.NONE, Modifier.fillMaxSize()) }
         }
     }

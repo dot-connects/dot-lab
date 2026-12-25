@@ -4,7 +4,7 @@
     <string name="clock_title">Clock</string>
     <string name="clock_add">Add clocks</string>
     <string name="clock_customize">Customize</string>
-    <string name="clock_customize_value">Color · Font · Size</string>
+    <string name="clock_customize_value">Color, font, size</string>
     <string name="clock_time_format">Time format</string>
     <string name="clock_hours_auto">Phone setting</string>
     <string name="clock_hours_12">12-hour</string>
@@ -21,6 +21,8 @@
     <string name="clock_move_later">Move later</string>
     <string name="clock_numbered">%1$d. %2$s</string>
     <string name="clock_select">Select %1$s</string>
+    <string name="clock_switched">Switched to %1$s</string>
+    <string name="clock_now_pill">Current</string>
     <string name="clock_tile_remove">Remove</string>
     <string name="clock_tile_add">Add</string>
     <string name="clock_led_red">Red</string>
@@ -100,22 +102,27 @@
     <string name="clock_sample_beach">Beach</string>
     <string name="clock_sample_travel">Travel</string>
     <string name="clock_sample_beach_date">Aug 16, 2026</string>
+    <string name="clock_tip_page_swipe_title">Swipe the screen sideways</string>
+    <string name="clock_tip_page_swipe_sub">Shows the other pages you have on.</string>
+    <string name="clock_tip_page_swipe_pill">Swipe sideways: %1$s</string>
+    <string name="clock_tip_page_swipe_line">**Swipe the screen sideways** to see your other pages.</string>
+    <string name="clock_word_timer">Timer</string>
 
     <string name="clock_tip_pull_down_title">Pull down from the top</string>
     <string name="clock_tip_pull_down_sub">Change theme, brightness and volume right away.</string>
-    <string name="clock_tip_pull_down_pill">↓ Pull down for theme and brightness</string>
+    <string name="clock_tip_pull_down_pill">Pull down for theme and brightness</string>
     <string name="clock_tip_pull_down_line">While it\'s on, **pull the screen down from the top** to change this right away.</string>
     <string name="clock_tip_clock_swipe_title">Swipe the clock up or down</string>
     <string name="clock_tip_clock_swipe_sub">Your clocks switch in turn.</string>
-    <string name="clock_tip_clock_swipe_pill">↕ Swipe up or down for the next clock</string>
+    <string name="clock_tip_clock_swipe_pill">Swipe up or down for the next clock</string>
     <string name="clock_tip_clock_swipe_line">**Swipe the clock screen up or down** to see the next clock.</string>
     <string name="clock_tip_clock_hold_title">Touch and hold the clock</string>
-    <string name="clock_tip_clock_hold_sub">Customize it right there.</string>
+    <string name="clock_tip_clock_hold_sub">Opens its colors, font and size.</string>
     <string name="clock_tip_clock_hold_pill">Hold to customize</string>
-    <string name="clock_tip_clock_hold_line">**Touch and hold the clock** to customize it right there.</string>
+    <string name="clock_tip_clock_hold_line">**Touch and hold the clock** to open its colors, font and size.</string>
     <string name="clock_tip_photos_swipe_title">Swipe photos up or down</string>
     <string name="clock_tip_photos_swipe_sub">Switches to photos from another folder.</string>
-    <string name="clock_tip_photos_swipe_pill">↕ Swipe up or down for another folder</string>
+    <string name="clock_tip_photos_swipe_pill">Swipe up or down for another folder</string>
     <string name="clock_tip_photos_swipe_line">**Swipe the photo screen up or down** to see photos from another folder.</string>
     <string name="clock_tip_board_hold_title">Touch and hold a page</string>
     <string name="clock_tip_board_hold_sub">Opens that page\'s settings.</string>
@@ -133,11 +140,11 @@
     <string name="clock_tip_timer_hold_line">On Stand Screen, **touch and hold the timer card** to switch between focus and break.</string>
     <string name="clock_tip_notif_swipe_title">Swipe to clear notifications</string>
     <string name="clock_tip_notif_swipe_sub">Tap \"Swipe to clear\", then swipe left to clear it from your phone too.</string>
-    <string name="clock_tip_notif_swipe_pill">← Swipe to clear on your phone too</string>
+    <string name="clock_tip_notif_swipe_pill">Swipe left to clear it on your phone too</string>
     <string name="clock_tip_notif_swipe_line">**Swipe a notification left** on the notification card to clear it from your phone too.</string>
     <string name="clock_tip_stack_swipe_title">Flip through stacked cards</string>
     <string name="clock_tip_stack_swipe_sub">You can stack several cards in one spot.</string>
-    <string name="clock_tip_stack_swipe_pill">↕ Swipe up or down for the next card</string>
+    <string name="clock_tip_stack_swipe_pill">Swipe up or down for the next card</string>
     <string name="clock_tip_stack_swipe_line">A spot with several cards: **swipe up or down** to flip through them.</string>
     <string name="clock_tip_clock_card_title">Switch the clock card</string>
     <string name="clock_tip_clock_card_sub">Tap it, then use the arrows on both sides to switch clocks.</string>
@@ -145,7 +152,7 @@
     <string name="clock_tip_clock_card_line">**Tap the clock card** and arrows appear on both sides. Use them to switch between your clocks.</string>
     <string name="clock_tip_tent_title">Stand it as a tent for a mood light</string>
     <string name="clock_tip_tent_sub">Open it past 90°, then close it a little to stand it up.</string>
-    <string name="clock_tip_tent_pill">↓ Pull down for mood light</string>
+    <string name="clock_tip_tent_pill">Pull down for mood light</string>
     <string name="clock_tip_tent_line">In tent mode, **pull down from the top** of the outer screen to change the brightness and color.</string>
 
     <!-- Permissions (settings/Perms.kt); names follow Android's own settings screens -->
@@ -157,13 +164,14 @@
     <string name="clock_perm_saver_why">While the screen saver is on, the screen never fully turns off. Set it to \"None\".</string>
     <string name="clock_perm_saver_need">Turn off the screen saver so the screen can fully turn off</string>
     <string name="clock_perm_notif">Notification access</string>
-    <string name="clock_perm_notif_why">Shows notifications, playing music and alarms on the screen. Notification content never leaves your phone.</string>
+    <string name="clock_perm_notif_why">Notices the moment you plug in, and shows new notifications and music. Nothing leaves your phone.</string>
     <string name="clock_perm_notif_need">Notification access is needed to show notifications</string>
+    <string name="clock_perm_notif_start">With notification access it starts right away when you plug in or turn the screen off</string>
     <string name="clock_perm_post">Notifications</string>
-    <string name="clock_perm_post_why">Shows a big screen when an alarm rings.</string>
-    <string name="clock_perm_post_need">Allow notifications to show the alarm screen</string>
+    <string name="clock_perm_post_why">While the screen is off, this notification brings up the clock.</string>
+    <string name="clock_perm_post_need">Allow notifications so it can start on its own when charging</string>
     <string name="clock_perm_fullscreen">Full-screen notifications</string>
-    <string name="clock_perm_fullscreen_why">The alarm screen and mood light turn on right away, even when the screen is off.</string>
+    <string name="clock_perm_fullscreen_why">Shows the clock over the lock screen when you plug in. Never used for ads.</string>
     <string name="clock_perm_fullscreen_need">Full-screen notifications are needed to turn on while the screen is off</string>
     <string name="clock_perm_alarms">Alarms &amp; reminders</string>
     <string name="clock_perm_alarms_why">Focus timers and early brightening run exactly on time.</string>
@@ -179,25 +187,26 @@
     <string name="clock_perm_usage_need">Usage access is needed to show recent apps</string>
 
     <!-- Home and theme (settings/HomeScreen.kt) -->
-    <string name="clock_need_setup">Setup needed</string>
+    <string name="clock_need_setup">Set up</string>
     <string name="clock_show_now">Show now</string>
     <string name="clock_home_look">Look</string>
     <string name="clock_home_start">How it turns on</string>
     <string name="clock_on_charge">Turns on when charging</string>
+    <string name="clock_not_yet">Won\'t start on its own yet</string>
     <string name="clock_manual">Only when you start it</string>
-    <string name="clock_auto_onoff">Turn on and off automatically</string>
+    <string name="clock_auto_onoff">Auto on &amp; off</string>
     <string name="clock_saver_warn">Turn off the screen saver so the screen can fully turn off</string>
     <string name="clock_night_screen">Night screen</string>
     <string name="clock_cards">Cards</string>
-    <string name="clock_cards_sub">Weather · Events · Memories · Notifications</string>
+    <string name="clock_cards_sub">Weather, events, memories</string>
     <plurals name="clock_new_tips">
-        <item quantity="one">%d new tip</item>
-        <item quantity="other">%d new tips</item>
+        <item quantity="one">%d new</item>
+        <item quantity="other">%d new</item>
     </plurals>
     <string name="clock_about">About</string>
     <plurals name="clock_perms_needed">
-        <item quantity="one">%d permission needed</item>
-        <item quantity="other">%d permissions needed</item>
+        <item quantity="one">%d to allow</item>
+        <item quantity="other">%d to allow</item>
     </plurals>
     <string name="clock_open">Open %1$s</string>
     <string name="clock_and_more">%1$s + %2$d more</string>
@@ -233,10 +242,26 @@
     <string name="clock_fr_title_done">You\'re all set</string>
     <string name="clock_fr_lead_clock">Tap to switch right away. You can change it anytime in Clock.</string>
     <string name="clock_fr_lead_look">Change it later in Theme, or make your own.</string>
-    <string name="clock_fr_lead_charge">To start Stand Screen when you plug in, allow these in order.</string>
-    <string name="clock_fr_lead_done">Plug in your phone and lay it on its side.</string>
+    <string name="clock_fr_lead_done">Plug in, turn the screen off, and it comes on.</string>
+    <string name="clock_fr_title_manual">Start it yourself for now</string>
+    <string name="clock_fr_lead_done_slow">Plug in, turn the screen off, and it usually comes on within 5 minutes.</string>
+    <string name="clock_fr_lead_manual_one">It won\'t start on its own when charging yet. Allow one more thing and it will.</string>
+    <string name="clock_fr_lead_manual_two">It won\'t start on its own when charging yet. Allow two things and it will.</string>
+    <string name="clock_fr_need">Needed to start when you plug in</string>
+    <string name="clock_fr_nice">Nice to have</string>
+    <string name="clock_fr_auto">Start when charging</string>
+    <plurals name="clock_fr_left">
+        <item quantity="one">%d thing left to allow</item>
+        <item quantity="other">%d things left to allow</item>
+    </plurals>
+    <string name="clock_fr_finish">Finish</string>
+    <string name="clock_fr_side">Swipe sideways</string>
+    <string name="clock_fr_updown">Swipe up or down</string>
+    <string name="clock_fr_updown_sub">Another clock</string>
+    <string name="clock_fr_place">Weather · %1$s</string>
+    <string name="clock_fr_place_sub">Not where you are? Change it.</string>
+    <string name="clock_fr_change">Change</string>
     <string name="clock_fr_step">Step %1$d of 4</string>
-    <string name="clock_fr_allowed_count">%1$d of %2$d allowed</string>
     <string name="clock_fr_allowed">Allowed</string>
     <string name="clock_fr_turn_on">Turn on</string>
     <string name="clock_fr_not_now">Not now</string>
@@ -249,4 +274,5 @@
     <string name="clock_view_full">View full screen</string>
     <string name="clock_scroll_to_preview">Scroll up to the preview</string>
     <string name="clock_tap_close">Tap the screen to close.</string>
+    <string name="clock_fr_turn_on_next">Allow the next one (%1$d/%2$d)</string>
 </resources>

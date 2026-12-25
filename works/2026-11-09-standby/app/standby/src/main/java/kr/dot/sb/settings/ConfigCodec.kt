@@ -54,6 +54,7 @@ object ConfigCodec {
         put("analogStyle", c.analogStyle.name)
         put("boards", JSONArray().also { a -> c.boards.forEach { a.put(board(it)) } })
         put("startPage", c.startPage)
+        if (c.startFixed) put("startFixed", true)
         put("use24h", c.use24h ?: JSONObject.NULL)
         put("nightMode", c.nightMode.name)
         put("nightStartHour", c.nightStartHour)
@@ -104,6 +105,7 @@ object ConfigCodec {
         put("nightNotifQuiet", c.nightNotifQuiet)
         put("photoIntervalSec", c.photoIntervalSec)
         put("pagesOff", JSONArray().also { a -> c.pagesOff.forEach { a.put(it) } })
+        if (c.pagesWaiting.isNotEmpty()) put("pagesWaiting", JSONArray().also { a -> c.pagesWaiting.forEach { a.put(it) } })
         c.photoFilter?.let { put("photoFilter", it) }
         put("photoFolders", JSONArray().also { a -> c.photoFolders.forEach { a.put(it) } })
         // r11: only when used, so a config without edits encodes exactly as before
@@ -229,6 +231,7 @@ object ConfigCodec {
             analogStyle = if (o.has("analogStyle")) enumOf(o, "analogStyle", d.analogStyle) else migratedAnalog ?: d.analogStyle,
             boards = o.optJSONArray("boards")?.let { a -> (0 until a.length()).mapNotNull { runCatching { board(a.getJSONObject(it)) }.getOrNull() } } ?: d.boards,
             startPage = o.optInt("startPage", d.startPage),
+            startFixed = o.optBoolean("startFixed", false),
             use24h = if (o.has("use24h") && !o.isNull("use24h")) o.optBoolean("use24h") else null,
             nightMode = enumOf(o, "nightMode", d.nightMode),
             nightStartHour = o.optInt("nightStartHour", d.nightStartHour).coerceIn(0, 23),
@@ -294,6 +297,7 @@ object ConfigCodec {
             nightNotifQuiet = o.optBoolean("nightNotifQuiet", d.nightNotifQuiet),
             photoIntervalSec = o.optInt("photoIntervalSec", d.photoIntervalSec).takeIf { it in PHOTO_INTERVAL_SEC } ?: d.photoIntervalSec,
             pagesOff = strings(o, "pagesOff")?.filter { it == PAGE_WIDGETS || it == PAGE_PHOTOS }?.toSet() ?: d.pagesOff,
+            pagesWaiting = strings(o, "pagesWaiting")?.toSet() ?: emptySet(),
             // plan-r15 B1: before v14 these were MediaStore album names (and photoSource PICKS/RECENT): none is a SAF grant
             photoFolders = if (v < 14) d.photoFolders else strings(o, "photoFolders")?.distinct() ?: d.photoFolders,
             themeEdits = edits,

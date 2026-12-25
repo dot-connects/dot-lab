@@ -37,7 +37,12 @@
     <!-- pages screen -->
     <string name="board_pages">Pages</string>
     <string name="board_start_page">Start page</string>
-    <string name="board_start_page_note">This is the first page you see when Stand Screen turns on. Pages that are off are not listed here.</string>
+    <string name="board_start_page_note">Stand Screen always starts on the page you pick. Pages that are off are not listed here.</string>
+    <string name="board_start_last">Last page you saw</string>
+    <string name="board_music_need">The media card needs notification access to show what is playing</string>
+    <string name="board_wait_folder">Turns on when you pick a photo folder</string>
+    <string name="board_wait_music">Turns on with notification access</string>
+    <string name="board_wait_modular">Turns on with calendar and notification access</string>
     <string name="board_pages_off_note">Pages that are off are hidden.</string>
     <string name="board_add_page">Add page</string>
     <string name="board_blank_page">Blank page</string>
@@ -212,7 +217,7 @@
     <string name="board_te_start_from">Start from theme</string>
     <string name="board_te_start_note">Starts from the colors and shapes of the theme you pick. Change anything below.</string>
     <string name="board_te_shuffle">Shuffle colors</string>
-    <string name="board_te_undo_combo">Previous colors</string>
+    <string name="board_te_undo_combo">Undo</string>
     <string name="board_te_save_my_theme">Save as my theme</string>
     <string name="board_te_delete_q">Delete \'%1$s\'?</string>
     <string name="board_te_guard_title">Your unsaved changes will be lost. Save them?</string>

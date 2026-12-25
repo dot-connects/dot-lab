@@ -43,6 +43,7 @@ class StandbyActivity : ComponentActivity(), HostCallbacks {
         clearOldWidgetHost(this)
         beganPlugged = ChargeStart.plugged(this) != 0
         chargeStart = intent.getBooleanExtra(ChargeStart.EXTRA, false)
+        if (beganPlugged && !intent.getBooleanExtra(EXTRA_SHOW_NOW, false)) ChargeStart.markShown(this)
         if (intent.getBooleanExtra(EXTRA_TILE, false)) {
             if (lowBattery(this)) { finish(); return }
             // without a charger the screen stays on: leave at LOW_BATTERY % (re-checked on every battery change)
@@ -173,6 +174,8 @@ class StandbyActivity : ComponentActivity(), HostCallbacks {
     override fun onDestroy() {
         tent.stop()
         if (StandbyPresence.session?.get() === this) { StandbyPresence.session = null; StandbyPresence.alive = false }
+        // closed on the charger: hear the unplug from here on (without the listener nobody else does)
+        if (isFinishing && beganPlugged) ChargeStart.watch(applicationContext, now = true)
         endRx?.let { unregisterReceiver(it) }
         unlockRx?.let { unregisterReceiver(it) }
         super.onDestroy()

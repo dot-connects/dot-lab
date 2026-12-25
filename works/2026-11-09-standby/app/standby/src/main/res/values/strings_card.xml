@@ -55,7 +55,9 @@
     <string name="card_date_dow_md">%1$s, %2$s</string>
     <string name="card_date_md_dow">%2$s, %1$s</string>
     <string name="card_day_pct">Day %1$d%%</string>
-    <string name="card_dday_add">Add a D-day</string>
+    <string name="card_dday_add">Set your own date in settings</string>
+    <string name="card_dday_new_year">New Year</string>
+    <string name="card_info_day">|%2$s| %1$d</string>
     <plurals name="card_dday_elapsed">
         <item quantity="one">%1$d day passed</item>
         <item quantity="other">%1$d days passed</item>
@@ -110,7 +112,6 @@
         <item quantity="other">%1$d years ago, around now</item>
     </plurals>
     <string name="card_mem_none">No photos to show</string>
-    <string name="card_mem_pick">%1$s · tap to choose</string>
     <plurals name="card_mem_today">
         <item quantity="one">%1$d year ago today</item>
         <item quantity="other">%1$d years ago today</item>

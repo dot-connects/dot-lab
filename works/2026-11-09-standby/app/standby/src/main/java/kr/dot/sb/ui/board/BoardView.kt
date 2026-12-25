@@ -170,8 +170,22 @@ object LastCard {
     fun read(ctx: android.content.Context, slotId: String): String? =
         ctx.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).getString(slotId, null)
 
-    fun write(ctx: android.content.Context, slotId: String, key: String) =
+    fun write(ctx: android.content.Context, slotId: String, key: String) {
         ctx.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).edit().putString(slotId, key).apply()
+        if (slotId == CLOCK_FACE) faceRev.intValue++
+    }
+
+    /** Moves with every [CLOCK_FACE] write, so [currentFace] redraws the settings behind it. */
+    internal val faceRev = androidx.compose.runtime.mutableIntStateOf(0)
+}
+
+/** The clock the stand shows next (settings pick or last swipe); the first of 내 시계 when that one is gone. */
+@Composable
+internal fun currentFace(c: AppConfig): FaceId {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val stored = androidx.compose.runtime.remember(LastCard.faceRev.intValue) { LastCard.read(ctx, LastCard.CLOCK_FACE) }
+    val faces = kr.dot.sb.settings.MyClocks.pages(c)
+    return LastCard.face(stored, faces) ?: faces.first()
 }
 
 /** OWNER: board agent. One board: layout grid, slots (stacks), cards, shared label size, hero accent. */

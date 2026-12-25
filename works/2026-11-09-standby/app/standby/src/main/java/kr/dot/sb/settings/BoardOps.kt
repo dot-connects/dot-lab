@@ -115,12 +115,31 @@ object Pages {
     /** Pager position of full-order [index], or null when that page is off or gone. */
     fun position(c: AppConfig, index: Int): Int? = visible(c).indexOfFirst { it.index == index }.takeIf { it >= 0 }
 
-    /** Switch a page on or off (the clock page stays on). */
-    fun setOn(c: AppConfig, p: PageRef, on: Boolean): AppConfig = when {
+    /** The user switches a page on or off (the clock page stays on); from then on it is theirs ([openWaiting] leaves it). */
+    fun setOn(c: AppConfig, p: PageRef, on: Boolean): AppConfig = switch(c, p, on).copy(pagesWaiting = c.pagesWaiting - p.id)
+
+    private fun switch(c: AppConfig, p: PageRef, on: Boolean): AppConfig = when {
         p.board != null -> BoardOps.replace(c, p.board.id) { it.copy(on = on) }
         p.index == CLOCK -> c
         else -> c.copy(pagesOff = if (on) c.pagesOff - p.id else c.pagesOff + p.id)
     }
+
+    /** What a page of [kr.dot.sb.model.Presets.WAITING] needs before it has something to show. */
+    fun ready(c: AppConfig, id: String, granted: Map<Perm, Boolean>): Boolean = when (id) {
+        PAGE_PHOTOS, "book" -> c.photoFolders.isNotEmpty()
+        "music" -> granted[Perm.NOTIFICATIONS] == true
+        "modular" -> granted[Perm.NOTIFICATIONS] == true && granted[Perm.CALENDAR] == true
+        else -> false
+    }
+
+    /**
+     * Waiting pages whose need is met come on; the same config when there is none. The page stays listed as waiting (a page
+     * editor's draft may still write its board back as off), so this can run after every change. [foldable]: 펼친 화면 is a
+     * Fold's page.
+     */
+    fun openWaiting(c: AppConfig, granted: Map<Perm, Boolean>, foldable: Boolean): AppConfig =
+        all(c).filter { it.id in c.pagesWaiting && !isOn(c, it) && (it.id != "book" || foldable) && ready(c, it.id, granted) }
+            .fold(c) { cfg, p -> switch(cfg, p, true) }
 }
 
 /** Rectangle in device dp. */
