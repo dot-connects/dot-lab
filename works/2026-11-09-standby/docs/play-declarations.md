@@ -1,5 +1,7 @@
 # Stand Screen — Play Console answers (plan-r15 B3)
 
+Updated 2026-12-26: ads (rewarded, AdMob) shipped in 0.8.0; sections 1, 5, 6 and 7 follow what was submitted on 2026-12-07.
+
 Ready to paste. Package `kr.dot.standscreen`. Privacy policy URL:
 `https://dot-connects.github.io/dot-lab/works/2026-11-09-standby/page/privacy.html` (live after the dot-lab push).
 
@@ -10,15 +12,15 @@ manifest before the next upload.
 
 **KO**
 > Stand Screen은 충전 중 화면을 시계·알림 화면으로 바꾸는 앱입니다. 알림 읽기 권한으로 (1) 새 알림을 크게 보여 주는 알림
-> 카드, (2) 재생 중인 음악의 제목과 재생 버튼, (3) 시계 앱 알람이 울릴 때 큰 끄기/다시 알림 버튼을 보여 줍니다. 충전기를
-> 꽂았을 때 화면을 띄우는 신호도 이 서비스가 받습니다. 알림 내용은 폰 안에서만 처리하며 저장하거나 외부로 보내지 않습니다.
+> 카드, (2) 재생 중인 음악의 제목과 재생 버튼, (3) 시계 앱 알람이 울릴 때 큰 끄기/다시 알림 버튼을 보여 줍니다. 허용하면
+> 충전기를 꽂았을 때 화면을 띄우는 신호도 이 서비스가 받습니다. 알림 내용은 폰 안에서만 처리하며 저장하거나 외부로 보내지 않습니다.
 > 사용자가 설정에서 직접 허용해야 하며, 허용하지 않아도 시계·달력·사진 화면은 동작합니다.
 
 **EN**
 > Stand Screen turns a charging phone into a clock and notification screen. Notification access is used to (1) show new
 > notifications as large cards, (2) show the playing track's title and transport buttons, and (3) show large dismiss /
-> snooze buttons when the clock app's alarm rings. The same service receives the charger-plugged signal that brings up
-> the screen. Notification content is processed on the device only; it is never stored or sent anywhere. The user grants
+> snooze buttons when the clock app's alarm rings. When granted, the same service also receives the charger-plugged
+> signal that brings up the screen. Notification content is processed on the device only; it is never stored or sent anywhere. The user grants
 > it in system settings; without it the clock, calendar and photo screens still work.
 
 ## 2. Full-screen intent (USE_FULL_SCREEN_INTENT declaration)
@@ -68,37 +70,38 @@ no exact-alarm declaration form. If the Console still asks, paste:
 
 | Question | Answer |
 |---|---|
-| Does your app collect or share any of the required user data types? | **No** |
-| Is all of the user data collected by your app encrypted in transit? | Yes (HTTPS) — shown only if asked |
-| Do you provide a way for users to request that their data is deleted? | Not applicable (nothing collected) |
+| Does your app collect or share any of the required user data types? | **Yes** (AdMob only) |
+| Types | Approximate location, app interactions, crash logs, diagnostics, device or other IDs |
+| Collected / shared | Both. User can choose (an ad loads only after the user taps to watch one) |
+| Purposes | Analytics, advertising, fraud prevention |
+| Is all of the user data collected by your app encrypted in transit? | Yes (HTTPS) |
+| Advertising ID | Used: advertising, fraud prevention |
 
-Why "No": the only data leaving the device is the chosen city's latitude/longitude for the weather (Open-Meteo,
-`api.open-meteo.com`). That is not the user's location (no location permission; the city is picked from a list), it is not
-linked to a user, and it is not stored by us. Notifications, calendar, photos and app usage
-(the 앱 바로가기 card's 최근/자주 사용, PACKAGE_USAGE_STATS, optional) are processed on the device only ("processed
-ephemerally on device" is not "collected" in Play's definition).
+Our own code sends only the chosen city's latitude/longitude for the weather (Open-Meteo, `api.open-meteo.com`): picked from a
+list, not the device location, not linked to a user, not stored by us. Notifications, calendar, photos and app usage are
+processed on the device only.
 
 **KO (설명 칸이 있으면)**
 > 알림·캘린더·사진·앱 사용 기록은 폰 안에서만 읽고 외부로 보내지 않습니다. 날씨를 위해 사용자가 고른 도시의 위도·경도만 Open-Meteo에
-> 보내며, 이는 기기 위치가 아니고 사용자와 연결되지 않습니다. 광고, 분석 도구, 계정이 없습니다.
+> 보냅니다. 꾸미기를 열 때 사용자가 광고 보기를 고르면 Google AdMob이 광고 ID와 기기 정보를 처리합니다. 계정은 없습니다.
 
 **EN**
 > Notifications, calendar, photos and app usage are read on the device and never sent. For weather, only the latitude/longitude of
-> the city the user picked is sent to Open-Meteo; it is not the device location and not linked to the user. No ads, no
-> analytics, no account.
+> the city the user picked is sent to Open-Meteo. When the user chooses to watch an ad to open customization, Google AdMob
+> processes the advertising ID and device data. No account.
 
 ## 6. Content rating (IARC questionnaire)
 
 - Category: **Utility, Productivity, Communication, or Other** (not a game).
 - Violence, sexuality, language, controlled substances, gambling: **No** to all.
 - User-generated content / users interact: **No** (no sharing, no chat).
-- Shares the user's location: **No**. Digital purchases: **No** (closed test; billing comes later — update then).
+- Shares the user's location: **No**. Digital purchases: **No** (no in-app products).
 - Expected: Everyone / 전체 이용가.
 
 ## 7. Target audience and content
 
 - Target age groups: **18 and over** (also acceptable: 13+). Not designed for children → no Families policy.
-- Appeals to children: **No**. Ads: **No ads**.
+- Appeals to children: **No**. Ads: **Yes** (rewarded ads the user chooses to watch).
 - App access: all features available without login (no credentials needed for review). Note for reviewers:
 
 **EN**

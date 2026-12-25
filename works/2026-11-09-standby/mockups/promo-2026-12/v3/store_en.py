@@ -52,7 +52,7 @@ def page() -> None:
             "".join(ph(k, 21, "position:relative;width:auto") for k in ["mod", "rsq", "sticker", "big", "fade", "digital", "glass", "lcd", "split", "relief", "flip", "analog"]) + "</div>"
     grid6 = '<div style="position:absolute;left:14cqw;right:14cqw;top:17cqw;display:grid;grid-template-columns:1fr 1fr;gap:2cqw 3cqw">' + \
             "".join(ph(k, 34, "position:relative;width:auto") for k in ["pg_sky", "pg_mem", "pg_radio", "pg_mood"]) + "</div>"
-    cards = '<div style="position:absolute;left:9cqw;right:9cqw;top:16.6cqw;display:grid;grid-template-columns:repeat(5,1fr);gap:1.5cqw 2.2cqw">' + \
+    cards = '<div style="position:absolute;left:14cqw;right:14cqw;top:16.4cqw;display:grid;grid-template-columns:repeat(5,1fr);gap:1.3cqw 2.2cqw">' + \
             "".join(f'<div style="text-align:center"><img src="{card(n)}" alt="" style="display:block;width:100%;border-radius:1.5cqw;box-shadow:0 .6cqw 1.6cqw rgba(27,34,56,.28)">'
                     f'<div style="font-size:1.45cqw;font-weight:700;margin-top:.35cqw">{en}</div></div>' for n, en in CARDS) + "</div>"
     lays = '<div style="position:absolute;left:6cqw;right:6cqw;top:17.4cqw;display:grid;grid-template-columns:repeat(3,1fr);gap:2.6cqw 2.4cqw">' + \
@@ -88,11 +88,11 @@ def page() -> None:
     print("store-en.html", len(os.listdir(I)), "images")
 
 
-def export() -> None:
-    url = "file:///" + os.path.join(HERE, "store-en.html").replace("\\", "/")
+def export(page_file: str = "store-en.html", dest: str = OUT) -> None:
+    url = "file:///" + os.path.join(HERE, page_file).replace("\\", "/")
     jobs = [("fg-b", 1024, 500, "feature-b-1024x500")] + [(f"ss-{i}", 1920, 1080, f"shot-{i}-1920x1080") for i in range(1, 9)]
     for el, w, h, name in jobs:
-        out = os.path.join(OUT, name + ".png")
+        out = os.path.join(dest, name + ".png")
         subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--force-device-scale-factor=1", f"--window-size={w + 200},{h + 300}",
                         "--virtual-time-budget=6000", f"--screenshot={out}", f"{url}?only={el}"], capture_output=True)
         im_ = Image.open(out).convert("RGB").crop((0, 0, w, h)); im_.save(out)   # new headless draws a smaller viewport than the window

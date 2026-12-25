@@ -68,6 +68,7 @@ Android 14 이상에서 동작해요.
 2026-12-06 초안. 이름·문구는 앱 안 영어 문자열(`res/values/strings_*.xml`)과 같은 말을 쓴다 (테마 Default·Paper·Radio·
 Mood light·Sky·Neon·Terminal, 카드 Countdown·Focus timer·Memories 등). 2026-12-09 Play 에 넣음: 영어(미국)를 **기본 언어**로(한국어는 번역), 아이콘 + 영어 대표 이미지 +
 영어 샷 8장(`mockups/promo-2026-12/v3/store_en.py`, 앱 화면은 `-Pshot.locale=en` 렌더) → 검토 제출.
+2026-12-26: 앱 0.8.4 화면으로 두 언어 그림을 다시 뽑음(날짜 "9일 (월)", 3번 그림 카드 이름 잘림 수정). 올릴 파일 = `mockups/promo-2026-12/v3/ko/`, `v3/en/`. Play 에는 아직 안 넣음.
 
 ## App name (30)
 

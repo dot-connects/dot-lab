@@ -13,7 +13,7 @@ I = os.path.join(HERE, "draft", "i")
 os.makedirs(I, exist_ok=True)
 C, H = "iphone/clock/", "iphone/home/"
 SRC = {
-    "digital": os.path.join(P, "v2", "img", "f_digital.jpg"), "big": H + "big-analog-day-bar-land.png", "mod": H + "modular-day-bar-land.png", "fade": H + "fade-day-bar-land.png",
+    "digital": "iphone/store/e01-one-digital-bagel-bar-land.png", "big": H + "big-analog-day-bar-land.png", "mod": H + "modular-day-bar-land.png", "fade": H + "fade-day-bar-land.png",
     "glass": H + "glass-photo-day-bar-land.png", "rsq": C + "relief-square-ice-bar-land.png", "sticker": C + "sticker-day-bar-land.png", "flip": C + "flip-day-bar-land.png",
     "split": C + "split-day-bar-land.png", "lcd": C + "lcd-day-bar-land.png", "analog": C + "analog-day-bar-land.png", "block": C + "color_block-day-bar-land.png",
     "relief": C + "relief-ice-bar-land.png", "rdig": C + "relief-digital-ice-bar-land.png", "wall": C + "wall-day-bar-land.png", "cal": C + "calendar-day-bar-land.png",
@@ -117,7 +117,7 @@ details{{margin-top:40px;font-size:14px;color:#3b4057}}summary{{cursor:pointer;f
             "".join(ph(k, 21, "position:relative;width:auto") for k in ["mod", "rsq", "sticker", "big", "fade", "digital", "glass", "lcd", "split", "relief", "flip", "analog"]) + "</div>"
     grid6 = '<div style="position:absolute;left:14cqw;right:14cqw;top:17cqw;display:grid;grid-template-columns:1fr 1fr;gap:2cqw 3cqw">' + \
             "".join(ph(k, 34, "position:relative;width:auto") for k in ["pg_sky", "pg_mem", "pg_radio", "pg_mood"]) + "</div>"
-    cards = '<div style="position:absolute;left:9cqw;right:9cqw;top:16.6cqw;display:grid;grid-template-columns:repeat(5,1fr);gap:1.5cqw 2.2cqw">' + \
+    cards = '<div style="position:absolute;left:14cqw;right:14cqw;top:16.4cqw;display:grid;grid-template-columns:repeat(5,1fr);gap:1.3cqw 2.2cqw">' + \
             "".join(f'<div style="text-align:center"><img src="{card(n)}" alt="" style="display:block;width:100%;border-radius:1.5cqw;box-shadow:0 .6cqw 1.6cqw rgba(27,34,56,.28)">'
                     f'<div style="font-size:1.45cqw;font-weight:700;margin-top:.35cqw">{ko}</div></div>' for n, ko in CARDS) + "</div>"
     lays = '<div style="position:absolute;left:6cqw;right:6cqw;top:17.4cqw;display:grid;grid-template-columns:repeat(3,1fr);gap:2.6cqw 2.4cqw">' + \
