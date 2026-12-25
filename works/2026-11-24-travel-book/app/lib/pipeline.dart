@@ -952,7 +952,7 @@ class Pipeline {
     Future<AiResult> run({List<String>? fix, Map<String, dynamic>? prev}) => _job(
         b,
         (job) async => ai.layout(await previews(), shots,
-            job: job, theme: theme, catalog: layoutCatalog(defs, notes: hasNotes, cover: coverId()), rules: rules.toJson(picked.length), scenes: outlineJson(scenes), notes: _notes(notes),
+            job: job, theme: theme, catalog: layoutCatalog(defs, notes: hasNotes, cover: coverId()), rules: rules.toJson(picked.length, b.opts.length), scenes: outlineJson(scenes), notes: _notes(notes),
             opts: {...b.opts.toJson(), if (byId.containsKey(b.cover)) 'cover': b.cover}, mustInclude: [for (final id in b.mustInclude) if (byId.containsKey(id)) id], fix: fix, prev: prev));
     await previews();
     final readable = {for (final image in images!) image.id};
@@ -970,7 +970,7 @@ class Pipeline {
     }
     var body = r.body;
     final must = b.mustInclude.intersection(byId.keys.toSet());
-    final errs = checkLayout(body, defs, byId, rules, order: order, kinds: kinds, must: must, notes: hasNotes);
+    final errs = checkLayout(body, defs, byId, rules, order: order, kinds: kinds, must: must, notes: hasNotes, length: b.opts.length);
     if (errs.isNotEmpty && !resumedFix) {
       b.job = null; // the retry is a new job
       b.jobFix = true;
@@ -983,7 +983,7 @@ class Pipeline {
         await _save(b);
         return AiState.failed;
       }
-      if (r2 is AiOk && checkLayout(r2.body, defs, byId, rules, order: order, kinds: kinds, must: must, notes: hasNotes).length < errs.length) body = r2.body;
+      if (r2 is AiOk && checkLayout(r2.body, defs, byId, rules, order: order, kinds: kinds, must: must, notes: hasNotes, length: b.opts.length).length < errs.length) body = r2.body;
     }
     final out = repairLayout(body, defs, byId, fallbackTitle: _defaultTitle(b), coverPhoto: b.cover);
     // the editor chose how many candidates the book takes (operator 12-04); only the person's must photos are added

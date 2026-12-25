@@ -186,8 +186,8 @@ void main() {
     expect(find.text('사진 38 · 영상 2'), findsOneWidget);
     expect(find.text('꼭'), findsNWidgets(3));
     expect(find.text('표지'), findsOneWidget);
-    expect(find.textContaining('30장쯤이 책에'), findsNothing); // word-joined text: checked below by its plain form
-    expect(find.text(kw('이 중 30장쯤이 책에 들어가요. 꼭 넣을 사진은 눌러서 표시해요.')), findsOneWidget);
+    expect(find.textContaining('25장쯤이 책에'), findsNothing); // word-joined text: checked below by its plain form
+    expect(find.text(kw('이 중 25장쯤이 책에 들어가요. 꼭 넣을 사진은 눌러서 표시해요.')), findsOneWidget);
     expect(find.text('이대로 책 만들기'), findsOneWidget);
     expect(find.text('모양 바꾸기 ›'), findsNothing); // the shape screen always comes next
     await t.tap(find.text('직접\n더하기').first);

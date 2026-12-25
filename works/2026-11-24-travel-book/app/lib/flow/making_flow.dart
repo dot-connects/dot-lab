@@ -621,7 +621,7 @@ class _MakingFlowState extends State<MakingFlow> {
           started: app.started[b.id],
           theme: b.theme,
           title: _place(cs),
-          line: '${themeNames[b.theme] ?? ''} · ${lengthNames[o.length] ?? ''} ${lengthPages[o.length] ?? 24}쪽 · 2~3분',
+          line: '${themeNames[b.theme] ?? ''} · ${lengthNames[o.length] ?? ''} 약 ${lengthPages[o.length] ?? 24}쪽 · 2~3분',
           picked: cs.length,
           words: o.textAmount != 'photos',
           onLeave: leave,

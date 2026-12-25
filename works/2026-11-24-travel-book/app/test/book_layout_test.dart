@@ -209,4 +209,18 @@ void main() {
     expect(checkLayout(body, defs, pool, layoutRules['a']!).join(' | '), isNot(contains('빠졌다')));
     expect(checkLayout(body, defs, pool, layoutRules['a']!, must: {'p1'}).join(' | '), contains('꼭 넣을 사진이 빠졌다: p1'));
   });
+
+  test('the chosen length sets the least number of pages, as far as the candidates carry it', () {
+    final r = layoutRules['a']!;
+    expect(r.pageRange(50, 'short')[0], 13);
+    expect(r.pageRange(50, 'normal')[0], 20);
+    expect(r.pageRange(66, 'long')[0], 30);
+    expect(r.pageRange(12, 'long')[0], 8); // a small trip is not padded
+    for (final n in [5, 12, 30, 50, 90, 200]) {
+      for (final l in ['short', 'normal', 'long']) {
+        final [lo, hi] = r.pageRange(n, l);
+        expect(hi - lo, greaterThanOrEqualTo(6));
+      }
+    }
+  });
 }

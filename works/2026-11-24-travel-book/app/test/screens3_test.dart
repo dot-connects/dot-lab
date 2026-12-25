@@ -56,7 +56,7 @@ void main() {
     }
     expect((d.opts.theme, d.opts.length, d.opts.textAmount), ('a', 'normal', 'caption'));
     expect(find.text('사진 113장 · 3일 여행에 맞춘 길이예요'), findsOneWidget);
-    expect(find.text('보통 24쪽'), findsOneWidget);
+    expect(find.text('보통 약 24쪽'), findsOneWidget);
     await theme(t, 'mag');
     expect((d.opts.theme, front(t)), ('mag', '잡지'));
     await theme(t, 'photo');
@@ -72,7 +72,7 @@ void main() {
     await t.tap(find.text('확인'));
     await t.pumpAndSettle();
     expect(d.opts.length, 'long');
-    expect(find.text('길게 36쪽'), findsOneWidget);
+    expect(find.text('길게 약 36쪽'), findsOneWidget);
     await t.tap(find.text('이 모양으로 책 만들기'));
     expect(made, 1);
   });
@@ -223,7 +223,7 @@ void main() {
         stage: stage,
         theme: 'a',
         title: '협재 해변',
-        line: '여백의 책 · 보통 24쪽 · 2~3분',
+        line: '여백의 책 · 보통 약 24쪽 · 2~3분',
         picked: 38,
         words: words,
         onLeave: onLeave ?? no,

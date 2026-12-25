@@ -14,3 +14,20 @@ String fitText(String s, String shape) {
   final t = s.trim();
   return t.runes.length <= (_limits[shape] ?? 40) ? t : '';
 }
+
+/// [s] within [max] letters for a page's text slot, never stopping inside a phrase when it can be helped ("긴 탁자 위 두" stood on a
+/// cover): whole lines first, then whole sentences, then whole words.
+String cutText(String s, int max) {
+  final t = s.trim();
+  if (t.length <= max) return t;
+  for (final parts in [t.split(RegExp(r'(?<=\n)')), t.split(RegExp(r'(?<=[.!?…])\s+')).map((x) => '$x ').toList()]) {
+    var out = '';
+    for (final x in parts) {
+      if ((out + x).trimRight().length > max) break;
+      out += x;
+    }
+    if (out.trim().isNotEmpty) return out.trim();
+  }
+  final space = t.lastIndexOf(RegExp(r'\s'), max);
+  return (space > 0 ? t.substring(0, space) : t.substring(0, max)).replaceFirst(RegExp(r'[\s,·—–-]+$'), '');
+}

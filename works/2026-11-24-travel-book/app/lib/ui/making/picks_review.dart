@@ -60,10 +60,10 @@ class PicksReviewScreen extends StatelessWidget {
       onBack: onBack,
       right: topLabel(videos > 0 ? '사진 $n · 영상 $videos' : '사진 $n'),
       title: '후보 $n장을 골랐어요',
-      // about how many the editor places (the books made so far used 7 to 8 of 10 candidates)
+      // about how many the editor places (6 of 10 candidates in the books made on 12-25 and 12-26)
       lead: n < 12
           ? '대부분 책에 들어가요. 꼭 넣을 사진은 눌러서 표시해요.'
-          : '이 중 ${fmtInt((n * .75 / 5).round() * 5)}장쯤이 책에 들어가요. 꼭 넣을 사진은 눌러서 표시해요.',
+          : '이 중 ${fmtInt((n * .6 / 5).round() * 5)}장쯤이 책에 들어가요. 꼭 넣을 사진은 눌러서 표시해요.',
       fade: true,
       body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (notice != null)

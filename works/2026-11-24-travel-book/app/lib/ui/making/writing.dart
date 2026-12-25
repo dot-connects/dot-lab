@@ -23,7 +23,7 @@ class WritingScreen extends StatefulWidget {
   final ValueListenable<(WriteStage, int, int)?> stage;
   final String theme; // id
   final String title; // the place on the cover page
-  final String line; // "여백의 책 · 보통 24쪽 · 2~3분"
+  final String line; // "여백의 책 · 보통 약 24쪽 · 2~3분"
   final int picked;
   final bool words; // false = 사진만
   final DateTime? started; // when the write began (coming back shows the real elapsed time, not 0:00)

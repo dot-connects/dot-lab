@@ -24,7 +24,7 @@ ShelfBook shelfOf(Book b, String booksDir, {String? busy}) {
     places: picked.map((c) => c.place).nonNulls.toSet().length,
     photos: picked.where((c) => !c.shot.isVideo).length,
     km: km > 0 ? km : null,
-    cover: cover != null && File(cover).existsSync() ? cover : (picked.isEmpty ? null : 'gallery:${picked.first.id}'),
+    cover: cover != null && File(cover).existsSync() ? cover : (picked.isEmpty ? null : 'gallery:${b.cover ?? picked.first.id}'),
     theme: b.theme,
     stage: b.stage,
     unlocked: b.unlocked,

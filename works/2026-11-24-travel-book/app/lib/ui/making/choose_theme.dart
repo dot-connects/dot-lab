@@ -341,10 +341,10 @@ class _ChooseThemeScreenState extends State<ChooseThemeScreen> {
     });
   }
 
-  /// "보통 24쪽 · 짧은 캡션": what is chosen now, folded into one line.
+  /// "보통 약 24쪽 · 짧은 캡션": what is chosen now, folded into one line.
   Widget _optionsLine() {
     final chips = [
-      '${lengthNames[o.length]} ${lengthPages[o.length]}쪽',
+      '${lengthNames[o.length]} 약 ${lengthPages[o.length]}쪽',
       if (_t != 'photo') const {'photos': '사진만', 'caption': '짧은 캡션', 'caption_essay': '캡션 + 글'}[o.textAmount]!,
       if (o.people != 'mix') o.people == 'people' ? '사람 위주' : '풍경 위주',
       if (widget.videos > 0) o.extras.contains('video') ? '영상 넣기' : '영상 빼기',

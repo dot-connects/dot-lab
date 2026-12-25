@@ -5,6 +5,7 @@ import 'dart:math' as math;
 
 import 'models.dart';
 import 'paginate.dart';
+import 'text_shape.dart' show cutText;
 
 class LayoutRules {
   final int hi, minDistinct;
@@ -13,11 +14,16 @@ class LayoutRules {
   final double perShot; // pages a candidate at most (all placed, airy pages): diary pages hold fewer photos
   const LayoutRules(this.hi, this.minDistinct, {this.proseePerDay = 0, this.memoRatio = 0, this.textPages = 2, this.perShot = .6});
   // choose: the Worker tells the editor the photos are candidates (older apps placed every one)
-  Map<String, Object> toJson(int shots) => {'pages': pageRange(shots), 'min_distinct': minDistinct, 'choose': true};
+  Map<String, Object> toJson(int shots, [String length = 'normal']) => {'pages': pageRange(shots, length), 'min_distinct': minDistinct, 'choose': true};
 
   /// [shots] = the candidates sent; the editor places as many as make a good book (operator 12-04: no fixed count),
-  /// so the range is wide: a quarter of them as pages (a few placed) up to [perShot] (all of them, pages of 1-3).
-  List<int> pageRange(int shots) => [math.max(8, (shots * .25).round()), math.max(hi, (shots * perShot).round())];
+  /// so the range is wide: up to [perShot] (all of them, pages of 1-3), and at least what the chosen [length] promised on
+  /// screen (about 16 / 24 / 36 pages) as far as the photos carry it (45 of 100 candidates as pages).
+  List<int> pageRange(int shots, [String length = 'normal']) {
+    final least = math.min(const {'short': 13, 'normal': 20, 'long': 30}[length] ?? 20, (shots * .45).round());
+    final lo = math.max(8, math.max((shots * .25).round(), least));
+    return [lo, math.max(hi, math.max(lo + 6, (shots * perShot).round()))];
+  }
 }
 
 // mockups/r11/engine/themes2/<theme>.json
@@ -85,11 +91,11 @@ int _pastAnd(String s) {
 /// [order] = photo id -> scene position (core/scenes.dart); [kinds] = photo id -> /pick kind (음식 pages may gather a day).
 /// [pool] = the candidates: the editor places as many as make a good book, only the [must] ones have to be in it.
 List<String> checkLayout(Map<String, dynamic> body, List<LayoutDef> defs, Map<String, Candidate> pool, LayoutRules rules,
-    {Map<String, int> order = const {}, Map<String, String> kinds = const {}, Set<String> must = const {}, bool notes = true}) {
+    {Map<String, int> order = const {}, Map<String, String> kinds = const {}, Set<String> must = const {}, bool notes = true, String length = 'normal'}) {
   final errs = <String>[];
   final by = {for (final d in defs) d.id: d};
   final pages = _pages(body);
-  final range = rules.pageRange(pool.length);
+  final range = rules.pageRange(pool.length, length);
   if (pages.length < range[0] || pages.length > range[1]) errs.add('쪽 수 ${pages.length}: ${range[0]}~${range[1]}');
   final used = <String, int>{};
   for (final (i, p) in pages.indexed) {
@@ -303,7 +309,7 @@ const monthsEn = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP',
       if (!d.texts.contains(k)) continue;
       final max = d.limits[k];
       final v = _s(t['text']).trim();
-      text[k] = max != null && v.length > max && !(d.kind == 'cover' && k == 'title') ? v.substring(0, max) : v;
+      text[k] = max != null && v.length > max && !(d.kind == 'cover' && k == 'title') ? cutText(v, max) : v;
     }
     pages.add(PageSpec(d.id, ids, crop: crop, text: text));
   }
