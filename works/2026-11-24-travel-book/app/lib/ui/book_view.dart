@@ -155,7 +155,7 @@ class BookView extends StatelessWidget {
                 ),
                 Expanded(child: Text(title, style: ui(14.5, w: FontWeight.w700), maxLines: 1, overflow: TextOverflow.ellipsis)),
                 if (onSpread != null) ...[
-                  GestureDetector(
+                  Semantics(button: true, label: spread ? '한 쪽으로 보기' : '두 쪽으로 보기', excludeSemantics: true, child: GestureDetector(
                     onTap: onSpread,
                     behavior: HitTestBehavior.opaque,
                     child: SizedBox(
@@ -167,7 +167,7 @@ class BookView extends StatelessWidget {
                         if (!tight || onDone == null) Text(spread ? '한 쪽으로' : '두 쪽으로', style: ui(12, w: FontWeight.w600)),
                       ]),
                     ),
-                  ),
+                  )),
                   const SizedBox(width: 10),
                 ],
                 if (onConfirm != null) const SizedBox(width: 44)
@@ -293,11 +293,15 @@ class BookView extends StatelessWidget {
     return Scaffold(
       backgroundColor: bookBg,
       body: SafeArea(
-        child: onConfirm == null
-            ? book
-            : wide
-                ? Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Expanded(child: book), SizedBox(width: 250, child: _confirmSheet(wide: true))])
-                : Column(children: [Expanded(child: book), _confirmSheet(wide: false)]),
+        // the book keeps its place in the tree when the sheet goes: confirming must not build a new WebView (it opened at the cover)
+        child: Flex(
+          direction: wide ? Axis.horizontal : Axis.vertical,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: book),
+            if (onConfirm != null) wide ? SizedBox(width: 250, child: _confirmSheet(wide: true)) : _confirmSheet(wide: false),
+          ],
+        ),
       ),
     );
   }

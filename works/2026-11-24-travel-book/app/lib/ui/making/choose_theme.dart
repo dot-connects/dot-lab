@@ -197,7 +197,7 @@ class _ChooseThemeScreenState extends State<ChooseThemeScreen> {
     if (n == 0) return pc.dispose(); // still being drawn: nothing to enlarge
     showDialog<void>(
       context: context,
-      barrierColor: const Color(0xF2E6DDCF),
+      barrierColor: const Color(0xFFE6DDCF),
       builder: (c) {
         final size = MediaQuery.sizeOf(c), w = math.min(size.width - 24, (size.height - 170) * .75);
         return GestureDetector(

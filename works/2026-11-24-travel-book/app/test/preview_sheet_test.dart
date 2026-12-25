@@ -26,4 +26,28 @@ void main() {
       expect(pg.height, greaterThan(size.width > size.height ? 250 : 300));
     });
   }
+
+  testWidgets('confirming keeps the same page widget: the book stays where the person was', (t) async {
+    Widget view({VoidCallback? confirm}) => BookView(
+        title: '제주', page: const _Page(), onBack: () {}, onEdit: () {}, onExport: () {}, previewTitle: confirm == null ? null : '마음에 들면 확정해 주세요', onConfirm: confirm);
+    for (final size in const [Size(360, 740), Size(740, 360)]) {
+      await pump(t, const SizedBox());
+      await pump(t, view(confirm: () {}), null, size);
+      final before = t.state(find.byType(_Page));
+      await pump(t, view(), null, size);
+      expect(find.text('마음에 들면 확정해 주세요'), findsNothing);
+      expect(identical(t.state(find.byType(_Page)), before), isTrue, reason: '$size');
+    }
+  });
+}
+
+class _Page extends StatefulWidget {
+  const _Page();
+  @override
+  State<_Page> createState() => _PageState();
+}
+
+class _PageState extends State<_Page> {
+  @override
+  Widget build(BuildContext context) => const SizedBox.expand();
 }

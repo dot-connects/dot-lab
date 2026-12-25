@@ -1431,7 +1431,8 @@ int openPages(Book b) {
   return math.max(math.min(n, b.pages.length - 2), 1);
 }
 
-/// Where the closed pages go: "둘째 날 서귀포시 · 셋째 날 우도" (the days and places of their photos, up to three days).
+/// Where the closed pages go: "둘째 날 서귀포시 · 셋째 날 우도" (the days of their photos, up to three, each with the places
+/// not named before it).
 String _closedLine(Book b, List<PageSpec> closed, Map<String, Candidate> pool) {
   const nth = ['첫째', '둘째', '셋째', '넷째', '다섯째', '여섯째', '일곱째', '여덟째', '아홉째', '열째'];
   final days = <int, Set<String>>{};
@@ -1446,7 +1447,8 @@ String _closedLine(Book b, List<PageSpec> closed, Map<String, Candidate> pool) {
   final ks = days.keys.toList()..sort();
   if (b.to.difference(b.from).inDays < 1) return days.values.expand((x) => x).toSet().take(3).join(', ');
   if (ks.length > 3) return '${nth[ks.first]} 날부터 ${nth[ks.last]} 날까지';
-  return [for (final k in ks) ['${nth[k]} 날', if (days[k]!.isNotEmpty) days[k]!.take(2).join(', ')].join(' ')].join(' · ');
+  final seen = <String>{};
+  return [for (final k in ks) ['${nth[k]} 날', ...days[k]!.where(seen.add).take(1)].join(' ')].join(' · ');
 }
 
 Map<String, Object?> bookJs(Book b, {String base = '/books'}) {

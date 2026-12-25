@@ -77,7 +77,11 @@ class _BookScreenState extends State<BookScreen> {
   Future<void> _confirm() async {
     if (!await app.unlockBook(b)) return;
     if (!mounted) return;
-    setState(() => _version++);
+    setState(() {
+      _version++;
+      _chrome = true; // [다듬기] and [완료] appear now: seen once before the bars hide again
+      _turned = false;
+    });
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         duration: const Duration(seconds: 4),
         behavior: SnackBarBehavior.floating,

@@ -31,11 +31,15 @@ String numPeriod(DateTime s, DateTime e) {
   return '$a – ${s.year == e.year ? '' : '${e.year}. '}${s.month == e.month && s.year == e.year ? '' : '${e.month}. '}${e.day}';
 }
 
+final _dash = RegExp(r'(?<=[일\d])\s*—\s*(?=\d)');
+
 /// The app writes the cover's period itself: the AI's came out as "12월 19일부터 이레" (operator 11-29) or, in figures, was
 /// cut inside a number ("… – 12."). Figures stay figures, everything else becomes the Korean line.
 void fixPeriods(List<PageSpec> pages, DateTime from, DateTime to) {
   for (final p in pages) {
     final t = p.text['period'];
+    final c = p.text['colophon'];
+    if (c != null) p.text['colophon'] = c.replaceAll(_dash, ' – '); // the range as the cover writes it
     if (t != null) p.text['period'] = RegExp(r'^[\d\s.\-–—~/]+$').hasMatch(t) ? numPeriod(from, to) : koPeriod(from, to);
   }
 }
