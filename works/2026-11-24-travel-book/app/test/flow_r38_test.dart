@@ -48,16 +48,17 @@ void main() {
   });
   tearDown(() => tmp.deleteSync(recursive: true));
 
-  test('the book carries paid, editOnce and editLocked through JSON; only gifted or edit-locked books are limited', () {
+  test('the book carries paid, editOnce and editLocked through JSON; only gifted books are limited, the first save closes the rewrite', () {
     final b = _preview()..editOnce = true;
     final back = Book.fromJson(jsonDecode(jsonEncode(b.toJson())) as Map<String, dynamic>);
     expect((back.paid, back.editOnce, back.editLocked, back.editLimited), (true, true, false, false));
-    expect(consumeFullEdit(back), isTrue);
-    expect((back.editOnce, back.editLocked, back.editLimited), (false, true, true));
-    expect(consumeFullEdit(back), isFalse); // the full mode is used once
-    expect(Book.fromJson(jsonDecode(jsonEncode(back.toJson())) as Map<String, dynamic>).editLimited, isTrue);
+    expect(back.rewriteClosed, isFalse);
+    expect(closeRewrite(back), isTrue);
+    expect((back.editOnce, back.rewriteClosed, back.editLimited), (false, true, false)); // photos stay open
+    expect(closeRewrite(back), isFalse);
+    expect(Book.fromJson(jsonDecode(jsonEncode(back.toJson())) as Map<String, dynamic>).rewriteClosed, isTrue);
     final old = Book.fromJson(jsonDecode(jsonEncode(_preview(unlocked: true).toJson())) as Map<String, dynamic>);
-    expect(consumeFullEdit(old), isFalse); // a book confirmed before this flow stays full
+    expect(closeRewrite(old), isFalse); // a book confirmed before this flow stays full
     expect(old.editLimited, isFalse);
     expect((_preview()..gifted = true).editLimited, isTrue);
   });
@@ -118,7 +119,7 @@ void main() {
     expect(started, 1);
   });
 
-  testWidgets('다듬기: opening and leaving keeps the one full mode, the first save asks and then ends it', (t) async {
+  testWidgets('다듬기: opening and leaving changes nothing', (t) async {
     final b = _preview(unlocked: true, paid: true)..editOnce = true;
     await t.runAsync(() => store.save(b));
     final nav = GlobalKey<NavigatorState>();
@@ -127,7 +128,7 @@ void main() {
     await t.pump();
     nav.currentState!.pop(false);
     await t.pump(const Duration(seconds: 1));
-    expect((b.editOnce, b.editLimited), (true, false)); // looked in, changed nothing
+    expect((b.editOnce, b.rewriteClosed), (true, false)); // looked in, changed nothing
   });
 
   testWidgets('the finished book before confirming: the line and the two buttons', (t) async {
@@ -210,9 +211,14 @@ void main() {
     expect(find.text('책 선물하기'), findsNothing);
   });
 
-  testWidgets('limited mode on a confirmed book: PageSheet greys swap and rewrite with the reason', (t) async {
-    await pump(t, PageSheet(heading: '2쪽', when: '', samePlace: 3, rewrites: 0, limitedWhy: '확정한 책은 사진을 바꿀 수 없어요.', onSwapPhoto: no, onRewrite: no));
-    expect(find.textContaining(kw('확정한 책은 사진을 바꿀 수 없어요. 크기·위치는 [다듬기]에서')), findsOneWidget);
+  testWidgets('PageSheet: a gifted book greys swap with the reason; a saved book keeps swap and closes only the rewrite', (t) async {
+    await pump(t, PageSheet(heading: '2쪽', when: '', samePlace: 3, rewrites: 0, limitedWhy: '선물받은 책은 사진을 바꿀 수 없어요.', rewriteClosed: true, onSwapPhoto: no, onRewrite: no));
+    expect(find.textContaining(kw('선물받은 책은 사진을 바꿀 수 없어요. 크기·위치는 [다듬기]에서')), findsOneWidget);
+    var swapped = 0, rewrote = 0;
+    await pump(t, PageSheet(heading: '2쪽', when: '', samePlace: 3, rewrites: 0, rewriteClosed: true, onSwapPhoto: () => swapped++, onRewrite: () => rewrote++));
+    await t.tap(find.text('사진 바꾸기'));
+    await t.tap(find.text('글 다시 쓰기'), warnIfMissed: false);
+    expect((swapped, rewrote), (1, 0));
   });
 }
 

@@ -112,7 +112,8 @@ class _BookScreenState extends State<BookScreen> {
     showSheet<void>(
       context,
       (sc) => PageSheet(
-        limitedWhy: b.editLimited ? (b.gifted ? '선물받은 책은 사진을 바꿀 수 없어요.' : '확정한 책은 사진을 바꿀 수 없어요.') : null,
+        limitedWhy: b.editLimited ? '선물받은 책은 사진을 바꿀 수 없어요.' : null,
+        rewriteClosed: b.rewriteClosed,
         heading: '${page + 1}쪽${c.place == null ? '' : ' · ${c.place}'}',
         when: whenOf(c.local),
         samePlace: alts.length,

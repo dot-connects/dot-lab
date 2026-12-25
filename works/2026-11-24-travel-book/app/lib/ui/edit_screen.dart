@@ -1087,7 +1087,7 @@ class _EditScreenState extends State<EditScreen> {
     final giftNote = gifted
         ? Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: Text('${e.b.gifted ? '선물받은' : '확정한'} 책은 사진을 바꾸거나 뺄 수 없어요. 사진 옮기기·키우기, 틀 바꾸기는 돼요.',
+            child: Text('선물받은 책은 사진을 바꾸거나 뺄 수 없어요. 사진 옮기기·키우기, 틀 바꾸기는 돼요.',
                 key: const ValueKey('gift-reason'), style: ui(12, color: C.ink2, h: 1.4)),
           )
         : null;

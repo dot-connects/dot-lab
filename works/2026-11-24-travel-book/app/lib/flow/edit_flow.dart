@@ -36,37 +36,19 @@ class _EditFlowState extends State<EditFlow> {
     });
   }
 
-  /// The first save after the confirmation ends swapping and taking out photos: said before it happens.
-  Future<bool> _sure() async =>
-      !widget.book.editOnce ||
-      await showDialog<bool>(
-            context: context,
-            builder: (c) => AlertDialog(
-              backgroundColor: C.paper,
-              title: Text('저장할까요?', style: ui(17, w: FontWeight.w800)),
-              content: Text('저장하면 사진 바꾸기와 빼기는 끝나요. 글, 색, 표지는 언제든 다시 고칠 수 있어요.', style: ui(13.5, color: C.body, h: 1.45)),
-              actions: [
-                TextButton(onPressed: () => Navigator.of(c).pop(false), child: const Text('더 고치기')),
-                TextButton(key: const ValueKey('save-final'), onPressed: () => Navigator.of(c).pop(true), child: const Text('저장')),
-              ],
-            ),
-          ) ==
-          true;
-
   Future<void> _save() async {
     final e = _edit!;
-    if (!e.anyChange) return Navigator.of(context).pop(false); // nothing to save: the one full mode is not spent on it
-    if (!await _sure() || !mounted) return;
+    if (!e.anyChange) return Navigator.of(context).pop(false); // nothing to save
     try {
       // saved first as a copy: the book the app holds changes only once the file is written
       final out = BookEdit.copyBook(widget.book);
       e.applyTo(out);
       // a video whose range changed is cut again (before the book is saved: a failed cut keeps the still frame)
       if (e.trimmed.isNotEmpty) await widget.app.pipe.recutClips(out, e.trimmed);
-      consumeFullEdit(out);
+      closeRewrite(out);
       await widget.app.store.save(out);
       e.applyTo(widget.book);
-      consumeFullEdit(widget.book);
+      closeRewrite(widget.book);
       if (mounted) Navigator.of(context).pop(true);
     } catch (_) {
       if (mounted) toast(context, '저장하지 못했어요. 다시 해 주세요');

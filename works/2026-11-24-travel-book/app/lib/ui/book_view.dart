@@ -39,7 +39,7 @@ class BookView extends StatelessWidget {
   final bool giftLocked; // an unpaid preview cannot be gifted
   final bool spread; // two pages per screen
   final VoidCallback? onSpread; // toggles one page / two pages
-  final bool endCard; // on the last page of a just confirmed book: an invitation to 다듬기, and what ends with the first save
+  final bool endCard; // on the last page of a just confirmed book: an invitation to 다듬기
   final bool chrome; // the bars are showing (a tap in the middle of the book toggles them)
   final String? pageLabel; // "3 / 24", shown with the bars
   // right after making: [다듬기][내보내기][완료] (完료 = it is on the shelf, operator 11-29); opened from the shelf: one
@@ -255,7 +255,7 @@ class BookView extends StatelessWidget {
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                             Text('고치고 싶은 곳이 있나요?', style: ui(14.5, w: FontWeight.w700)),
                             const SizedBox(height: 3),
-                            Text(kw('사진 바꾸기와 빼기는 처음 저장할 때까지 돼요. 글, 색, 표지는 언제든 고칠 수 있어요.'), style: ui(12, color: C.body, h: 1.45)),
+                            Text(kw('사진, 글, 색, 표지를 언제든 몇 번이든 고칠 수 있어요.'), style: ui(12, color: C.body, h: 1.45)),
                           ]),
                         ),
                         const SizedBox(width: 12),
@@ -356,9 +356,11 @@ class PageSheet extends StatelessWidget {
   final int samePlace; // photos to swap from
   final int rewrites; // used so far in this book
   final VoidCallback onSwapPhoto, onRewrite;
-  final String? limitedWhy; // the limited 다듬기 mode (gifted or confirmed book): why photos cannot be swapped; null = not limited
+  final String? limitedWhy; // the limited 다듬기 mode (gifted book): why photos cannot be swapped; null = not limited
+  final bool rewriteClosed; // the AI rewrite is over for this book; words are still edited by hand
   const PageSheet({
     this.limitedWhy,
+    this.rewriteClosed = false,
     super.key,
     required this.heading,
     required this.when,
@@ -407,8 +409,8 @@ class PageSheet extends StatelessWidget {
       ),
       opt(Icons.swap_horiz, '사진 바꾸기', limitedWhy != null ? '$limitedWhy 크기·위치는 [다듬기]에서' : '같은 곳·같은 날 사진 $samePlace장 중에서. 빼기·표지는 [다듬기]에서', limitedWhy != null ? null : onSwapPhoto),
       const SizedBox(height: 8),
-      opt(Icons.edit_outlined, '글 다시 쓰기', limitedWhy != null ? '이 책은 글을 직접 고칠 수 있어요 · [다듬기]' : spent ? '이 책은 다시 쓰기를 다 썼어요' : '이 쪽 글만 새로 받아요. 5초쯤 · 직접 고치려면 [다듬기]',
-          limitedWhy != null || spent ? null : onRewrite),
+      opt(Icons.edit_outlined, '글 다시 쓰기', rewriteClosed ? '이 책은 글을 직접 고칠 수 있어요 · [다듬기]' : spent ? '이 책은 다시 쓰기를 다 썼어요' : '이 쪽 글만 새로 받아요. 5초쯤 · 직접 고치려면 [다듬기]',
+          rewriteClosed || spent ? null : onRewrite),
     ]);
   }
 }

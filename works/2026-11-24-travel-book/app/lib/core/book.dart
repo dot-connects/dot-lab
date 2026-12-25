@@ -34,8 +34,8 @@ class Book {
   bool unlocked; // missing in older books: they remain unlocked
   bool paid; // charged at the start of the picking (a free book is not): the refund wording and the unlock follow it
   String? purchaseToken;
-  bool editOnce; // confirmed in the new flow: the one full 다듬기 is still to come (its first save makes the book limited)
-  bool editLocked; // the one full 다듬기 after confirming has been saved: from now on the limited mode
+  bool editOnce; // confirmed in the new flow, nothing saved in 다듬기 yet
+  bool editLocked; // 다듬기 has been saved once after confirming: the AI rewrite (it costs money) is closed
   bool gifted; // a book received as a gift (.tbook): unlocked, not counted, no theme change / photo swap
   String? giftFrom; // the giver's name, when they gave one
   String? giftBookId; // the id the giver's phone gave this book (the .tbook manifest's bookId): a second import of it is spotted
@@ -102,9 +102,12 @@ class Book {
 
   bool get written => stage == 'written';
 
-  /// 다듬기 runs in the limited mode (no photo swap/add/remove, no AI rewrite): gifted books, and a confirmed book after its
-  /// one full 다듬기 (operator 12-02). Books confirmed before this flow stay full.
-  bool get editLimited => gifted || editLocked;
+  /// 다듬기 runs in the limited mode (no photo swap/add/remove): gifted books only. A confirmed book keeps every edit made on
+  /// the phone, as often as wanted (operator 12-26, was: until the first save).
+  bool get editLimited => gifted;
+
+  /// [글 다시 쓰기] calls the paid AI: open until the first save after confirming.
+  bool get rewriteClosed => gifted || editLocked;
 
   Map<String, dynamic> toJson() => {
         'v': 1, 'id': id, 'stage': stage, 'title': title, 'from': ymd(from), 'to': ymd(to), 'opts': opts.toJson(),
