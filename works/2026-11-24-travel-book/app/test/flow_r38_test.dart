@@ -16,6 +16,7 @@ import 'package:tripbook/core/models.dart';
 import 'package:tripbook/core/prefs.dart';
 import 'package:tripbook/flow/app.dart';
 import 'package:tripbook/flow/gift_flow.dart';
+import 'package:tripbook/flow/edit_flow.dart';
 import 'package:tripbook/flow/refund_flow.dart';
 import 'package:tripbook/pipeline.dart';
 import 'package:tripbook/ui/book_view.dart';
@@ -103,34 +104,44 @@ void main() {
     expect(made, 1);
   });
 
-  testWidgets('extras: free books say so, a paid one shows the price and the payment button; used-up refunds switch it off with the reason', (t) async {
+  testWidgets('extras: a step on the way, no price and no payment here; used-up refunds switch it off with the reason', (t) async {
     var started = 0;
-    Widget extras({String? price, String? block}) => ExtrasScreen(draft: NewBookDraft(), photos: 96, freeLeft: price == null ? 1 : 0, price: price,
-        summary: '제주 6월 12–14일 · 약 24쪽', blockReason: block, onBack: no, onMust: no, onNotes: no, onTimeline: no, onMake: () => started++);
-    await pump(t, extras());
-    expect(find.text('무료로 사진 고르기 시작'), findsOneWidget);
-    expect(find.byKey(const ValueKey('extras-price')), findsNothing);
-    await pump(t, extras(price: '1,500원', block: '이번 달 환불은 3번까지예요'));
+    Widget extras({String? block}) => ExtrasScreen(draft: NewBookDraft(), photos: 96,
+        blockReason: block, onBack: no, onMust: no, onNotes: no, onTimeline: no, onMake: () => started++);
+    await pump(t, extras(block: '이번 달 환불은 3번까지예요'));
     expect(find.text('이번 달 환불은 3번까지예요'), findsOneWidget);
-    await t.tap(find.text('1,500원 결제하고 사진 고르기 시작'));
+    await t.tap(find.text('다음 · 책 모양 고르기'));
     expect(started, 0);
-    await pump(t, extras(price: '1,500원'));
-    await t.tap(find.text('1,500원 결제하고 사진 고르기 시작'));
+    await pump(t, extras());
+    expect(find.textContaining('원 결제'), findsNothing);
+    await t.tap(find.text('다음 · 책 모양 고르기'));
     expect(started, 1);
+  });
+
+  testWidgets('다듬기: opening and leaving keeps the one full mode, the first save asks and then ends it', (t) async {
+    final b = _preview(unlocked: true, paid: true)..editOnce = true;
+    await t.runAsync(() => store.save(b));
+    final nav = GlobalKey<NavigatorState>();
+    await pump(t, Navigator(key: nav, onGenerateRoute: (_) => MaterialPageRoute<void>(builder: (_) => const Scaffold(body: Text('책')))));
+    unawaited(nav.currentState!.push(MaterialPageRoute<bool>(builder: (_) => EditFlow(app: app, book: b))));
+    await t.pump();
+    nav.currentState!.pop(false);
+    await t.pump(const Duration(seconds: 1));
+    expect((b.editOnce, b.editLimited), (true, false)); // looked in, changed nothing
   });
 
   testWidgets('the finished book before confirming: the line and the two buttons', (t) async {
     var confirm = 0, refund = 0;
     await pump(t, BookView(title: '제주', page: const SizedBox(), onBack: no, onEdit: no, onExport: no,
-        previewTitle: '아직 결제 확정 전이에요 · 마음에 안 들면 전액 환불', previewNote: '표지와 3쪽까지 미리 볼 수 있어요.',
-        confirmLabel: '결제 확정하고 다듬기', refundLabel: '취소하고 환불받기', onConfirm: () => confirm++, onRefund: () => refund++), 'r38-b-preview');
-    expect(find.text('아직 결제 확정 전이에요 · 마음에 안 들면 전액 환불'), findsOneWidget);
-    await t.tap(find.text('결제 확정하고 다듬기'));
+        previewTitle: '마음에 들면 확정해 주세요', previewNote: '확정하면 끝까지 볼 수 있어요. 확정하기 전에는 전액 환불돼요.',
+        confirmLabel: '확정하고 끝까지 보기', refundLabel: '취소하고 환불받기', onConfirm: () => confirm++, onRefund: () => refund++), 'r38-b-preview');
+    expect(find.text('마음에 들면 확정해 주세요'), findsOneWidget);
+    await t.tap(find.text('확정하고 끝까지 보기'));
     await t.tap(find.text('취소하고 환불받기'));
     expect((confirm, refund), (1, 1));
   });
 
-  testWidgets('refund: [취소] only closes a popup; feedback needs a chip or a note; the end deletes the book; limited mode shows no swap', (t) async {
+  testWidgets('refund: [취소] only closes a popup; feedback can be skipped; the end deletes the book; limited mode shows no swap', (t) async {
     t.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('kr.dot.tripbook/device'), (_) async => null); // no ANDROID_ID here
     final b = _preview();
     await t.runAsync(() => store.save(b));
@@ -151,7 +162,8 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('어떤 점이 마음에 안 들었나요?'), findsOneWidget);
     TextButton submit() => t.widget<TextButton>(find.byKey(const ValueKey('refund-submit')));
-    expect(submit().onPressed, isNull); // nothing said yet
+    expect(submit().onPressed, isNotNull); // the money does not wait for a reason
+    expect(find.text('건너뛰고 환불받기'), findsOneWidget);
     await t.tap(find.byKey(const ValueKey('refund-cancel-2')));
     await t.pumpAndSettle();
     expect(await t.runAsync(() => store.load('bk1')), isNotNull);
@@ -161,7 +173,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.byKey(const ValueKey('chip-photos')));
     await t.pump();
-    expect(submit().onPressed, isNotNull);
+    expect(find.text('보내고 환불받기'), findsOneWidget);
     await t.enterText(find.byKey(const ValueKey('feedback-text')), '같은 사진이 많았어요');
     await shot(t, 'r38-c-popup2', settle: false);
     await t.tap(find.byKey(const ValueKey('refund-submit')));

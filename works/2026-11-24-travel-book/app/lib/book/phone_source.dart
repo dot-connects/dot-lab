@@ -28,6 +28,7 @@ class PhoneSource implements Source {
     for (final p in paths) {
       final n = await p.assetCountAsync;
       for (final a in await p.getAssetListRange(start: 0, end: n)) {
+        if ((a.relativePath ?? '').contains('/${g.savedPages}')) continue; // pages of a finished book, dated today
         final t = a.createDateTime.toLocal();
         final d = DateTime(t.year, t.month, t.day);
         final (ph, v) = out[d] ?? (0, 0);
@@ -35,6 +36,29 @@ class PhoneSource implements Source {
       }
     }
     return out;
+  }
+
+  /// A photo from the middle of [from]..[to] and where it was taken, for the trip cards of the date screen.
+  Future<({String id, String? place})?> tripPeek(DateTime from, DateTime to) async {
+    final f = AdvancedCustomFilter(orderBy: [OrderByItem.desc(CustomColumns.android.dateTaken)])
+        .addWhereCondition(ColumnWhereCondition(column: CustomColumns.base.mediaType, operator: '=', value: '1'))
+        .addWhereCondition(DateColumnWhereCondition(column: CustomColumns.android.dateTaken, operator: '>=', value: from))
+        .addWhereCondition(DateColumnWhereCondition(column: CustomColumns.android.dateTaken, operator: '<', value: DateTime(to.year, to.month, to.day + 1)));
+    final p = (await PhotoManager.getAssetPathList(onlyAll: true, type: RequestType.common, filterOption: f)).firstOrNull;
+    final n = await p?.assetCountAsync ?? 0;
+    if (p == null || n == 0) return null;
+    String? cover;
+    // a few along the trip: the first one with a position names it (indoor shots and saved pictures have none)
+    for (final k in [n ~/ 2, n ~/ 4, 3 * n ~/ 4, n ~/ 8, n - 1]) {
+      final a = (await p.getAssetListRange(start: k, end: k + 1)).firstOrNull;
+      if (a == null || (a.relativePath ?? '').contains('/${g.savedPages}')) continue;
+      cover ??= a.id;
+      final e = await mc.exifOf(a);
+      if (e.lat == null || e.lng == null || (e.lat == 0 && e.lng == 0)) continue;
+      final place = await placeOf(e.lat!, e.lng!);
+      if (place != null) return (id: a.id, place: place);
+    }
+    return cover == null ? null : (id: cover, place: null);
   }
 
   /// Current access without asking (a later start may have "일부만 허용").

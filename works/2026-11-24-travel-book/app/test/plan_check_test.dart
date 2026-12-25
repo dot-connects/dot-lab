@@ -112,6 +112,14 @@ void main() {
     });
   });
 
+  test('resolveAsk: an unanswered pair never drops a photo the person asked for', () {
+    const p = BookPlan(titles: [], theme: 'a', picks: [Pick('p1', '', 90), Pick('p2', '', 40), Pick('p3', '', 80), Pick('p4', '', 70)], clips: [], ask: [('p1', 'p2'), ('p3', 'p4')]);
+    List<String> left(Map<String, String> said, Set<String> keep) => [for (final x in resolveAsk(p, said, keep: keep).picks) x.id];
+    expect(left({}, {'p2'}), ['p2', 'p3']); // the lower score stays: it is a must
+    expect(left({}, {'p3', 'p4'}), ['p1', 'p3', 'p4']); // both asked for: both stay
+    expect(left({'p1|p2': 'p1'}, {'p2'}), ['p1', 'p3']); // an answer to the pair itself wins
+  });
+
   test('resolveAsk: the chosen photo stays, the other goes; unanswered keeps the higher score', () {
     final p = checkPick(pick()..['ask'] = [{'a': 'p1', 'b': 'p2'}, {'a': 'p4', 'b': 'p3'}], sent, o);
     final r = resolveAsk(p, {'p1|p2': 'p2'});

@@ -1,5 +1,5 @@
 // 취소하고 환불받기 (operator 12-02): two questions, the feedback, the refund, one short end screen. The first popup offers
-// 다듬기 once more; the second asks what was wrong (quick chips and a note, one of them needed); [취소] in either only
+// 다듬기 once more; the second asks what was wrong (quick chips and a note, neither needed: the money does not wait for a reason); [책 그대로 두기] in either only
 // closes the popup. The book is deleted at the end; a refunded book counts as neither free nor paid.
 import 'package:material_ui/material_ui.dart';
 
@@ -30,7 +30,7 @@ Future<void> refundBook(BuildContext context, App app, Book b) async {
       content: Text(paid ? '결제를 확정하면 다듬기로 글·사진·표지를 고칠 수 있어요. 환불하면 이 책은 지워져요.' : '확정하면 다듬기로 글·사진·표지를 고칠 수 있어요. 지우면 이 책은 사라져요.',
           style: ui(13.5, color: C.body, h: 1.45)),
       actions: [
-        TextButton(key: const ValueKey('refund-cancel-1'), onPressed: () => Navigator.of(c).pop(false), child: const Text('취소')),
+        TextButton(key: const ValueKey('refund-cancel-1'), onPressed: () => Navigator.of(c).pop(false), child: const Text('책 그대로 두기')),
         TextButton(key: const ValueKey('refund-go-1'), onPressed: () => Navigator.of(c).pop(true), child: Text(paid ? '그래도 환불받기' : '그래도 지우기')),
       ],
     ),
@@ -88,7 +88,7 @@ class _FeedbackDialogState extends State<_FeedbackDialog> {
         title: Text('어떤 점이 마음에 안 들었나요?', style: ui(17, w: FontWeight.w800)),
         content: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('피드백 주세요. 다음 책을 더 잘 만드는 데 써요.', style: ui(13, color: C.body, h: 1.45)),
+            Text('안 적어도 돼요. 적어 주시면 책을 더 잘 만드는 데 써요.', style: ui(13, color: C.body, h: 1.45)),
             const SizedBox(height: 10),
             Wrap(spacing: 8, runSpacing: 8, children: [
               for (final (k, label) in refundChips)
@@ -115,11 +115,11 @@ class _FeedbackDialogState extends State<_FeedbackDialog> {
           ]),
         ),
         actions: [
-          TextButton(key: const ValueKey('refund-cancel-2'), onPressed: () => Navigator.of(context).pop(), child: const Text('취소')),
+          TextButton(key: const ValueKey('refund-cancel-2'), onPressed: () => Navigator.of(context).pop(), child: const Text('책 그대로 두기')),
           TextButton(
             key: const ValueKey('refund-submit'),
-            onPressed: _ready ? () => Navigator.of(context).pop((chips: _chips.toList(), text: _text.text.trim())) : null,
-            child: Text('제출하고 ${widget.word}받기'.replaceFirst('삭제받기', '지우기')),
+            onPressed: () => Navigator.of(context).pop((chips: _chips.toList(), text: _text.text.trim())),
+            child: Text('${_ready ? '보내고' : '건너뛰고'} ${widget.word}받기'.replaceFirst('삭제받기', '지우기')),
           ),
         ],
       );
@@ -141,7 +141,7 @@ class RefundDoneScreen extends StatelessWidget {
               const SizedBox(height: 22),
               Text(paid ? '환불했어요' : '지웠어요', style: ui(22, w: FontWeight.w800)),
               const SizedBox(height: 10),
-              Text(paid ? '$bookPrice은 결제한 수단으로 돌아가요.\n카드는 보통 3~5일 걸려요. 피드백 고마워요.' : '무료 책이라 돌려받을 돈은 없어요.\n무료 권은 그대로 남아 있어요. 피드백 고마워요.',
+              Text(paid ? '$bookPrice은 결제한 수단으로 돌아가요.\n카드는 보통 3~5일 걸려요.' : '무료 책이라 돌려받을 돈은 없어요.\n무료 권은 그대로 남아 있어요.',
                   textAlign: TextAlign.center, style: ui(13.5, color: C.body, h: 1.55)),
               const Spacer(),
               Btn('책장으로', key: const ValueKey('to-shelf'), onTap: () => Navigator.of(context).popUntil((r) => r.isFirst)),

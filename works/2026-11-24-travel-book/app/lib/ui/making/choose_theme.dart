@@ -1,13 +1,14 @@
-// 어떤 책으로 만들까요? (mockup r33 1A, operator 11-29): before the picking (length sets the photo count). One large page
-// of the chosen theme, rendered by the real book runtime from the person's photos (a stand-in until it is ready); it
-// turns by itself every 2.8 s until touched, a swipe or a tap turns it; 7 theme chips change the theme; length and text below.
+// 어떤 책으로 만들까요? (r56, operator 12-25): 4/4 of a new book, before the picking (the length sets how many photos are
+// picked). A large page of the chosen theme with the next one showing beside it, drawn by the real book runtime from the
+// bundled sample photos (blank paper until it is ready); it turns by itself until touched, a tap shows it full screen. All
+// six themes in one row under it, and the other choices folded into one line. The price is on this screen only.
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../book/theme_preview.dart' show ThemeRender, samplePages, samplePhotoAsset, samplePhotoIds;
+import '../../book/theme_preview.dart' show ThemeRender, samplePagesOf;
 import '../../core/models.dart' show BookOptions;
 import '../../core/plan_check.dart' show pickableThemes;
 import '../new_book/draft.dart';
@@ -17,144 +18,57 @@ import '../widgets.dart';
 /// Page paper of each theme (the theme CSS).
 const themePaper = {
   'a': Color(0xFFF4F3EF),
-  'photo': Color(0xFFF4F2ED),
+  'photo': Color(0xFFFFFFFF),
   'album': Color(0xFFEEE7DA),
-  'b': Color(0xFFF4F2EC),
+  'b': Color(0xFFE9EDEC),
   'c': Color(0xFFF3EFE6),
-  'diary': Color(0xFFF7F4EE),
-  'mag': Color(0xFFF1EFEA),
+  'diary': Color(0xFFFBF2DF),
+  'mag': Color(0xFFFCFCFA),
 };
 
-/// What the recommendation looks at in the picked photos.
-typedef PickStats = ({int photos, int portrait, int days, bool notes});
+/// What the recommendation looks at: the trip's photos, its days, and whether a diary was put in.
+typedef PickStats = ({int photos, int days, bool notes});
 
-String recLength(int photos) => photos <= 20 ? 'short' : (photos <= 40 ? 'normal' : 'long');
+/// A short book for a small trip, a long one for a big one (starting values; the person can change it).
+String recLength(int photos, int days) => photos < 60 ? 'short' : (photos <= 700 && days <= 6 ? 'normal' : 'long');
 String recText(String theme, bool notes) => theme == 'photo' ? 'photos' : (notes ? 'caption_essay' : 'caption');
 
-/// What kind of trip each theme suits, and three words for how it looks (mockup r33).
-const themeFit = {
-  'a': ('풍경이 좋았던 여행', '큰 사진 · 넓은 여백 · 한 줄 캡션'),
-  'photo': ('말이 필요 없는 여행', '글 없음 · 꽉 채운 사진 · 밤은 검은 쪽'),
-  'album': ('여럿이 가서 사진이 많은 여행', '인화한 사진 · 날짜 도장 · 손메모'),
-  'b': ('여러 곳을 들른 여행', '장소마다 번호 · 시각과 동네 · 짧은 메모'),
-  'c': ('일정과 먹은 것을 남기고 싶은 여행', '모눈종이 · 빨간 펜 시각 · 크라프트 표지'),
-  'diary': ('글로 남기고 싶은 여행', '글이 주인공 · 날짜가 제목 · 책 같은 본문'),
-  'mag': ('화보 같은 사진이 있는 여행', '영문 제호 · 2단 기사 · 뽑아 쓴 한 문장'),
-};
-
-/// What sets each theme apart, in a few plain words (≤14 characters): shown under its cover in the theme row.
-const themeCaption = {
-  'a': '큰 사진, 넓은 여백',
-  'photo': '글 없이 꽉 채워서',
-  'album': '인화 사진에 손메모',
-  'b': '장소마다 번호 카드',
-  'c': '모눈종이에 빨간 펜',
-  'diary': '글이 주인공',
-  'mag': '영문 제호, 2단 기사',
+/// How each theme looks, in a few plain words.
+const themeLook = {
+  'a': '큰 사진 · 넓은 여백 · 한 줄 캡션',
+  'photo': '글 없음 · 꽉 채운 사진 · 밤은 검은 쪽',
+  'album': '인화한 사진 · 날짜 도장 · 손메모',
+  'b': '장소마다 번호 · 시각과 동네 · 짧은 메모',
+  'c': '모눈종이 · 빨간 펜 시각 · 크라프트 표지',
+  'diary': '글이 주인공 · 날짜가 제목 · 책 같은 본문',
+  'mag': '영문 제호 · 2단 기사 · 번호 붙인 안내',
 };
 
 const pageShadow = [BoxShadow(color: Color(0x40281A0A), blurRadius: 18, offset: Offset(0, 6))];
 
-/// A light stand-in for a rendered page: the theme's paper with the person's photos.
-/// [kind] 0 = cover (photo + big place title), 1 = one photo with margin, 2 = two photos.
-class PagePreview extends StatelessWidget {
-  final String theme, title;
-  final int kind;
-  final List<String> photos; // the first one or two are used
-  final double w;
-  const PagePreview({super.key, required this.theme, required this.title, required this.kind, required this.photos, required this.w});
-
-  Widget _img(BuildContext c, String p) => ClipRRect(
-        borderRadius: BorderRadius.circular(1.5),
-        child: Image(image: sizedImage(c, p, w, w), fit: BoxFit.cover, width: double.infinity, height: double.infinity, gaplessPlayback: true),
-      );
-
-  @override
-  Widget build(BuildContext context) {
-    final m = w * .09, p0 = photos.first, p1 = photos.length > 1 ? photos[1] : photos.first;
-    final words = theme != 'photo';
-    Widget bars() => Padding(
-          padding: EdgeInsets.only(top: m * .7),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            for (final f in const [.72, .46])
-              Container(width: (w - 2 * m) * f, height: math.max(1.5, w * .018), margin: EdgeInsets.only(bottom: w * .022), color: const Color(0x332B2621)),
-          ]),
-        );
-    final child = switch (kind) {
-      0 when theme == 'mag' || theme == 'photo' => Stack(fit: StackFit.expand, children: [
-          _img(context, p0),
-          const DecoratedBox(
-              decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [.5, 1], colors: [Color(0x00000000), Color(0x73000000)]))),
-          Positioned(
-            left: m,
-            right: m,
-            bottom: m,
-            child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: ui(w * .13, w: FontWeight.w800, color: Colors.white, h: 1.05)),
-          ),
-        ]),
-      0 => Padding(
-          padding: EdgeInsets.all(m),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(child: _img(context, p0)),
-            SizedBox(height: m * .8),
-            Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: ui(w * .11, w: FontWeight.w800, h: 1.1)),
-          ]),
-        ),
-      1 => Padding(
-          padding: EdgeInsets.all(m * 1.3),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Expanded(child: _img(context, p0)), if (words) bars()]),
-        ),
-      _ => Padding(
-          padding: EdgeInsets.all(m),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Expanded(child: _img(context, p0)),
-            SizedBox(height: m * .5),
-            Expanded(child: _img(context, p1)),
-            if (words) bars(),
-          ]),
-        ),
-    };
-    return Container(
-      width: w,
-      height: w * 4 / 3,
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(color: themePaper[theme] ?? C.paper, borderRadius: BorderRadius.circular(3)),
-      child: child,
-    );
-  }
-}
-
-/// The photos page [kind] of theme number [ti] shows: always the bundled samples (offset per theme so the fans differ).
-List<String> previewPhotos(String theme, int ti, int kind) {
-  const n = 10;
-  final at = ti * 3 + [0, 3, 5][kind % 3];
-  return [samplePhotoAsset(samplePhotoIds[at % n]), samplePhotoAsset(samplePhotoIds[(at + 1) % n])];
-}
-
 class ChooseThemeScreen extends StatefulWidget {
   final NewBookDraft draft; // opts edited in place; theme null = [recommended]
   final String recommended;
-  final List<String> photos; // picked photo paths, in time order
-  final String title; // the place on the cover page
+  final String title; // the title on the sample cover
   final PickStats stats;
-  final String? price; // "1,500원" on a paid book
-  final String? lead, action; // before the picking: what the previews are made from, and what the button starts
+  final String? note; // under the length line: what happens to the money
+  final String action; // what the button starts
+  final String? step; // "4 / 4"
   final VoidCallback onBack, onMake;
   final Future<void> Function()? onMore; // the other options (tone, format, …) on the old book-shape screen
   final int videos; // videos in the trip (the 영상 option shows only when there are some)
-  final ThemeRender? render; // real page images (theme_preview.dart); null = the stand-ins only (tests)
+  final ThemeRender? render; // real page images (theme_preview.dart); null = blank paper only (tests)
   const ChooseThemeScreen({
     this.render,
     this.videos = 0,
     super.key,
     required this.draft,
     required this.recommended,
-    required this.photos,
     required this.title,
     required this.stats,
-    this.price,
-    this.lead,
-    this.action,
+    this.note,
+    this.action = '이 모양으로 책 만들기',
+    this.step,
     required this.onBack,
     required this.onMake,
     this.onMore,
@@ -164,13 +78,12 @@ class ChooseThemeScreen extends StatefulWidget {
 }
 
 class _ChooseThemeScreenState extends State<ChooseThemeScreen> {
-  late final _order = pickableThemes; // a fixed order; the recommendation is marked, not moved first
-  late final _chipKeys = [for (final _ in _order) GlobalKey()];
+  late final _order = pickableThemes;
   late int _i;
-  int _pg = 0, _dir = 1; // the page shown (0 = cover), and the way it last turned
-  double _dx = 0; // the swipe so far
+  int _pg = 0; // the page in front (0 = cover)
+  PageController? _pc; // its viewportFraction follows the screen
   Timer? _auto; // turns the page until the person touches it
-  final _shots = <String, List<String>>{}; // theme -> rendered page images ([] = failed: the stand-ins stay)
+  final _shots = <String, List<String>>{}; // theme -> rendered page images ([] = failed: the paper stays)
   BookOptions get o => widget.draft.opts;
   String get _t => _order[_i];
 
@@ -181,7 +94,7 @@ class _ChooseThemeScreenState extends State<ChooseThemeScreen> {
     _i = math.max(0, _order.indexOf(o.theme ?? widget.recommended));
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && !MediaQuery.disableAnimationsOf(context)) {
-        _auto = Timer.periodic(const Duration(milliseconds: 2800), (_) => mounted ? _turn(1) : null);
+        _auto = Timer.periodic(const Duration(milliseconds: 2800), (_) => mounted ? _next() : null);
       }
     });
     _renderAll();
@@ -192,7 +105,7 @@ class _ChooseThemeScreenState extends State<ChooseThemeScreen> {
     if (o.theme != null) return;
     o
       ..theme = widget.recommended
-      ..length = recLength(widget.stats.photos)
+      ..length = recLength(widget.stats.photos, widget.stats.days)
       ..textAmount = recText(widget.recommended, widget.stats.notes);
   }
 
@@ -205,7 +118,7 @@ class _ChooseThemeScreenState extends State<ChooseThemeScreen> {
       if (t == null) return;
       List<String> got;
       try {
-        got = await r(t, widget.photos, widget.title);
+        got = await r(t, widget.title);
       } catch (e) {
         debugPrint('theme preview $t failed: $e');
         got = const [];
@@ -217,6 +130,7 @@ class _ChooseThemeScreenState extends State<ChooseThemeScreen> {
   @override
   void dispose() {
     _auto?.cancel();
+    _pc?.dispose();
     super.dispose();
   }
 
@@ -225,18 +139,20 @@ class _ChooseThemeScreenState extends State<ChooseThemeScreen> {
     _auto = null;
   }
 
-  void _turn(int d) => setState(() {
-        _dir = d;
-        _pg = (_pg + d) % samplePages[_t]!.length; // past the last page: back to the cover
-      });
+  void _next() {
+    final c = _pc;
+    if (c == null || !c.hasClients) return;
+    _pg + 1 >= samplePagesOf(_t).length
+        ? c.jumpToPage(0)
+        : c.nextPage(duration: const Duration(milliseconds: 420), curve: Curves.easeInOutCubic);
+  }
 
   void _select(int i) {
-    _stopAuto(); // a chip tap is a touch too
+    _stopAuto(); // a tap on a theme is a touch too
     final was = o.theme;
     setState(() {
       _i = i;
       _pg = 0;
-      _dir = 1;
       o.theme = _order[i];
       if (o.theme == 'photo') {
         o.textAmount = 'photos';
@@ -244,70 +160,21 @@ class _ChooseThemeScreenState extends State<ChooseThemeScreen> {
         o.textAmount = recText(o.theme!, widget.stats.notes);
       }
     });
-    final c = _chipKeys[i].currentContext;
-    if (c != null) Scrollable.ensureVisible(c, alignment: .5, duration: const Duration(milliseconds: 250));
+    if (_pc?.hasClients ?? false) _pc!.jumpToPage(0);
   }
 
-  /// One theme in the row: its cover (rendered once ready, the stand-in until then), its name and what sets it apart.
-  Widget _chip(int i) {
-    final t = _order[i], on = i == _i, shot = _shots[t], w = _cardW;
-    final cover = shot != null && shot.isNotEmpty
-        ? ClipRRect(
-            borderRadius: BorderRadius.circular(3),
-            child: Image(
-              image: ResizeImage(FileImage(File(shot[0])), width: (w * MediaQuery.devicePixelRatioOf(context)).round()),
-              width: w,
-              height: w * 4 / 3,
-              fit: BoxFit.cover,
-              gaplessPlayback: true,
-              errorBuilder: (_, e, _) => PagePreview(theme: t, title: widget.title, kind: 0, photos: previewPhotos(t, i, 0), w: w),
-            ),
-          )
-        : PagePreview(theme: t, title: widget.title, kind: 0, photos: previewPhotos(t, i, 0), w: w);
-    return GestureDetector(
-      key: _chipKeys[i],
-      behavior: HitTestBehavior.opaque,
-      onTap: () => _select(i),
-      child: Container(
-        width: w + 6,
-        margin: const EdgeInsets.only(right: 8),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Container(
-            padding: const EdgeInsets.all(2),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(5),
-              border: Border.all(color: on ? C.ink : Colors.transparent, width: 1.5),
-            ),
-            child: cover,
-          ),
-          const SizedBox(height: 5),
-          Text.rich(
-            TextSpan(text: themeNames[t], children: [
-              if (t == widget.recommended) TextSpan(text: ' 추천', style: ui(9.5, w: FontWeight.w700, color: C.oak2)),
-            ]),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: ui(12.5, w: on ? FontWeight.w800 : FontWeight.w600, color: C.ink),
-          ),
-          Text(themeCaption[t]!, maxLines: 2, style: ui(10.5, color: C.ink2, h: 1.3)),
-        ]),
-      ),
-    );
-  }
-
-  static const _cardW = 78.0;
-
-  /// Page [k] of theme [t]: the rendered image once it is there, the light stand-in until then.
+  /// Page [k] of theme [t], [w] wide: the rendered image, or the theme's blank paper until it is there (never a drawing
+  /// that turns into something else).
   Widget _page(String t, int k, double w) {
-    final shot = _shots[t], kind = k == 0 ? 0 : 2 - k % 2;
-    Widget stand() => PagePreview(theme: t, title: widget.title, kind: kind, photos: previewPhotos(t, _order.indexOf(t), kind), w: w);
-    return Container(
-      key: ValueKey('$t/$k'), // the same key for both: the image replaces the stand-in without a turn
-      decoration: const BoxDecoration(boxShadow: pageShadow),
-      child: shot != null && k < shot.length
-          ? ClipRRect(
-              borderRadius: BorderRadius.circular(3),
-              child: Image(
+    final shot = _shots[t];
+    final paper = Container(width: w, height: w * 4 / 3, color: themePaper[t]);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(3),
+      child: AnimatedSwitcher(
+        duration: Duration(milliseconds: MediaQuery.disableAnimationsOf(context) ? 0 : 260),
+        child: shot != null && k < shot.length
+            ? Image(
+                key: ValueKey(shot[k]),
                 image: ResizeImage(FileImage(File(shot[k])), width: (w * MediaQuery.devicePixelRatioOf(context)).round()),
                 width: w,
                 height: w * 4 / 3,
@@ -315,33 +182,97 @@ class _ChooseThemeScreenState extends State<ChooseThemeScreen> {
                 gaplessPlayback: true,
                 errorBuilder: (_, e, _) {
                   debugPrint('theme preview image failed: $e');
-                  return stand();
+                  return paper;
                 },
+              )
+            : paper,
+      ),
+    );
+  }
+
+  /// The sample book over the whole screen, from the page in front.
+  void _open() {
+    _stopAuto();
+    final t = _t, n = _shots[t]?.length ?? 0, pc = PageController(initialPage: _pg);
+    if (n == 0) return pc.dispose(); // still being drawn: nothing to enlarge
+    showDialog<void>(
+      context: context,
+      barrierColor: const Color(0xF2E6DDCF),
+      builder: (c) {
+        final size = MediaQuery.sizeOf(c), w = math.min(size.width - 24, (size.height - 170) * .75);
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => Navigator.of(c).pop(),
+          child: SafeArea(
+            child: Column(children: [
+              Align(
+                alignment: Alignment.centerRight,
+                child: Semantics(button: true, label: '닫기', child: const SizedBox(width: 52, height: 52, child: Icon(Icons.close_rounded, size: 24, color: C.ink))),
               ),
-            )
-          : stand(),
+              Expanded(
+                child: PageView.builder(
+                  controller: pc,
+                  itemCount: n,
+                  itemBuilder: (_, k) => Center(child: Container(decoration: const BoxDecoration(boxShadow: pageShadow), child: _page(t, k, w))),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+                child: Text('${themeNames[t]} · 샘플이에요', style: ui(13, color: C.body).copyWith(decoration: TextDecoration.none)),
+              ),
+            ]),
+          ),
+        );
+      },
+    ).whenComplete(() => Future<void>.delayed(const Duration(milliseconds: 400), pc.dispose)); // after the dialog has faded
+  }
+
+  /// One theme of the row: its cover and its name.
+  Widget _chip(int i, double w) {
+    final t = _order[i], on = i == _i;
+    return Semantics(
+      button: true,
+      selected: on,
+      child: GestureDetector(
+        key: ValueKey('theme-$t'),
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _select(i),
+        child: Column(children: [
+          Container(
+            padding: const EdgeInsets.all(2),
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(5), border: Border.all(color: on ? C.ink : Colors.transparent, width: 2)),
+            child: _page(t, 0, w - 8),
+          ),
+          const SizedBox(height: 4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(themeNames[t]!, maxLines: 1, style: ui(11.5, w: on ? FontWeight.w800 : FontWeight.w500, color: on ? C.ink : C.body)),
+          ),
+        ]),
+      ),
     );
   }
 
   /// d1 (r39): one card, a row per choice: the name on the left, the choices on the right. The recommended value is
   /// preselected and carries the small brown dot; a row that does not apply is not there (no videos, a words-free theme).
-  Widget _optionsCard(PickStats s, String lenRec, String textRec, bool noWords) {
+  Widget _optionsCard(void Function(VoidCallback f) set) {
+    final s = widget.stats, noWords = _t == 'photo', lenRec = recLength(s.photos, s.days), textRec = recText(_t, s.notes);
     final print = o.format != 'phone'; // print formats want the original files (set on the more screen)
     final rows = <Widget>[
       OptRow('길이', [for (final l in lengthNames.keys) OptChoice(l, '${lengthNames[l]!} ${lengthPages[l]}', rec: l == lenRec)], o.length,
-          (v) => setState(() => o.length = v)),
+          (v) => set(() => o.length = v)),
       if (!noWords)
         OptRow('글', [
           for (final (k, l) in const [('photos', '사진만'), ('caption', '짧은 캡션'), ('caption_essay', '캡션 + 글')]) OptChoice(k, l, rec: k == textRec),
-        ], o.textAmount, (v) => setState(() => o.textAmount = v)),
+        ], o.textAmount, (v) => set(() => o.textAmount = v)),
       OptRow('사람 사진', const [OptChoice('mix', '섞어서', rec: true), OptChoice('scenery', '풍경 위주'), OptChoice('people', '사람 위주')], o.people,
-          (v) => setState(() => o.people = v)),
+          (v) => set(() => o.people = v)),
       if (widget.videos > 0)
         OptRow('영상', const [OptChoice('video', '넣기', rec: true), OptChoice('photos', '빼기')], o.extras.contains('video') ? 'video' : 'photos',
-            (v) => setState(() => v == 'video' ? o.extras.add('video') : o.extras.remove('video')),
+            (v) => set(() => v == 'video' ? o.extras.add('video') : o.extras.remove('video')),
             note: '${widget.videos}개'),
       OptRow('화질', const [OptChoice('reduced', '가볍게', rec: true), OptChoice('original', '원본 · 인쇄용')], print ? 'original' : o.quality,
-          (v) => setState(() => o.quality = v),
+          (v) => set(() => o.quality = v),
           locked: print, note: print ? '인쇄 판형' : null),
     ];
     return Container(
@@ -357,128 +288,32 @@ class _ChooseThemeScreenState extends State<ChooseThemeScreen> {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final s = widget.stats, t = _t, rec = t == widget.recommended, pages = samplePages[t]!;
-    final mq = MediaQuery.of(context), still = MediaQuery.disableAnimationsOf(context);
-    final pageH = (mq.size.height - mq.padding.vertical - 620).clamp(180.0, 400.0), w = pageH * .75;
-    final lenRec = recLength(s.photos), textRec = recText(t, s.notes), noWords = t == 'photo';
-    return NbScaffold(
-      onBack: widget.onBack,
-      title: '어떤 책으로 만들까요?',
-      lead: widget.lead ?? '샘플 사진으로 모양을 미리 봐요. 책은 고른 ${fmtInt(s.photos)}장으로 만들어요',
-      body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        SizedBox(
-          height: 78 * 4 / 3 + 5 + 4 + 5 + 17 + 28,
-          // all 7 built (not a lazy list), so the chosen one can always be scrolled into view
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            clipBehavior: Clip.none,
-            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (var i = 0; i < _order.length; i++) _chip(i)]),
+  Future<void> _options() async {
+    _stopAuto();
+    var more = false;
+    await showSheet<void>(
+      context,
+      (c) => StatefulBuilder(
+        builder: (c, set) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          Text('길이와 글', style: ui(17, w: FontWeight.w700)),
+          const SizedBox(height: 12),
+          _optionsCard((f) {
+            set(f);
+            setState(() {});
+          }),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 9, 4, 0),
+            child: Row(children: [const _Dot(C.oak2), const SizedBox(width: 6), Text('추천', style: ui(11.5, color: C.ink2))]),
           ),
-        ),
-        const SizedBox(height: 12),
-        // a tap or a swipe to the left turns to the next page, to the right back; any touch stops the turning by itself
-        GestureDetector(
-          key: const ValueKey('theme-page'),
-          behavior: HitTestBehavior.opaque,
-          onTap: () {
-            _stopAuto();
-            _turn(1);
-          },
-          onHorizontalDragStart: (_) {
-            _stopAuto();
-            _dx = 0;
-          },
-          onHorizontalDragUpdate: (e) => _dx += e.delta.dx,
-          onHorizontalDragEnd: (e) {
-            final v = e.primaryVelocity ?? 0;
-            if (_dx.abs() > 36 || v.abs() > 300) _turn((_dx.abs() > 36 ? _dx : v) < 0 ? 1 : -1);
-          },
-          child: SizedBox(
-            height: pageH,
-            child: ClipRect(
-              child: AnimatedSwitcher(
-                duration: Duration(milliseconds: still ? 0 : 380),
-                switchInCurve: Curves.easeOutCubic,
-                switchOutCurve: Curves.easeInCubic,
-                transitionBuilder: (child, a) {
-                  // the new page comes in from the side it was turned from, the old one leaves the other way
-                  final dx = (child.key == ValueKey('$t/$_pg') ? _dir : -_dir) * .45;
-                  return FadeTransition(
-                    opacity: a,
-                    child: SlideTransition(position: Tween(begin: Offset(dx, 0), end: Offset.zero).animate(a), child: child),
-                  );
-                },
-                child: _page(t, _pg, w),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 11),
-        Center(
-          child: SizedBox(
-            width: w,
-            child: Row(children: [
-              for (var k = 0; k < pages.length; k++)
-                Expanded(
-                  child: Container(
-                    height: 3,
-                    margin: EdgeInsets.only(right: k < pages.length - 1 ? 4 : 0),
-                    decoration: BoxDecoration(color: k <= _pg ? C.ink : C.line, borderRadius: BorderRadius.circular(2)),
-                  ),
-                ),
-            ]),
-          ),
-        ),
-        const SizedBox(height: 6),
-        Text('${_pg + 1} / ${pages.length} · ${pages[_pg].$4}', textAlign: TextAlign.center, style: ui(11, color: C.ink2)),
-        const SizedBox(height: 6),
-        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Text(themeNames[t]!, style: ui(17, w: FontWeight.w700, h: 1.3)),
-          if (rec)
-            Container(
-              margin: const EdgeInsets.only(left: 6),
-              padding: const EdgeInsets.fromLTRB(6, 2, 6, 3),
-              decoration: BoxDecoration(color: C.ink, borderRadius: BorderRadius.circular(6)),
-              child: Text('추천', style: ui(10.5, w: FontWeight.w700, color: C.paper)),
-            ),
-        ]),
-        Text.rich(
-          TextSpan(children: [TextSpan(text: themeFit[t]!.$1, style: ui(12.5, w: FontWeight.w700, color: C.ink)), const TextSpan(text: '에 어울려요')]),
-          textAlign: TextAlign.center,
-          style: ui(12.5, color: C.body, h: 1.45),
-        ),
-        Text(themeFit[t]!.$2, textAlign: TextAlign.center, style: ui(11.5, color: C.ink2, h: 1.4)),
-        const SizedBox(height: 14),
-        _optionsCard(s, lenRec, textRec, noWords),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(4, 9, 4, 0),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Padding(padding: EdgeInsets.only(top: 5), child: _Dot(C.oak2)),
-            const SizedBox(width: 6),
-            Expanded(child: Text('사진 ${fmtInt(s.photos)}장 · ${s.days}일에 맞춘 추천이에요', style: ui(11.5, color: C.ink2, h: 1.4))),
-          ]),
-        ),
-        if (widget.onMore != null)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: GestureDetector(
+          if (widget.onMore != null)
+            GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: () async {
-                await widget.onMore!();
-                if (!mounted) return;
-                setState(() {
-                  _preselect();
-                  final i = _order.indexOf(o.theme ?? widget.recommended);
-                  if (i >= 0 && i != _i) {
-                    _i = i;
-                    _pg = 0;
-                  }
-                });
+              onTap: () {
+                more = true;
+                Navigator.of(c).pop();
               },
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(4, 14, 2, 2),
+                padding: const EdgeInsets.fromLTRB(4, 14, 2, 14),
                 child: Row(children: [
                   Text('더 고르기', style: ui(13, w: FontWeight.w700)),
                   const SizedBox(width: 8),
@@ -486,10 +321,141 @@ class _ChooseThemeScreenState extends State<ChooseThemeScreen> {
                   const Icon(Icons.chevron_right, size: 20, color: C.ink2),
                 ]),
               ),
+            )
+          else
+            const SizedBox(height: 14),
+          Btn('확인', onTap: () => Navigator.of(c).pop()),
+        ]),
+      ),
+    );
+    if (!more || !mounted) return;
+    await widget.onMore!();
+    if (!mounted) return;
+    setState(() {
+      _preselect();
+      final i = _order.indexOf(o.theme ?? widget.recommended);
+      if (i >= 0 && i != _i) {
+        _i = i;
+        _pg = 0;
+      }
+    });
+  }
+
+  /// "보통 24쪽 · 짧은 캡션": what is chosen now, folded into one line.
+  Widget _optionsLine() {
+    final chips = [
+      '${lengthNames[o.length]} ${lengthPages[o.length]}쪽',
+      if (_t != 'photo') const {'photos': '사진만', 'caption': '짧은 캡션', 'caption_essay': '캡션 + 글'}[o.textAmount]!,
+      if (o.people != 'mix') o.people == 'people' ? '사람 위주' : '풍경 위주',
+      if (widget.videos > 0) o.extras.contains('video') ? '영상 넣기' : '영상 빼기',
+      if (o.format != 'phone') '인쇄 판형',
+    ];
+    return Semantics(
+      button: true,
+      child: GestureDetector(
+        key: const ValueKey('options-line'),
+        behavior: HitTestBehavior.opaque,
+        onTap: _options,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(12, 9, 10, 9),
+          decoration: cardDeco(),
+          child: Row(children: [
+            Expanded(
+              child: Wrap(spacing: 6, runSpacing: 5, children: [
+                for (final c in chips)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(color: C.tint, borderRadius: BorderRadius.circular(14)),
+                    child: Text(c, style: ui(12, w: FontWeight.w600, h: 1.2)),
+                  ),
+              ]),
+            ),
+            const SizedBox(width: 8),
+            Text('바꾸기', style: ui(13, w: FontWeight.w700)),
+            const Icon(Icons.chevron_right, size: 18, color: C.ink),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.stats, t = _t, pages = samplePagesOf(t);
+    final mq = MediaQuery.of(context), width = mq.size.width, text = mq.textScaler.scale(1);
+    final row = math.min(width - 40, maxContentW), chipW = (row - 5.0 * (_order.length - 1)) / _order.length;
+    // what the rest of the screen takes: the preview gets the room that is left, so nothing scrolls on a usual phone
+    final rest = 44 + 54 + 16 + 44 * text + 12 + (chipW - 8) * 4 / 3 + 12 + 18 * text + 12 + 46 * text + 8 + (widget.note == null ? 18 : 36) * text + 92;
+    final pageH = (mq.size.height - mq.padding.vertical - rest).clamp(200.0, 460.0), w = math.min(pageH * .75, width * .72);
+    final frac = ((w + 14) / width).clamp(.2, 1.0);
+    if (_pc == null || (_pc!.viewportFraction - frac).abs() > .002) {
+      final old = _pc;
+      _pc = PageController(initialPage: _pg, viewportFraction: frac);
+      if (old != null) WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+    }
+    return NbScaffold(
+      onBack: widget.onBack,
+      right: widget.step == null ? null : topLabel(widget.step!),
+      title: '어떤 책으로 만들까요?',
+      body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        // a swipe turns the page, a tap opens the sample large; any touch stops the turning by itself
+        Listener(
+          onPointerDown: (_) => _stopAuto(),
+          child: SizedBox(
+            key: const ValueKey('theme-page'),
+            height: w * 4 / 3 + 8,
+            child: OverflowBox(
+              maxWidth: width, // out to the screen's edges: the pages beside it show
+              child: PageView.builder(
+                controller: _pc,
+                clipBehavior: Clip.none,
+                itemCount: pages.length,
+                onPageChanged: (k) => setState(() => _pg = k),
+                itemBuilder: (_, k) => Align(
+                  alignment: Alignment.topCenter,
+                  child: Semantics(
+                    button: true,
+                    label: '크게 보기',
+                    child: GestureDetector(
+                      onTap: k == _pg ? _open : () => _pc!.animateToPage(k, duration: const Duration(milliseconds: 300), curve: Curves.easeOutCubic),
+                      child: Stack(children: [
+                        Container(decoration: const BoxDecoration(boxShadow: pageShadow), child: _page(t, k, w)),
+                        if (k == _pg && (_shots[t]?.isNotEmpty ?? false))
+                          Positioned(
+                            right: 7,
+                            top: 7,
+                            child: Container(
+                              width: 28,
+                              height: 28,
+                              decoration: const BoxDecoration(color: Color(0x8C2B2621), shape: BoxShape.circle),
+                              child: const Icon(Icons.zoom_out_map_rounded, size: 15, color: Colors.white),
+                            ),
+                          ),
+                      ]),
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
+        ),
+        const SizedBox(height: 8),
+        Text(themeNames[t]!, key: const ValueKey('theme-name'), textAlign: TextAlign.center, style: ui(17, w: FontWeight.w700, h: 1.3)),
+        Text(themeLook[t]!, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: ui(12.5, color: C.body, h: 1.45)),
+        const SizedBox(height: 12),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          for (var i = 0; i < _order.length; i++) ...[if (i > 0) const SizedBox(width: 5), SizedBox(width: chipW, child: _chip(i, chipW))],
+        ]),
+        const SizedBox(height: 12),
+        _optionsLine(),
+        const SizedBox(height: 8),
+        Text(
+          [if (o.length == recLength(s.photos, s.days)) '사진 ${fmtInt(s.photos)}장 · ${s.days == 1 ? '당일' : '${s.days}일'} 여행에 맞춘 길이예요' else '사진 ${fmtInt(s.photos)}장 · ${s.days == 1 ? '당일' : '${s.days}일'} 여행', if (widget.note != null) widget.note!].join('\n'),
+          textAlign: TextAlign.center,
+          style: ui(12, color: C.ink2, h: 1.45),
+        ),
       ]),
-      foot: [Btn(widget.action ?? (widget.price == null ? '이 모양으로 책 만들기' : '이 모양으로 책 만들기 · ${widget.price}'), onTap: widget.onMake)],
+      foot: [Btn(widget.action, onTap: widget.onMake)],
     );
   }
 }

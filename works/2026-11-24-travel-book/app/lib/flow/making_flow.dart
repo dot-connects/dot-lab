@@ -7,7 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:photo_manager/photo_manager.dart' show PhotoManager;
 
 import '../book/font_store.dart';
-import '../book/theme_preview.dart' show themeRenderer;
+import '../book/theme_preview.dart' show renderMakingCover, themeRenderer;
 import '../core/book.dart';
 import '../core/library.dart' show freeBooks;
 import '../core/models.dart';
@@ -115,7 +115,8 @@ class _MakingFlowState extends State<MakingFlow> {
     final d = widget.draft!;
     final run = PickRun(widget, from: d.start!, to: d.end!);
     final tag = 'pick:${run.started.microsecondsSinceEpoch}';
-    unawaited(makingStart(tag, '사진 고르는 중 · 보통 2~3분', '다 고르면 알려 드릴게요'));
+    final (a, z) = pickMinutes(widget.shots.length);
+    unawaited(makingStart(tag, '사진 고르는 중 · 보통 $a~$z분', '다 고르면 알려 드릴게요'));
     run.result = () async {
       try {
         final r = await app.pipe.pick(
@@ -157,6 +158,13 @@ class _MakingFlowState extends State<MakingFlow> {
     }();
     return run;
   }
+
+  /// The trip's photos for the mosaic before the pick has said its own (the screen was blank for its first seconds).
+  late final List<String> _spread = () {
+    final ids = [for (final s in widget.shots) if (!s.isVideo) s.id];
+    final n = ids.length < 160 ? ids.length : 160;
+    return [for (var k = 0; k < n; k++) ids[k * ids.length ~/ n]];
+  }();
 
   PickRun? _watch; // the pick this screen watches
 
@@ -244,9 +252,23 @@ class _MakingFlowState extends State<MakingFlow> {
     if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
   }
 
+  String? _coverShot; // the cover the book will have, drawn by the book runtime
+  bool _coverFailed = false;
+
+  Future<void> _drawCover(Book b) async {
+    String? path;
+    try {
+      path = await renderMakingCover(app.booksDir, b, await app.pipe.layouts(b.theme), _place(_photos), app.src.jpeg);
+    } catch (e) {
+      debugPrint('making cover failed: $e');
+    }
+    if (mounted) setState(() => path == null ? _coverFailed = true : _coverShot = path);
+  }
+
   Future<void> _write() async {
     final b = _book!;
     setState(() => _phase = _Phase.writing);
+    unawaited(_drawCover(b));
     unawaited(mc.keepScreenOn(true).catchError((_) {}));
     final r = await (app.writes[b.id] ??= _run(b, _notes));
     if (!mounted) return; // left for the shelf: _run reports to it
@@ -398,6 +420,12 @@ class _MakingFlowState extends State<MakingFlow> {
         alts: [for (final a in alts) SwapAlt(PhotoRef(a.id, 'gallery:${a.id}'), a.place == c.place ? '같은 곳' : '같은 날', hm(a.local))],
         samePlace: alts.length,
         isCover: b.cover == p.id,
+        isMust: b.mustInclude.contains(p.id),
+        onMust: () async {
+          Navigator.of(sc).pop();
+          await app.pipe.setMust(b, p.id, !b.mustInclude.contains(p.id));
+          setState(() {});
+        },
         onSwap: (a) async {
           Navigator.of(sc).pop();
           await app.pipe.swap(b, p.id, a.photo.id);
@@ -429,7 +457,8 @@ class _MakingFlowState extends State<MakingFlow> {
       if (c.place != null) n[c.place!] = (n[c.place!] ?? 0) + 1;
     }
     final top = n.entries.fold<MapEntry<String, int>?>(null, (m, e) => m == null || e.value > m.value ? e : m);
-    return top?.key ?? '${b.from.month}월의 여행';
+    // a city is called without its 시: 제주, not 제주시
+    return top?.key.replaceFirstMapped(RegExp(r'^([가-힣]{2,})시$'), (m) => m[1]!) ?? '${b.from.month}월의 여행';
   }
 
   /// 어떤 책으로 만들까요? for a book picked without one (an older version); else straight on to making.
@@ -449,8 +478,7 @@ class _MakingFlowState extends State<MakingFlow> {
       ..end = b.to
       ..opts = b.opts;
     final stats = (
-      photos: cs.length,
-      portrait: cs.where((c) => c.shot.h > c.shot.w).length,
+      photos: b.pool.length,
       days: b.to.difference(b.from).inDays + 1,
       notes: _notes.isNotEmpty,
     );
@@ -465,11 +493,10 @@ class _MakingFlowState extends State<MakingFlow> {
 
     nav.push(MaterialPageRoute<void>(
       builder: (_) => ChooseThemeScreen(
-        render: themeRenderer(app.booksDir),
+        render: themeRenderer(app.booksDir, from: b.from, to: b.to),
         videos: b.pool.where((c) => c.shot.isVideo).length,
         draft: d,
         recommended: b.theme,
-        photos: [for (final c in cs) 'gallery:${c.id}'],
         title: _place(cs),
         stats: stats,
         onBack: nav.pop,
@@ -477,7 +504,7 @@ class _MakingFlowState extends State<MakingFlow> {
         onMore: () => nav.push(MaterialPageRoute<void>(
           builder: (_) => BookShapeScreen(
             moreOnly: true,
-            action: '이대로 책 만들기',
+            action: '확인',
             draft: d,
             recommended: b.theme,
             reason: '고른 사진에 맞춰',
@@ -486,10 +513,7 @@ class _MakingFlowState extends State<MakingFlow> {
             videos: b.pool.where((c) => c.shot.isVideo).length,
             placesHint: cs.map((c) => c.place).nonNulls.toSet().take(3).join(' · '),
             onBack: nav.pop,
-            onMake: () {
-              nav.pop();
-              make();
-            },
+            onMake: nav.pop,
           ),
         )),
       ),
@@ -519,7 +543,7 @@ class _MakingFlowState extends State<MakingFlow> {
         void close() => nav.popUntil((r) => r.isFirst); // the picking goes on (the shelf shows the book when done)
         onBackIs(_leavePick);
         return PickingScreen(
-          sample: [for (final id in p?.sample ?? const <String>[]) 'gallery:$id'],
+          sample: [for (final id in p?.sample ?? _spread) 'gallery:$id'],
           measured: p?.measured ?? 0,
           toMeasure: p?.toMeasure ?? 0,
           scoutTotal: p?.scoutTotal ?? 0,
@@ -560,10 +584,23 @@ class _MakingFlowState extends State<MakingFlow> {
           pairs: _ask.length,
           onPairs: _ask.isEmpty ? null : _pairs,
           onTapPhoto: _tapPhoto,
-          onAdd: (day) async {
-            await app.pipe.addOne(b, day);
+          onCover: (p) async {
+            await app.pipe.setCover(b, p.id);
             setState(() {});
           },
+          onAdd: (day) => showSheet<void>(
+            context,
+            (sc) => PhotoGridSheet(
+              title: '${day.month}월 ${day.day}일에서 더하기',
+              photos: [for (final c in app.pipe.addable(b, day)) PhotoRef(c.id, 'gallery:${c.id}')],
+              max: maxInBook - b.picks.length,
+              onAdd: (ids) async {
+                Navigator.of(sc).pop();
+                await app.pipe.add(b, ids);
+                if (mounted) setState(() {});
+              },
+            ),
+          ),
           onBack: back,
           // a new book chose its theme and length before the picking (operator 11-27): straight on to making;
           // a book picked by an older version still asks here
@@ -576,6 +613,8 @@ class _MakingFlowState extends State<MakingFlow> {
         return WritingScreen(
           photos: [for (final c in cs) 'gallery:${c.id}'],
           cover: b.cover == null ? null : 'gallery:${b.cover}',
+          coverShot: _coverShot,
+          coverFailed: _coverFailed,
           period: rangeShort(b.from, b.to),
           lines: [for (final e in (b.pickLines.entries.toList()..sort((x, y) => x.key.compareTo(y.key)))) (DateTime.parse(e.key), e.value)],
           stage: app.stages.putIfAbsent(b.id, () => ValueNotifier(null)),

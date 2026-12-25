@@ -313,7 +313,7 @@ class _ShelfState extends State<Shelf> {
   /// One niche per row of two (mockups/r32-niche B, palette 1 warm plaster, operator 11-29): an arched recess cut into
   /// the wall, lit from behind its top lip, books standing straight on a stone floor, a stone sill below, then the
   /// date · pages under each book.
-  Widget _niche(double w, List<Widget?> cells, List<String> caps) {
+  Widget _niche(double w, List<Widget?> cells, List<String?> caps) {
     final h = (w * 4 / 3).roundToDouble();
     const r = BorderRadius.vertical(top: Radius.circular(40), bottom: Radius.circular(3));
     Widget row(List<Widget?> xs) => Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -375,7 +375,7 @@ class _ShelfState extends State<Shelf> {
       const SizedBox(height: 20),
       row([
         for (final c in caps)
-          Text(c, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: nm(12.5, color: _cap, ls: .25)),
+          c == null ? null : Text(c, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: nm(12.5, color: _cap, ls: .25)),
       ]),
     ]);
   }
@@ -389,7 +389,7 @@ class _ShelfState extends State<Shelf> {
               w,
               [for (var j = i; j < i + 2; j++) j < b.length ? _book(b[j], w: w, h: h) : null],
               // date · pages only: the title is on the cover, the rendered first page (operator 11-29)
-              [for (var j = i; j < i + 2 && j < b.length; j++) b[j].busy ?? '${_short(b[j].start)} · ${b[j].pages}쪽${b[j].gifted ? '\n${giftShelfLine(b[j].giftFrom)}' : ''}'],
+              [for (var j = i; j < i + 2; j++) j >= b.length ? null : b[j].busy ?? '${_short(b[j].start)} · ${b[j].pages}쪽${b[j].gifted ? '\n${giftShelfLine(b[j].giftFrom)}' : ''}'],
             ),
         ]);
       });
@@ -415,7 +415,7 @@ class _ShelfState extends State<Shelf> {
       );
 
   static Widget _hint({TextAlign align = TextAlign.start}) =>
-      Text(freeBooks > 0 ? '최근 여행 날짜를 골라 보세요.\n처음 $freeBooks권은 무료예요.' : '최근 여행 날짜를 골라 보세요.', textAlign: align, style: ui(13.5, color: C.body, h: 1.6));
+      Text(freeBooks > 0 ? '최근 여행을 먼저 찾아 보여 드려요.\n날짜를 직접 골라도 돼요.\n처음 $freeBooks권은 무료예요.' : '최근 여행을 먼저 찾아 보여 드려요.\n날짜를 직접 골라도 돼요.', textAlign: align, style: ui(13.5, color: C.body, h: 1.6));
 
   Widget _empty() => LayoutBuilder(builder: (context, c) {
         final w = _nicheBook(c.maxWidth);

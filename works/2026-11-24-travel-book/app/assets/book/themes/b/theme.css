@@ -5,7 +5,7 @@
      column lefts 8 / 22.4 / 36.8 / 51.2 / 65.6 / 80, rights 20 / 34.4 / 48.8 / 63.2 / 77.6 / 92
    Entry head (flow, top-left of the column it lives in): number (accent, figures) / place name (bold) / meta (soft).
    Type: caption 2.9 / memo 3.4 (lh 1.62) / place 5.4-7.2 / day heading 7.2 / cover 22-30. One accent: the entry number. */
-.t-b{--paper:#F3F1EB;--ink:#1B1A17;--soft:#635F57;--acc:#A3391F;--tone:#d9d6cf;
+.t-b{--paper:#E9EDEC;--ink:#1B1A17;--soft:#635F57;--acc:#A3391F;--tone:#d9d6cf;
   --M:8cqw;--G:2.4cqw;--f:"Pretendard",sans-serif}
 .t-b .pg{container-type:inline-size;position:relative;overflow:hidden;background:var(--paper);color:var(--ink);
   font-family:var(--f);word-break:keep-all;overflow-wrap:break-word;font-variant-numeric:tabular-nums}
@@ -21,7 +21,7 @@
 .t-b .mt{font:500 2.9cqw/1.45 var(--f);color:var(--soft);margin-top:1.8cqw}
 .t-b .mm{font:400 3.4cqw/1.62 var(--f);letter-spacing:-.02em}
 .t-b .col .mm{margin-top:4.4cqw}
-.t-b .cp{font:400 2.9cqw/1.5 var(--f);color:var(--soft);letter-spacing:-.005em}
+.t-b .cp{font:400 3cqw/1.5 var(--f);color:var(--soft);letter-spacing:-.005em}
 .t-b .cp b{font-weight:700;color:var(--ink);margin-right:.8em}
 .t-b .cp.l::before{content:"왼쪽";color:var(--ink);font-weight:500;margin-right:.9em}
 .t-b .cp.r::before{content:"오른쪽";color:var(--ink);font-weight:500;margin-right:.9em}

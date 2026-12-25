@@ -15,10 +15,7 @@ void main() {
     expect(clockKo(DateTime(2026, 6, 13, 9, 7)), '오전 9:07');
   });
 
-  test('the line is place and time, with the date in front only when asked', () {
-    expect(whereLine(_c('a'), withDate: false), '협재해변 · 오후 5:42');
-    expect(whereLine(_c('a'), withDate: true), '6월 13일 · 협재해변 · 오후 5:42');
-  });
+  test('the line is place and time', () => expect(whereLine(_c('a')), '협재해변 · 오후 5:42'));
 
   test('only scenic photos with a GPS fix and a place name qualify; never people, food, indoors or video', () {
     const scenic = Pick('a', '', 90, kind: '풍경');
@@ -33,7 +30,7 @@ void main() {
     expect(wantsPlaceCaption(_c('a'), null), isFalse);
   });
 
-  test('one line per place and day, none on the cover or a map page, an existing line (an edit) stays, the date only when the page has none', () {
+  test('one line per place and day, none on the cover or a map page, an existing line (an edit) stays, only for the first photo of a page', () {
     final pool = {for (final id in ['a', 'b', 'c', 'd', 'e']) id: _c(id)}..['d'] = _c('d', day: 14)..['e'] = _c('e', place: '성산');
     final picks = [for (final id in pool.keys) Pick(id, '', 90, kind: '풍경')];
     final pages = [
@@ -46,10 +43,14 @@ void main() {
     ];
     addPlaceCaptions(pages, pool, picks);
     expect(pages[0].text.containsKey(whereKey), isFalse);
-    expect(pages[1].text[whereKey], '협재해변 · 오후 5:42'); // the page says the day: no date
+    expect(pages[1].text[whereKey], '협재해변 · 오후 5:42');
     expect(pages[2].text.containsKey(whereKey), isFalse);
     expect(pages[3].text.containsKey(whereKey), isFalse);
-    expect(pages[4].text[whereKey], '6월 14일 · 협재해변 · 오후 5:42'); // no day on the page: the date is added
+    expect(pages[4].text[whereKey], '협재해변 · 오후 5:42');
     expect(pages[5].text[whereKey], '내가 쓴 줄');
+    // the line is drawn on the page's first photo: it may not describe the second one
+    final two = [PageSpec('a/c-bleed', ['a']), PageSpec('a/stack', ['x', 'e'])];
+    addPlaceCaptions(two, pool, picks);
+    expect(two[1].text.containsKey(whereKey), isFalse);
   });
 }

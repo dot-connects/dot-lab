@@ -17,7 +17,6 @@ import 'book/theme_preview.dart' show cleanPreviewCache;
 import 'core/book.dart';
 import 'core/gift_code.dart';
 import 'core/library.dart';
-import 'core/paginate.dart' show fixPeriods;
 import 'core/prefs.dart';
 import 'device/gallery.dart' as g;
 import 'device/making_channel.dart';
@@ -249,10 +248,6 @@ class _RootState extends State<_Root> with WidgetsBindingObserver {
     if (app.prefs.onboarded) app.limited = await app.src.isLimited().catchError((_) => false);
     if (app.prefs.onboarded) unawaited(app.checkCap());
     final bs = await app.store.all();
-    for (final b in bs) {
-      // books made before 11-29 carry the AI's "12월 19일부터 이레": fix once (the cover snapshot re-renders after)
-      if (!app.writes.containsKey(b.id) && fixPeriods(b.pages, b.from, b.to)) await app.store.save(b);
-    }
     if (mounted) setState(() => _books = bs);
     final waiting = bs.any((b) => b.aiLayoutPending || b.aiPickPending || b.job != null && !b.written);
     if (waiting && _pendingTimer == null) {

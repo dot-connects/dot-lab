@@ -11,12 +11,16 @@
   let reader = false, pressed = false; // reader: the book view (taps turn pages); pressed: a long press just fired
 
   async function loadTheme(theme) {
-    document.getElementById("theme").href = `themes/${theme}/theme.css`;
+    // wait for the stylesheet (4 s at most): the fits below measure the page, and unstyled words measure wrong
+    const link = document.getElementById("theme"), url = `themes/${theme}/theme.css`;
+    const styled = link.getAttribute("href") === url ? null : new Promise(r => { link.onload = link.onerror = r; });
+    if (styled) link.href = url;
     // theme.css scopes every rule under .t-<theme>; without it the pages render unstyled (emulator run 2026-11-26)
     for (const c of [...document.body.classList]) if (c.startsWith("t-")) document.body.classList.remove(c);
     document.body.classList.add(`t-${theme}`);
     const html = await (await fetch(`themes/${theme}/layouts.html`)).text();
     document.getElementById("tpl").innerHTML = html;
+    if (styled) await Promise.race([styled, new Promise(r => setTimeout(r, 4000))]);
   }
 
   /** A slot's crop "x% y%", "x% y% s" or "x% y% s r": where the photo sits in its frame, how far it is zoomed (s >= 1) and
@@ -327,6 +331,10 @@
         frame.append(w);
       }
     }
+    // the magazine cover's narrow date column breaks after the year only ("2026년" / "6월 12일 – 14일"), never inside the range
+    const per = pg.classList.contains("c-mast") && pg.querySelector('[data-text="period"]');
+    if (per && !per.textContent.includes("\n")) per.textContent = per.textContent.replace(/^(\d{4}\S*)\s+/, "$1\n").replace(/ /g, "\u00a0");
+    if (per && per.textContent.length > 24) per.style.fontSize = "2.6cqw"; // a trip over New Year has two years in it
     const ix = pg.querySelector("[data-index]");
     if (ix && spec.text.index) renderIndex(ix, JSON.parse(spec.text.index));
     // contents page: rows built by the app (core/toc.dart): [{r: "03–08", t: "협재", s: ["협재해변", ...]}]
@@ -337,6 +345,40 @@
     if (pg.classList.contains("c-band")) {
       const no = pg.querySelector('[data-text="no"]'), y = /(20\d\d)/.exec(spec.text.period || "");
       if (no && !spec.text.no && y) no.textContent = y[1].slice(2);
+    }
+  }
+
+  /** The one sheet that stands for the pages still closed before the book is confirmed: their photos small and blurred,
+   *  how many there are and where they go (pipeline.dart bookJs: locked = {count, line, ids}). */
+  function lockPage(book) {
+    const L = book.locked, pg = document.createElement("div"), grid = document.createElement("div"), words = document.createElement("div");
+    pg.className = "pg lock";
+    pg.style.setProperty("--ratio", RATIO[book.format] || RATIO.phone);
+    grid.className = "lk-g";
+    for (const id of L.ids) {
+      const f = document.createElement("div"), im = document.createElement("img");
+      im.decoding = "async";
+      im.src = (book.media[id] || {}).src || "";
+      f.append(im);
+      grid.append(f);
+    }
+    const b = document.createElement("b");
+    b.textContent = `뒤에 ${L.count}쪽이 더 있어요`;
+    words.className = "lk-t";
+    words.append(b);
+    if (L.line) { const s = document.createElement("span"); s.textContent = L.line; words.append(s); }
+    pg.append(grid, words);
+    return pg;
+  }
+
+  /** The place lines, once the pages have a size: over a narrow frame, or where the line would be cut, there is none. */
+  function settleWhere(pg) {
+    for (const w of pg.querySelectorAll(".where")) {
+      const f = w.parentElement;
+      w.style.display = "";
+      const ours = /^.+ · 오[전후] \d{1,2}:\d\d$/.test(w.textContent); // words the person typed stay, cut with "…" at worst
+      if (!ours) w.style.textOverflow = "ellipsis";
+      else if (f.offsetWidth < pg.offsetWidth * 0.45 || w.scrollWidth > w.clientWidth + 1) w.style.display = "none";
     }
   }
 
@@ -578,7 +620,7 @@
     }
     // a one-line title the person typed longer than the AI's (or in a wider font) shrinks to end inside the page
     for (const el of pg.querySelectorAll('[data-text="title"]')) {
-      if (!pg.clientWidth || el.classList.contains("big")) continue; // .big has its own fit above
+      if (!pg.clientWidth || !el.textContent.trim() || el.classList.contains("big")) continue; // .big has its own fit above
       // start from the size before any fit (sizeText's, or the theme's), kept on the element
       if (el.dataset.fs0 === undefined) el.dataset.fs0 = el.style.fontSize;
       el.style.fontSize = el.dataset.fs0;
@@ -588,7 +630,11 @@
       // (contenteditable rewrites white-space to keep spaces; text-wrap-mode still says nowrap)
       const cs = getComputedStyle(el), nowrap = cs.whiteSpace === "nowrap" || cs.textWrapMode === "nowrap";
       const out = () => {
-        const r = el.getBoundingClientRect();
+        // a one-line title is measured by its letters: a centred one lies in a box as wide as the page (left:0;right:0),
+        // which always "sticks out" and shrank the title to the 8 px floor
+        const rg = document.createRange();
+        rg.selectNodeContents(el);
+        const r = nowrap ? rg.getBoundingClientRect() : el.getBoundingClientRect();
         if (el.scrollWidth > el.clientWidth + 1) return true; // text wider than its own box (fixed-width grid cells)
         return nowrap ? r.left < pr.left + pad * 0.5 - 1 || r.right > pr.right - pad : r.height > fs * 2.7;
       };
@@ -695,7 +741,7 @@
    *  Each role keeps its own size, so titles stay bigger than body. Two passes over the whole book (read every size, then
    *  write them): a size change on a long book costs one layout, not one per text. */
   function sizeText(pgs, k) {
-    if (!k || k === 1) return;
+    k = k || 1;
     const jobs = [];
     for (const pg of pgs) {
       const w = pg.clientWidth;
@@ -708,17 +754,18 @@
     for (const [el, fs, w] of jobs) {
       el.dataset.sk = String(fs);
       el.dataset.cur = String(fs * k);
-      el.style.fontSize = (fs * k / w * 100).toFixed(3) + "cqw";
+      if (k !== 1) el.style.fontSize = (fs * k / w * 100).toFixed(3) + "cqw";
     }
   }
 
-  /** After a larger size: a text that now sticks out of its page shrinks (never under 80% of its own size). At most four
+  /** A text that sticks out of its page, runs into the one under it or onto a photo shrinks (never under 80% of its own size). At most four
    *  rounds, each reads every rect first and then writes only the ones that stick out: about five layouts for the book. */
   function fitOverflow(pgs) {
     const items = [];
     for (const pg of pgs) {
       const w = pg.clientWidth;
       if (!w) continue;
+      pg._photos = [...pg.querySelectorAll(".ph")];
       for (const el of pg.querySelectorAll("[data-text][data-sk]")) items.push({ pg, el, w, cur: parseFloat(el.dataset.cur), floor: parseFloat(el.dataset.sk) * 0.8 });
     }
     let active = items;
@@ -728,6 +775,16 @@
         if (it.cur <= it.floor) return false;
         if (!prs.has(it.pg)) prs.set(it.pg, it.pg.getBoundingClientRect());
         const pr = prs.get(it.pg), r = it.el.getBoundingClientRect();
+        // a long text also stops above the folio, and above a photo that starts below it (the magazine's article pages)
+        if (it.el.classList.contains("bd") && it.pg.classList.contains("fo") && r.bottom > pr.bottom - pr.width * 0.09) return true;
+        if (!it.el.dataset.free && it.pg._photos.some(p => { const q = p.getBoundingClientRect(); return !p.contains(it.el) && q.top > r.top + 4 && r.bottom > q.top && r.left < q.right && q.left < r.right; })) return true;
+        if (it.pg.dataset.page !== "0" && items.some(o => {
+          if (o.pg !== it.pg || o.el === it.el || !o.el.textContent.trim() || o.el.contains(it.el) || it.el.contains(o.el)) return false;
+          const q = o.el.getBoundingClientRect();
+          return q.top > r.top + it.cur * 0.8 && r.bottom > q.top + 1 && r.left < q.right - 1 && q.left < r.right - 1;
+        })) return true;
+        // columns that ran out of room go on beside the page
+        if (it.el.scrollWidth > it.el.clientWidth + 2 && getComputedStyle(it.el).columnCount !== "auto") return true;
         return r.bottom > pr.bottom - 1 || r.right > pr.right + 1 || (it.el.scrollHeight > it.el.clientHeight + 1 && getComputedStyle(it.el).overflow === "hidden");
       });
       for (const it of out) {
@@ -791,7 +848,7 @@
     if (!sh) return;
     const ns = [...sh.querySelectorAll(".pg[data-page]")].map(p => +p.dataset.page);
     const label = ns.length === 0 ? "" : ns[0] === 0 ? "표지" : ns.length > 1 ? `${ns[0]}–${ns[ns.length - 1]}` : `${ns[0]}`;
-    bridge("page", { label, total: current ? current.pages.length - 1 : 0, at: [...sheets].indexOf(sh) });
+    bridge("page", { label, total: current ? current.pages.length - 1 + (current.locked ? current.locked.count : 0) : 0, at: [...sheets].indexOf(sh) });
   }
 
   // the reader: a tap on the left or right quarter turns the page, one in the middle shows or hides the bars
@@ -824,24 +881,17 @@
     const spread = !!opts.spread && !opts.exportMode;
     document.body.classList.toggle("spread", spread);
     let sheet = null;
-    book.pages.forEach((spec, n) => {
-      const t = document.getElementById(spec.layout);
-      if (!t) return;
+    (book.locked ? [...book.pages, null] : book.pages).forEach((spec, n) => {
+      const t = spec && document.getElementById(spec.layout);
+      if (spec && !t) return;
       if (!spread || n % 2 === 1 || n === 0) {
         sheet = document.createElement("div");
         sheet.className = spread ? "sheet two" : "sheet";
         root.append(sheet);
         if (spread && n === 0) { const blank = document.createElement("div"); blank.className = "pg blank left"; sheet.append(blank); }
       }
-      const pg = t.content.firstElementChild.cloneNode(true);
-      fill(pg, spec, book, n);
-      if (book.lockedFrom != null && n >= book.lockedFrom) {
-        pg.style.position = "relative";
-        const veil = document.createElement("div");
-        veil.style.cssText = "position:absolute;inset:0;display:grid;place-items:center;background:rgba(244,239,231,.68);backdrop-filter:blur(12px);z-index:8;color:#2b2621;font:600 16px sans-serif;text-align:center;padding:24px";
-        veil.textContent = "🔒 책을 받으면 나머지 쪽을 볼 수 있어요";
-        pg.append(veil);
-      }
+      const pg = spec ? t.content.firstElementChild.cloneNode(true) : lockPage(book);
+      if (spec) fill(pg, spec, book, n); else pg.dataset.page = n;
       if (spread) pg.classList.add(n % 2 === 1 ? "left" : "right");
       sheet.append(pg);
       seen.observe(pg);
@@ -850,7 +900,10 @@
       for (const ev of ["pointerup", "pointercancel", "pointerleave"]) pg.addEventListener(ev, () => clearTimeout(timer));
     });
     if (spread) { const b0 = root.querySelector(".pg.blank"), p0 = root.querySelector(".pg[data-page]"); if (b0 && p0) b0.style.setProperty("--ratio", p0.style.getPropertyValue("--ratio")); }
-    await document.fonts.ready;
+    // the layout asks for the fonts of these pages; ready only then means "they are here" (before it, the first book was
+    // measured in a stand-in font and long words ended past their place)
+    void root.offsetHeight;
+    await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 4000))]);
     const st = book.style || {};
     const pgs = [...root.querySelectorAll(".pg[data-page]")];
     if (pgs[0]) coverColor(pgs[0], st.cover);
@@ -859,12 +912,13 @@
     weightText(pgs, st.weight); // before the size and the fits: a heavier face is wider
     sizeText(pgs, st.size); // before the fit: a larger size must still fit
     pgs.forEach(fitBig);
-    if (st.size && st.size !== 1) fitOverflow(pgs);
+    fitOverflow(pgs);
     // the place lines sit on their photo's frame: a frame that is not positioned by its theme is made so now that the pages are
     // attached (a detached node answers "" to getComputedStyle)
     const wheres = [...root.querySelectorAll(".where")].map(w => [w, w.parentElement]).filter(([, f]) => f && !f.classList.contains("pg"));
     const statics = wheres.filter(([, f]) => getComputedStyle(f).position === "static");
     for (const [, f] of statics) f.style.position = "relative";
+    pgs.forEach(settleWhere);
     for (const im of root.querySelectorAll("[data-rot]")) if (im.dataset.rot) fitRot(im);
     for (const pg of pgs) if (pg.querySelector(".ff")) settleFree(pg);
     // land on the same page as before; its photos decode before the swap
@@ -989,7 +1043,7 @@
     if (!edit) return;
     if (mode === "text") {
       for (const el of pg.querySelectorAll("[data-text]")) {
-        if (!el.textContent.trim() || el.closest("[data-index]")) continue;
+        if (!el.textContent.trim() || el.closest("[data-index]") || !el.offsetWidth) continue; // not there, or not shown
         el.classList.add("editing");
         el.onclick = ev => { ev.preventDefault(); pick(el); };
       }

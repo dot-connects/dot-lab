@@ -17,28 +17,27 @@ const _months = ['january', 'february', 'march', 'april', 'may', 'june', 'july',
 
 String _two(int n) => n.toString().padLeft(2, '0');
 String _hm(DateTime t) => '${_two(t.hour)}:${_two(t.minute)}';
-/// A cover's date line in Korean: "12월 19일 – 25일", "12월 29일 – 1월 3일", one day "12월 19일".
+/// A cover's date line in Korean, with the year (a book is kept): "2026년 12월 19일 – 25일", "2026년 12월 29일 – 2027년 1월 3일".
 String koPeriod(DateTime s, DateTime e) {
-  final a = '${s.month}월 ${s.day}일';
+  final a = '${s.year}년 ${s.month}월 ${s.day}일';
   if (s.year == e.year && s.month == e.month && s.day == e.day) return a;
-  return '$a – ${s.month == e.month && s.year == e.year ? '' : '${e.month}월 '}${e.day}일';
+  return '$a – ${s.year == e.year ? '' : '${e.year}년 '}${s.month == e.month && s.year == e.year ? '' : '${e.month}월 '}${e.day}일';
 }
 
-/// The AI writes the cover's period; written in Korean it came out as "12월 19일부터 이레" (native day words, cut
-/// short on the cover; operator 11-29), so a Korean period is replaced by [koPeriod]. A numeric one is left as the
-/// theme designed it.
-/// True when a page changed (a book made before 11-29 gets its cover fixed once, on the shelf).
-bool fixPeriods(List<PageSpec> pages, DateTime from, DateTime to) {
-  var changed = false;
-  final want = koPeriod(from, to);
+/// The same in figures: "2026. 12. 19 – 25", "2026. 11. 30 – 12. 2".
+String numPeriod(DateTime s, DateTime e) {
+  final a = '${s.year}. ${s.month}. ${s.day}';
+  if (s.year == e.year && s.month == e.month && s.day == e.day) return a;
+  return '$a – ${s.year == e.year ? '' : '${e.year}. '}${s.month == e.month && s.year == e.year ? '' : '${e.month}. '}${e.day}';
+}
+
+/// The app writes the cover's period itself: the AI's came out as "12월 19일부터 이레" (operator 11-29) or, in figures, was
+/// cut inside a number ("… – 12."). Figures stay figures, everything else becomes the Korean line.
+void fixPeriods(List<PageSpec> pages, DateTime from, DateTime to) {
   for (final p in pages) {
     final t = p.text['period'];
-    if (t != null && t != want && RegExp('[가-힣]').hasMatch(t)) {
-      p.text['period'] = want;
-      changed = true;
-    }
+    if (t != null) p.text['period'] = RegExp(r'^[\d\s.\-–—~/]+$').hasMatch(t) ? numPeriod(from, to) : koPeriod(from, to);
   }
-  return changed;
 }
 
 String _md(DateTime t) => '${_two(t.month)}.${_two(t.day)}';

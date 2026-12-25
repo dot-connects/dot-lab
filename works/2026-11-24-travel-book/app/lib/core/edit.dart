@@ -91,7 +91,7 @@ const coverSwatches = <(String?, String)>[
 /// 문구 = title, captions, the place line, 사진 = position / zoom / swap / video range, 확인 = look through and save.
 enum EditStep { cover, color, type, words, photos, check }
 
-/// Opening 다듬기 after the confirmation uses up its one full mode: true when [b] was waiting for it (the caller saves),
+/// The first save in 다듬기 after the confirmation uses up its one full mode: true when [b] was waiting for it (the caller saves),
 /// and from then on [Book.editLimited] holds. Books confirmed before this flow never wait and stay full.
 bool consumeFullEdit(Book b) {
   if (!b.editOnce) return false;

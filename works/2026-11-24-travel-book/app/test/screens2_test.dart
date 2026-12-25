@@ -49,7 +49,7 @@ void main() {
     expect(find.text('고른 앨범 2개 · 186장을 처음부터 살펴볼게요'), findsOneWidget);
     await pump(t, picking(measured: 96));
     await t.pumpAndSettle();
-    expect(find.text('142'), findsOneWidget); // 186 toward the ~104 the phone usually keeps, by 96/180 looked at
+    expect(find.text('186'), findsOneWidget); // how many the phone will keep is not known yet: no guess
     expect(find.text('흔들리거나 어두운 사진, 비슷한 사진을 폰에서 먼저 빼는 중'), findsOneWidget);
     await pump(t, PickingScreen(
         sample: paths, inRange: 412, albums: 2, albumPhotos: 186, measured: 180, toMeasure: 180, scoutTotal: 120, scouted: 40,
@@ -70,6 +70,34 @@ void main() {
     expect(find.text('4'), findsOneWidget);
     expect(find.text('후보 4장을 골랐어요 · 꼭 넣을 사진 3장 포함\n책에는 AI가 고른 만큼 들어가요'), findsOneWidget);
     await shot(t, 'd4-1-picking');
+  });
+
+  testWidgets('picking: the big number never goes up, whatever each stage says', (t) async {
+    t.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final seen = <int>[];
+    Future<void> at({int measured = 0, int scout = 0, int scouted = 0, int sent = 0, int? picked}) async {
+      final ids = [for (var k = 0; k < sent; k++) 'assets/sample/d1.jpg#$k'];
+      await t.pumpWidget(MaterialApp(theme: appTheme(), home: PickingScreen(
+          sample: paths, inRange: 113, albums: 1, albumPhotos: 113, measured: measured, toMeasure: 113, scoutTotal: scout, scouted: scouted,
+          filtered: (blurDark: 0, similar: 0, capture: 0), sent: ids, picked: picked == null ? null : ids.take(picked).toSet(), target: 40, onClose: no)));
+      await t.pump(const Duration(seconds: 2));
+      t.takeException(); // the numbered copies of one asset do not exist: their tiles stay empty
+      seen.add(int.parse(t.widget<Text>(find.byWidgetPredicate((w) => w is Text && RegExp(r'^\d+$').hasMatch(w.data ?? ''))).data!));
+    }
+
+    await at();
+    await at(measured: 60);
+    await at(measured: 113);
+    await at(measured: 113, scout: 113);
+    await at(measured: 113, scout: 113, scouted: 113);
+    await at(measured: 113, scout: 113, scouted: 113, sent: 107); // more finalists than the look before guessed
+    await at(measured: 113, scout: 113, scouted: 113, sent: 107, picked: 34);
+    expect(seen.take(4), [113, 113, 113, 113]);
+    expect(seen.last, 34);
+    for (var k = 1; k < seen.length; k++) {
+      expect(seen[k], lessThanOrEqualTo(seen[k - 1]), reason: '$seen');
+    }
   });
 
   testWidgets('picking: the AI wait counts candidates down by time, never all the way', (t) async {
@@ -158,16 +186,18 @@ void main() {
     expect(find.text('사진 38 · 영상 2'), findsOneWidget);
     expect(find.text('꼭'), findsNWidgets(3));
     expect(find.text('표지'), findsOneWidget);
+    expect(find.textContaining('30장쯤이 책에'), findsNothing); // word-joined text: checked below by its plain form
+    expect(find.text(kw('이 중 30장쯤이 책에 들어가요. 꼭 넣을 사진은 눌러서 표시해요.')), findsOneWidget);
     expect(find.text('이대로 책 만들기'), findsOneWidget);
     expect(find.text('모양 바꾸기 ›'), findsNothing); // the shape screen always comes next
-    await t.tap(find.text('+').first);
+    await t.tap(find.text('직접\n더하기').first);
     expect(added, DateTime(2026, 6, 12));
   });
 
   testWidgets('picks review: [+] locks at 70 candidates (photos + videos)', (t) async {
     var adds = 0;
     await pump(t, review(extra: 30, onAdd: (_) => adds++)); // 68 photos + 2 videos
-    await t.tap(find.text('+').first);
+    await t.tap(find.text('직접\n더하기').first);
     await t.pump();
     expect(adds, 0);
     expect(find.text('후보는 70장까지'), findsOneWidget);
@@ -186,21 +216,22 @@ void main() {
             samePlace: 14,
             onSwap: (_) {},
             onRemove: no,
+            onMust: no,
             onCover: no));
     await t.pumpAndSettle();
     await shot(t, 'd4-4-swap');
     expect(find.text('이 사진 대신'), findsOneWidget);
     expect(find.text('+11'), findsOneWidget);
     expect(find.text('아까 둘 중'), findsOneWidget);
-    expect(find.text('표지로 쓰기'), findsOneWidget);
+    expect(find.text('표지로'), findsOneWidget);
     // [+11 더 보기] on a short phone: the sheet scrolls instead of overflowing, and the buttons can be reached
     t.view.physicalSize = const Size(360, 560) * 2;
     await t.pumpAndSettle();
     await t.tap(find.text('+11'));
     await t.pumpAndSettle();
-    await t.ensureVisible(find.text('표지로 쓰기'));
+    await t.ensureVisible(find.text('표지로'));
     await t.pumpAndSettle();
-    expect(find.text('표지로 쓰기').hitTestable(), findsOneWidget);
+    expect(find.text('표지로').hitTestable(), findsOneWidget);
     await shot(t, 'd4-4-swap-more-short');
   });
 
@@ -229,13 +260,14 @@ void main() {
 
   testWidgets('book view + page sheet (and the spent rewrite state)', (t) async {
     var ok = false;
-    // a wide screen has room for all three; a 360 dp phone folds 다듬기·내보내기 under ⋯ so the title and [완료] fit
+    // a wide screen has room for all three; a 360 dp phone folds 내보내기 under ⋯ so the title and [완료] fit
     await pump(t, book(onDone: no), null, const Size(800, 400));
     expect(find.text('다듬기'), findsOneWidget);
     expect(find.text('내보내기'), findsOneWidget);
     expect(find.text('완료'), findsOneWidget);
     await pump(t, book(tip: BookTip('이번 책은 무료예요 (2권 중 첫 번째).', onOk: () => ok = true), onDone: no), 'd5-1-book');
-    expect(find.text('다듬기'), findsNothing);
+    expect(find.text('다듬기'), findsOneWidget); // just made: 다듬기 stays in sight
+    expect(find.text('내보내기'), findsNothing);
     expect(find.byKey(const ValueKey('book-more')), findsOneWidget);
     expect(find.text('완료'), findsOneWidget);
     await t.tap(find.text('확인'));
@@ -261,24 +293,19 @@ void main() {
     expect(rewrote, 1);
   });
 
-  testWidgets('price shows on the extras screen of a paid book and the start button is the payment', (t) async {
+  testWidgets('extras shows no price: it is on the next screen', (t) async {
     await pump(
         t,
         ExtrasScreen(
             draft: NewBookDraft(),
             photos: 96,
-            freeLeft: 0,
-            price: '1,500원',
-            summary: '제주 6월 12–14일 · 약 24쪽',
             onBack: no,
             onMust: no,
             onNotes: no,
             onTimeline: no,
             onMake: no),
         'd5-3-price-extras');
-    expect(find.text('1,500원 결제하고 사진 고르기 시작'), findsOneWidget);
-    expect(find.byKey(const ValueKey('extras-price')), findsOneWidget);
-    expect(find.textContaining('마음에 안 들면 환불받을 수 있어요'), findsOneWidget);
+    expect(find.textContaining('원 결제'), findsNothing);
     expect(find.text(kw('빠지면 안 되는 사진이 있으면 골라 두세요')), findsOneWidget);
   });
 

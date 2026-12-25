@@ -1,4 +1,4 @@
-// D3 1/3 날짜: a month calendar (swipe or ‹ › for the month, tap the year for a year list), two taps for the range,
+// D3 1/4 날짜: the latest trips the phone found as cards (r56: one tap and on), then a month calendar (swipe or ‹ › for the month, tap the year for a year list), two taps for the range,
 // days darker the more photos they have (trips show as dark runs), counts per day.
 import 'dart:math' as math;
 
@@ -21,7 +21,17 @@ String rangeShort(DateTime s, DateTime e) {
   return s.month == e.month ? '${s.month}월 ${s.day}–${e.day}일' : '${s.month}월 ${s.day}일–${e.month}월 ${e.day}일';
 }
 
+/// A run of days with many photos, offered as a trip (core/trips.dart).
+class TripCard {
+  final DateTime start, end;
+  final int photos;
+  final String? thumb, place;
+  const TripCard(this.start, this.end, this.photos, {this.thumb, this.place});
+}
+
 class DatesScreen extends StatefulWidget {
+  final List<TripCard> trips; // latest first; may arrive after the screen is up
+  final bool searching; // still looking for trips: the cards' room is kept, so nothing moves under a finger
   final DateTime month;
   final Map<DateTime, int> photos, videos; // keyed by local date (midnight)
   final DateTime? start, end;
@@ -32,6 +42,8 @@ class DatesScreen extends StatefulWidget {
   final ValueChanged<DateTime>? onMonth; // the shown month changed: load its counts into [photos]/[videos]
   const DatesScreen({
     super.key,
+    this.trips = const [],
+    this.searching = false,
     required this.month,
     required this.photos,
     this.videos = const {},
@@ -52,12 +64,91 @@ class _DatesScreenState extends State<DatesScreen> {
   late DateTime? _s = widget.start, _e = widget.end;
   bool _goOn = false; // "N장으로 계속" under partial access
   int _dir = 1; // the last month change: 1 = later (slides in from the right), -1 = earlier
+  bool _touched = false; // the person moved the calendar or chose a day: a trip found later does not choose for them
+
+  @override
+  void didUpdateWidget(DatesScreen old) {
+    super.didUpdateWidget(old);
+    if (_touched || _s != null) return;
+    if (old.trips.isEmpty && widget.trips.isNotEmpty) return _take(widget.trips.first);
+    // no trip was found: the calendar goes to the last month that has photos
+    if (old.month != widget.month) {
+      _dir = widget.month.isAfter(_m) ? 1 : -1;
+      _m = widget.month;
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (_s == null && widget.trips.isNotEmpty) _take(widget.trips.first);
+  }
+
+  void _take(TripCard t) {
+    _s = t.start;
+    _e = t.end;
+    final m = DateTime(t.end.year, t.end.month);
+    if (m == _m) return;
+    _dir = m.isAfter(_m) ? 1 : -1;
+    _m = m;
+    WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) widget.onMonth?.call(m); });
+  }
+
+  Widget _tripCards() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(widget.trips.isEmpty ? '여행을 찾고 있어요' : '여행 같아요', style: ui(13, w: FontWeight.w700)),
+        const SizedBox(height: 8),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          for (final (i, t) in widget.trips.take(2).indexed) ...[
+            if (i > 0) const SizedBox(width: 8),
+            Expanded(child: _tripCard(t)),
+          ],
+          for (var i = widget.trips.length; i < 2; i++) ...[
+            if (i > 0) const SizedBox(width: 8),
+            Expanded(
+              child: widget.searching
+                  ? Container(height: 144, decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(14), border: Border.all(color: C.cardEdge, width: .8)))
+                  : const SizedBox(),
+            ),
+          ],
+        ]),
+        const SizedBox(height: 14),
+      ]);
+
+  Widget _tripCard(TripCard t) {
+    final on = _s == t.start && (_e ?? _s) == t.end;
+    return Semantics(
+      button: true,
+      selected: on,
+      child: GestureDetector(
+        onTap: () => setState(() {
+          _touched = true;
+          _take(t);
+        }),
+        child: Container(
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(14)),
+          foregroundDecoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: on ? C.ink : C.cardEdge, width: on ? 2 : .8)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            SizedBox(height: 86, child: t.thumb == null ? const ColoredBox(color: C.gridBg) : Photo(t.thumb!)),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 8, 8, 9),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(rangeLabel(t.start, t.end), maxLines: 1, overflow: TextOverflow.ellipsis, style: ui(13.5, w: FontWeight.w700)),
+                Text([if (t.place != null) t.place!, '${fmtInt(t.photos)}장'].join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: ui(12, color: C.ink2)),
+              ]),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
 
   void _show(DateTime m) {
     final now = DateTime.now(), last = DateTime(now.year, now.month);
     if (m.isAfter(last)) m = last; // no trips in the future
     if (m == _m) return;
     setState(() {
+      _touched = true;
       _dir = m.isAfter(_m) ? 1 : -1;
       _m = m;
     });
@@ -138,6 +229,7 @@ class _DatesScreenState extends State<DatesScreen> {
   }
 
   void _tap(DateTime d) => setState(() {
+        _touched = true;
         if (_s == null || _e != null || d.isBefore(_s!)) {
           _s = d;
           _e = null;
@@ -160,7 +252,7 @@ class _DatesScreenState extends State<DatesScreen> {
     return NbScaffold(
       back: '✕',
       onBack: widget.onClose,
-      right: topLabel('1 / 3'),
+      right: topLabel('1 / 4'),
       title: '언제 다녀왔어요?',
       body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (widget.partial != null)
@@ -169,6 +261,11 @@ class _DatesScreenState extends State<DatesScreen> {
             child: Warn('사진을 일부만 볼 수 있어요.',
                 '허용한 ${widget.partial}장에서만 찾아요. 모두 허용해야 날짜만으로 여행 사진을 다 찾고, 사진에 든 위치도 읽어요.'),
           ),
+        AnimatedSize(
+          duration: Duration(milliseconds: MediaQuery.disableAnimationsOf(context) ? 0 : 300),
+          alignment: Alignment.topCenter,
+          child: widget.trips.isNotEmpty || widget.searching ? _tripCards() : const SizedBox(width: double.infinity),
+        ),
         Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
           GestureDetector(
             onTap: _pickYear,
@@ -227,6 +324,14 @@ class _DatesScreenState extends State<DatesScreen> {
               child: KeyedSubtree(key: ValueKey(_m), child: _grid()),
             ),
           ),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Row(children: [
+            Container(width: 14, height: 14, decoration: BoxDecoration(color: C.oak1.withValues(alpha: .5), borderRadius: BorderRadius.circular(4))),
+            const SizedBox(width: 6),
+            Expanded(child: Text('사진이 있는 날이에요. 많을수록 진해요', style: ui(12, color: C.ink2))),
+          ]),
         ),
         Container(
           margin: const EdgeInsets.only(top: 10),

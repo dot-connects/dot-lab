@@ -10,9 +10,10 @@ import 'package:material_ui/material_ui.dart';
 import '../tokens.dart';
 import '../widgets.dart';
 
-/// About how long the picking takes for [photos] sent to the AI: 45 s + 0.33 s a photo, as "a~b분".
+/// About how long the picking takes for [photos]: 45 s + 0.33 s for each one the AI looks at, as "a~b분".
 (int, int) pickMinutes(int photos) {
-  final s = 45 + .33 * photos, a = math.max(1, s ~/ 60);
+  final s = 45 + .33 * math.min(photos, 560), // pipeline.dart: the AI sees at most maxScout + maxScoutVideos
+      a = math.max(1, s ~/ 60);
   return (a, math.max(a + 1, (s * 1.3 / 60).ceil()));
 }
 
@@ -145,15 +146,21 @@ class _PickingScreenState extends State<PickingScreen> with SingleTickerProvider
     super.dispose();
   }
 
-  /// The big number, counting down: real at each stage's end; in between it moves with the stage's real progress,
-  /// toward a guess of the next stage's count (the AI wait has no progress: there it moves with the time, marked 어림).
+  int? _least; // the smallest count shown so far
+
+  /// The big number: it only ever goes down. While the phone looks it stays at the whole trip (how many will be left is
+  /// not known yet: a guess here fell to 63 and jumped back to 113, operator 12-25); then real numbers, moving toward the
+  /// next stage's with the stage's progress (the AI wait has none: there with the time).
   int get _count {
+    final n = _raw;
+    return _least = _phase == _Phase.done ? n : math.min(_least ?? n, n);
+  }
+
+  int get _raw {
     final w = widget;
     switch (_phase) {
       case _Phase.looking:
-        // ponytail: the phone usually keeps about half, never more than pipeline.dart maxScout (480)
-        final keep = math.min(480, (w.albumPhotos * .56).round()), share = w.toMeasure == 0 ? 0.0 : (w.measured / w.toMeasure).clamp(0.0, 1.0);
-        return w.albumPhotos - ((w.albumPhotos - keep) * share).round();
+        return w.albumPhotos;
       case _Phase.scouting:
         final guess = math.min(w.scoutTotal, (w.target * 2.6).round()); // pipeline: finalists = target x 2.6
         return w.scoutTotal - ((w.scoutTotal - guess) * (w.scouted / w.scoutTotal).clamp(0.0, 1.0)).round();
@@ -164,8 +171,8 @@ class _PickingScreenState extends State<PickingScreen> with SingleTickerProvider
     }
   }
 
-  /// Candidates faded so far in the AI wait (most of the way to the target, never all of it before the answer).
-  int get _dimmed => _phase != _Phase.choosing ? 0 : (math.max(0, widget.sent.length - widget.target) * .92 * _ease(_chooseShare)).round();
+  /// Candidates faded so far in the AI wait: toward a little over the target, so the answer does not bring some back.
+  int get _dimmed => _phase != _Phase.choosing ? 0 : (math.max(0, widget.sent.length - widget.target * 1.15) * .92 * _ease(_chooseShare)).round();
 
   /// How far along the funnel line, 0..1 (the stages sit at 0, 1/3, 2/3, 1).
   double get _funnel {
@@ -183,7 +190,7 @@ class _PickingScreenState extends State<PickingScreen> with SingleTickerProvider
     return switch (_phase) {
       _Phase.looking when w.measured == 0 => '고른 앨범 ${w.albums}개 · ${fmtInt(w.albumPhotos)}장을 처음부터 살펴볼게요',
       _Phase.looking => '흔들리거나 어두운 사진, 비슷한 사진을 폰에서 먼저 빼는 중',
-      _Phase.scouting => '남은 사진을 AI가 훑어보며 후보를 추리는 중\n흔들림·어두움 ${fmtInt(f.blurDark)} · 비슷한 사진 ${fmtInt(f.similar)} 뺐어요',
+      _Phase.scouting => '남은 사진을 AI가 훑어보며 후보를 추리는 중${f.blurDark + f.similar == 0 ? '' : '\n흔들림·어두움 ${fmtInt(f.blurDark)} · 비슷한 사진 ${fmtInt(f.similar)} 뺐어요'}',
       _Phase.choosing => '${fmtInt(w.sent.length)}장에서 좋은 후보 ${fmtInt(w.target)}장쯤을 고르는 중',
       _Phase.done => '후보 ${fmtInt(w.picked!.length)}장을 골랐어요${w.must > 0 ? ' · 꼭 넣을 사진 ${w.must}장 포함' : ''}'
           '\n책에는 AI가 고른 만큼 들어가요',
@@ -313,6 +320,7 @@ class _PickingScreenState extends State<PickingScreen> with SingleTickerProvider
               Expanded(
                 child: AnimatedSwitcher(
                   duration: d(500),
+                  layoutBuilder: (c, prev) => Stack(alignment: Alignment.topLeft, children: [...prev, ?c]),
                   child: Text(look, key: ValueKey(look), style: ui(12.5, h: 1.5)),
                 ),
               ),
@@ -364,7 +372,7 @@ class _PickingScreenState extends State<PickingScreen> with SingleTickerProvider
         if (!inSample) continue;
         x = (i % mc) * ms;
         y = (i ~/ mc) * ms;
-        o = p == _Phase.scouting || i < shown ? 1 : 0;
+        o = p == _Phase.scouting || i < shown ? 1 : .22; // the whole trip is there from the start, faint until looked at
       } else {
         final cols = p == _Phase.done && pickedAt.containsKey(path) ? pc : sc, k = p == _Phase.done ? pickedAt[path] : sentAt[path];
         if (k != null) {
@@ -409,14 +417,14 @@ class _PickingScreenState extends State<PickingScreen> with SingleTickerProvider
         child: Stack(children: [
           // own layers: the sweep repaints every frame, the tile grid must not
           Positioned.fill(child: RepaintBoundary(child: Stack(children: tiles))),
-          if (p == _Phase.choosing && w.sent.isNotEmpty)
+          if (p == _Phase.choosing && w.sent.isNotEmpty && !MediaQuery.disableAnimationsOf(context))
             AnimatedPositioned(
               duration: const Duration(milliseconds: 420),
               curve: Curves.easeInOutCubic,
-              left: (_at % sc) * width / sc - 3,
-              top: (_at ~/ sc) * width / sc - 3,
-              width: width / sc + 3,
-              height: width / sc + 3,
+              left: (_at % sc) * width / sc, // inside the grid: a ring round the tile was cut at the first row and column
+              top: (_at ~/ sc) * width / sc,
+              width: width / sc - 3,
+              height: width / sc - 3,
               child: IgnorePointer(
                 child: Container(
                   decoration: BoxDecoration(

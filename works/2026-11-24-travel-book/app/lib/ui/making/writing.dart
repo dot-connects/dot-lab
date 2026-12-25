@@ -2,6 +2,7 @@
 // the cover the book will have (its cover photo, the place, the dates), the day lines /pick already wrote typed in one
 // by one, the step the pipeline is actually on with the time it has taken, and the picked photos passing by.
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
@@ -15,6 +16,8 @@ import 'choose_theme.dart';
 class WritingScreen extends StatefulWidget {
   final List<String> photos; // picked photo paths, in time order
   final String? cover; // the cover photo path
+  final String? coverShot; // the real cover, drawn by the book runtime (theme_preview.dart renderMakingCover)
+  final bool coverFailed; // it could not be drawn: the photo with the title over it stands in
   final String period; // "6.12 – 6.14"
   final List<(DateTime, String)> lines; // /pick's line per day
   final ValueListenable<(WriteStage, int, int)?> stage;
@@ -29,6 +32,8 @@ class WritingScreen extends StatefulWidget {
     super.key,
     required this.photos,
     this.cover,
+    this.coverShot,
+    this.coverFailed = true,
     this.period = '',
     this.lines = const [],
     required this.stage,
@@ -158,7 +163,14 @@ class _WritingScreenState extends State<WritingScreen> with SingleTickerProvider
           boxShadow: const [BoxShadow(color: Color(0x40281A0A), blurRadius: 22, offset: Offset(0, 10))],
         ),
         clipBehavior: Clip.antiAlias,
-        child: Stack(fit: StackFit.expand, children: [
+        child: !w.coverFailed
+            ? AnimatedSwitcher(
+                duration: Duration(milliseconds: still ? 0 : 500),
+                child: w.coverShot == null
+                    ? const SizedBox.expand() // the theme's blank paper until it is drawn
+                    : Image.file(File(w.coverShot!), key: ValueKey(w.coverShot), width: cw, height: ch, fit: BoxFit.cover, cacheWidth: 560),
+              )
+            : Stack(fit: StackFit.expand, children: [
           if (photo != null) Photo(photo, w: cw, h: ch),
           const DecoratedBox(
             decoration: BoxDecoration(

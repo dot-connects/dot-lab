@@ -2,7 +2,7 @@
 /* theme photo 「사진만」 r11 library. Title on the cover, one tiny day line on day openers, nothing else.
    Page = 100cqw x 133.33cqw. Paper shows on ONE edge only: the FOOT means "a new day" (openers only),
    the TOP or a SIDE is a breath inside the day. Dark pages = night. Photos butt at --gap. */
-.t-photo{--paper:#FAF9F6;--ink:#141414;--night:#121212;--gap:3px;--f:"Pretendard",sans-serif}
+.t-photo{--paper:#FFFFFF;--ink:#141414;--night:#121212;--gap:3px;--f:"Pretendard",sans-serif}
 .t-photo .pg{container-type:inline-size;position:relative;overflow:hidden;background:var(--paper);color:var(--ink);font-family:var(--f);word-break:keep-all}
 .t-photo .g{position:absolute;inset:0;display:grid;gap:var(--gap);grid-template:1fr/1fr}
 .t-photo .g>div{position:relative;overflow:hidden;min-width:0;min-height:0;background:#d9d6cf}

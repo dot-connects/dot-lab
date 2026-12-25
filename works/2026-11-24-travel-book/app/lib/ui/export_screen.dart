@@ -19,8 +19,10 @@ class ExportScreen extends StatefulWidget {
   /// Does the work for the chosen pages (in page order), calling [tick] with how many are done.
   final Future<void> Function(List<int> pages, ExportKind kind, ValueChanged<int> tick) onGo;
   final Future<void> Function(List<int> pages) onShare;
+  final bool forPaper; // the book's photos were kept at full size: its PDF is made at print size
+  final int mm; // how wide the PDF's page is
   const ExportScreen(
-      {super.key, required this.title, required this.thumbs, required this.onBack, required this.onGo, required this.onShare});
+      {super.key, required this.title, required this.thumbs, required this.onBack, required this.onGo, required this.onShare, this.forPaper = false, this.mm = 148});
   @override
   State<ExportScreen> createState() => _ExportScreenState();
 }
@@ -72,7 +74,7 @@ class _ExportScreenState extends State<ExportScreen> {
   }
 
   String get _detail => _kind == ExportKind.pdf
-      ? 'A5 너비(148mm)에 한 쪽씩 · 만든 뒤 저장할 곳을 골라요\n(파일, 드라이브, 카톡 등)'
+      ? '${widget.mm == 148 ? 'A5 너비(148mm)' : '너비 ${widget.mm}mm'}에 한 쪽씩 · 만든 뒤 저장할 곳을 골라요\n(파일, 드라이브, 카톡 등)'
       : "폰 화면 크기 JPG · 갤러리 '여행 한 권' 앨범\n영상 칸은 멈춘 한 장면으로 들어가요";
 
   Widget _thumb(int i) {
@@ -125,7 +127,7 @@ class _ExportScreenState extends State<ExportScreen> {
         const OptLabel('형식'),
         Sg([
           const SgItem(ExportKind.images, '이미지', sub: '갤러리'),
-          const SgItem(ExportKind.pdf, 'PDF', sub: '인쇄용'),
+          SgItem(ExportKind.pdf, 'PDF', sub: widget.forPaper ? '인쇄용' : '파일 하나로'),
         ], _kind, (k) {
           if (busy) return;
           _changed(() => _kind = k);

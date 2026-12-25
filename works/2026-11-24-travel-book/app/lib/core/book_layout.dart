@@ -36,10 +36,15 @@ bool isIndexLayout(LayoutDef d) => d.id.contains('/ix');
 /// Pose-series pages (`<t>/seq-*`): only for a /pick 연속 group, never a home for other photos.
 bool isSeriesLayout(LayoutDef d) => d.id.contains('/seq-');
 
+/// Pages of words only are for a person who gave us words: without a diary or notes the editor had to make them up, and
+/// they read like it. The magazine's contents page is part of its shape.
+bool _wordsOnly(LayoutDef d) => d.kind == 'text' && d.id != 'mag/toc';
+
+/// [cover] = the one cover design this book will get (default_cover.dart): the words are written for it.
 /// What the model chooses from (index pages are appended by code, never chosen; retired ones only render old books).
-List<Map<String, Object>> layoutCatalog(List<LayoutDef> defs) => [
+List<Map<String, Object>> layoutCatalog(List<LayoutDef> defs, {bool notes = true, String? cover}) => [
       for (final d in defs)
-        if (!isIndexLayout(d) && !d.retired && d.kind != 'toc') {'id': d.id, 'kind': d.kind, 'slots': d.slots, 'texts': d.limits, 'when': d.when},
+        if (!isIndexLayout(d) && !d.retired && d.kind != 'toc' && (notes || !_wordsOnly(d)) && (cover == null || d.kind != 'cover' || d.id == cover)) {'id': d.id, 'kind': d.kind, 'slots': d.slots, 'texts': d.limits, 'when': d.when},
     ];
 
 String orientOf(Shot s) {
@@ -64,6 +69,8 @@ String _s(Object? x) => x is String ? x : '';
 // "협재, 오후 한 시. …" and "서산 14:16, …": place + time first (operator's 태안 book 11-27: every caption read like that)
 final _timed = RegExp(r'^[^,.\d]{1,14}[,.]?\s*(오전|오후|아침|저녁|낮|밤|새벽|해 질|해질|\d{1,2}\s*[:시])');
 final _clock = RegExp(r'\d{1,2}:\d{2}');
+/// The picture-poem turns the editor falls back on when it has nothing to say (operator's book 12-25).
+final _airy = RegExp(r'[이가은는] 남은 |오래 남아 있|먼저 (보였|보인|자리를|퍼졌|반겼)|천천히 들어왔');
 /// "탔고, 갔고, 봤고" — a past-tense syllable (final consonant ㅆ) + 고: the "did X, did Y" itinerary chain.
 int _pastAnd(String s) {
   var n = 0;
@@ -78,7 +85,7 @@ int _pastAnd(String s) {
 /// [order] = photo id -> scene position (core/scenes.dart); [kinds] = photo id -> /pick kind (음식 pages may gather a day).
 /// [pool] = the candidates: the editor places as many as make a good book, only the [must] ones have to be in it.
 List<String> checkLayout(Map<String, dynamic> body, List<LayoutDef> defs, Map<String, Candidate> pool, LayoutRules rules,
-    {Map<String, int> order = const {}, Map<String, String> kinds = const {}, Set<String> must = const {}}) {
+    {Map<String, int> order = const {}, Map<String, String> kinds = const {}, Set<String> must = const {}, bool notes = true}) {
   final errs = <String>[];
   final by = {for (final d in defs) d.id: d};
   final pages = _pages(body);
@@ -154,9 +161,11 @@ List<String> checkLayout(Map<String, dynamic> body, List<LayoutDef> defs, Map<St
   if (textOnly > rules.textPages) {
     errs.add('글만 있는 쪽이 $textOnly쪽이다. 최대 ${rules.textPages}쪽 — 나머지 글은 사진과 함께 있는 틀(글 칸 있는 photo 틀)에 넣어라');
   }
+  final airy = short.where(_airy.hasMatch).length;
+  if (airy > 1) errs.add('글 $airy개가 멋을 부렸다("~이 남은 골목", "오래 남아 있었다", "먼저 보였다") — 장소와 그때 한 일만 평범하게 적어라');
   final bodies = [for (final p in pages) for (final t in _list(p['texts'])) if (_s(t['key']) == 'body') _s(t['text'])];
   final days = {for (final c in pool.values) ymd(c.local)}.length;
-  if (rules.proseePerDay > 0) {
+  if (rules.proseePerDay > 0 && notes) {
     final need = math.min((days * rules.proseePerDay).round(), 8);
     if (bodies.length < need) errs.add('짧은 글(body)이 ${bodies.length}번뿐이다. 최소 $need번 — 날마다 한 장면을 붙잡은 2~3문장을 사진과 함께 흩어 넣어라');
   }
@@ -165,10 +174,11 @@ List<String> checkLayout(Map<String, dynamic> body, List<LayoutDef> defs, Map<St
       errs.add("글이 일정을 나열한다: 「${b.substring(0, math.min(40, b.length))}…」 — 한 장면만 붙잡아 다시 써라");
     }
   }
-  if (rules.memoRatio > 0 && pages.length > 2) {
+  final memoRatio = rules.memoRatio * (notes ? 1 : .5); // nothing was told: half the words are enough
+  if (memoRatio > 0 && pages.length > 2) {
     final mid = pages.sublist(1, pages.length - 1);
     final withText = mid.where((p) => _list(p['texts']).any((t) => _s(t['key']) != 'stamp' && _s(t['text']).isNotEmpty)).length;
-    if (withText < mid.length * rules.memoRatio) errs.add('글이 있는 쪽이 $withText/${mid.length}쪽뿐이다. 최소 ${(rules.memoRatio * 100).round()}%');
+    if (withText < mid.length * memoRatio) errs.add('글이 있는 쪽이 $withText/${mid.length}쪽뿐이다. 최소 ${(memoRatio * 100).round()}%');
   }
   final seq = [for (final p in pages) _s(p['layout'])];
   for (var i = 2; i < seq.length; i++) {
@@ -190,6 +200,15 @@ List<String> checkLayout(Map<String, dynamic> body, List<LayoutDef> defs, Map<St
   final photoDefs = defs.where((d) => d.kind == 'photo').length;
   if (bodyLayouts.isNotEmpty && bodyLayouts.length < math.min(rules.minDistinct, photoDefs)) {
     errs.add('본문 틀을 ${bodyLayouts.length}가지만 썼다. 최소 ${rules.minDistinct}가지 — 장면에 맞는 다른 틀을 골라라');
+  }
+  // two in a row: not worth a second call by itself, said when one is made anyway
+  if (errs.isNotEmpty) {
+    for (var i = 2; i < seq.length; i++) {
+      if (seq[i] == seq[i - 1] && by[seq[i]]?.kind == 'photo' && by[seq[i]]!.slots.length == 1 && seq[i] != 'photo/n1') {
+        errs.add('$i~${i + 1}쪽: 같은 한 장 틀 ${seq[i]} 2쪽 연속 — 하나는 다른 틀로');
+        break;
+      }
+    }
   }
   return errs;
 }
@@ -236,7 +255,18 @@ List<PageSpec> placeMissing(List<PageSpec> pages, List<Candidate> picked, BookPl
   return result;
 }
 
-const _months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+/// Where a cover photo is cut when nobody aimed it: a tall one keeps its upper part (faces).
+String coverCrop(Shot s) => s.portrait ? '50% 35%' : '50% 50%';
+
+/// The editor's fx, fy name the point of the photo to keep in the middle; a page's crop is an object-position, where 20%
+/// puts the photo's 20% line on the frame's 20% line. With half the photo cut away the point lands in the middle at twice
+/// the distance from 50 (with less cut away this still moves toward it, never past the photo's edge).
+String _aim(Map<String, dynamic> x) {
+  int at(Object? v) => (50 + (((v is num ? v : 50).clamp(0, 100)) - 50) * 2).clamp(0, 100).round();
+  return '${at(x['fx'])}% ${at(x['fy'])}%';
+}
+
+const monthsEn = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
 /// Always a book: what the model got wrong is dropped or cut, never shown broken.
 ({String title, List<PageSpec> pages}) repairLayout(Map<String, dynamic> body, List<LayoutDef> defs, Map<String, Candidate> pool,
@@ -263,8 +293,7 @@ const _months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 
     final ids = <String>[], crop = <String>[];
     for (final x in photos.take(d.slots.length)) {
       ids.add(_s(x['id']));
-      final fx = ((x['fx'] as num?) ?? 50).clamp(0, 100), fy = ((x['fy'] as num?) ?? 50).clamp(0, 100);
-      crop.add('${fx.round()}% ${fy.round()}%');
+      crop.add(_aim(x));
     }
     if (d.kind != 'cover' && ids.any(usedBody.contains)) continue; // a photo twice inside the book
     if (d.kind != 'cover') usedBody.addAll(ids);
@@ -291,10 +320,15 @@ const _months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 
     final d = by[c.layout]!.slots.length == 1 && slotFits(by[c.layout]!.slots.first, shot)
         ? by[c.layout]!
         : defs.where((d) => d.kind == 'cover' && d.slots.length == 1 && slotFits(d.slots.first, shot)).firstOrNull ?? by[c.layout]!;
-    pages.insert(0, PageSpec(d.id, [coverPhoto!], text: {for (final e in c.text.entries) if (d.texts.contains(e.key)) e.key: e.value}));
+    // where the editor aimed when it used this photo inside the book; else a tall photo keeps its upper part (faces)
+    final aimed = [for (final p in _pages(body)) for (final x in _list(p['photos'])) if (_s(x['id']) == coverPhoto && x['fx'] is num && x['fy'] is num) x].firstOrNull;
+    final crop = aimed != null
+        ? _aim(aimed)
+        : coverCrop(shot);
+    pages.insert(0, PageSpec(d.id, [coverPhoto!], crop: [crop], text: {for (final e in c.text.entries) if (d.texts.contains(e.key)) e.key: e.value}));
   } else if (coverDef != null) {
     final pic = pool[coverPhoto] != null ? coverPhoto : pool.values.where((c) => !c.shot.isVideo).firstOrNull?.id;
-    if (pic != null) pages.insert(0, PageSpec(coverDef.id, [pic], text: {'title': title}));
+    if (pic != null) pages.insert(0, PageSpec(coverDef.id, [pic], crop: [coverCrop(pool[pic]!.shot)], text: {'title': title}));
   }
   _stamps(pages, by, pool);
   final ix = defs.where((d) => isIndexLayout(d) && !d.retired).toList()..sort((a, b) => a.slots.length.compareTo(b.slots.length));
@@ -317,7 +351,7 @@ void _stamps(List<PageSpec> pages, Map<String, LayoutDef> by, Map<String, Candid
       if (c == null) continue;
       final day = ymd(c.local);
       if (seen.add(day) && (by[p.layout]?.texts.contains('stamp') ?? false) && (p.text['stamp'] ?? '').isEmpty) {
-        p.text['stamp'] = '${_months[c.local.month - 1]} ${c.local.day}';
+        p.text['stamp'] = '${monthsEn[c.local.month - 1]} ${c.local.day}';
       }
     }
   }

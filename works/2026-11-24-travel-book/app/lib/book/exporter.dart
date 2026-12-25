@@ -13,10 +13,16 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:photo_manager/photo_manager.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../device/gallery.dart' show savedPages;
 import 'web_view.dart';
 
-const album = '여행 한 권';
+const album = savedPages;
 const _width = 420.0; // logical px; the phone's pixel ratio makes it ~1100 px wide
+
+/// Pixels across a page for paper: A5 at 300 dpi, a 20 cm square at 250 (the same number of pixels, about 16 MB a page).
+const printPx = {'a5': 1750, 'phone': 1750, 'square': 2000};
+/// How wide the PDF's page is, in mm.
+const pageMm = {'square': 200.0};
 
 /// A safe file name from a book title.
 String fileTitle(String t) {
@@ -30,7 +36,7 @@ class BookExporter {
 
   /// Renders every page to `<cache>/export/<id>/p<n>.jpg`, yielding (n, path) as each one is ready.
   /// [dir] is the cache folder under temp: `export` (emptied at every start) or `preview` (kept up to 7 days).
-  Stream<(int, String)> render(String id, Map<String, Object?> bookJs, int pages, {String dir = 'export'}) async* {
+  Stream<(int, String)> render(String id, Map<String, Object?> bookJs, int pages, {String dir = 'export', double width = _width}) async* {
     final out = Directory('${(await getTemporaryDirectory()).path}/$dir/$id');
     if (out.existsSync()) out.deleteSync(recursive: true);
     out.createSync(recursive: true);
@@ -38,7 +44,7 @@ class BookExporter {
     final web = HeadlessInAppWebView(
       initialUrlRequest: URLRequest(url: WebUri(bookIndex)),
       initialSettings: bookSettings(booksDir),
-      initialSize: const Size(_width, _width * 2),
+      initialSize: Size(width, width * 2),
       onLoadStop: (_, _) {
         if (!loaded.isCompleted) loaded.complete();
       },
@@ -51,7 +57,7 @@ class BookExporter {
       // the viewport becomes exactly one page, so the screenshot is the page
       await c.callAsyncJavaScript(functionBody: 'await window.showPage(0);');
       final h = (await c.evaluateJavascript(source: "document.querySelector('.pg').getBoundingClientRect().height") as num).toDouble();
-      await web.setSize(Size(_width, h.floorToDouble()));
+      await web.setSize(Size(width, h.floorToDouble()));
       for (var n = 0; n < pages; n++) {
         await c.callAsyncJavaScript(functionBody: 'await window.showPage($n);');
         final jpg = await c.takeScreenshot(
@@ -91,15 +97,15 @@ class BookExporter {
     }
   }
 
-  /// One PDF page per image, 148 mm wide (A5 width) at the page's own ratio, no margin.
+  /// One PDF page per image, [mm] wide (A5's width) at the page's own ratio, no margin.
   // ponytail: images on paper, not re-laid out per print format; a real print size needs the runtime to lay out A5.
-  Future<String> toPdf(List<String> paths, String title, void Function(int done) tick) async {
+  Future<String> toPdf(List<String> paths, String title, void Function(int done) tick, {double mm = 148}) async {
     final doc = pw.Document(title: title);
-    const w = 148 * PdfPageFormat.mm;
+    final w = mm * PdfPageFormat.mm;
     for (final (i, p) in paths.indexed) {
       final img = pw.MemoryImage(File(p).readAsBytesSync());
       final h = w * img.height! / img.width!;
-      doc.addPage(pw.Page(pageFormat: const PdfPageFormat(w, w).copyWith(height: h), margin: pw.EdgeInsets.zero,
+      doc.addPage(pw.Page(pageFormat: PdfPageFormat(w, h), margin: pw.EdgeInsets.zero,
           build: (_) => pw.Image(img, fit: pw.BoxFit.cover)));
       tick(i + 1);
       await Future<void>.delayed(Duration.zero); // let the progress paint

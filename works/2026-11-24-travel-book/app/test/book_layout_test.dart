@@ -142,7 +142,7 @@ void main() {
     expect(out.title, '제주');
     expect([for (final p in out.pages) p.layout], ['a/c-paper', 'a/drop', 'a/drop']);
     expect(out.pages[1].text, {'cap': '가' * 40});
-    expect(out.pages[2].crop, ['100% 20%']);
+    expect(out.pages[2].crop, ['100% 0%']); // the point to keep, as an object-position
   });
 
   test('repair: no cover from the model -> one is made from the cover photo', () {

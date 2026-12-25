@@ -14,6 +14,9 @@ class Album {
   const Album(this.id, this.name, this.total, this.inRange);
 }
 
+/// The gallery folder this app saves book pages into. Its pictures are dated "now": they are no trip, and never offered.
+const savedPages = '여행 한 권';
+
 enum Access { full, limited, denied }
 
 /// Photos + videos with GPS (ACCESS_MEDIA_LOCATION is a runtime permission).
@@ -97,6 +100,7 @@ Future<List<Album>> scanTrip(DateTime from, DateTime to,
   }
   final out = <Album>[];
   for (final path in all) {
+    if (path.name == savedPages) continue;
     final total = await path.assetCountAsync;
     final shots = [for (final a in found[path.id] ?? const <AssetEntity>[]) shotOf[a.id]!];
     final photos = shots.where((s) => !s.isVideo).toList();

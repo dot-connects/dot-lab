@@ -24,16 +24,26 @@
 @font-face{font-family:"MaruBuri";font-weight:400;src:url(fonts/MaruBuri-Regular.woff2)}
 @font-face{font-family:"MaruBuri";font-weight:600;src:url(fonts/MaruBuri-SemiBold.woff2)}
 @font-face{font-family:"MaruBuri";font-weight:700 900;src:url(fonts/MaruBuri-Bold.woff2)}
-html,body{margin:0;height:100%;background:#1b1b1b;overscroll-behavior:none}
+/* the table the book lies on: the same cream as the app's bars around it (book_view.dart bookBg) */
+html,body{margin:0;height:100%;background:#E6DDCF;overscroll-behavior:none}
 /* the book: one page per screen width, horizontal snap */
 #book{display:flex;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
 #book::-webkit-scrollbar{display:none}
 .sheet{flex:0 0 100%;height:100%;display:flex;align-items:center;justify-content:center;scroll-snap-align:center}
 /* page box: --ratio = height / width (phone 4/3, A5 1.414, square 1); fits the screen on both axes */
 .pg{--ratio:1.3333;position:relative;overflow:hidden;width:min(100vw - 24px,(100vh - 24px) / var(--ratio));aspect-ratio:1/var(--ratio)}
+.pg{box-shadow:0 1px 3px rgba(60,40,20,.16),0 8px 24px rgba(60,40,20,.2)}
+body.export .pg{box-shadow:none}
 .pg img{display:block;width:100%;height:100%;object-fit:cover}
 .pg video{display:block;width:100%;height:100%;object-fit:cover}
-.pg .where{position:absolute;left:3.6cqw;bottom:3cqw;right:3.6cqw;z-index:3;font:500 2.5cqw/1.3 var(--f,"Pretendard",sans-serif);letter-spacing:.01em;color:#fff;text-shadow:0 0 2px rgba(0,0,0,.55),0 1px 6px rgba(0,0,0,.45);pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pg .where{position:absolute;left:0;right:0;bottom:0;box-sizing:border-box;padding:9cqw 3.6cqw 2.8cqw;z-index:3;font:500 3.2cqw/1.3 var(--f,"Pretendard",sans-serif);letter-spacing:.01em;color:#fff;background:linear-gradient(0deg,rgba(0,0,0,.52),rgba(0,0,0,0));pointer-events:none;white-space:nowrap;overflow:hidden}
+/* the closed pages of a book not confirmed yet, as one sheet */
+.pg.lock{container-type:inline-size;background:var(--paper,#F4F3EF)}
+.pg.lock .lk-g{position:absolute;inset:0;padding:5cqw;display:grid;grid-template-columns:repeat(4,1fr);gap:2.4cqw;align-content:start;filter:blur(.8cqw);opacity:.8}
+.pg.lock .lk-g div{aspect-ratio:3/4;background:#fff;padding:1.4cqw 1.4cqw 5cqw;overflow:hidden}
+.pg.lock .lk-t{position:absolute;left:0;right:0;bottom:0;padding:24cqw 7cqw 9cqw;display:grid;gap:1.6cqw;text-align:center;color:#2B2621;font-family:"Pretendard",sans-serif;word-break:keep-all;background:linear-gradient(transparent,var(--paper,#F4F3EF) 42%)}
+.pg.lock .lk-t b{font:700 6cqw/1.3 "Pretendard",sans-serif;letter-spacing:-.02em}
+.pg.lock .lk-t span{font:400 3.9cqw/1.5 "Pretendard",sans-serif;color:#4D463E}
 .t-b .pg .where,.t-c .pg .where{font-weight:600;letter-spacing:.04em}
 .t-diary .pg .where,.t-mag .pg .where{font-style:italic}
 .pg .where.editing{pointer-events:auto}

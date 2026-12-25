@@ -25,6 +25,8 @@ class BookStore {
       return Book.fromJson(jsonDecode(await f.readAsString()) as Map<String, dynamic>);
     } on FormatException {
       return null;
+    } on PathNotFoundException {
+      return null; // deleted between the look and the read (a refund while the shelf reloads)
     }
   }
 

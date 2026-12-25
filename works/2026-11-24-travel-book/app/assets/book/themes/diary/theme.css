@@ -5,7 +5,7 @@
    - text starts on the top line T 12cqw; folio bottom outer, 2.8cqw
    - photos either bleed off one or more page edges, or sit on the margin lines (79 wide); none float
    Type: body 3.5 / lh 1.86, paragraph = one empty line (ref 02) / caption 3.1 / day head 5.8 bold / cover 13-18. */
-.t-diary{--paper:#F7F4EE;--ink:#22211F;--soft:#67625A;--rule:#C9C2B6;--tone:#DDD7CC;
+.t-diary{--paper:#FBF2DF;--ink:#22211F;--soft:#67625A;--rule:#C9C2B6;--tone:#DDD7CC;
   --M:10.5cqw;--T:12cqw;--G:2.4cqw;--f:"Spoqa Han Sans Neo",sans-serif}
 .t-diary .pg{container-type:inline-size;position:relative;overflow:hidden;background:var(--paper);color:var(--ink);
   font-family:var(--f);word-break:keep-all;overflow-wrap:break-word}
@@ -59,7 +59,7 @@
 .t-diary .photo-text .bd{top:73cqw}
 
 .t-diary .plate .ph{left:var(--M);right:var(--M);top:10cqw;height:104cqw}
-.t-diary .plate .cp{left:var(--M);right:var(--M);top:116.6cqw}
+.t-diary .plate .cp{left:var(--M);right:calc(var(--M) + 8cqw);top:116.6cqw}
 
 .t-diary .bleed .ph{inset:0}
 
@@ -157,7 +157,7 @@
 .t-diary .pg{line-break:strict;hanging-punctuation:first allow-end}
 .t-diary .pg.route{--f:"Spoqa Han Sans Neo",sans-serif}
 .t-diary .bd{font:400 3.5cqw/1.86 var(--f);letter-spacing:-.02em}
-.t-diary .cp{font:400 2.9cqw/1.65 var(--f2);letter-spacing:-.005em;text-wrap:pretty}
+.t-diary .cp{font:400 3.1cqw/1.65 var(--f2);letter-spacing:-.005em;text-wrap:pretty}
 /* the date is the chapter title: bold myeongjo under a short thick rule; the place a spaced sans line */
 .t-diary .hd{font:700 6cqw/1.2 var(--f);letter-spacing:-.04em}
 .t-diary .hd::before{content:"";position:absolute;left:.06em;top:-3.6cqw;width:6.4cqw;border-top:.5cqw solid currentColor}

@@ -17,6 +17,7 @@ import '../core/chapters.dart';
 import '../core/models.dart';
 import '../core/refdocs.dart';
 import '../core/timeline.dart';
+import '../core/trips.dart';
 import '../device/gallery.dart' as g;
 import '../pipeline.dart';
 import '../ui/failures.dart';
@@ -52,7 +53,34 @@ class _NewBookFlowState extends State<NewBookFlow> {
   @override
   void initState() {
     super.initState();
-    _load(_month);
+    _load(_month).then((_) => _findTrips()).catchError((_) {}).whenComplete(() {
+      if (!mounted) return;
+      final days = [for (final e in _photos.entries) if (e.value > 0) e.key]..sort();
+      setState(() {
+        _searching = false;
+        if (_trips.isEmpty && days.isNotEmpty) _open = DateTime(days.last.year, days.last.month);
+      });
+    });
+  }
+
+  var _trips = const <TripCard>[];
+  bool _searching = true;
+  DateTime? _open; // the calendar's month when no trip was found: the last one with photos
+
+  /// The two latest trips, looking back month by month up to a year and a half; the screen is usable meanwhile.
+  Future<void> _findTrips() async {
+    for (var k = 1; k <= 18 && mounted && _trips.length < 2; k++) {
+      await _read(DateTime(_month.year, _month.month - k));
+      // the oldest month read may cut a trip in two: take it once the month before it is read as well
+      final open = DateTime(_month.year, _month.month - k, 4);
+      final runs = [for (final r in tripRuns(_photos)) if (r.start.isAfter(open) || k == 18) r];
+      // shown as they are found (the latest first), not after the whole look back
+      for (final r in runs.where((r) => _trips.every((t) => r.end.isBefore(t.start))).take(2 - _trips.length).toList()) {
+        final p = await app.src.tripPeek(r.start, r.end).catchError((_) => null);
+        if (!mounted) return;
+        setState(() => _trips = [..._trips, TripCard(r.start, r.end, r.photos, thumb: p == null ? null : 'gallery:${p.id}', place: p?.place)]);
+      }
+    }
   }
 
   /// The shown month, then the ones on either side in the background: a swipe lands on counts already read.
@@ -152,9 +180,11 @@ class _NewBookFlowState extends State<NewBookFlow> {
 
   @override
   Widget build(BuildContext context) => DatesScreen(
-        month: _month,
+        month: _open ?? _month,
         photos: _photos,
         videos: _videos,
+        trips: _trips,
+        searching: _searching,
         partial: widget.partial,
         onOpenSettings: g.openSettings,
         onMonth: _load,
@@ -318,12 +348,8 @@ class _ExtrasState extends State<_Extras> {
     // 어떤 책으로 만들까요? comes before the picking (operator 11-27): the length sets how many photos are picked
     // and the people share moves the mix, so the picker has to know them first. The theme must be chosen.
     final nav = Navigator.of(context), photos = widget.shots.where((s) => !s.isVideo).toList();
-    final sample = [for (var k = 0; k < 8 && photos.isNotEmpty; k++) photos[k * photos.length ~/ 8]];
-    // the recommendation reads "how many photos will the book have": about 1 in 25 shots, 5..60
-    final est = (photos.length ~/ 25).clamp(5, 60), tall = photos.where((s) => s.portrait).length;
     final stats = (
-      photos: est,
-      portrait: photos.isEmpty ? 0 : tall * est ~/ photos.length,
+      photos: photos.length,
       days: d.end!.difference(d.start!).inDays + 1,
       notes: d.notes.any((n) => !n.bad && n.input != null),
     );
@@ -345,33 +371,30 @@ class _ExtrasState extends State<_Extras> {
 
     nav.push(MaterialPageRoute<void>(
       builder: (_) => ChooseThemeScreen(
-        render: themeRenderer(app.booksDir),
+        render: themeRenderer(app.booksDir, from: d.start!, to: d.end!),
         videos: widget.shots.length - photos.length,
         draft: d,
         recommended: rec,
-        photos: [for (final s in sample) 'gallery:${s.id}'],
         title: '${d.start!.month}월의 여행',
         stats: stats,
-        lead: '샘플 사진으로 모양을 미리 봐요. 고른 모양과 길이에 맞춰 내 사진을 골라요.',
-        action: paid ? '$bookPrice 결제하고 사진 고르기 시작' : '이 모양으로 사진 고르기',
+        step: '4 / 4',
+        note: paid ? '책을 보고 마음에 안 들면 전액 환불돼요' : '책을 보고 마음에 안 들면 지울 수 있어요',
+        action: kDevFree ? '개발판 · 무료로 사진 고르기 시작' : paid ? '$bookPrice 결제하고 사진 고르기 시작' : '무료로 사진 고르기 시작',
         onBack: nav.pop,
         onMake: start,
         onMore: () => nav.push(MaterialPageRoute<void>(
           builder: (_) => BookShapeScreen(
             moreOnly: true,
-            action: '이대로 사진 고르기',
+            action: '확인', // back to the theme screen: the price and the start are there only
             draft: d,
             recommended: d.opts.theme ?? rec,
             reason: '고른 앨범에 맞춰',
-            photos: stats.photos, // about how many go in the book, not the trip's whole count
+            photos: stats.photos,
             days: stats.days,
             videos: widget.shots.length - photos.length,
             placesHint: '',
             onBack: nav.pop,
-            onMake: () {
-              nav.pop();
-              start();
-            },
+            onMake: nav.pop,
           ),
         )),
       ),
@@ -399,9 +422,6 @@ class _ExtrasState extends State<_Extras> {
         draft: d,
         photos: widget.shots.length,
         mustThumbs: [for (final id in d.mustInclude) 'gallery:$id'],
-        freeLeft: widget.freeLeft,
-        price: widget.freeLeft > 0 ? null : bookPrice,
-        summary: d.start == null || d.end == null ? null : '${d.start!.month}월 ${d.start!.day}–${d.end!.day}일 · 약 ${lengthPages[d.opts.length] ?? 24}쪽',
         blockReason: _blocked,
         onBack: Navigator.of(context).pop,
         onMust: () => _push((back) => MustPickScreen(days: _byDay, draft: d, onDone: back)),

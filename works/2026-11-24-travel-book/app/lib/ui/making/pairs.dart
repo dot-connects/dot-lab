@@ -71,7 +71,7 @@ class _PairsScreenState extends State<PairsScreen> {
         onTap: widget.onLeaveToApp,
         child: Container(constraints: const BoxConstraints(minHeight: 44), alignment: Alignment.center, child: topLabel('다 맡기기', bold: true)),
       ),
-      title: '어느 쪽을 넣을까요?',
+      title: '어느 사진이 더 좋아요?',
       body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         side(p.a, p.aTime),
         const SizedBox(height: 8),
@@ -88,7 +88,7 @@ class _PairsScreenState extends State<PairsScreen> {
             ),
         ]),
         const SizedBox(height: 14),
-        Text(kw('누르면 다음 질문으로 넘어가요. $n개 중 ${_i + 1}번째. 안 고른 쪽은 다음 화면에서 다시 바꿀 수 있어요.'),
+        Text(kw('누르면 다음 질문으로 넘어가요. $n개 중 ${_i + 1}번째. 안 고른 사진은 다음 화면에서 다시 넣을 수 있어요.'),
             style: ui(11.5, color: C.ink2, h: 1.5)),
       ]),
     );

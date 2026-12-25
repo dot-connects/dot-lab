@@ -1,4 +1,4 @@
-// D3 2/3 앨범: every album starts on; albums with no photo in the range are dimmed and can't be tapped.
+// D3 2/4 앨범: every album starts on; the ones with no photo in the range are not listed, only counted.
 import 'package:material_ui/material_ui.dart';
 
 import '../tokens.dart';
@@ -27,7 +27,7 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
     final state = _sel.isEmpty ? CkState.off : (all ? CkState.on : CkState.some);
     return NbScaffold(
       onBack: widget.onBack,
-      right: topLabel('2 / 3'),
+      right: topLabel('2 / 4'),
       title: '어느 앨범에서 가져올까요?',
       body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         GestureDetector(
@@ -47,18 +47,21 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
             ]),
           ),
         ),
-        for (final a in widget.albums) ...[_row(a), const SizedBox(height: 8)],
+        for (final a in widget.albums) if (a.inRange > 0) ...[_row(a), const SizedBox(height: 8)],
+        if (widget.albums.length > _usable.length)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+            child: Text('이 기간에 사진이 없는 앨범 ${widget.albums.length - _usable.length}개는 뺐어요', style: ui(12, color: C.ink2)),
+          ),
       ]),
       foot: [Btn('${fmtInt(n)}장으로 다음', onTap: n == 0 ? null : () => widget.onNext({..._sel}, n))],
     );
   }
 
   Widget _row(Album a) {
-    final zero = a.inRange == 0, on = _sel.contains(a.id);
-    return Opacity(
-      opacity: zero ? .42 : 1,
-      child: GestureDetector(
-        onTap: zero ? null : () => setState(() => on ? _sel.remove(a.id) : _sel.add(a.id)),
+    final on = _sel.contains(a.id);
+    return GestureDetector(
+        onTap: () => setState(() => on ? _sel.remove(a.id) : _sel.add(a.id)),
         child: Container(
           padding: const EdgeInsets.all(8),
           decoration: cardDeco(color: on ? C.cardOn : C.card, r: 14),
@@ -69,15 +72,14 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
             const SizedBox(width: 10),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(a.name, style: ui(13.5, w: FontWeight.w700), maxLines: 1, overflow: TextOverflow.ellipsis),
-                Text(zero ? '이 기간 0' : '이 기간 ${fmtInt(a.inRange)} · 전체 ${fmtInt(a.total)}', style: nm(11, color: C.ink2)),
+                Text(a.name.trim().isEmpty ? '이름 없는 앨범' : a.name, style: ui(13.5, w: FontWeight.w700), maxLines: 1, overflow: TextOverflow.ellipsis),
+                Text('이 기간 ${fmtInt(a.inRange)} · 전체 ${fmtInt(a.total)}', style: nm(11, color: C.ink2)),
               ]),
             ),
             const SizedBox(width: 10),
-            Ck(on ? CkState.on : CkState.off, ring: zero ? C.zeroRing : C.ink2),
+            Ck(on ? CkState.on : CkState.off),
           ]),
         ),
-      ),
     );
   }
 }

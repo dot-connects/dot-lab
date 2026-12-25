@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../book/web_view.dart';
 import '../core/book.dart';
+import '../core/library.dart' show freeBooks;
 import '../core/models.dart';
 import '../device/making_channel.dart';
 import '../pipeline.dart';
@@ -38,6 +39,7 @@ class _BookScreenState extends State<BookScreen> {
   late AiState? _failed = widget.failed;
   bool _chrome = true, _turned = false; // the reader's bars; hidden once after the first turn
   String? _page; // "3 / 24"
+  bool _last = false, _cardOff = false; // the last page is on screen; its card was tapped away
   late String? _tip = widget.tip;
   int _version = 0;
   Book get b => _current;
@@ -69,8 +71,9 @@ class _BookScreenState extends State<BookScreen> {
     });
   }
 
-  /// [결제 확정하고 다듬기]: the payment is confirmed (the unlock hook, which also counts a free book), then 다듬기 opens at
-  /// once in its one full mode; the notice rides over it for a few seconds.
+  /// [확정하고 끝까지 보기]: the payment is confirmed (the unlock hook, which also counts a free book) and the closed pages
+  /// open from where the person was. 다듬기 waits in the bar and on a card at the last page (operator 12-25: it used to open
+  /// here at once, before anyone had seen the rest of their book).
   Future<void> _confirm() async {
     if (!await app.unlockBook(b)) return;
     if (!mounted) return;
@@ -79,14 +82,15 @@ class _BookScreenState extends State<BookScreen> {
         duration: const Duration(seconds: 4),
         behavior: SnackBarBehavior.floating,
         backgroundColor: C.ink,
-        content: Text('${b.paid ? '결제를' : '책을'} 확정했어요 · 이제 ${b.pages.length}쪽 전체를 다듬어요', style: ui(12.5, color: C.paper))));
-    await _edit();
+        content: Text('확정했어요. 이제 끝까지 볼 수 있어요', style: ui(12.5, color: C.paper))));
   }
 
   Future<void> _edit() async {
     if (b.written && !b.unlocked) return;
     final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => EditFlow(app: app, book: b)));
     if (saved == true) {
+      // the shelf may have reloaded this book meanwhile (another one finished): show what was saved, not the older object
+      _current = await app.store.load(b.id) ?? b;
       if (b.aiLayoutPending) { b.provisionalEdited = true; await app.store.save(b); }
       if (mounted) setState(() => _version++);
     }
@@ -237,9 +241,9 @@ class _BookScreenState extends State<BookScreen> {
       } : null,
       onGift: b.gifted ? null : () => giftBook(context, app, b),
       giftLocked: !b.unlocked || !b.written,
-      previewTitle: locked ? (b.paid ? '아직 결제 확정 전이에요' : '아직 확정 전이에요') : null,
-      previewNote: locked ? (b.paid ? '표지와 5쪽까지 보여요. 마음에 안 들면 전액 환불돼요.' : '표지와 5쪽까지 보여요. 마음에 안 들면 지울 수 있어요.') : null,
-      confirmLabel: b.paid ? '결제 확정하고 다듬기' : '확정하고 다듬기',
+      previewTitle: locked ? '마음에 들면 확정해 주세요' : null,
+      previewNote: locked ? (b.paid ? '확정하면 끝까지 볼 수 있어요. 확정하기 전에는 전액 환불돼요.' : '확정하면 끝까지 볼 수 있어요. 무료 $freeBooks권 중 1권을 써요.') : null,
+      confirmLabel: '확정하고 끝까지 보기',
       refundLabel: b.paid ? '취소하고 환불받기' : '취소하고 지우기',
       onConfirm: canUnlock ? _confirm : null,
       onRefund: canUnlock ? () => refundBook(context, app, b) : null,
@@ -253,6 +257,7 @@ class _BookScreenState extends State<BookScreen> {
         AiState.failed => null,
         _ => null,
       },
+      endCard: _last && !_cardOff && b.unlocked && b.editOnce && !b.gifted,
       chrome: _chrome,
       pageLabel: _page,
       spread: _spread(context),
@@ -263,7 +268,7 @@ class _BookScreenState extends State<BookScreen> {
         version: _version,
         onLongPress: _longPress,
         spread: _spread(context),
-        onTapMiddle: () => setState(() => _chrome = !_chrome),
+        onTapMiddle: () => setState(() => _last && !_cardOff && b.editOnce && b.unlocked ? _cardOff = true : _chrome = !_chrome),
         onPage: (label, total) {
           if (!mounted) return;
           setState(() {
@@ -273,6 +278,7 @@ class _BookScreenState extends State<BookScreen> {
               _chrome = false;
             }
             _page = label == '표지' ? '표지 · $total쪽' : '$label / $total';
+            _last = label == '$total' || label.endsWith('–$total');
           });
         },
       ),

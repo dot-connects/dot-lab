@@ -1,16 +1,18 @@
 // r12 flow screens: 어떤 책으로 만들까요? (A1) and 책을 만들고 있어요 (C1), at three phone sizes.
+import 'dart:convert';
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:tripbook/book/theme_preview.dart' show ThemeRender;
+import 'package:tripbook/book/theme_preview.dart' show ThemeRender, samplePagesOf;
 import 'package:tripbook/core/plan_check.dart' show pickableThemes;
 import 'package:tripbook/ui/making/choose_theme.dart';
 import 'package:tripbook/pipeline.dart' show WriteStage;
 import 'package:tripbook/ui/making/writing.dart';
 import 'package:tripbook/ui/new_book/draft.dart';
 import 'package:tripbook/ui/sample.dart';
-import 'package:tripbook/ui/tokens.dart' show appTheme, kw;
+import 'package:tripbook/ui/tokens.dart' show appTheme;
 
 import 'harness.dart';
 
@@ -26,146 +28,122 @@ void main() {
   setUpAll(loadFonts);
   void no() {}
 
-  Widget choose(NewBookDraft d, {VoidCallback? onMake, bool notes = false, ThemeRender? render}) => ChooseThemeScreen(
+  Widget choose(NewBookDraft d, {VoidCallback? onMake, bool notes = false, ThemeRender? render, int photos = 113, int videos = 0, String? note}) => ChooseThemeScreen(
         draft: d,
         recommended: 'a',
-        photos: _photos,
-        title: '협재 해변',
-        stats: (photos: 38, portrait: 6, days: 3, notes: notes),
+        title: '6월의 여행',
+        stats: (photos: photos, days: 3, notes: notes),
+        videos: videos,
+        note: note,
         onBack: no,
         onMake: onMake ?? no,
         render: render,
       );
+  Future<void> theme(WidgetTester t, String id) async {
+    await t.tap(find.byKey(ValueKey('theme-$id')));
+    await t.pumpAndSettle();
+  }
 
-  testWidgets('choose theme: recommendation preselected, chips change it, 사진만 forces no text', (t) async {
+  String front(WidgetTester t) => t.widget<Text>(find.byKey(const ValueKey('theme-name'))).data!;
+
+  testWidgets('choose theme: every theme is on the screen, the trip sets the length, 사진만 forces no text', (t) async {
     final d = NewBookDraft();
     var made = 0;
     await pump(t, choose(d, onMake: () => made++));
-    expect(find.text('어떤 책으로 만들까요?'), findsOneWidget);
-    expect(find.text(kw('샘플 사진으로 모양을 미리 봐요. 책은 고른 38장으로 만들어요')), findsOneWidget);
-    expect((d.opts.theme, d.opts.length, d.opts.textAmount), ('a', 'normal', 'caption')); // 38 photos, no notes
-    expect(find.text('추천'), findsOneWidget); // the badge by the name
-    expect(find.text('큰 사진 · 넓은 여백 · 한 줄 캡션'), findsOneWidget);
-    expect(find.text('1 / 5 · 표지'), findsOneWidget);
-
-    await t.ensureVisible(find.text('잡지'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('잡지'));
-    await t.pumpAndSettle();
-    expect(d.opts.theme, 'mag');
-    expect(find.text('영문 제호 · 2단 기사 · 뽑아 쓴 한 문장'), findsOneWidget);
-
-    final photoChip = find.descendant(of: find.byType(Row), matching: find.text('사진만')).first;
-    await t.ensureVisible(photoChip);
-    await t.pumpAndSettle();
-    await t.tap(photoChip);
-    await t.pumpAndSettle();
+    for (final id in pickableThemes) {
+      expect(find.byKey(ValueKey('theme-$id')).hitTestable(), findsOneWidget, reason: id); // none waits off the edge
+      expect(themeLook[id], isNotNull);
+    }
+    expect((d.opts.theme, d.opts.length, d.opts.textAmount), ('a', 'normal', 'caption'));
+    expect(find.text('사진 113장 · 3일 여행에 맞춘 길이예요'), findsOneWidget);
+    expect(find.text('보통 24쪽'), findsOneWidget);
+    await theme(t, 'mag');
+    expect((d.opts.theme, front(t)), ('mag', '잡지'));
+    await theme(t, 'photo');
     expect((d.opts.theme, d.opts.textAmount), ('photo', 'photos'));
-    expect(find.text('캡션 + 글'), findsNothing); // the 글 row is not offered with a words-free theme
-    await t.ensureVisible(find.text('여백의 책 추천'));
+    expect(find.text('짧은 캡션'), findsNothing); // no words line with a words-free theme
+    await theme(t, 'a');
+    expect(d.opts.textAmount, 'caption'); // back to the recommendation, not stuck on 사진만
+    await t.tap(find.byKey(const ValueKey('options-line')));
     await t.pumpAndSettle();
-    await t.tap(find.text('여백의 책 추천'));
-    await t.pumpAndSettle();
-    expect((d.opts.theme, d.opts.textAmount), ('a', 'caption')); // back to the recommendation, not stuck on 사진만
-
+    await shot(t, 'r56-theme-options', settle: false);
     await t.tap(find.text('길게 36'));
     await t.pump();
+    await t.tap(find.text('확인'));
+    await t.pumpAndSettle();
     expect(d.opts.length, 'long');
+    expect(find.text('길게 36쪽'), findsOneWidget);
     await t.tap(find.text('이 모양으로 책 만들기'));
     expect(made, 1);
   });
 
-  testWidgets('choose theme: every theme shows its cover, name and a short plain caption; no photo of the person is used', (t) async {
-    await pump(t, choose(NewBookDraft()), 'theme-picker');
-    for (final theme in pickableThemes) { // 'c' 여행 수첩 is no longer offered (operator 12-03)
-      expect(themeCaption[theme]!.length, lessThanOrEqualTo(14));
-      expect(find.text(themeCaption[theme]!), findsOneWidget);
-    }
-    // the stand-in covers read only the bundled samples, never the gallery paths given to the screen
-    for (final e in find.byType(Image).evaluate()) {
-      final image = (e.widget as Image).image;
-      expect(image is ResizeImage ? image.imageProvider : image, isA<AssetImage>());
-    }
+  test('the length follows the trip\'s own photo count', () {
+    expect(recLength(20, 1), 'short');
+    expect(recLength(113, 3), 'normal');
+    expect(recLength(2300, 7), 'long');
   });
 
-  testWidgets('choose theme: the 영상 option shows only when the trip has videos, is on by default, and 사진만 takes videos out', (t) async {
+  testWidgets('choose theme: the 영상 choice is there only when the trip has videos', (t) async {
     final d = NewBookDraft();
-    await pump(t, ChooseThemeScreen(
-        draft: d, recommended: 'a', photos: _photos, title: '협재 해변', stats: (photos: 38, portrait: 6, days: 3, notes: false),
-        videos: 3, onBack: no, onMake: no), 'r38-video-option');
-    await t.ensureVisible(find.text('넣기'));
+    await pump(t, choose(d, videos: 3));
+    await t.tap(find.text('영상 넣기'));
     await t.pumpAndSettle();
-    expect(find.text('3개'), findsOneWidget);
-    expect(d.opts.extras.contains('video'), isTrue);
     await t.tap(find.text('빼기'));
     await t.pump();
     expect(d.opts.extras.contains('video'), isFalse);
-    await t.tap(find.text('넣기'));
-    await t.pump();
-    expect(d.opts.extras.contains('video'), isTrue);
-  });
-
-  testWidgets('choose theme: no videos in the trip, no 영상 option', (t) async {
+    await t.tap(find.text('확인'));
+    await t.pumpAndSettle();
+    expect(find.text('영상 빼기'), findsOneWidget);
+    await pump(t, const SizedBox());
     await pump(t, choose(NewBookDraft()));
-    expect(find.text('넣기'), findsNothing);
+    expect(find.textContaining('영상'), findsNothing);
   });
 
-  testWidgets('choose theme: a swipe or a tap turns the page, a chip changes the theme back at the cover', (t) async {
+  testWidgets('choose theme: a swipe turns the page and stops the turning, a new theme starts at its cover', (t) async {
     final d = NewBookDraft();
     await pump(t, choose(d));
-    final page = find.byKey(const ValueKey('theme-page'));
-    await t.drag(page, const Offset(-200, 0)); // to the left: the next page
+    int page() => t.widget<PageView>(find.byType(PageView).first).controller!.page!.round();
+    await t.fling(find.byKey(const ValueKey('theme-page')), const Offset(-220, 0), 900);
     await t.pumpAndSettle();
-    expect(find.text('2 / 5 · 하루를 여는 쪽'), findsOneWidget);
-    await t.tap(page);
+    expect(page(), 1);
+    await t.pump(const Duration(seconds: 6));
     await t.pumpAndSettle();
-    expect(find.text('3 / 5 · 사진 한 장과 한 줄'), findsOneWidget);
-    await t.drag(page, const Offset(200, 0)); // to the right: back one
+    expect((page(), d.opts.theme), (1, 'a')); // touched: it stays, and turning never changes the theme
+    await t.tapAt(t.getCenter(find.byKey(const ValueKey('theme-page'))));
     await t.pumpAndSettle();
-    expect(find.text('2 / 5 · 하루를 여는 쪽'), findsOneWidget);
-    await t.pump(const Duration(seconds: 6)); // touched: it no longer turns by itself
-    await t.pumpAndSettle();
-    expect(find.text('2 / 5 · 하루를 여는 쪽'), findsOneWidget);
-    expect(d.opts.theme, 'a'); // turning pages never changes the theme
-
-    await t.ensureVisible(find.text('앨범'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('앨범'));
-    await t.pumpAndSettle();
-    expect(d.opts.theme, 'album');
-    expect(find.text('1 / 5 · 표지'), findsOneWidget);
-    expect(find.text('여럿이 가서 사진이 많은 여행에 어울려요'), findsOneWidget);
+    expect(find.text('여백의 책 · 샘플이에요'), findsNothing); // nothing drawn yet, nothing to enlarge
+    await theme(t, 'album');
+    expect((page(), front(t)), (0, '앨범')); // a new theme starts at its cover
   });
 
-  testWidgets('choose theme: the page turns by itself every 2.8 s, wrapping to the cover', (t) async {
+  testWidgets('choose theme: the page turns by itself until touched, wrapping to the cover; still mode never does', (t) async {
     await pump(t, choose(NewBookDraft()));
+    int page() => t.widget<PageView>(find.byType(PageView).first).controller!.page!.round();
     await t.pump(const Duration(milliseconds: 2850));
     await t.pumpAndSettle();
-    expect(find.text('2 / 5 · 하루를 여는 쪽'), findsOneWidget);
+    expect(page(), 1);
     for (var k = 0; k < 4; k++) {
       await t.pump(const Duration(milliseconds: 2800));
       await t.pumpAndSettle();
     }
-    expect(find.text('1 / 5 · 표지'), findsOneWidget);
-  });
-
-  testWidgets('choose theme: still mode never turns by itself', (t) async {
+    expect(page(), 0);
+    await pump(t, const SizedBox());
     still(t);
     await pump(t, choose(NewBookDraft()));
     await t.pump(const Duration(seconds: 6));
-    expect(find.text('1 / 5 · 표지'), findsOneWidget);
+    expect(page(), 0);
   });
 
-  testWidgets('choose theme: renders the chosen theme first, then the rest one at a time; failures keep the stand-in', (t) async {
+  testWidgets('choose theme: renders the chosen theme first, then the rest one at a time; a failure leaves blank paper', (t) async {
     final calls = <String>[];
     var busy = 0, most = 0;
-    Future<List<String>> render(String th, List<String> ps, String title) async {
+    Future<List<String>> render(String th, String title) async {
       calls.add(th);
       most = math.max(most, ++busy);
       await Future<void>.delayed(const Duration(milliseconds: 10));
       busy--;
       if (th == 'b') throw StateError('no webview');
-      return const []; // nothing rendered: the stand-in stays
+      return const [];
     }
 
     final d = NewBookDraft()..opts.theme = 'mag';
@@ -175,7 +153,19 @@ void main() {
     }
     expect(calls, ['mag', 'photo', 'b', 'a', 'album', 'diary']); // the chosen first, then pickableThemes' order
     expect(most, 1);
-    expect(find.byType(PagePreview), findsWidgets);
+  });
+
+  testWidgets('choose theme: a tap on the drawn page opens the sample large, a tap closes it', (t) async {
+    still(t);
+    final page = File('assets/samples/s01.jpg').absolute.path;
+    await pump(t, choose(NewBookDraft(), render: (_, _) async => [for (var k = 0; k < 5; k++) page]));
+    await t.pumpAndSettle();
+    await t.tapAt(t.getCenter(find.byKey(const ValueKey('theme-page'))));
+    await t.pumpAndSettle();
+    expect(find.text('여백의 책 · 샘플이에요'), findsOneWidget);
+    await t.tap(find.text('여백의 책 · 샘플이에요'));
+    await t.pumpAndSettle(const Duration(milliseconds: 500));
+    expect(find.text('여백의 책 · 샘플이에요'), findsNothing);
   });
 
   testWidgets('choose theme: a second visit keeps what was chosen', (t) async {
@@ -183,14 +173,43 @@ void main() {
       ..opts.theme = 'mag'
       ..opts.length = 'short';
     await pump(t, choose(d, notes: true));
-    expect((d.opts.theme, d.opts.length), ('mag', 'short'));
-    expect(find.text('화보 같은 사진이 있는 여행에 어울려요'), findsOneWidget);
+    expect((d.opts.theme, d.opts.length, front(t)), ('mag', 'short', '잡지'));
   });
+
+  test('every sample page names a real layout with the right number of photos, and its words fit', () {
+    for (final theme in [...pickableThemes, 'c']) {
+      final defs = {for (final j in jsonDecode(File('assets/book/themes/$theme/layouts.json').readAsStringSync()) as List) j['id']: j as Map};
+      for (final (layout, ids, text, _) in samplePagesOf(theme, from: DateTime(2026, 12, 30), to: DateTime(2027, 1, 2))) {
+        final def = defs[layout];
+        expect(def, isNotNull, reason: layout);
+        expect(ids.length, (def!['slots'] as List).length, reason: layout);
+        for (final e in text.entries) {
+          final max = def['texts'] is Map ? (def['texts'] as Map)[e.key] as int? : null;
+          expect(def['texts'] is Map ? (def['texts'] as Map).containsKey(e.key) : (def['texts'] as List).contains(e.key), isTrue, reason: '$layout.${e.key}');
+          if (max != null && e.key != 'period') expect(e.value.length, lessThanOrEqualTo(max), reason: '$layout.${e.key} ${e.value}');
+        }
+      }
+    }
+  });
+
+  test('with SHOTS set: the sample books as JSON, for tools/shot_book.py', () {
+    File('$shots/samples.json').writeAsStringSync(jsonEncode([
+      for (final theme in pickableThemes)
+        {
+          'name': 's-$theme',
+          'theme': theme,
+          'pages': [
+            for (final (layout, ids, text, _) in samplePagesOf(theme, from: DateTime(2026, 11, 14), to: DateTime(2026, 11, 16)))
+              {'layout': layout, 'ids': ids, 'text': {...text, if (text['title'] == '') 'title': '11월의 여행'}},
+          ],
+        },
+    ]));
+  }, skip: shots == null);
 
   for (final (sz, n) in _sizes) {
     testWidgets('choose theme at $n', (t) async {
       still(t);
-      await pump(t, choose(NewBookDraft()), 'r12-a1-$n', sz);
+      await pump(t, choose(NewBookDraft(), note: '책을 보고 마음에 안 들면 전액 환불돼요'), 'r12-a1-$n', sz);
       expect(find.text('이 모양으로 책 만들기'), findsOneWidget);
     });
   }

@@ -215,12 +215,35 @@ void main() {
     expect(find.text('언제 다녀왔어요?'), findsOneWidget);
     expect(find.text('6월 12일 – 14일'), findsOneWidget);
     expect(find.text('사진 412 · 영상 9'), findsOneWidget);
-    expect(find.text('178'), findsOneWidget);
     // a new range: tap 2 then 6
     await t.tap(find.text('2'));
     await t.tap(find.text('6').first);
     await t.pump();
     expect(find.text('6월 2일 – 6일'), findsOneWidget);
+  });
+
+  testWidgets('dates: a found trip is chosen until the person touches the calendar; a tap on the other card takes that one', (t) async {
+    final a = TripCard(DateTime(2026, 6, 12), DateTime(2026, 6, 14), 412, thumb: 'assets/sample/hyeopjae.jpg', place: '제주'),
+        b = TripCard(DateTime(2026, 4, 3), DateTime(2026, 4, 5), 188, thumb: 'assets/sample/d5.jpg');
+    (DateTime, DateTime)? went;
+    Widget dates(List<TripCard> trips) => DatesScreen(
+        trips: trips, month: DateTime(2026, 6), photos: samplePhotosPerDay, videos: sampleVideosPerDay, onClose: no, onNext: (s, e) => went = (s, e));
+    await pump(t, dates(const []));
+    await pump(t, dates([a, b]), 'r56-dates-trips');
+    expect(find.text('6월 12일 – 14일'), findsNWidgets(2)); // the card and the line above the button
+    expect(find.text('제주 · 412장'), findsOneWidget);
+    await t.tap(find.text('4월 3일 – 5일'));
+    await t.pumpAndSettle();
+    expect(find.text('4월'), findsOneWidget); // the calendar follows
+    await t.tap(find.text('다음'));
+    expect(went, (b.start, b.end));
+    // touched first: a trip that turns up later does not move anything
+    await pump(t, const SizedBox());
+    await pump(t, dates(const []));
+    await t.tap(find.text('20'));
+    await t.pump();
+    await pump(t, dates([b]));
+    expect(find.text('6월 20일'), findsOneWidget);
   });
 
   testWidgets('albums: all on, then two off -> 186', (t) async {
@@ -230,7 +253,8 @@ void main() {
     expect(find.text('이 기간 164 · 전체 9,842'), findsOneWidget);
     await t.tap(find.text('KakaoTalk'));
     await t.tap(find.text('스크린샷'));
-    await t.tap(find.text('다운로드')); // zero album: ignored
+    expect(find.text('다운로드'), findsNothing); // no photo in these days: only counted
+    expect(find.text('이 기간에 사진이 없는 앨범 1개는 뺐어요'), findsOneWidget);
     await t.pump();
     expect(find.text('186장으로 다음'), findsOneWidget);
     expect(find.text('앨범 4개 중 2개 고름'), findsOneWidget);
@@ -244,7 +268,6 @@ void main() {
             draft: d,
             photos: 186,
             mustThumbs: [for (final id in d.mustInclude) samplePath(id)],
-            freeLeft: 2,
             onBack: no,
             onMust: no,
             onNotes: no,
@@ -252,7 +275,7 @@ void main() {
             onMake: no),
         'd3-3-extras');
     expect(find.text(kw('3장 골랐어요')), findsOneWidget);
-    expect(find.text('무료로 사진 고르기 시작'), findsOneWidget);
+    expect(find.text('다음 · 책 모양 고르기'), findsOneWidget);
     expect(find.text('테마·길이 먼저 고르기'), findsNothing); // the theme comes after the photos now
     // 누구랑 · 어떤 여행: a row that opens a sheet; a chip, own words, and the row shows what was said
     await t.tap(find.text('누구랑 · 어떤 여행'));

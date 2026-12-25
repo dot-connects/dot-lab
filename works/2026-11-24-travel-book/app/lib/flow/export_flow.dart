@@ -49,12 +49,30 @@ class _ExportFlowState extends State<ExportFlow> {
 
   Future<List<String>> _paths(List<int> pages) => Future.wait([for (final i in pages) _ready[i].future]);
 
+  bool get _forPaper => widget.book.opts.quality == 'original';
+
+  /// The pages again at print size, for a book whose photos were kept at full size; anything wrong there and the screen-size
+  /// pages go into the PDF.
+  Future<List<String>> _printPaths(List<int> pages) async {
+    final b = widget.book, dpr = MediaQuery.devicePixelRatioOf(context);
+    final width = (printPx[b.opts.format] ?? 1750) / dpr;
+    await Future.wait([for (final c in _ready) c.future]); // one page renderer at a time
+    if (width <= 420) return _paths(pages);
+    try {
+      final all = [await for (final (_, p) in ex.render('${b.id}-print', bookJs(b), n, width: width)) p];
+      return [for (final i in pages) all[i]];
+    } catch (e) {
+      debugPrint('print pages failed: $e');
+      return _paths(pages);
+    }
+  }
+
   Future<void> _go(List<int> pages, ExportKind kind, ValueChanged<int> tick) async {
     final t = widget.book.title;
     try {
-      final paths = await _paths(pages);
+      final paths = await (kind == ExportKind.pdf && _forPaper ? _printPaths(pages) : _paths(pages));
       if (kind == ExportKind.pdf) {
-        final pdf = await ex.toPdf(paths, t, tick);
+        final pdf = await ex.toPdf(paths, t, tick, mm: pageMm[widget.book.opts.format] ?? 148);
         await ex.share([pdf], t);
       } else {
         await ex.toGallery(paths, t, tick);
@@ -77,6 +95,8 @@ class _ExportFlowState extends State<ExportFlow> {
   Widget build(BuildContext context) => ExportScreen(
         title: widget.book.title,
         thumbs: _thumbs,
+        forPaper: _forPaper,
+        mm: (pageMm[widget.book.opts.format] ?? 148).round(),
         onBack: Navigator.of(context).pop,
         onGo: _go,
         onShare: _share,

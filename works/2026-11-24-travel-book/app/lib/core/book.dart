@@ -34,8 +34,8 @@ class Book {
   bool unlocked; // missing in older books: they remain unlocked
   bool paid; // charged at the start of the picking (a free book is not): the refund wording and the unlock follow it
   String? purchaseToken;
-  bool editOnce; // confirmed in the new flow: the one full 다듬기 is still to come (opening it makes the book limited)
-  bool editLocked; // the one full 다듬기 after confirming has been opened: from now on the limited mode
+  bool editOnce; // confirmed in the new flow: the one full 다듬기 is still to come (its first save makes the book limited)
+  bool editLocked; // the one full 다듬기 after confirming has been saved: from now on the limited mode
   bool gifted; // a book received as a gift (.tbook): unlocked, not counted, no theme change / photo swap
   String? giftFrom; // the giver's name, when they gave one
   String? giftBookId; // the id the giver's phone gave this book (the .tbook manifest's bookId): a second import of it is spotted

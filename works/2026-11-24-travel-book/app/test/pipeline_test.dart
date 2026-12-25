@@ -423,16 +423,17 @@ void main() {
     final (a, x) = r.ask.single;
     await p.applyPairs(b, r.ask, {'$a|$x': x});
     expect(b.picks.map((p) => p.id), isNot(contains(a)));
-    expect(await p.addOne(b, DateTime(2026, 6, 12)), isTrue); // the pair's loser is the one usable photo left
-    expect(b.picks.last.id, a);
-    expect(await p.addOne(b, DateTime(2026, 6, 12)), isFalse);
+    expect(p.addable(b, DateTime(2026, 6, 12)).map((c) => c.id), [a]); // the pair's loser is the one usable photo left
+    await p.add(b, [a]);
+    expect((b.picks.last.id, b.mustInclude.contains(a)), (a, true)); // chosen by hand: the editor keeps it
+    expect(p.addable(b, DateTime(2026, 6, 12)), isEmpty);
 
     expect(await p.write(b), AiState.ok);
     expect(b.stage, 'written');
     expect(b.title, '제주 바다');
     expect(b.pages.first.layout, startsWith('a/c-'));
     expect(b.pages.where((p) => p.text.values.any((t) => t.startsWith('캡션 '))), isNotEmpty);
-    expect(b.pages.skip(1).first.crop.first, '50% 40%');
+    expect(b.pages.skip(1).first.crop.first, '50% 30%');
     expect(ai.laidOut.first['theme'], 'a');
     final days = ai.laidOut.first['scenes'] as List;
     expect(days.length, 3); // three trip days, each with its scenes in time order
@@ -448,8 +449,8 @@ void main() {
     final shelf = shelfOf((await store.load('b1'))!, store.root.path);
     expect(shelf.stage, 'written');
     expect(freeLeft([shelf]), 1); // a free preview holds its slot until it is received or deleted (M4)
-    expect((js['lockedFrom'] as int), previewPages);
-    expect((js['pages'] as List).skip(previewPages).every((p) => (p as Map)['ids'].isEmpty), isTrue);
+    expect((js['pages'] as List).length, previewPages);
+    expect((js['locked'] as Map)['count'], b.pages.length - previewPages);
   });
 
   test('write failure keeps the picks and stage; [다시 시도] writes only', () async {
@@ -511,12 +512,14 @@ void main() {
     expect(await p.write(r.book), AiState.ok);
     final b = r.book..unlocked = false;
     final locked = bookJs(b);
-    expect(locked['lockedFrom'], previewPages);
-    final pages = locked['pages'] as List;
-    expect(pages.length, b.pages.length);
-    for (final pg in pages.skip(previewPages)) { expect((pg as Map)['ids'], isEmpty); }
+    expect((locked['pages'] as List).length, previewPages); // the closed pages (their words, their layouts) are not handed over
+    final l = locked['locked'] as Map;
+    expect(l['count'], b.pages.length - previewPages);
+    expect((l['line'] as String), contains('날'));
+    expect((locked['media'] as Map).keys, containsAll(l['ids'] as List));
     b.unlocked = true;
-    expect(bookJs(b).containsKey('lockedFrom'), isFalse);
+    expect(bookJs(b).containsKey('locked'), isFalse);
+    expect((bookJs(b)['pages'] as List).length, b.pages.length);
   });
 
   Future<PickResult> pickRun(Pipeline p) =>
@@ -565,7 +568,7 @@ void main() {
     r.book
       ..unlocked = false
       ..aiPickPending = true;
-    expect(bookJs(r.book)['lockedFrom'], previewPages);
+    expect((bookJs(r.book)['pages'] as List).length, previewPages);
   });
 
   test('a failed retry keeps the edits made on the provisional book, and a later AI layout asks instead of replacing', () async {

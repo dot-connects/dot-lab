@@ -355,8 +355,8 @@ class _EditScreenState extends State<EditScreen> {
                 child: Stack(children: [
                   Positioned.fill(child: widget.page(EditPageArgs(_page, _mode, _slot, _version, cmd: _cmd, act: _act), events)),
                   if (ps.length > 1 && !typing) ...[
-                    Positioned(left: 6, top: 0, bottom: 0, child: Center(child: _round(Icons.chevron_left, k > 0 ? () => _turn(-1) : null, '이전 쪽'))),
-                    Positioned(right: 6, top: 0, bottom: 0, child: Center(child: _round(Icons.chevron_right, k < ps.length - 1 ? () => _turn(1) : null, '다음 쪽'))),
+                    Positioned(left: 0, top: 0, bottom: 0, child: Center(child: _round(Icons.chevron_left, k > 0 ? () => _turn(-1) : null, '이전 쪽'))),
+                    Positioned(right: 0, top: 0, bottom: 0, child: Center(child: _round(Icons.chevron_right, k < ps.length - 1 ? () => _turn(1) : null, '다음 쪽'))),
                     Positioned(
                       left: 0,
                       right: 0,
@@ -430,13 +430,19 @@ class _EditScreenState extends State<EditScreen> {
             Padding(
               padding: const EdgeInsets.only(right: 14),
               child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
                 onTap: _saving ? null : _save,
-                child: Container(
-                  height: 34,
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(border: Border.all(color: C.ink2, width: 1.2), borderRadius: BorderRadius.circular(17)),
-                  child: Text('바로 저장', style: ui(13, w: FontWeight.w600)),
+                child: SizedBox(
+                  height: 48,
+                  child: Center(
+                    child: Container(
+                      height: 34,
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(border: Border.all(color: C.ink2, width: 1.2), borderRadius: BorderRadius.circular(17)),
+                      child: Text('바로 저장', style: ui(13, w: FontWeight.w600)),
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -473,11 +479,18 @@ class _EditScreenState extends State<EditScreen> {
         label: label,
         button: true,
         child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
           onTap: onTap,
           child: Opacity(
             opacity: onTap == null ? .3 : 1,
-            child: Container(
-                width: 36, height: 36, decoration: BoxDecoration(color: C.paper.withValues(alpha: .92), shape: BoxShape.circle), child: Icon(i, size: 22, color: C.ink)),
+            child: SizedBox(
+              width: 48,
+              height: 48,
+              child: Center(
+                child: Container(
+                    width: 36, height: 36, decoration: BoxDecoration(color: C.paper.withValues(alpha: .92), shape: BoxShape.circle), child: Icon(i, size: 22, color: C.ink)),
+              ),
+            ),
           ),
         ),
       );
@@ -1100,7 +1113,7 @@ class _EditScreenState extends State<EditScreen> {
         const SizedBox(width: 8),
         act(Icons.delete_outline, '이 사진 빼기', gifted || id == null ? null : _remove, color: const Color(0xFFA3261B), flex: 2),
       ]),
-      if (!_swapMode) hint(id == null ? '사진을 눌러 골라 주세요' : '끌면 사진이 움직여요 · 두 손가락으로 키우고 돌려요 · 빈 곳에서 벌리면 책이 커져요'),
+      if (!_swapMode) hint(id == null ? '사진을 눌러 골라 주세요' : '끌면 움직이고, 두 손가락으로 키우고 돌려요'),
       ?giftNote,
       if (id != null && widget.scenes != null && (e.b.pool.where((x) => x.id == id).firstOrNull?.shot.isVideo ?? false) && e.clipOf(id) != null)
         Padding(

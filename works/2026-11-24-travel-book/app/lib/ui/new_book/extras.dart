@@ -1,20 +1,17 @@
-// D3 3/3 더 넣을 것: optional side roads as rows (who/what kind of trip — r12 concept-input A, a row + sheet —
-// must-include, notes, timeline) and the estimate before [책 만들기].
+// D3 3/4 더 넣을 것: optional side roads as rows (who/what kind of trip — r12 concept-input A, a row + sheet —
+// must-include, notes, timeline). The price and the start are on the next screen (choose_theme.dart).
 import 'package:material_ui/material_ui.dart';
 
 import '../tokens.dart';
+import '../making/picking.dart' show pickMinutes;
 import '../widgets.dart';
 import '../../core/models.dart' show BookOptions;
 import 'draft.dart';
-import '../../pipeline.dart' show kDevFree;
 
 class ExtrasScreen extends StatelessWidget {
   final NewBookDraft draft;
   final int photos; // photos in the chosen albums and range
   final List<String> mustThumbs; // paths of the chosen must-include photos
-  final int freeLeft;
-  final String? price; // "1,500원" when this book is paid; null = free
-  final String? summary; // "제주 6월 12–14일 · 약 24쪽" beside the price
   final String? blockReason; // the start button is off and says why (this month's refunds are used up)
   final VoidCallback onBack, onMust, onNotes, onTimeline, onMake;
   const ExtrasScreen({
@@ -22,9 +19,6 @@ class ExtrasScreen extends StatelessWidget {
     required this.draft,
     required this.photos,
     this.mustThumbs = const [],
-    required this.freeLeft,
-    this.price,
-    this.summary,
     this.blockReason,
     required this.onBack,
     required this.onMust,
@@ -37,9 +31,10 @@ class ExtrasScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final o = draft.opts;
     final must = draft.mustInclude.length;
+    final (a, b) = pickMinutes(photos); // the picking, then 2~3 minutes for the book itself
     return NbScaffold(
       onBack: onBack,
-      right: topLabel('3 / 3'),
+      right: topLabel('3 / 4'),
       title: '더 넣을 게 있어요?',
       titleSmall: '(없어도 돼요)',
       body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -57,30 +52,15 @@ class ExtrasScreen extends StatelessWidget {
         const SizedBox(height: 8),
         _row(Icons.route_outlined, '구글 타임라인',
             draft.timeline == null ? '다닌 길을 지도 쪽에. 내보내는 법은 그림으로 안내' : '넣었어요 · 다닌 길을 지도 쪽에', draft.timeline != null, onTimeline),
-        Container(
-          margin: const EdgeInsets.only(top: 12),
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: C.line)),
-          child: Text(
-            kw('사진 ${fmtInt(photos)}장에서 잘 나온 것을 골라 책을 만들어요 · 2~3분') + '\n' + (price == null ? '책을 보고 마음에 안 들면 지울 수 있어요' : '책을 보고 마음에 안 들면 환불받을 수 있어요'),
-            style: ui(12, color: C.body, h: 1.55),
-          ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 14, 4, 0),
+          child: Text(kw('사진 ${fmtInt(photos)}장에서 잘 나온 것을 골라 책을 만들어요. 다 되기까지 ${a + 2}~${b + 3}분쯤 걸리고, 나가 있어도 알려 드려요.'), style: ui(12, color: C.body, h: 1.55)),
         ),
-        if (price != null && summary != null)
-          Container(
-            margin: const EdgeInsets.only(top: 12),
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            decoration: const BoxDecoration(border: Border.symmetric(horizontal: BorderSide(color: C.line))),
-            child: Row(children: [
-              Expanded(child: Text(summary!, style: ui(12.5, color: C.body))),
-              Text(price!, key: const ValueKey('extras-price'), style: nm(18, w: FontWeight.w700)),
-            ]),
-          ),
       ]),
       foot: [
         if (blockReason != null)
           Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(blockReason!, key: const ValueKey('extras-block'), textAlign: TextAlign.center, style: ui(12.5, w: FontWeight.w600, color: const Color(0xFFA3261B)))),
-        Btn(kDevFree ? '개발판 · 무료로 사진 고르기 시작' : price == null ? '무료로 사진 고르기 시작' : '$price 결제하고 사진 고르기 시작', onTap: blockReason == null ? onMake : null),
+        Btn('다음 · 책 모양 고르기', onTap: blockReason == null ? onMake : null),
       ],
     );
   }

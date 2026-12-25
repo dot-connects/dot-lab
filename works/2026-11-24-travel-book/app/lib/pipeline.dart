@@ -16,6 +16,7 @@ import 'core/book.dart';
 import 'core/book_layout.dart';
 import 'core/candidates.dart';
 import 'core/chapters.dart';
+import 'core/default_cover.dart';
 import 'core/place_caption.dart';
 import 'core/toc.dart';
 import 'core/edit.dart' show knownFont, swapPick, textScale;
@@ -707,7 +708,7 @@ class Pipeline {
 
   /// [chosen] = "a|b" -> kept id; unanswered pairs keep the higher score.
   Future<void> applyPairs(Book b, List<(String, String)> ask, Map<String, String> chosen) async {
-    final p = resolveAsk(BookPlan(titles: const [], theme: b.theme, picks: b.picks, ask: ask, clips: b.clips), chosen);
+    final p = resolveAsk(BookPlan(titles: const [], theme: b.theme, picks: b.picks, ask: ask, clips: b.clips), chosen, keep: {...b.mustInclude, ?b.cover});
     b
       ..picks = p.picks
       ..clips = p.clips;
@@ -833,17 +834,27 @@ class Pipeline {
     await store.save(b);
   }
 
-  /// [+] on a day: the sharpest unpicked usable photo of that day. False when the book is full or the day has none.
-  Future<bool> addOne(Book b, DateTime day) async {
-    if (b.picks.length >= maxBookImages) return false;
+  /// 꼭 넣기 on a picked photo: the editor may leave the others out, never these.
+  Future<void> setMust(Book b, String id, bool on) async {
+    b.mustInclude = {...b.mustInclude.where((x) => x != id), if (on) id};
+    await store.save(b);
+  }
+
+  /// [직접 더하기] on a day: its usable photos that are not picked yet, in time order.
+  List<Candidate> addable(Book b, DateTime day) {
     final picked = {for (final p in b.picks) p.id};
     final d = ymd(day);
     final xs = b.pool.where((x) => !picked.contains(x.id) && !x.shot.isVideo && !isBad(x) && !isScreenshot(x.shot) && tripDay(x.local) == d).toList()
-      ..sort((a, x) => x.sharp.compareTo(a.sharp));
-    if (xs.isEmpty) return false;
-    b.picks = [...b.picks, Pick(xs.first.id, '', 50)];
+      ..sort((a, x) => a.local.compareTo(x.local));
+    return xs;
+  }
+
+  /// Adds the photos the person chose there; they are theirs, so the editor keeps them.
+  Future<void> add(Book b, Iterable<String> ids) async {
+    final room = math.max(0, maxBookImages - b.picks.length), take = ids.take(room).toList();
+    b.picks = [...b.picks, for (final id in take) Pick(id, '', 50)];
+    b.mustInclude = {...b.mustInclude, ...take};
     await store.save(b);
-    return true;
   }
 
   // ----- /layout (the AI editor) -----
@@ -917,6 +928,9 @@ class Pipeline {
     final scenes = scenesOf(picked);
     final order = sceneIndex(scenes);
     final kinds = {for (final p in b.picks) p.id: p.kind};
+    final hasNotes = notes.isNotEmpty;
+    final coverPic = _pool(b)[b.cover];
+    String? coverId() => coverPic == null ? null : coverFor(b.theme, defs, coverPic.shot)?.id;
     List<AiImage>? images;
     Future<List<AiImage>> previews() async {
       if (images != null) return images!;
@@ -938,8 +952,8 @@ class Pipeline {
     Future<AiResult> run({List<String>? fix, Map<String, dynamic>? prev}) => _job(
         b,
         (job) async => ai.layout(await previews(), shots,
-            job: job, theme: theme, catalog: layoutCatalog(defs), rules: rules.toJson(picked.length), scenes: outlineJson(scenes), notes: _notes(notes),
-            opts: b.opts.toJson(), mustInclude: [for (final id in b.mustInclude) if (byId.containsKey(id)) id], fix: fix, prev: prev));
+            job: job, theme: theme, catalog: layoutCatalog(defs, notes: hasNotes, cover: coverId()), rules: rules.toJson(picked.length), scenes: outlineJson(scenes), notes: _notes(notes),
+            opts: {...b.opts.toJson(), if (byId.containsKey(b.cover)) 'cover': b.cover}, mustInclude: [for (final id in b.mustInclude) if (byId.containsKey(id)) id], fix: fix, prev: prev));
     await previews();
     final readable = {for (final image in images!) image.id};
     byId.removeWhere((id, _) => !readable.contains(id));
@@ -956,7 +970,7 @@ class Pipeline {
     }
     var body = r.body;
     final must = b.mustInclude.intersection(byId.keys.toSet());
-    final errs = checkLayout(body, defs, byId, rules, order: order, kinds: kinds, must: must);
+    final errs = checkLayout(body, defs, byId, rules, order: order, kinds: kinds, must: must, notes: hasNotes);
     if (errs.isNotEmpty && !resumedFix) {
       b.job = null; // the retry is a new job
       b.jobFix = true;
@@ -969,7 +983,7 @@ class Pipeline {
         await _save(b);
         return AiState.failed;
       }
-      if (r2 is AiOk && checkLayout(r2.body, defs, byId, rules, order: order, kinds: kinds, must: must).length < errs.length) body = r2.body;
+      if (r2 is AiOk && checkLayout(r2.body, defs, byId, rules, order: order, kinds: kinds, must: must, notes: hasNotes).length < errs.length) body = r2.body;
     }
     final out = repairLayout(body, defs, byId, fallbackTitle: _defaultTitle(b), coverPhoto: b.cover);
     // the editor chose how many candidates the book takes (operator 12-04); only the person's must photos are added
@@ -987,6 +1001,7 @@ class Pipeline {
     final used = {for (final p in pages) ...p.ids};
     if (b.title.isEmpty) b.title = out.title;
     fixPeriods(pages, b.from, b.to);
+    useThemeCover(b.theme, pages, defs, _pool(b), b.from, b.to);
     addPlaceCaptions(pages, _pool(b), b.picks);
     insertToc(pages, _pool(b), defs, wanted: b.opts.extras.contains('toc'));
     await _syncEdits(b);
@@ -1135,6 +1150,7 @@ class Pipeline {
     );
     final defs = await _layouts(b.theme);
     final out = paginate(plan, chapters, b.opts, defs, cover: '', title: b.title);
+    useThemeCover(b.theme, out.pages, defs, pool, b.from, b.to);
     addPlaceCaptions(out.pages, pool, b.picks);
     insertToc(out.pages, pool, defs, wanted: b.opts.extras.contains('toc'));
     b
@@ -1405,18 +1421,47 @@ List<Map<String, Object>> _pins(Book b, Map<String, Candidate> pool, Set<String>
 /// Pages shown before the book is confirmed (cover + 5; operator 12-03, was 4).
 const previewPages = 6;
 
+/// How many of [b]'s pages are open before it is confirmed: until [previewPages] pages with photos have been seen (a page
+/// of words or a contents page does not use one up), at most two more than that; the last two always stay closed.
+int openPages(Book b) {
+  var n = 0, seen = 0;
+  while (n < b.pages.length && n < previewPages + 2 && seen < previewPages) {
+    if (b.pages[n++].ids.isNotEmpty) seen++;
+  }
+  return math.max(math.min(n, b.pages.length - 2), 1);
+}
+
+/// Where the closed pages go: "둘째 날 서귀포시 · 셋째 날 우도" (the days and places of their photos, up to three days).
+String _closedLine(Book b, List<PageSpec> closed, Map<String, Candidate> pool) {
+  const nth = ['첫째', '둘째', '셋째', '넷째', '다섯째', '여섯째', '일곱째', '여덟째', '아홉째', '열째'];
+  final days = <int, Set<String>>{};
+  for (final id in {for (final p in closed) ...p.ids}) {
+    final c = pool[id];
+    if (c == null) continue;
+    final n = DateTime.parse(tripDay(c.local)).difference(DateTime(b.from.year, b.from.month, b.from.day)).inHours ~/ 24;
+    if (n < 0 || n >= nth.length) continue;
+    final at = days.putIfAbsent(n, () => {});
+    if (c.place?.trim().isNotEmpty ?? false) at.add(c.place!.trim());
+  }
+  final ks = days.keys.toList()..sort();
+  if (b.to.difference(b.from).inDays < 1) return days.values.expand((x) => x).toSet().take(3).join(', ');
+  if (ks.length > 3) return '${nth[ks.first]} 날부터 ${nth[ks.last]} 날까지';
+  return [for (final k in ks) ['${nth[k]} 날', if (days[k]!.isNotEmpty) days[k]!.take(2).join(', ')].join(' ')].join(' · ');
+}
+
 Map<String, Object?> bookJs(Book b, {String base = '/books'}) {
   final pool = {for (final c in b.pool) c.id: c};
   final locked = b.written && !b.unlocked;
-  final visible = locked ? b.pages.take(previewPages).toList() : b.pages;
-  final ids = {for (final p in visible) ...p.ids};
+  final open = openPages(b), visible = locked ? b.pages.take(open).toList() : b.pages, closed = locked ? b.pages.skip(open).toList() : const <PageSpec>[];
+  final peek = {for (final p in closed) ...p.ids}.take(12).toList(); // the closed pages' photos, for the one blurred sheet
+  final ids = {for (final p in visible) ...p.ids, ...peek};
   return {
     'id': b.id,
     'theme': b.theme,
     'format': b.opts.format,
     'toneMatch': b.opts.toneMatch,
-    'pages': [for (final (i, p) in b.pages.indexed) i < previewPages || !locked ? p.toJson() : PageSpec(p.layout, const []).toJson()],
-    if (locked) 'lockedFrom': previewPages,
+    'pages': [for (final p in visible) p.toJson()],
+    if (closed.isNotEmpty) 'locked': {'count': closed.length, 'line': _closedLine(b, closed, pool), 'ids': peek},
     'style': {'font': knownFont(b.font), 'size': textScale[b.textSize] ?? 1.0, 'weight': b.weight, 'cover': b.coverColor, 'page': b.pageColor},
     if (b.map?['base'] != null && b.pages.any((p) => p.layout.contains('/route'))) 'route': {...b.map!, 'pins': _pins(b, pool, ids)},
     'media': {

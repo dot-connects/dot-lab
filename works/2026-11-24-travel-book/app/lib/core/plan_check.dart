@@ -184,13 +184,15 @@ WriteResult? checkWrite(Map<String, dynamic>? ai, List<String> pickedIds, String
 }
 
 /// Apply the user's choices between ambiguous pairs. [chosen] is keyed "a|b" with the pair as the AI sent it.
-/// An unanswered pair ([다 맡기기]) keeps the higher-scored photo.
-BookPlan resolveAsk(BookPlan p, Map<String, String> chosen) {
+/// An unanswered pair ([다 맡기기]) keeps the higher-scored photo, and never drops one of [keep] (꼭 넣을 사진, the cover).
+BookPlan resolveAsk(BookPlan p, Map<String, String> chosen, {Set<String> keep = const {}}) {
   final score = {for (final x in p.picks) x.id: x.score};
   final drop = <String>{};
   for (final (a, b) in p.ask) {
-    final keep = chosen['$a|$b'] ?? ((score[a] ?? 0) >= (score[b] ?? 0) ? a : b);
-    drop.add(keep == a ? b : a);
+    final said = chosen['$a|$b'];
+    if (said == null && keep.contains(a) && keep.contains(b)) continue; // both were asked for
+    final stays = said ?? (keep.contains(a) ? a : keep.contains(b) ? b : (score[a] ?? 0) >= (score[b] ?? 0) ? a : b);
+    drop.add(stays == a ? b : a);
   }
   return BookPlan(
     titles: p.titles,

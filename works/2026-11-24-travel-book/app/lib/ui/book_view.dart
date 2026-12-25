@@ -39,6 +39,7 @@ class BookView extends StatelessWidget {
   final bool giftLocked; // an unpaid preview cannot be gifted
   final bool spread; // two pages per screen
   final VoidCallback? onSpread; // toggles one page / two pages
+  final bool endCard; // on the last page of a just confirmed book: an invitation to 다듬기, and what ends with the first save
   final bool chrome; // the bars are showing (a tap in the middle of the book toggles them)
   final String? pageLabel; // "3 / 24", shown with the bars
   // right after making: [다듬기][내보내기][완료] (完료 = it is on the shelf, operator 11-29); opened from the shelf: one
@@ -46,6 +47,7 @@ class BookView extends StatelessWidget {
   final VoidCallback? onDone;
   const BookView({
     this.onDone,
+    this.endCard = false,
     this.chrome = true,
     this.pageLabel,
     this.spread = false,
@@ -99,9 +101,11 @@ class BookView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget em(String t, bool f, VoidCallback onTap) => GestureDetector(
+    // drawn 30 tall, touched over the bar's whole height
+    Widget em(String t, bool f, VoidCallback onTap) => Semantics(button: true, child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
           onTap: onTap,
-          child: Container(
+          child: SizedBox(height: 44, child: Center(widthFactor: 1, child: Container(
             height: 30,
             padding: const EdgeInsets.symmetric(horizontal: 11),
             alignment: Alignment.center,
@@ -111,8 +115,8 @@ class BookView extends StatelessWidget {
               border: f ? null : Border.all(color: C.ink, width: 1.5),
             ),
             child: Text(t, style: ui(12.5, w: FontWeight.w600, color: f ? C.paper : C.ink)),
-          ),
-        );
+          ))),
+        ));
     final b = banner, t = tip;
     // [다듬기][내보내기] left the title about 36 dp on a 360 dp phone and clipped [완료] at larger text: under ⋯ there
     final tight = MediaQuery.sizeOf(context).width < 480 * MediaQuery.textScalerOf(context).scale(1);
@@ -160,7 +164,7 @@ class BookView extends StatelessWidget {
                         // names what a tap turns it into (operator 11-30), not the current mode
                         Icon(spread ? Icons.crop_portrait : Icons.auto_stories_outlined, size: 18, color: C.ink),
                         const SizedBox(width: 3),
-                        Text(spread ? '한 쪽으로' : '두 쪽으로', style: ui(12, w: FontWeight.w600)),
+                        if (!tight || onDone == null) Text(spread ? '한 쪽으로' : '두 쪽으로', style: ui(12, w: FontWeight.w600)),
                       ]),
                     ),
                   ),
@@ -170,14 +174,15 @@ class BookView extends StatelessWidget {
                 else if (onDone == null)
                   more
                 else ...[
-                  if (tight)
-                    more
-                  else ...[
+                  if (tight) ...[
+                    more,
+                    em('다듬기', false, onEdit),
+                  ] else ...[
                     em('다듬기', false, onEdit),
                     const SizedBox(width: 6),
                     if (!exportLocked) em('내보내기', false, onExport),
                   ],
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 8),
                   em('완료', true, onDone!),
                 ],
               ]),
@@ -185,7 +190,7 @@ class BookView extends StatelessWidget {
           ),
           ),
           ),
-          if (pageLabel != null)
+          if (pageLabel != null && !endCard)
             Positioned(
               left: 0,
               right: 0,
@@ -233,6 +238,32 @@ class BookView extends StatelessWidget {
                       Text(statusLine!, style: ui(12, color: C.body)),
                       if (statusAction != null) TextButton(onPressed: onStatusAction, child: Text(statusAction!)),
                     ]))),
+              if (endCard)
+                Positioned(
+                  left: 14,
+                  right: 14,
+                  bottom: 14,
+                  child: Center(
+                    child: Container(
+                      key: const ValueKey('end-card'),
+                      constraints: const BoxConstraints(maxWidth: 440),
+                      padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
+                      decoration: BoxDecoration(
+                          color: C.card, borderRadius: BorderRadius.circular(16), boxShadow: const [BoxShadow(color: Color(0x2E3C2814), blurRadius: 18, offset: Offset(0, 6))]),
+                      child: Row(children: [
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text('고치고 싶은 곳이 있나요?', style: ui(14.5, w: FontWeight.w700)),
+                            const SizedBox(height: 3),
+                            Text(kw('사진 바꾸기와 빼기는 처음 저장할 때까지 돼요. 글, 색, 표지는 언제든 고칠 수 있어요.'), style: ui(12, color: C.body, h: 1.45)),
+                          ]),
+                        ),
+                        const SizedBox(width: 12),
+                        em('다듬기', true, onEdit),
+                      ]),
+                    ),
+                  ),
+                ),
               if (t != null)
                 Positioned(
                   left: 18,
@@ -275,7 +306,7 @@ class BookView extends StatelessWidget {
     final cancel = onRefund == null
         ? null
         : Btn(refundLabel ?? '취소하고 환불받기', key: const ValueKey('refund'), ghost: true, onTap: onRefund, height: 46);
-    final ok = Btn(confirmLabel ?? '확정하고 다듬기', key: const ValueKey('confirm'), onTap: onConfirm, height: 46);
+    final ok = Btn(confirmLabel ?? '확정하고 끝까지 보기', key: const ValueKey('confirm'), onTap: onConfirm, height: 46);
     return Container(
       padding: EdgeInsets.fromLTRB(18, wide ? 18 : 14, 18, wide ? 18 : 14),
       decoration: BoxDecoration(

@@ -139,9 +139,10 @@ export function layoutContent(body) {
   }
   const flow = outline(body.scenes, shots);
   if (flow) content.push(txt(flow));
-  const must = (body.mustInclude || []).filter(x => typeof x === "string").slice(0, 10);
-  if (must.length) content.push(txt(`꼭 넣을 사진: ${must.map(x => clean(x, 64)).join(", ")}`));
+  const must = (body.mustInclude || []).filter(x => typeof x === "string").slice(0, 70);
+  if (must.length) content.push(txt(`꼭 넣을 사진: ${must.map(x => clean(x, 64)).join(", ")}`)); // every one: photos added by hand count too
   const o = body.opts || {};
+  if (o.cover) content.push(txt(`표지 사진: ${clean(o.cover, 64)} — 1쪽(표지)에 이 사진을 쓰고, 바로 다음 쪽에는 쓰지 않는다. fx·fy 는 얼굴이나 주인공이 가운데 오게.`));
   const notes = (body.notes || []).map(n => `${clean(n.day, 10) || "날짜 없음"}: ${clean(n.text, 12000)}`).join("\n\n");
   let tail = `여행한 사람이 적은 여행 성격: 누구랑=${clean(o.who, 40) || "없음"}, ${clean(o.about, 200) || "없음"}\n\n` +
     `여행한 사람의 메모:\n${notes || "(없음)"}\n\n답은 스키마 JSON 만.`;

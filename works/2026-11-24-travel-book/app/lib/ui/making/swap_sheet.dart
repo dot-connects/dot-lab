@@ -1,4 +1,6 @@
 // D4 사진을 눌렀을 때: swap for a same-place photo (the pair's loser first), remove, or use as the cover.
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../new_book/draft.dart';
@@ -19,9 +21,9 @@ class SwapSheet extends StatefulWidget {
   final String place, when; // "협재 해변", "6.12 금 13:20"
   final List<SwapAlt> alts; // the first 3 are shown, the rest behind [+N]
   final int samePlace; // "같은 곳 사진 14장"
-  final bool isCover;
+  final bool isCover, isMust;
   final ValueChanged<SwapAlt> onSwap;
-  final VoidCallback? onRemove, onCover;
+  final VoidCallback? onRemove, onCover, onMust;
   const SwapSheet({
     super.key,
     required this.photo,
@@ -30,9 +32,11 @@ class SwapSheet extends StatefulWidget {
     required this.alts,
     required this.samePlace,
     this.isCover = false,
+    this.isMust = false,
     required this.onSwap,
     this.onRemove,
     this.onCover,
+    this.onMust,
   });
 
   @override
@@ -60,7 +64,12 @@ class _SwapSheetState extends State<SwapSheet> {
           ),
         );
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      SizedBox(height: 150, child: Photo(photo.path, r: 12)),
+      // the whole photo, never a strip cut out of it: the person decides about it here
+      Container(
+        height: math.min(260, MediaQuery.sizeOf(context).height * .34),
+        decoration: BoxDecoration(color: C.gridBg, borderRadius: BorderRadius.circular(12)),
+        child: Photo(photo.path, r: 12, fit: BoxFit.contain),
+      ),
       Padding(
         padding: const EdgeInsets.only(top: 10, bottom: 12),
         child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
@@ -115,9 +124,13 @@ class _SwapSheetState extends State<SwapSheet> {
       if (w.onRemove != null || w.onCover != null) ...[
         const SizedBox(height: 14),
         Row(children: [
+          if (w.onMust != null) ...[
+            Expanded(child: SizedBox(height: 46, child: Btn(w.isMust ? '꼭 넣어요 ✓' : '꼭 넣기', ghost: !w.isMust, height: 46, onTap: w.onMust))),
+            const SizedBox(width: 8),
+          ],
           if (w.onRemove != null) Expanded(child: _btn('빼기', w.onRemove)),
           if (w.onRemove != null && w.onCover != null) const SizedBox(width: 8),
-          if (w.onCover != null) Expanded(child: _btn(w.isCover ? '표지예요' : '표지로 쓰기', w.isCover ? null : w.onCover)),
+          if (w.onCover != null) Expanded(child: _btn(w.isCover ? '표지예요' : (w.onMust != null ? '표지로' : '표지로 쓰기'), w.isCover ? null : w.onCover)),
         ]),
       ],
     ]);
