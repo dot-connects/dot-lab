@@ -1,0 +1,54 @@
+@font-face{font-family:NSR;font-weight:700;src:url(fonts/NanumSquareRoundB.woff2)}
+@font-face{font-family:NSR;font-weight:800;src:url(fonts/NanumSquareRoundEB.woff2)}
+@font-face{font-family:Maru;font-weight:700;src:url(fonts/MaruBuri-Bold.woff2)}
+@font-face{font-family:Pre;font-weight:100 900;src:url(fonts/PretendardVariable.ttf)}
+@font-face{font-family:Ins;src:url(fonts/InstrumentSerif-Regular.woff2)}
+/* cloths: --c cloth, --t title on it (all >= 4.5:1) */
+.gam{--c:#A94B32;--t:#FFF1DC}.pat{--c:#7E3C40;--t:#FFE9D2}.beo{--c:#EBC774;--t:#5A2E1A}.sal{--c:#EDAE8C;--t:#54271A}
+.gyul{--c:#DF9C52;--t:#4F2715}.ssuk{--c:#66774A;--t:#FFF6DF}.sol{--c:#3E6353;--t:#FFE7B0}.mul{--c:#9DBFC6;--t:#23424C}
+/* book = 3:4 page, everything in cqw */
+.bk{position:relative;width:var(--w);height:calc(var(--w)*4/3);flex:none}
+.bk::before{content:"";position:absolute;right:calc(var(--w)*-.034);top:1.6%;bottom:1.4%;width:6%;border-radius:0 3px 3px 0;
+  background:repeating-linear-gradient(90deg,#FFF6E6 0 1px,#E3CDAE 1px 2px);box-shadow:inset -1px 0 0 #C9A985}
+.cv{container-type:inline-size;position:absolute;inset:0;overflow:hidden;border-radius:calc(var(--w)*.018) calc(var(--w)*.04) calc(var(--w)*.04) calc(var(--w)*.018);
+  background:var(--c);color:var(--t);font-family:NSR,Pre,sans-serif;word-break:keep-all}
+.cv::before{content:"";position:absolute;inset:0;background:url(img/linen.png) 0 0/128px;opacity:.55;mix-blend-mode:multiply}
+/* hinge + top light, over everything */
+.cv::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+  background:linear-gradient(90deg,rgba(60,25,8,.14),rgba(60,25,8,0) 3%,rgba(60,25,8,0) 4.6%,rgba(60,25,8,.17) 6.4%,rgba(255,244,220,.14) 7.8%,rgba(255,244,220,0) 10.5%),
+  linear-gradient(180deg,rgba(255,240,210,.16),rgba(255,240,210,0) 30%,rgba(60,25,8,0) 72%,rgba(60,25,8,.12));
+  box-shadow:inset 0 1px 0 rgba(255,246,226,.45),inset 0 -1px 0 rgba(60,25,8,.22)}
+.cv>*{position:absolute;margin:0}
+.win{overflow:hidden;box-shadow:0 0 0 .7cqw rgba(60,25,8,.14)}
+.win::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 1cqw 1.6cqw rgba(50,20,6,.34),inset 0 -.5cqw 0 rgba(255,240,214,.22)}
+.win img{width:100%;height:100%;object-fit:cover;object-position:var(--p,50% 50%);display:block}
+.cv h3{font-weight:800;line-height:1;letter-spacing:-.045em;white-space:nowrap}
+.cv p{font-weight:700;font-size:4.8cqw;line-height:1.3;letter-spacing:-.01em;white-space:nowrap}
+/* a: title on cloth, a tall window rising from the foot */
+.k-a h3{left:12cqw;top:11cqw;font-size:var(--fs,26cqw)}
+.k-a p{left:12.6cqw;top:42.5cqw}
+.k-a .win{left:12cqw;right:7cqw;top:54cqw;height:72cqw;border-radius:19cqw 19cqw 3cqw 3cqw}
+/* b: title, date, plane window, count */
+.k-b h3{left:12cqw;top:10cqw;font-size:var(--fs,18.5cqw)}
+.k-b p{left:12.6cqw;top:33.4cqw}
+.k-b .win{left:12cqw;right:7cqw;top:44cqw;height:69cqw;border-radius:15cqw}
+.k-b .cnt{top:118cqw;font-size:4.4cqw}
+/* photo: whole photo, cloth spine only */
+.k-photo .win{inset:0 0 0 9cqw;border-radius:0;box-shadow:none}
+.k-photo .win::after{box-shadow:none;background:linear-gradient(0deg,rgba(66,26,8,.74),rgba(66,26,8,.46) 24%,rgba(66,26,8,0) 52%)}
+.k-photo h3{left:15cqw;bottom:16.5cqw;font-size:var(--fs,25cqw);color:#FFF6E6}
+.k-photo p{left:15.6cqw;bottom:7.6cqw;color:#FFF6E6}
+/* mag: cloth masthead band, photo to the edges below */
+.k-mag .mast{left:9cqw;right:0;top:9.5cqw;text-align:center;font:400 21cqw/1 Ins;letter-spacing:.08em}
+.k-mag .win{inset:36cqw 0 0 0;border-radius:0;box-shadow:none}
+.k-mag .win::after{box-shadow:none;background:linear-gradient(0deg,rgba(66,26,8,.72),rgba(66,26,8,.4) 26%,rgba(66,26,8,0) 52%)}
+.k-mag h3{left:12cqw;bottom:15.5cqw;font-size:var(--fs,17cqw);color:#FFF6E6}.k-mag p{left:12.4cqw;bottom:7.6cqw;color:#FFF6E6}
+/* album: a print laid on cloth, title under it */
+.k-album .win{left:12cqw;right:7cqw;top:9cqw;height:81cqw;border-radius:2.4cqw;border:2.6cqw solid #FFFAF0;box-shadow:0 .8cqw 1.8cqw rgba(50,20,6,.3)}
+.k-album h3{left:12cqw;top:97cqw;font-size:var(--fs,19cqw)}.k-album p{left:12.6cqw;top:118cqw}
+/* diary: half-bound, photo over cloth, soft serif */
+.k-diary .win{left:12cqw;right:7cqw;top:9cqw;height:78cqw;border-radius:40.5cqw 40.5cqw 3cqw 3cqw}
+.k-diary h3{left:12cqw;right:7cqw;text-align:center;top:95cqw;font:700 var(--fs,15cqw)/1 Maru;letter-spacing:-.05em}.k-diary p{left:12cqw;right:7cqw;text-align:center;top:114cqw}
+
+/* words sit above the light layer, so the light never washes them out */
+.cv h3,.cv p,.cv .mast{z-index:2}.cv::after{z-index:1}

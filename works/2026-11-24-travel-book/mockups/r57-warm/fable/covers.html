@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>여행 한 권 · 테마 6개 표지 전후 (r57 fable)</title>
+<style>
+/* Top row: today's theme covers, redrawn from app/assets/book/themes/<theme>/theme.css (same numbers, same fonts).
+   Bottom row: the proposal. Photos are the hard ones on purpose: cold neon night, bright blue sea, blue dusk. */
+@font-face{font-family:"NSR";font-weight:700;src:url(fonts/NanumSquareRoundB-ksx.woff2)}
+@font-face{font-family:"NSR";font-weight:800;src:url(fonts/NanumSquareRoundEB-ksx.woff2)}
+@font-face{font-family:"Pretendard";font-weight:45 920;src:url(../../../app/assets/book/fonts/PretendardVariable.ttf)}
+@font-face{font-family:"SUIT";font-weight:800;src:url(../../../app/assets/book/fonts/SUIT-ExtraBold.woff2)}
+@font-face{font-family:"SUIT";font-weight:500;src:url(../../../app/assets/book/fonts/SUIT-Medium.woff2)}
+@font-face{font-family:"Spoqa";font-weight:700;src:url(../../../app/assets/book/fonts/SpoqaHanSansNeo-Bold.woff2)}
+@font-face{font-family:"Spoqa";font-weight:500;src:url(../../../app/assets/book/fonts/SpoqaHanSansNeo-Medium.woff2)}
+@font-face{font-family:"Instrument Serif";src:url(../../../app/assets/book/fonts/InstrumentSerif-Regular.woff2)}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{width:1392px;padding:26px 30px 34px;background:linear-gradient(180deg,#FAF2E6,#F2E3D0);color:#3A2A1F;font-family:"NSR",sans-serif;word-break:keep-all}
+h1{margin:0 0 4px;font:800 22px/1.3 "NSR"}
+.lead{margin:0 0 18px;font:700 13.5px/1.5 "NSR";color:#735C4A}
+.grid{display:grid;grid-template-columns:54px repeat(6,204px);gap:14px 18px;align-items:start}
+.th{font:800 14px/1.3 "NSR";text-align:left}
+.th small{display:block;font:700 11.5px/1.4 "NSR";color:#735C4A}
+.rl{font:800 13px/1.2 "NSR";color:#735C4A;padding-top:6px}
+.note{font:700 11.5px/1.5 "NSR";color:#735C4A;margin:0}
+.pg{position:relative;width:204px;height:272px;container-type:inline-size;overflow:hidden;border-radius:2px 5px 5px 2px;
+  box-shadow:0 0 0 .5px rgba(70,40,15,.2),0 2px 3px rgba(120,72,30,.2),3px 8px 14px -3px rgba(120,72,30,.34)}
+.pg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.pg p,.pg h3{position:absolute;margin:0;white-space:nowrap}
+.pg .ph{position:absolute;overflow:hidden}
+
+/* ---------- 지금 ---------- */
+.o-photo{background:#fff;font-family:"Pretendard"}
+.o-photo .scrim{position:absolute;inset:auto 0 0 0;height:50%;background:linear-gradient(0deg,rgba(0,0,0,.55),rgba(0,0,0,0))}
+.o-photo .ttl{left:7cqw;bottom:16cqw;font:700 19cqw/1 "Pretendard";letter-spacing:-.04em;color:#fff}
+.o-photo .sub{left:7.4cqw;bottom:9cqw;font:500 3.1cqw/1 "Pretendard";letter-spacing:.12em;color:#fff}
+.o-a{background:#F4F3EF;color:#141414}
+.o-a .ph{left:8cqw;right:8cqw;top:10cqw;height:84cqw}
+.o-a .ttl{left:7.6cqw;top:101cqw;font:800 12cqw/1 "Pretendard";letter-spacing:-.05em}
+.o-a .sub{left:8cqw;top:116cqw;font:500 3.2cqw/1.5 "Pretendard";letter-spacing:.045em}
+.o-mag .st{position:absolute;inset:0 0 auto 0;height:38%;background:linear-gradient(rgba(10,10,10,.55),rgba(10,10,10,.32) 60%,rgba(10,10,10,0))}
+.o-mag .sb{position:absolute;inset:auto 0 0 0;height:48%;background:linear-gradient(0deg,rgba(10,10,10,.68),rgba(10,10,10,.45) 50%,rgba(10,10,10,0))}
+.o-mag .mast{left:0;right:0;top:8cqw;text-align:center;color:#fff;font:400 17cqw/.9 "Instrument Serif";letter-spacing:.14em;text-indent:.14em}
+.o-mag .ttl{left:7cqw;bottom:31cqw;color:#fff;font:600 9cqw/1.1 "Pretendard";letter-spacing:-.04em}
+.o-mag .per{right:7cqw;bottom:11cqw;text-align:right;color:#fff;font:500 2.9cqw/1.6 "Pretendard";letter-spacing:.06em;white-space:pre-line}
+.o-b{background:#E9EDEC;color:#1B1A17}
+.o-b .ttl{left:6.8cqw;top:8cqw;font:800 24cqw/.95 "Pretendard";letter-spacing:-.06em}
+.o-b .sub{left:8cqw;top:35.5cqw;font:500 3.2cqw/1.4 "Pretendard"}
+.o-b .ph{left:8cqw;right:8cqw;top:46cqw;height:63cqw}
+.o-b .cnt{left:8cqw;top:112.4cqw;font:400 3.2cqw/1.5 "Pretendard";color:#635F57}
+.o-album{background:#EEE7DA;color:#2E3A57}
+.o-album .pr{position:absolute;left:6cqw;top:6cqw;width:88cqw;height:76cqw;background:#FBFAF5;box-shadow:0 .4cqw 1.2cqw rgba(60,45,25,.28)}
+.o-album .pr img{inset:2.64cqw;width:calc(100% - 5.28cqw);height:calc(100% - 5.28cqw)}
+.o-album .ttl{left:5.4cqw;top:86cqw;font:800 17cqw/1 "SUIT";letter-spacing:-.055em}
+.o-album .per{left:6cqw;top:106.5cqw;font:500 3.5cqw/1.2 "Pretendard";letter-spacing:.08em}
+.o-diary{background:#FBF2DF;color:#22211F}
+.o-diary .ph{left:0;right:0;top:0;height:88cqw}
+.o-diary .ttl{left:9.9cqw;top:97cqw;font:700 13cqw/1 "Spoqa";letter-spacing:-.06em}
+.o-diary .sub{left:10.5cqw;top:115cqw;font:500 3.2cqw/1.5 "Spoqa";letter-spacing:.03em;color:#67625A}
+
+/* ---------- 제안 ---------- */
+.n{--ink:#3A2A1F;--cream:#FFF4E1;color:var(--ink);background:var(--cloth,#E7DCC8);font-family:"NSR"}
+.n .set{box-shadow:0 0 0 .5cqw rgba(50,28,10,.14),0 .9cqw 0 -.1cqw rgba(255,255,255,.28)}
+.n .set::after{content:"";position:absolute;inset:0;box-shadow:inset 0 1.2cqw 1.6cqw -1cqw rgba(30,15,5,.45),inset 1cqw 0 1.4cqw -1cqw rgba(30,15,5,.3)}
+.n .weave{position:absolute;inset:0;background:url(img/linen.png) 0 0/64px;opacity:.34;pointer-events:none}
+.n.onphoto{color:var(--cream)}
+.n-photo .scrim{position:absolute;inset:auto 0 0 0;height:56%;background:linear-gradient(0deg,rgba(52,28,12,.80),rgba(52,28,12,.42) 45%,rgba(52,28,12,0))}
+.n-photo .ttl{left:6.6cqw;bottom:15.5cqw;font:800 19cqw/1 "NSR";letter-spacing:-.03em}
+.n-photo .sub{left:7.4cqw;bottom:8cqw;font:700 3.6cqw/1 "NSR";letter-spacing:.06em;opacity:.92}
+.n-a .ph{left:7cqw;right:7cqw;top:7cqw;height:86cqw}
+.n-a .ttl{left:6.4cqw;top:98.5cqw;font:800 16cqw/1 "NSR";letter-spacing:-.03em}
+.n-a .sub{left:7.2cqw;top:119.5cqw;font:700 3.6cqw/1 "NSR";letter-spacing:.02em;opacity:.82}
+.n-mag .st{position:absolute;inset:0 0 auto 0;height:38%;background:linear-gradient(rgba(52,28,12,.58),rgba(52,28,12,.30) 60%,rgba(52,28,12,0))}
+.n-mag .sb{position:absolute;inset:auto 0 0 0;height:48%;background:linear-gradient(0deg,rgba(52,28,12,.74),rgba(52,28,12,.46) 50%,rgba(52,28,12,0))}
+.n-mag .mast{left:0;right:0;top:8cqw;text-align:center;font:400 17cqw/.9 "Instrument Serif";letter-spacing:.14em;text-indent:.14em}
+.n-mag .ttl{left:7cqw;bottom:30cqw;font:800 10cqw/1.1 "NSR";letter-spacing:-.03em}
+.n-mag .per{right:7cqw;bottom:11cqw;text-align:right;font:700 3.2cqw/1.6 "NSR";letter-spacing:.04em;white-space:pre-line}
+.n-b .ttl{left:7cqw;top:8.5cqw;font:800 20.5cqw/1 "NSR";letter-spacing:-.045em}
+.n-b .sub{left:7.8cqw;top:33cqw;font:700 3.6cqw/1 "NSR";letter-spacing:.02em;opacity:.82}
+.n-b .ph{left:7.5cqw;right:7.5cqw;top:42.5cqw;height:70cqw}
+.n-b .cnt{left:7.8cqw;top:119cqw;font:700 3.4cqw/1 "NSR";opacity:.8}
+.n-album{background:#EEE3D0;color:#2E3A57}
+.n-album .pr{position:absolute;left:6cqw;top:6cqw;width:88cqw;height:78cqw;background:#FFFBF2;border-radius:1cqw;box-shadow:0 .5cqw 1.6cqw rgba(120,72,30,.32)}
+.n-album .pr img{inset:2.64cqw;width:calc(100% - 5.28cqw);height:calc(100% - 5.28cqw)}
+.n-album .ttl{left:5.8cqw;top:89cqw;font:800 16.5cqw/1 "NSR";letter-spacing:-.03em}
+.n-album .per{left:6.4cqw;top:110cqw;font:700 3.6cqw/1.2 "NSR";letter-spacing:.04em;opacity:.8}
+.n-diary{background:#FBF0DC}
+.n-diary .ph{left:0;right:0;top:0;height:90cqw}
+.n-diary .ttl{left:7.6cqw;top:98.5cqw;font:800 16cqw/1 "NSR";letter-spacing:-.03em}
+.n-diary .sub{left:8.4cqw;top:119.5cqw;font:700 3.6cqw/1 "NSR";letter-spacing:.02em;opacity:.8}
+
+/* ---------- 천 견본 ---------- */
+.sw{display:flex;gap:10px;margin-top:22px;align-items:flex-end}
+.sw div{width:118px;height:66px;border-radius:3px;position:relative;overflow:hidden;padding:9px 10px;font:800 13px/1.25 "NSR";box-shadow:0 2px 6px -2px rgba(120,72,30,.4)}
+.sw div::after{content:"";position:absolute;inset:0;background:url(img/linen.png) 0 0/64px;opacity:.34}
+.sw small{display:block;font:700 10.5px/1.4 "NSR";opacity:.85}
+.sw .l{color:#3A2A1F}.sw .d{color:#FFF4E1}
+</style>
+</head>
+<body>
+<h1>테마 6개 표지 — 지금과 제안</h1>
+<p class="lead">일부러 까다로운 사진을 넣었습니다: 차가운 네온 밤, 쨍한 파란 바다, 푸른 해질녘. 윗줄은 지금 테마 CSS 수치 그대로 다시 그린 것, 아랫줄이 제안입니다.</p>
+<div class="grid">
+  <span></span>
+  <div class="th">사진만<small>photo/c1</small></div><div class="th">여백의 책<small>a/c-plate</small></div><div class="th">잡지<small>mag/c-mast</small></div>
+  <div class="th">기록 카드<small>b/c-window</small></div><div class="th">앨범<small>album/cover-board</small></div><div class="th">일기<small>diary/c-window</small></div>
+
+  <div class="rl">지금</div>
+  <div class="pg o-photo"><img src="img/night.jpg" alt=""><div class="scrim"></div><h3 class="ttl">오사카</h3><p class="sub">2025. 11. 14 — 17</p></div>
+  <div class="pg o-a"><div class="ph"><img src="img/dusk.jpg" alt=""></div><h3 class="ttl">캐나다</h3><p class="sub">2025년 12월 18일 – 27일</p></div>
+  <div class="pg o-mag"><img src="img/cebu.jpg" alt="" style="object-position:62% 50%"><div class="st"></div><div class="sb"></div><p class="mast">Travel</p><h3 class="ttl">세부</h3><p class="per">2024년
+4월 27일 – 5월 4일</p></div>
+  <div class="pg o-b"><h3 class="ttl">이탈리아</h3><p class="sub">2024년 9월 28일 – 10월 4일</p><div class="ph"><img src="img/italy.jpg" alt="" style="object-position:30% 50%"></div><p class="cnt">장소 열두 곳, 사진 마흔한 장</p></div>
+  <div class="pg o-album"><div class="pr"><img src="img/people.jpg" alt=""></div><h3 class="ttl">우도</h3><p class="per">2026. 6. 12 – 14</p></div>
+  <div class="pg o-diary"><div class="ph"><img src="img/bali.jpg" alt="" style="object-position:38% 50%"></div><h3 class="ttl">발리</h3><p class="sub">2026년 5월 1일 – 8일</p></div>
+
+  <div class="rl">제안</div>
+  <div class="pg n onphoto n-photo"><img src="img/night.jpg" alt=""><div class="scrim"></div><h3 class="ttl">오사카</h3><p class="sub">2025. 11. 14 – 17</p></div>
+  <div class="pg n n-a" style="--cloth:#EFD9A0"><div class="ph set"><img src="img/dusk.jpg" alt=""></div><h3 class="ttl">캐나다</h3><p class="sub">2025년 12월 18일 – 27일</p><i class="weave"></i></div>
+  <div class="pg n onphoto n-mag"><img src="img/cebu.jpg" alt="" style="object-position:62% 50%"><div class="st"></div><div class="sb"></div><p class="mast">Travel</p><h3 class="ttl">세부</h3><p class="per">2024년
+4월 27일 – 5월 4일</p></div>
+  <div class="pg n n-b" style="--cloth:#E9AE8C"><h3 class="ttl">이탈리아</h3><p class="sub">2024년 9월 28일 – 10월 4일</p><div class="ph set"><img src="img/italy.jpg" alt="" style="object-position:30% 50%"></div><p class="cnt">장소 열두 곳, 사진 마흔한 장</p><i class="weave"></i></div>
+  <div class="pg n n-album"><div class="pr"><img src="img/people.jpg" alt=""></div><h3 class="ttl">우도</h3><p class="per">2026. 6. 12 – 14</p><i class="weave"></i></div>
+  <div class="pg n n-diary"><div class="ph"><img src="img/bali.jpg" alt="" style="object-position:38% 50%"></div><h3 class="ttl">발리</h3><p class="sub">2026년 5월 1일 – 8일</p><i class="weave"></i></div>
+
+  <span></span>
+  <p class="note">꽉 찬 사진 그대로. 검은 그늘을 갈색 그늘로, 흰 글자를 크림색으로.</p>
+  <p class="note">찬 종이(#F4F3EF)를 사진에서 고른 천 색으로. 사진은 천에 눌러 박고 6% 키움.</p>
+  <p class="note">영문 제호는 그대로(잡지의 얼굴). 그늘만 갈색, 한글 제목만 둥근 글자.</p>
+  <p class="note">회청색 종이(#E9EDEC)를 천 색으로. 큰 제목이 위에 있는 짜임은 그대로.</p>
+  <p class="note">이미 가장 따뜻함. 대지색과 인화 모서리만 조금, 제목 글자만 맞춤.</p>
+  <p class="note">종이색 그대로. 제목 글자와 잉크색(검정 → 코코아)만.</p>
+</div>
+
+<div class="sw">
+  <div class="l" style="background:#EFD9A0">버터<small>#EFD9A0 · 찬 밝은 사진</small></div>
+  <div class="l" style="background:#E6C26C">머스터드<small>#E6C26C · 바다·하늘</small></div>
+  <div class="l" style="background:#E9AE8C">살구<small>#E9AE8C · 마을·노을</small></div>
+  <div class="l" style="background:#E7DCC8">오트밀<small>#E7DCC8 · 흐린 날·눈</small></div>
+  <div class="l" style="background:#A8B59A">세이지<small>#A8B59A · 숲·들</small></div>
+  <div class="d" style="background:#9A564C">말린 장미<small>#9A564C · 꽃·단풍</small></div>
+  <div class="d" style="background:#6A4A3A">코코아<small>#6A4A3A · 어두운 따뜻한 사진</small></div>
+  <div class="d" style="background:#36513F">숲<small>#36513F · 어두운 초록</small></div>
+  <div class="d" style="background:#303B55">밤 남색<small>#303B55 · 밤·오로라</small></div>
+</div>
+</body>
+</html>

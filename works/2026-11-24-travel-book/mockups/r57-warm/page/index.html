@@ -1,0 +1,41 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>여행 한 권 따뜻한 책장 시안</title>
+<meta name="claude:search" content="여행 포토북 앱의 책장 홈과 책 표지를 더 따뜻하게 바꾸는 디자인 시안. 지금 화면과 개선안 세 개를 버튼으로 바꿔 가며 나란히 비교하고, 테마 여섯 개 표지를 파란 바다, 밤, 단체 사진으로 견줘 본다.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#171615);--ink:light-dark(#1d1b19,#f2efeb);--sub:light-dark(#625d57,#b5aea6);--line:light-dark(#dedbd7,#3a3734);--on:light-dark(#1d1b19,#f2efeb);--onink:light-dark(#fff,#171615);--soft:light-dark(#f4f3f1,#22201f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;overflow-x:clip}
+main{max-width:980px;margin:auto;padding:28px 16px 80px}h1{font-size:30px;line-height:1.2;margin:0 0 8px;letter-spacing:-.02em}h2{font-size:24px;line-height:1.25;margin:64px 0 6px;letter-spacing:-.01em}h3{font-size:18px;margin:0 0 4px}p{margin:0 0 10px;max-width:66ch}.sub{color:var(--sub)}
+.seg{position:sticky;top:0;z-index:2;display:flex;gap:6px;padding:10px 0;background:var(--bg)}.seg button{flex:1;min-height:46px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:600 15px/1.2 inherit;font-family:inherit;padding:4px 6px;cursor:pointer}.seg button[aria-pressed=true]{background:var(--on);color:var(--onink);border-color:var(--on)}button:focus-visible{outline:3px solid #c0562f;outline-offset:2px}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}figure{margin:0}figcaption{font-weight:600;font-size:15px;margin:0 0 6px}img{display:block;width:100%;height:auto;border-radius:12px}.pair img,.big img,.views img{border:1px solid var(--line)}
+.big{max-width:430px;margin:18px auto 0}.note{margin:18px 0 0;padding:16px;background:var(--soft);border-radius:12px}.note ul{margin:6px 0 0;padding-left:1.1em}.note li{margin:3px 0}
+.views{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px}.views figure{flex:0 0 min(70%,300px);scroll-snap-align:start}
+.cov{border-top:1px solid var(--line);padding:18px 0}.tri{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:start;margin-top:8px;max-width:640px}.tri img{border-radius:4px}.tri figcaption{font-weight:500;font-size:13px;color:var(--sub);margin:6px 0 0}.none{aspect-ratio:3/4;border:1px dashed var(--line);border-radius:4px;display:grid;place-items:center;text-align:center;font-size:13px;color:var(--sub);padding:8px}
+ol{padding-left:1.3em}li{margin:6px 0}
+</style></head><body><main>
+<h1>여행 한 권, 더 따뜻한 책장</h1>
+<p class="sub">Opus와 Fable이 따로 그린 뒤 서로 반박하며 고친 안입니다. 사진은 임시 사진이고 책 네 권은 지금 책장과 같게 맞췄습니다.</p>
+<h2>홈 화면</h2><p>버튼을 누르면 오른쪽 그림이 바뀝니다. 왼쪽은 보내 주신 지금 화면입니다.</p>
+<div class="seg" id="homes" role="group" aria-label="홈 안 고르기"></div>
+<div class="pair"><figure><figcaption>지금</figcaption><img src="i/home-now.jpg" alt="지금 책장 화면"></figure><figure><figcaption id="hc"></figcaption><img id="hi" alt=""></figure></div>
+<div class="note" id="hn"></div>
+<div class="big"><img id="hb" alt=""></div>
+<h2>다른 화면은 이렇게 됩니다</h2><p>나 안의 모습으로 그렸습니다. 옆으로 넘겨 보세요.</p>
+<div class="views" tabindex="0" id="vs"></div>
+<h2>책 표지</h2><p>새하얀 종이 대신 색천을 씌웁니다. 천 색은 앱이 사진에 맞춰 고릅니다. 일부러 따뜻해 보이기 어려운 사진으로 견줬습니다.</p>
+<div class="seg" id="photos" role="group" aria-label="사진 고르기"></div><div id="covers"></div>
+<h2>고를 것</h2>
+<ol><li><b>홈:</b> 가, 나, 다. 추천은 <b>나</b>입니다. 책이 가장 크게 고르게 보이고, 다른 화면도 자연스럽게 이어집니다.</li>
+<li><b>천 색:</b> 밝은 천, 짙은 천. 추천은 <b>짙은 천</b>입니다. 밝은 천은 더 포근하지만 어린이 책에 조금 가깝습니다.</li>
+<li><b>이미 만든 책:</b> 새 표지로 함께 바꿀지, 그대로 둘지. 추천은 <b>내가 만든 책은 바꾸고 선물 받은 책은 그대로</b>입니다.</li></ol>
+<div class="note"><h3>아직 모르는 것</h3><ul><li>그림으로만 확인했고 실제 폰에서는 아직 보지 않았습니다.</li><li>책 속 쪽은 이번에 그리지 않았습니다. 표지를 고르시면 제목 글꼴과 종이색을 맞추겠습니다.</li><li>「사진만」 표지는 가로로 넓은 단체 사진의 양 끝 사람이 잘릴 수 있습니다. 지금도 그렇고, 만들 때 함께 풀어야 합니다.</li></ul></div>
+</main><script>{
+const $=i=>document.getElementById(i);
+const H=[["a","가","아치 책장",["가장 최근 책 한 권을 크게 세우고, 옆에 언제 며칠 다녀왔는지 적습니다.","지금의 아치 칸을 살리되 돌 대신 볕 드는 벽과 나무 선반으로 바꿉니다.","아쉬운 점: 나머지 책은 지금보다 조금 작아집니다."]],["b","나","창가 책장",["아치 칸을 없애고 벽에 나무 선반만 둡니다. 책이 지금보다 약 30% 넓어집니다.","첫 선반 뒤에 창으로 든 볕이 비칩니다.","아쉬운 점: 볕이 폰에서 얼룩처럼 보이면 빼야 합니다."]],["c","다","저녁 등불",["벽을 짙은 녹색으로 칠하고 등불 하나를 켭니다. 표지 색이 가장 잘 삽니다.","셋 중 가장 대담합니다.","아쉬운 점: 홈만 어둡고 책 만들기 화면은 밝아서, 넘어갈 때 분위기가 바뀝니다."]]];
+const P=[["sea","파란 바다"],["night","어두운 밤"],["group","단체 사진"]];
+const T=[["photo","사진만"],["a","여백의 책"],["mag","잡지"],["b","기록 카드"],["album","앨범"],["diary","일기"]];
+const V=["연도별 보기","한 권씩 보기","빈 책장","만드는 중"];
+const seg=(id,arr,cur,f)=>{$(id).innerHTML=arr.map(a=>`<button type="button" data-k="${a[0]}">${a[2]?a[1]+" · "+a[2]:a[1]}</button>`).join('');const go=k=>{$(id).querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k));f(k)};$(id).onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.k)};go(cur)};
+seg('homes',H,'b',k=>{const h=H.find(x=>x[0]===k);$('hc').textContent=h[1]+" · "+h[2];for(const i of['hi','hb']){$(i).src=`i/home-${k}.jpg`;$(i).alt=h[2]+" 시안"}$('hn').innerHTML=`<h3>${h[1]} · ${h[2]}</h3><ul>${h[3].map(x=>`<li>${x}</li>`).join('')}</ul>`});
+$('vs').innerHTML=V.map((v,i)=>`<figure><figcaption>${v}</figcaption><img src="i/view-${i}.jpg" alt="${v} 시안"></figure>`).join('');
+seg('photos',P,'sea',p=>{$('covers').innerHTML=T.map(([t,n])=>`<section class="cov"><h3>${n}</h3><div class="tri">${[["now","지금"],["light","밝은 천"],["deep","짙은 천"]].map(([k,l])=>`<figure>${t==="album"&&k==="deep"?'<div class="none">밝은 천과 같은 짜임에 짙은 색</div>':`<img src="i/${t}-${p}-${k}.jpg" alt="${n} ${l}">`}<figcaption>${l}</figcaption></figure>`).join('')}</div></section>`).join('')});
+}</script></body></html>

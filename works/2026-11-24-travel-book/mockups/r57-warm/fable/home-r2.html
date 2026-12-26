@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>여행 한 권 · A 볕 드는 벽감 r2 (fable)</title>
+<link rel="stylesheet" href="covers-r2.css">
+<style>
+/* r57 fable round 2, plan A: the alcove stays, the structure changes. The newest book stands alone in a round arch with its
+   facts beside it; the earlier ones stand three to a shelf. 412 x 892. No script, no network. */
+:root{
+  --wall1:#FAF2E6; --wall2:#F2E3D0; --ink:#3A2A1F; --ink2:#735C4A;
+  --n1:#F2DCC2; --n2:#E8C5A2; --n3:#DBB18C; --oak1:#E3BE90; --oak2:#CDA173; --oak3:#B5875A; --sh:120,72,30;
+  --f:"NSR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:#2a2521}
+.phone{position:relative;width:412px;height:892px;overflow:hidden;font-family:var(--f);color:var(--ink);font-variant-numeric:tabular-nums;word-break:keep-all;
+  background:radial-gradient(120% 62% at 0% 0%,rgba(255,250,238,.95),rgba(255,250,238,0) 62%),linear-gradient(180deg,var(--wall1),var(--wall2))}
+.phone::before{content:"";position:absolute;inset:0;background:url(img/plaster.png) 0 0/80px;opacity:.7;pointer-events:none}
+.head{position:relative;display:flex;align-items:flex-start;padding:44px 12px 0 24px}
+.head h1{margin:0;font:800 27px/1.2 var(--f);letter-spacing:-.02em}
+.head p{margin:4px 0 0;font:700 13.5px/1.3 var(--f);color:var(--ink2)}
+.head .sp{flex:1}
+.ib{width:48px;height:48px;display:grid;place-items:center;color:var(--ink2)}
+.ib.mode i{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;color:var(--ink);background:rgba(255,250,240,.86);box-shadow:0 0 0 1px rgba(var(--sh),.12),0 3px 8px -3px rgba(var(--sh),.35)}
+
+/* an alcove: sunlit plaster, low sun from the upper left (the lit patch is the alcove's own shape moved down-right) */
+.alcove{position:relative;overflow:hidden;
+  background:radial-gradient(70% 60% at 36% 4%,rgba(255,244,224,.9),rgba(255,244,224,0)),linear-gradient(180deg,var(--n1),var(--n2) 62%,var(--n3));
+  box-shadow:0 0 0 1px rgba(255,255,255,.6),inset 0 14px 22px -10px rgba(var(--sh),.42),inset 14px 0 22px -12px rgba(var(--sh),.32),inset -12px 0 20px -12px rgba(var(--sh),.12)}
+.alcove::before{content:"";position:absolute;inset:0;border-radius:inherit;transform:translate(24px,30px);background:rgba(255,240,212,.62);filter:blur(13px)}
+.books{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:center;align-items:flex-end}
+.board{position:relative;height:12px;margin:0 -7px;border-radius:2px 2px 4px 4px;background:linear-gradient(180deg,var(--oak1),var(--oak2) 45%,var(--oak3));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 1px 0 rgba(var(--sh),.35),0 8px 12px -5px rgba(var(--sh),.42),0 18px 24px -12px rgba(var(--sh),.30)}
+
+/* a book standing on the board */
+.book{position:relative;flex:none;border-radius:2px 5px 5px 2px;
+  box-shadow:0 0 0 .5px rgba(70,40,15,.20),1px 1.4px 0 rgba(60,35,15,.38),0 2px 3px rgba(var(--sh),.20),3px 8px 12px -3px rgba(var(--sh),.32),8px 20px 28px -12px rgba(var(--sh),.40)}
+.book::before{content:"";position:absolute;right:-4px;top:4px;bottom:4px;width:6px;border-radius:0 1px 1px 0;
+  background:repeating-linear-gradient(90deg,#F8F1E4 0 .8px,#D9CBB2 .8px 1.6px);box-shadow:1.5px 0 0 rgba(70,48,30,.55)}
+.book::after{content:"";position:absolute;left:-3%;right:-5%;bottom:-3px;height:7px;border-radius:50%;background:rgba(var(--sh),.55);filter:blur(3px);z-index:-1}
+/* 선물: a ribbon marker standing out of the top of the book (it no longer covers the title) */
+.mark{position:absolute;right:16px;top:-8px;width:20px;height:38px;background:#F3C552;z-index:1;
+  clip-path:polygon(0 0,100% 0,100% 100%,50% 82%,0 100%);box-shadow:inset 0 9px 6px -6px rgba(120,72,30,.5)}
+
+/* the newest book: one round arch, its facts on the wall beside it */
+.hero{position:relative;display:flex;align-items:flex-end;margin:12px 18px 0;gap:22px}
+.hero .col{width:226px;flex:none}
+.hero .alcove{height:318px;border-radius:113px 113px 5px 5px}
+.hero .book{width:172px;height:229px}
+.hero .say{padding-bottom:30px}
+.say .k{margin:0;font:700 12.5px/1.3 var(--f);color:var(--ink2)}
+.say .w{margin:6px 0 0;font:800 25px/1.2 var(--f);letter-spacing:-.02em}
+.say .d{margin:6px 0 0;font:700 14px/1.45 var(--f);color:var(--ink2)}
+.say .g{margin:12px 0 0;font:700 13px/1.3 var(--f);color:#8A4A38;display:flex;align-items:center;gap:6px}
+.say .g i{width:9px;height:15px;background:#E2B23E;clip-path:polygon(0 0,100% 0,100% 100%,50% 80%,0 100%)}
+
+/* the earlier books: three to a shelf */
+.lab{margin:26px 24px 0;font:800 13.5px/1.3 var(--f);color:var(--ink2)}
+.row{position:relative;margin:8px 18px 0}
+.row .alcove{height:190px;border-radius:96px 96px 5px 5px/44px 44px 5px 5px}
+.row .books{gap:16px}
+.row .book{width:109px;height:145px}
+.caps{display:flex;justify-content:center;gap:16px;margin-top:13px}
+.caps p{width:109px;margin:0;text-align:center;font:800 12.5px/1.5 var(--f);color:var(--ink)}
+.caps b{display:block;font-weight:700;font-size:12px;color:var(--ink2)}
+
+.pill{position:absolute;bottom:24px;display:flex;align-items:center;gap:8px;font-family:var(--f)}
+.pill.in{left:20px;height:50px;padding:0 20px 0 17px;border-radius:25px;background:#FFF9EE;color:var(--ink);font-weight:800;font-size:14.5px;box-shadow:0 0 0 1px rgba(var(--sh),.14),0 8px 18px -8px rgba(var(--sh),.45)}
+.pill.new{right:20px;height:54px;padding:0 23px 0 18px;border-radius:27px;background:#4A3427;color:#FFF4E1;font-weight:800;font-size:15.5px;box-shadow:0 12px 22px -10px rgba(74,40,14,.7)}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="head">
+    <div><h1>여행 네 권</h1><p>사진 183장이 담겨 있어요</p></div>
+    <span class="sp"></span>
+    <span class="ib" aria-label="설정"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.5-2-3.4-2.4.9a7.6 7.6 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5a7.6 7.6 0 0 0-2.6 1.5l-2.4-.9-2 3.4 2 1.5a7.6 7.6 0 0 0 0 3l-2 1.5 2 3.4 2.4-.9a7.6 7.6 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.6 7.6 0 0 0 2.6-1.5l2.4.9 2-3.4z"/></svg></span>
+    <span class="ib mode" aria-label="보기: 진열"><i><svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3" width="4.5" height="8" rx=".9"/><rect x="9" y="3" width="4.5" height="8" rx=".9"/><path d="M1 13.5h14"/></svg></i></span>
+  </div>
+
+  <div class="hero">
+    <div class="col">
+      <div class="alcove"><div class="books">
+        <div class="book"><span class="mark"></span><div class="cv half" style="--cloth:#E9AE8C">
+          <h3 class="ttl">발리</h3><p class="sub">5월 1일 – 8일</p>
+          <div class="ph edge"><img src="img/r2-bali.jpg" alt="" style="object-position:40% 46%"></div><div class="fin"></div>
+        </div></div>
+      </div></div>
+      <div class="board"></div>
+    </div>
+    <div class="say">
+      <p class="k">가장 최근 여행</p>
+      <p class="w">올해 5월</p>
+      <p class="d">7박 8일 · 35쪽</p>
+      <p class="g"><i></i>지우 님의 선물</p>
+    </div>
+  </div>
+
+  <p class="lab">그 전에 다녀온 곳</p>
+  <div class="row">
+    <div class="alcove"><div class="books">
+      <div class="book"><div class="cv half" style="--cloth:#EBCB7C">
+        <h3 class="ttl">캐나다</h3><p class="sub">12월 18일 – 27일</p>
+        <div class="ph edge"><img src="img/r2-canada.jpg" alt="" style="object-position:22% 50%"></div><div class="fin"></div>
+      </div></div>
+      <div class="book"><div class="cv card deep" style="--cloth:#36513F">
+        <h3 class="ttl">이탈리아</h3><p class="sub">2024. 9. 28 – 10. 4</p>
+        <div class="ph set"><img src="img/r2-italy.jpg" alt="" style="object-position:30% 50%"></div><p class="cnt">장소 열두 곳, 사진 마흔한 장</p><div class="fin"></div>
+      </div></div>
+      <div class="book"><div class="cv spine deep" style="--cloth:#9A564C">
+        <div class="ph"><img src="img/r2-cebu.jpg" alt="" style="object-position:34% 50%"></div>
+        <div class="tab"><h3>세부</h3><p>4. 27 – 5. 4</p></div><div class="fin"></div>
+      </div></div>
+    </div></div>
+    <div class="board"></div>
+    <div class="caps"><p>작년 12월<b>9박 10일</b></p><p>2024년 9월<b>6박 7일</b></p><p>2024년 4월<b>7박 8일</b></p></div>
+  </div>
+
+  <div class="pill in"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="9" width="17" height="11" rx="2"/><path d="M3.5 13h17M12 9v11M12 9c-1.2-3.4-5-3.6-5-1.5S10 9 12 9zm0 0c1.2-3.4 5-3.6 5-1.5S14 9 12 9z"/></svg>선물 받기</div>
+  <div class="pill new"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 3v12M3 9h12"/></svg>새 책</div>
+</div>
+</body>
+</html>

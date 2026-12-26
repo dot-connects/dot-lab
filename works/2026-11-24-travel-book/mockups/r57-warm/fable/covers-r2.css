@@ -1,0 +1,60 @@
+/* r57 fable round 2: one cloth-bound cover per theme. Shared by home-r2.html, home-c.html and covers-r2.html.
+   .cv = the cover (3:4, any width, lengths in cqw). --cloth = the cloth, --on = the type on it (cocoa on light cloth, cream on deep).
+   Rules: every cover shows cloth somewhere; photos keep square corners and are never smaller than half the cover
+   (full-bleed ones lose only the 10cqw spine); the weave lies on the cloth only, never on the photo. */
+@font-face{font-family:"NSR";font-weight:700;src:url(fonts/NanumSquareRoundB-ksx.woff2)}
+@font-face{font-family:"NSR";font-weight:800;src:url(fonts/NanumSquareRoundEB-ksx.woff2)}
+@font-face{font-family:"Instrument Serif";src:url(../../../app/assets/book/fonts/InstrumentSerif-Regular.woff2)}
+
+.cv{position:absolute;inset:0;container-type:inline-size;overflow:hidden;border-radius:2px 5px 5px 2px;
+  --cloth:#E7DCC8;--on:#3A2A1F;background:var(--cloth);color:var(--on);font-family:"NSR",sans-serif;word-break:keep-all}
+.cv.deep{--on:#FFF4E1}
+.cv::before,.cv .tab::before{content:"";position:absolute;inset:0;background:url(img/linen.png) 0 0/64px;opacity:.36;pointer-events:none}
+.cv img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.cv p,.cv h3{position:absolute;margin:0;white-space:nowrap}
+.cv .ph{position:absolute;overflow:hidden;background:#cdbfa9}
+/* a photo pressed into the cloth: dark hairline round it, shade inside its top and left edges (no white border, no drop shadow) */
+.cv .set{box-shadow:0 0 0 .5cqw rgba(50,28,10,.16),0 .9cqw 0 -.1cqw rgba(255,255,255,.26)}
+.cv .set::after,.cv .edge::after{content:"";position:absolute;inset:0;box-shadow:inset 0 1.3cqw 1.8cqw -1cqw rgba(30,15,5,.5),inset 1cqw 0 1.4cqw -1cqw rgba(30,15,5,.3)}
+.cv .sub,.cv .cnt{font:700 3.6cqw/1 "NSR";letter-spacing:.02em;opacity:.84}
+
+/* 제목 위 + 사진 아래 (the operator's 발리·캐나다): cloth above with the title, the photo fills the lower 55% to three edges */
+.half .ttl{left:7.2cqw;top:9.5cqw;font:800 25cqw/1 "NSR";letter-spacing:-.04em}
+.half .sub{left:8.2cqw;top:40cqw}
+.half .ph{left:0;right:0;top:60cqw;bottom:0}
+/* 사진만 photo/c1: quarter binding. A cloth spine, the photo to the other three edges, the title on a cloth tab that grows out of the spine */
+.spine .ph{left:10cqw;right:0;top:0;bottom:0}
+.spine .tab{position:absolute;left:10cqw;bottom:10cqw;padding:4.4cqw 7cqw 4.6cqw 5cqw;border-radius:0 3.5cqw 3.5cqw 0;background:var(--cloth);color:var(--on);
+  box-shadow:.4cqw .8cqw 2.2cqw rgba(40,20,5,.34)}
+.spine .tab h3,.spine .tab p{position:relative}
+.spine .tab h3{font:800 17cqw/1 "NSR";letter-spacing:-.03em}
+.spine .tab p{margin-top:2.6cqw;font:700 3.6cqw/1 "NSR";letter-spacing:.02em;opacity:.84}
+/* 여백의 책 a/c-plate: a big square photo set in the cloth, the title under it */
+.plate .ph{left:7cqw;right:7cqw;top:7cqw;height:86cqw}
+.plate .ttl{left:6.4cqw;top:98.5cqw;font:800 16cqw/1 "NSR";letter-spacing:-.03em}
+.plate .sub{left:7.2cqw;top:119.5cqw}
+/* 잡지 mag/c-mast: the masthead on a cloth band, the photo below it to the edges, the title on a brown (not black) shade */
+.mag .ph{left:0;right:0;top:30cqw;bottom:0}
+.mag .mast{left:0;right:0;top:6.4cqw;text-align:center;font:400 17cqw/1 "Instrument Serif",serif;letter-spacing:.14em;text-indent:.14em;text-transform:uppercase}
+.mag .sb{position:absolute;inset:auto 0 0 0;height:44%;background:linear-gradient(0deg,rgba(52,28,12,.82),rgba(52,28,12,.44) 50%,rgba(52,28,12,0))}
+.mag .ttl{left:7cqw;bottom:16cqw;font:800 13cqw/1 "NSR";letter-spacing:-.03em;color:#FFF4E1}
+.mag .sub{left:7.6cqw;bottom:8.6cqw;color:#FFF4E1;opacity:.92}
+/* 기록 카드 b/c-window: the big title on top, the photo set in under it (50% of the cover), the count line at the foot */
+.card .ttl{left:7cqw;top:8cqw;font:800 20.5cqw/1 "NSR";letter-spacing:-.045em}
+.card .sub{left:7.8cqw;top:31.5cqw}
+.card .ph{left:7.5cqw;right:7.5cqw;top:39.5cqw;height:78cqw}
+.card .cnt{left:7.8cqw;top:122.6cqw;font-size:3.4cqw}
+/* 앨범 album/cover-board: the white-bordered print stays (the theme's own mark), the board becomes cloth */
+.board .pr{position:absolute;left:6cqw;top:6cqw;width:88cqw;height:80cqw;background:#FFFBF2;border-radius:1cqw;box-shadow:0 .5cqw 1.8cqw rgba(60,30,10,.36)}
+.board .pr img{inset:2.64cqw;width:calc(100% - 5.28cqw);height:calc(100% - 5.28cqw)}
+.board .ttl{left:6cqw;top:91.5cqw;font:800 16.5cqw/1 "NSR";letter-spacing:-.03em}
+.board .sub{left:6.8cqw;top:113cqw}
+/* 일기 diary/c-window: the photo on top to three edges, a cloth foot with the title */
+.foot .ph{left:0;right:0;top:0;height:86cqw}
+.foot .ttl{left:7.6cqw;top:96cqw;font:800 16cqw/1 "NSR";letter-spacing:-.03em}
+.foot .sub{left:8.4cqw;top:117.5cqw}
+
+/* board marks for a book standing on the shelf (not on the flat sheet): hinge groove, top light */
+.fin{position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+  background:linear-gradient(90deg,rgba(40,20,5,.16) 0,rgba(40,20,5,.02) 1.2%,rgba(255,255,255,.14) 2.6%,rgba(255,255,255,.03) 3.8%,rgba(40,20,5,.20) 4.6%,rgba(40,20,5,.07) 5.3%,rgba(255,255,255,.16) 6.1%,rgba(255,255,255,0) 8.5%),
+    linear-gradient(180deg,rgba(255,250,235,.14),rgba(255,250,235,0) 30%,rgba(40,20,5,0) 70%,rgba(40,20,5,.10))}
