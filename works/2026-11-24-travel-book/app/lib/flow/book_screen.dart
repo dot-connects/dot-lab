@@ -247,7 +247,7 @@ class _BookScreenState extends State<BookScreen> {
       onGift: b.gifted ? null : () => giftBook(context, app, b),
       giftLocked: !b.unlocked || !b.written,
       previewTitle: locked ? '마음에 들면 확정해 주세요' : null,
-      previewNote: locked ? (b.paid ? '확정하면 끝까지 볼 수 있어요. 확정하기 전에는 전액 환불돼요.' : '확정하면 끝까지 볼 수 있어요. 무료 $freeBooks권 중 1권을 써요.') : null,
+      previewNote: locked ? (b.paid ? '확정하면 끝까지 볼 수 있어요. 확정하기 전에는 전액 환불돼요.' : freeBooks > 0 ? '확정하면 끝까지 볼 수 있어요. 무료 $freeBooks권 중 1권을 써요.' : '확정하면 끝까지 볼 수 있어요.') : null,
       confirmLabel: '확정하고 끝까지 보기',
       refundLabel: b.paid ? '취소하고 환불받기' : '취소하고 지우기',
       onConfirm: canUnlock ? _confirm : null,
