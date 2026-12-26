@@ -1,0 +1,69 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>여행 한 권 책 모양 시안</title>
+<meta name="claude:search" content="여행 포토북 앱 책장에서 표지는 그대로 두고 책의 모양만 둥글고 따뜻하게 바꾸는 디자인 시안. 지금 모양과 세 가지 모양을 버튼으로 바꿔 보고, 둥근 정도를 막대로 조절한다.">
+<style>
+@font-face{font-family:NSR;font-weight:700;src:url(i/NanumSquareRoundB.woff2)}@font-face{font-family:NSR;font-weight:800;src:url(i/NanumSquareRoundEB.woff2)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#171615);--ink:light-dark(#1d1b19,#f2efeb);--sub:light-dark(#625d57,#b5aea6);--line:light-dark(#dedbd7,#3a3734);--soft:light-dark(#f4f3f1,#22201f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;overflow-x:clip}
+main{max-width:860px;margin:auto;padding:28px 16px 80px}h1{font-size:30px;line-height:1.2;margin:0 0 8px;letter-spacing:-.02em}h2{font-size:23px;line-height:1.25;margin:56px 0 6px}p{margin:0 0 10px;max-width:64ch}.sub{color:var(--sub)}
+.bar{position:sticky;top:0;z-index:9;background:var(--bg);padding:10px 0 8px;border-bottom:1px solid var(--line);margin-bottom:16px}
+.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.seg button{min-height:46px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:600 14.5px/1.2 inherit;font-family:inherit;padding:4px;cursor:pointer}.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}button:focus-visible,input:focus-visible{outline:3px solid #c0562f;outline-offset:2px}
+.rng{display:flex;align-items:center;gap:12px;min-height:44px;margin-top:6px;font-size:15px}.rng input{flex:1;height:32px;accent-color:#a5583a}
+#desc{min-height:3.2em}
+.fit{max-width:412px;margin:auto}
+/* phone: home B from r57 */
+.scr{position:relative;width:412px;height:860px;overflow:hidden;color:#3B281C;font-family:NSR,sans-serif;border-radius:18px;background:linear-gradient(180deg,#F9F1E4,#F3E7D5 60%,#EBDBC4)}
+.hd{position:relative;padding:34px 12px 0 26px;display:flex;height:112px}.hd b{display:block;font:800 27px/1.15 NSR;letter-spacing:-.04em}.hd span{font-size:14px;color:#6E5443}.hd i{margin-left:auto;display:flex}.hd svg{width:48px;height:48px;padding:12.5px;fill:none;stroke:#3B281C;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.sun{position:absolute;left:0;top:98px;width:412px;height:290px}
+.row{position:relative;padding-top:44px}.row+.row{padding-top:20px}.bks{position:relative;z-index:2;display:flex;gap:28px;padding-left:34px;margin-bottom:-7px}
+.plank{position:relative;z-index:1;margin:0 14px;height:19px;border-radius:9px;background:linear-gradient(180deg,#DDB385 0,#D3A676 7px,#EBCBA2 8px,#BE8A5B 10px,#AF7B4F 15px,#9C6A40)}
+.plank::after{content:"";position:absolute;left:12px;right:-8px;top:100%;height:14px;background:linear-gradient(180deg,rgba(112,68,34,.32),rgba(112,68,34,0));filter:blur(4px)}
+.cap{display:flex;gap:28px;padding:17px 0 0 36px;height:58px}.cap div{width:158px;font-size:13px;line-height:1.35;color:#6E5443}.cap b{display:block;font:700 14px/1.4 NSR;color:#3B281C}
+.btn{position:absolute;bottom:22px;height:52px;border-radius:26px;display:flex;align-items:center;font:800 15.5px/1 NSR;padding:0 24px}.b1{left:20px;background:#FFFAF0;box-shadow:0 5px 12px -5px rgba(90,52,24,.45)}.b2{right:20px;background:#523626;color:#FFF4E2;box-shadow:0 7px 16px -7px rgba(70,36,14,.75)}
+/* books. --r = roundness 0..1 */
+.bk{position:relative;width:158px;aspect-ratio:3/4;flex:none}.bk>*{position:absolute}.cv{inset:0;overflow:hidden;z-index:2}.cv img{width:100%;height:100%;display:block}.cv::after{content:"";position:absolute;inset:0;border-radius:inherit}
+.gift{z-index:3;right:14px;top:-5px;width:23px;height:35px;background:#B0563A;clip-path:polygon(0 0,100% 0,100% 100%,50% 80%,0 100%)}
+.s0 .cv{border-radius:1px 3px 3px 1px;box-shadow:.7px 1px 0 rgba(35,25,16,.42),0 2px 2px rgba(40,26,12,.2),2px 7px 12px -3px rgba(40,26,12,.3),7px 18px 30px -12px rgba(40,26,12,.36)}
+.s0 .cv::after{background:linear-gradient(90deg,rgba(0,0,0,.2),rgba(0,0,0,.02) 1.2%,rgba(255,255,255,.12) 2.6%,rgba(0,0,0,.3) 4.6%,rgba(0,0,0,.12) 5.3%,rgba(255,255,255,.2) 6.1%,transparent 8.5%)}
+.s0 .pg{right:-3px;top:3px;bottom:3px;width:5px;background:repeating-linear-gradient(90deg,#F6F1E7 0 .8px,#CFC5B2 .8px 1.5px)}
+.pg2{display:none}
+.s1 .cv,.s2 .cv,.s3 .cv{box-shadow:0 1px 1px rgba(90,52,24,.25)}
+.sh{display:none}.s1 .sh,.s2 .sh,.s3 .sh{display:block;left:5%;right:-7%;top:6%;bottom:-1%;border-radius:18px;background:rgba(122,76,40,.42);filter:blur(9px)}
+/* 1 thick hardback */
+.s1 .cv{border-radius:calc(2px + 5px*var(--r)) calc(4px + 14px*var(--r)) calc(4px + 14px*var(--r)) calc(2px + 5px*var(--r))}
+.s1 .cv::after{background:linear-gradient(90deg,rgba(70,40,18,.15),transparent 3%,rgba(70,40,18,.2) 5%,rgba(255,250,238,.2) 6.4%,transparent 8%);box-shadow:inset 0 1.5px 1px rgba(255,252,244,.55),inset -1.5px -1.5px 2px rgba(90,52,24,.2)}
+.s1 .pg{right:-6px;top:4px;bottom:0;width:30px;border-radius:0 calc(3px + 12px*var(--r)) calc(3px + 12px*var(--r)) 0;background:repeating-linear-gradient(90deg,#FFF9EC 0 1px,#E3D2B6 1px 2px)}
+.s1 .pg2{display:block;left:3px;right:-8.5px;top:1px;bottom:-3px;border-radius:calc(2px + 5px*var(--r)) calc(4px + 14px*var(--r)) calc(4px + 14px*var(--r)) calc(2px + 5px*var(--r));background:color-mix(in srgb,var(--e) 72%,#8a6a4c)}
+/* 2 padded album */
+.s2 .cv{border-radius:calc(4px + 18px*var(--r))}
+.s2 .cv::after{background:linear-gradient(90deg,transparent 3%,rgba(70,40,18,.12) 5.2%,rgba(255,250,238,.16) 7%,transparent 9%);box-shadow:inset 2px 3px 5px rgba(255,252,244,.6),inset -4px -5px 9px rgba(96,56,26,.26)}
+.s2 .pg{left:9px;right:-5px;top:6px;bottom:-3px;border-radius:calc(4px + 17px*var(--r));background:#FFF6E4;box-shadow:inset -2px -2px 0 #E6D3B4}
+.s2 .pg2{display:block;left:5px;right:-8px;top:4px;bottom:-6px;border-radius:calc(4px + 19px*var(--r));background:color-mix(in srgb,var(--e) 74%,#8a6a4c)}
+/* 3 round spine */
+.s3 .cv{left:9px;border-radius:0 calc(4px + 13px*var(--r)) calc(4px + 13px*var(--r)) 0}
+.s3 .cv::after{background:linear-gradient(90deg,rgba(70,40,18,.26),rgba(70,40,18,.05) 3%,rgba(255,250,238,.2) 5%,transparent 9%);box-shadow:inset 0 1.5px 1px rgba(255,252,244,.5),inset -1.5px -1.5px 2px rgba(90,52,24,.2)}
+.s3 .sp{display:block;z-index:1;left:-5px;top:-1px;bottom:-1px;width:17px;border-radius:calc(3px + 6px*var(--r)) 2px 2px calc(3px + 6px*var(--r))/calc(3px + 9px*var(--r)) 0 0 calc(3px + 9px*var(--r));background:linear-gradient(90deg,rgba(80,46,20,.38),rgba(255,250,238,.38) 38%,rgba(80,46,20,.04) 62%,rgba(80,46,20,.4)),var(--e)}.sp{display:none}
+.s3 .pg{right:-6px;top:4px;bottom:0;width:30px;border-radius:0 calc(3px + 11px*var(--r)) calc(3px + 11px*var(--r)) 0;background:repeating-linear-gradient(90deg,#FFF9EC 0 1px,#E3D2B6 1px 2px)}
+.s3 .pg2{display:block;left:-1px;right:-8.5px;top:1px;bottom:-3px;border-radius:calc(3px + 6px*var(--r)) calc(4px + 13px*var(--r)) calc(4px + 13px*var(--r)) calc(3px + 6px*var(--r));background:color-mix(in srgb,var(--e) 72%,#8a6a4c)}
+.close{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px}.close figure{margin:0;padding:26px 0 14px;border-radius:14px;background:#F3E7D5;color:#3B281C;display:grid;justify-items:center;gap:18px}.close figcaption{font:700 15px/1.3 NSR}
+.note{padding:16px;background:var(--soft);border-radius:12px}ol{padding-left:1.3em;margin:6px 0}
+</style></head><body><main>
+<h1>여행 한 권, 책 모양</h1><p class="sub">표지는 지금 그대로입니다. 책이라는 물건의 모서리, 두께, 책등, 그림자만 바꿨습니다. 홈은 고르신 「나 · 창가 책장」이고 사진은 임시 사진입니다.</p>
+<div class="bar"><div class="seg" id="seg" role="group" aria-label="책 모양"></div><label class="rng" for="r"><span>덜 둥글게</span><input id="r" type="range" min="0" max="100" value="60" aria-label="둥근 정도"><span>더 둥글게</span></label></div>
+<p id="desc"></p><div class="fit" id="fit"><div class="scr" id="scr"></div></div>
+<h2>나란히 보기</h2><p>위의 막대를 움직이면 여기도 함께 둥글어집니다.</p><div class="close" id="close"></div>
+<h2>고를 것</h2><div class="note"><ol><li>모양: 1, 2, 3 가운데 하나</li><li>둥근 정도: 막대가 지금 자리(가운데 조금 오른쪽)면 되는지, 더 둥글게인지</li></ol>추천은 <b>1 · 도톰한 책</b>입니다. 책다움을 지키면서 모서리가 부드럽고, 표지 글자와 사진이 가장 덜 가려집니다.</div>
+</main><script>{
+const $=i=>document.getElementById(i);
+const S=[["지금","얇고 모서리가 거의 직각입니다. 책등 옆에 검은 홈이 있습니다."],["1 도톰한 책","두꺼운 양장본입니다. 모서리를 둥글리고 속지를 두껍게 보이게 했습니다. 검은 홈은 부드러운 눌림으로 바꿨습니다."],["2 폭신한 책","솜을 넣은 아기 앨범처럼 네 모서리가 모두 둥글고 표지가 살짝 부풀었습니다. 가장 귀엽고 포근합니다."],["3 둥근 책등","왼쪽에 둥근 책등이 보입니다. 책등은 표지 색을 이어받습니다. 가장 입체적입니다."]];
+const B={bali:"#EDE8DE",canada:"#EDE8DE",italy:"#DFE4E1",cebu:"#3E87A3"},N={bali:"발리",canada:"캐나다",italy:"이탈리아",cebu:"세부"};let cur=1;
+const bk=(k,s,g)=>`<div class="bk s${s}" style="--e:${B[k]}"><i class="sh"></i><i class="pg2"></i><i class="pg"></i><i class="sp"></i><div class="cv"><img src="i/${k}.jpg" alt="${N[k]} 책"></div>${g?'<i class="gift"></i>':''}</div>`;
+const row=(a,b,c,d,g)=>`<div class="row"><div class="bks">${bk(a,cur,g)}${bk(b,cur)}</div><div class="plank"></div><div class="cap"><div>${c}</div><div>${d}</div></div></div>`;
+const draw=()=>{$('scr').innerHTML=`<svg class="sun" viewBox="0 0 412 290" aria-hidden="true"><g fill="#FFF8E4" style="filter:blur(2.2px)"><path d="M196 10L294 22L262 130L164 118zM303 23L401 35L369 143L271 131zM161 127L259 139L227 247L129 235zM268 140L366 152L334 260L236 248z"/></g></svg><div class="hd"><div><b>내 책장</b><span>여행 네 권, 사진 183장</span></div><i><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.6" height="12" rx="1.2"/><rect x="13.4" y="4" width="6.6" height="12" rx="1.2"/><path d="M3 20h18"/></svg></i></div>`+row('bali','canada','<b>5월, 7박 8일</b>지우 님의 선물','<b>2025년 12월, 9박 10일</b>',1)+row('italy','cebu','<b>2024년 9월, 6박 7일</b>','<b>2024년 4월, 7박 8일</b>')+'<div class="btn b1">선물 받기</div><div class="btn b2">+ 새 책</div>';
+$('desc').textContent=S[cur][1];$('seg').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',i===cur))};
+$('seg').innerHTML=S.map(s=>`<button type="button">${s[0]}</button>`).join('');$('seg').onclick=e=>{const i=[...$('seg').children].indexOf(e.target.closest('button'));if(i>=0){cur=i;draw()}};
+$('close').innerHTML=S.map((s,i)=>`<figure>${bk('italy',i)}<figcaption>${s[0]}</figcaption></figure>`).join('');
+const setR=()=>document.documentElement.style.setProperty('--r',$('r').value/60);$('r').oninput=setR;setR();
+const fit=()=>{$('scr').style.zoom=Math.min(1,$('fit').clientWidth/412)};addEventListener('resize',fit);fit();
+if(/^#s[0-3]$/.test(location.hash))cur=+location.hash[2];draw();
+}</script></body></html>
