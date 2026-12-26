@@ -10,16 +10,16 @@ compatibility_flags = ["nodejs_compat"]
 PACKAGE = "kr.dot.tripbook"
 MODEL = "gpt-5.4"
 # month ceiling in cents ("0" = AI off), books a day for everyone
-MONTH_CENTS = "1000"
-DAY_BOOKS = "20"
-WRITE_DAY = "60"
+MONTH_CENTS = "5000"
+DAY_BOOKS = "60"
+WRITE_DAY = "180"
 REWRITE_DAY = "200"
 # /layout may ask for another model/effort (body.test) while models are compared; off since 11-27 (comparison done)
 ALLOW_TEST = "0"
 # /layout reasoning effort: low took 66 s vs medium 128 s on the same 20-photo trip (11-27), plain captions either way
 LAYOUT_EFFORT = "low"
 SCOUT_MODEL = "gpt-5.4-mini"
-SCOUT_DAY = "200"
+SCOUT_DAY = "500"
 
 # finishes queued /layout jobs, times out stuck ones, prunes rows older than 24 h
 # Fonts the app downloads on first use (OFL, KS X 1001 + Latin woff2): /fonts/<file>.woff2 is served straight from ./public by
