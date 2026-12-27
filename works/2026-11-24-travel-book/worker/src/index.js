@@ -35,6 +35,7 @@ const SYSTEM_NAMES = "여행 책 지도에 쓸 지명을 한국어로 바꾼다.
   "한국에서 흔히 쓰는 표기가 있으면 그것(예: 섬 이름은 '~ 섬'을 붙이지 않고 고유 이름만), 없으면 현지 발음대로 한글로 적는다. " +
   "이미 한국어면 그대로. 설명은 붙이지 않는다.";
 const NAMES_SCHEMA = { type: "object", additionalProperties: false, required: ["ko"], properties: { ko: { type: "array", items: { type: "string" } } } };
+const BOOK_ROOM = 3000;   // mills ($3) left under the ceiling for one more book: /pick and /layout each reserve up to ~$2 before settling
 const SHAPES = ["short", "diary", "mag"];
 const MAX_B64 = 400_000;           // one 512 px JPEG is ~40-80 KB as base64
 // gpt-5.4: $2.50 / M input = 0.0025 mills a token, $15 / M output (reasoning included) = 0.015 mills a token
@@ -315,19 +316,19 @@ export function outline(days, shots) {
 const chars = body => JSON.stringify({ s: body.shots, n: body.notes, o: body.opts, p: body.page, m: body.mustInclude,
   c: body.catalog, f: body.fix, v: body.prev, sc: body.scenes }).length;
 
-/** A request refused for the month money ceiling: counted for /usage (month flag, today's number). */
+/** A request refused for the month money ceiling: today's number, for /usage. */
 async function capRefused(counts) {
-  const now = kst();
-  await counts.settle(`mo|${now.slice(0, 7)}`, 1);
-  await counts.settle(`of|${now.slice(0, 10)}`, 1);
+  await counts.settle(`of|${kst().slice(0, 10)}`, 1);
 }
 
 export async function handle(req, env, ctx, counts) {
   const url = new URL(req.url);
-  if (req.method === "GET" && url.pathname === "/usage") {   // aggregates only, for the operator's cap alert
+  if (req.method === "GET" && url.pathname === "/usage") {   // aggregates only: the operator's cap alert, and the app's 새 책 button
     const now = kst(), month = now.slice(0, 7), mills = await counts.get(`m|${month}`);
-    const capCents = num(env.MONTH_CENTS, 1000), offMonth = await counts.get(`mo|${month}`);
-    return json({ month, spentCents: Math.round(mills / 10), capCents, capHit: mills >= capCents * 10 || offMonth > 0,
+    const capCents = num(env.MONTH_CENTS, 1000), day = now.slice(0, 10);
+    const dayFull = await counts.get(`dp|${day}`) >= num(env.DAY_BOOKS, 20) || await counts.get(`dw|${day}`) >= num(env.WRITE_DAY, 60);
+    // capHit = no new book now, from today's numbers only: a refusal seen earlier must not shut the shop for the month
+    return json({ month, spentCents: Math.round(mills / 10), capCents, dayFull, capHit: dayFull || mills + BOOK_ROOM > capCents * 10,
       offToday: await counts.get(`of|${now.slice(0, 10)}`) });
   }
   const route = ROUTES[url.pathname], result = url.pathname === "/result", made = url.pathname === "/made", map = url.pathname === "/map", names = url.pathname === "/names";
@@ -337,7 +338,7 @@ export async function handle(req, env, ctx, counts) {
   if (!gift && (req.method !== "POST" || !(route || result || made || map || names || refunds || refund || purchase))) return json({ error: "not found" }, 404);
   if (!env.APP_TOKEN || req.headers.get("x-app-token") !== env.APP_TOKEN) return json({ error: "token" }, 401);
   if (gift) return handleGift(req, env, url);
-  if (purchase) return handlePurchase(req, env, url.pathname, hashDevice);
+  if (purchase) return handlePurchase(req, env, url.pathname, hashDevice, ctx);
   if (map) {   // 다닌 길: OpenStreetMap shapes for a box, no model, no money (map.js); 1-4 calls a book
     if (env.SCOUT_LIMIT && !(await env.SCOUT_LIMIT.limit({ key: req.headers.get("cf-connecting-ip") || "?" })).success) return json({ error: "slow" }, 429);
     let b;

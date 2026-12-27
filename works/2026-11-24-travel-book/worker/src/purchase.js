@@ -36,7 +36,23 @@ const google = (env, path, init = {}) => accessToken(env).then(auth => (env.fetc
   `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${encodeURIComponent(env.PACKAGE)}/${path}`,
   { ...init, headers: { authorization: `Bearer ${auth}` } }));
 
-export async function handlePurchase(req, env, path, hashDevice) {
+/** Refund one paid row. 503 busy = another refund of it is running: the app keeps its request and asks again (a 409 would
+ *  read as "nothing to refund"). */
+async function refundClaimed(env, b, row) {
+  const claim = await env.DB.prepare("UPDATE purchases SET state = 'refunding' WHERE token = ?1 AND state = 'paid' AND confirmed = 0").bind(b.token).run();
+  if (!claim.meta?.changes) return json({ error: "busy" }, 503);
+  try {
+    const r = await google(env, `orders/${encodeURIComponent(row.order_id)}:refund?revoke=false`, { method: "POST" });
+    if (!r.ok) throw new Error("refund");
+    await env.DB.prepare("UPDATE purchases SET state = 'refunded', reason = ?2 WHERE token = ?1 AND state = 'refunding'").bind(b.token, b.reason).run();
+    return json({ ok: true });
+  } catch {
+    await env.DB.prepare("UPDATE purchases SET state = 'paid' WHERE token = ?1 AND state = 'refunding'").bind(b.token).run();
+    return json({ error: "verify" }, 503);
+  }
+}
+
+export async function handlePurchase(req, env, path, hashDevice, ctx) {
   if (req.method !== "POST") return json({ error: "not found" }, 404);
   let b;
   try { b = await req.json(); } catch { return json({ error: "body" }, 400); }
@@ -69,18 +85,11 @@ export async function handlePurchase(req, env, path, hashDevice) {
         .bind(dev, kstMonthStart()).first()).n;
       if (n >= Number(env.AUTO_MONTH ?? AUTO_MONTH)) return json({ error: "limit" }, 429);
     }
-    // claim the row before asking Google, so two refunds at once (or a confirm racing a refund) can't both go through
-    const claim = await env.DB.prepare("UPDATE purchases SET state = 'refunding' WHERE token = ?1 AND state = 'paid' AND confirmed = 0").bind(b.token).run();
-    if (!claim.meta?.changes) return json({ error: "busy" }, 409);
-    try {
-      const r = await google(env, `orders/${encodeURIComponent(row.order_id)}:refund?revoke=false`, { method: "POST" });
-      if (!r.ok) throw new Error("refund");
-      await env.DB.prepare("UPDATE purchases SET state = 'refunded', reason = ?2 WHERE token = ?1 AND state = 'refunding'").bind(b.token, b.reason).run();
-      return json({ ok: true });
-    } catch {
-      await env.DB.prepare("UPDATE purchases SET state = 'paid' WHERE token = ?1 AND state = 'refunding'").bind(b.token).run();
-      return json({ error: "verify" }, 503);
-    }
+    // claim the row before asking Google, so two refunds at once (or a confirm racing a refund) can't both go through.
+    // waitUntil: a phone that drops the line must not leave the row at 'refunding' for good
+    const work = refundClaimed(env, b, row);
+    ctx?.waitUntil?.(work);
+    return work;
   }
   if (row && row.dev !== dev) return json({ error: "used" }, 409);
   // this phone's own token, already spent on another book or refunded: the app consumes it so it never blocks a new buy

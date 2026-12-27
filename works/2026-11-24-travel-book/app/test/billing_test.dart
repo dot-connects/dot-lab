@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:tripbook/ai/billing.dart';
 import 'package:tripbook/ai/client.dart';
@@ -88,15 +90,17 @@ void main() {
   late App app;
   late FakeBilling billing;
   late FakeApi api;
+  var usage = '{}'; // GET /usage
 
   setUp(() {
+    usage = '{}';
     dir = Directory.systemTemp.createTempSync('billing-test-');
     billing = FakeBilling();
     api = FakeApi();
     final store = BookStore(Directory('${dir.path}/books'));
     final src = FakeSource();
     app = App(prefs: Prefs.load(dir), store: store, src: src,
-      pipe: Pipeline(src: src, ai: AiClient(url: 'https://worker', token: 'app'), store: store, layoutsJson: (_) async => '[]'),
+      pipe: Pipeline(src: src, ai: AiClient(url: 'https://worker', token: 'app', client: MockClient((_) async => http.Response(usage, 200))), store: store, layoutsJson: (_) async => '[]'),
       billing: billing, purchases: api, billingDeviceId: () async => 'a1b2c3d4e5f60718');
   });
   tearDown(() async { await billing.events.close(); dir.deleteSync(recursive: true); });
@@ -125,6 +129,15 @@ void main() {
     await app.store.save(b);
     expect((await app.store.load('bookA'))!.purchaseToken, 'play.token');
     expect(giftJson(b).containsKey('purchaseToken'), false);
+  });
+
+  test('no room for a new book: refused before Play asks for money', () async {
+    usage = '{"capHit":true}';
+    expect(await app.chargeForBook(free: false, book: 'bookA'), false);
+    expect(billing.buys, 0);
+    expect(app.paymentMessage, contains('결제하지 않았어요'));
+    usage = '{"capHit":false}'; // the next day
+    expect(await app.chargeForBook(free: false, book: 'bookA'), true);
   });
 
   test('cancel, pending and unpaid do not consume', () async {

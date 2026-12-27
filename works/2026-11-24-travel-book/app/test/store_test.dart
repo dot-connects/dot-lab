@@ -44,4 +44,16 @@ void main() {
     await s.delete('b1');
     expect(await s.all(), isEmpty);
   });
+
+  test('a deleted book stays deleted: work still running for it cannot save it back', () async {
+    final d = await Directory.systemTemp.createTemp('store-gone');
+    final s = BookStore(d), b = Book(id: 'gone1', from: DateTime(2026), to: DateTime(2026), opts: BookOptions(), theme: 'a', pool: const [], picks: const []);
+    await s.save(b);
+    expect(await s.load('gone1'), isNotNull);
+    await s.delete('gone1');
+    await s.save(b);
+    expect(await s.load('gone1'), isNull);
+    expect(await s.all(), isEmpty);
+    await d.delete(recursive: true);
+  });
 }

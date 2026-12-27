@@ -118,6 +118,11 @@ class App {
     try { await startBilling(); } catch (e) { debugPrint('billing start failed: $e'); }
     final device = (await billingDeviceId())?.toLowerCase();
     if (device == null) return false;
+    await checkCap(force: true); // the day's or month's room, asked right before the money moves
+    if (capHit.value) {
+      paymentMessage = '지금은 새 책을 만들 수 없어요. 결제하지 않았어요. 나중에 다시 해 주세요';
+      return false;
+    }
     // N1: an automatic refund still waiting (offline or the month's cap) blocks a new paid start, so failures can't pile up charges
     if (prefs.pendingRefunds.any((r) => (r['reason'] ?? 'auto') == 'auto')) {
       await retryRefunds();
@@ -200,7 +205,10 @@ class App {
   }
 
   /// A user refund waits for the Worker: the book stays, locked, until it goes through (then it is deleted).
-  bool refundPending(String book) => prefs.pendingRefunds.any((r) => r['book'] == book && r['deleteAfter'] == 'true');
+  bool refundPending(String book) => refunding.contains(book) || prefs.pendingRefunds.any((r) => r['book'] == book && r['deleteAfter'] == 'true');
+
+  /// Books whose refund was just asked for (refund_flow): no confirming and no new AI work until it is answered.
+  final refunding = <String>{};
 
   /// 취소하고 환불받기 (refund_flow): 200 refunded, 429 this month's refunds are used up, 409 refused (nothing changes);
   /// any other answer = queued (the book stays until retryRefunds gets a 200, then it is deleted).

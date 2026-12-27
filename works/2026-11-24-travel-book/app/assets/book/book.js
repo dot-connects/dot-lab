@@ -875,7 +875,8 @@
     pg.classList.add("ct2");
     typeTitle(pg, el);
     const im = pg.querySelector("img[data-slot]"), paper = getComputedStyle(pg).getPropertyValue("--paper").trim();
-    // a colour picked for the cover brings its own ink; the album keeps its navy
+    // a colour picked for the cover brings its own ink (the album's --edge takes the picked colour too); the album keeps its navy
+    if (chosen) pg.style.setProperty("--ci", "var(--ink)");
     if (chosen || theme === "album" || !im || !/^#[0-9a-f]{6}$/i.test(paper)) return;
     im.loading = "eager";
     await Promise.race([im.decode().catch(() => {}), new Promise(r => setTimeout(r, 1500))]);

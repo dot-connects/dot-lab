@@ -11,7 +11,12 @@ class BookStore {
 
   Directory dir(String id) => Directory('${root.path}/$id');
 
+  /// Books deleted since the app started. A write or a pick still running for one must not bring it back: it may have been
+  /// refunded, and the copy would be a finished book for nothing. Ids are never reused.
+  final _deleted = <String>{};
+
   Future<void> save(Book b) async {
+    if (_deleted.contains(b.id)) return;
     final d = await dir(b.id).create(recursive: true);
     final tmp = File('${d.path}/book.json.tmp');
     await tmp.writeAsString(jsonEncode(b.toJson()), flush: true);
@@ -44,6 +49,7 @@ class BookStore {
   }
 
   Future<void> delete(String id) async {
+    _deleted.add(id);
     final d = dir(id);
     if (await d.exists()) await d.delete(recursive: true);
   }

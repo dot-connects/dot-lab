@@ -19,7 +19,7 @@
 .t-a .pg.ct2.c-plate .sub{left:calc(var(--M) + .2cqw);top:118.5cqw}
 .t-a .pg.ct2.c-paper .ttl{left:var(--M);right:var(--M);top:52cqw;transform:translateY(-100%)}
 .t-a .pg.ct2.c-paper .sub{left:calc(var(--M) + .2cqw);top:54cqw}
-.t-a .pg.ct2.c-band .ttl{font-size:calc(var(--tl)*.72)}
+.t-a .pg.ct2.c-band .ttl{font-size:calc(var(--tl)*.72);width:41cqw;overflow-wrap:anywhere}
 .t-a .pg.ct2.c-band .per{width:26cqw;top:99cqw;font-size:2.8cqw;white-space:normal}
 /* magazine: the place is the masthead, TRAVEL a small line over it */
 .t-mag .pg.ct2 .mast{font:400 4.6cqw/1 var(--s);letter-spacing:.34em;text-indent:.34em}
@@ -30,10 +30,10 @@
 .t-mag .pg.ct2.c-mast .ln{left:8cqw;width:60cqw;bottom:15cqw;font-weight:500}
 .t-mag .pg.ct2.c-mast .st{height:40%;background:linear-gradient(rgba(10,10,10,.5),rgba(10,10,10,.3) 60%,rgba(10,10,10,0))}
 .t-mag .pg.ct2.c-mast .sb{height:36%;background:linear-gradient(0deg,rgba(10,10,10,.55),rgba(10,10,10,.3) 55%,rgba(10,10,10,0))}
-.t-mag .pg.ct2.c-frame .mast{left:var(--M);top:5.5cqw;text-indent:0;font-size:4.2cqw}
-.t-mag .pg.ct2.c-frame .ttl{font-size:calc(var(--tl)*.86);left:var(--M);right:var(--M);top:29cqw;transform:translateY(-100%)}
+.t-mag .pg.ct2.c-frame .mast{left:var(--M);top:4.8cqw;text-indent:0;font-size:4.2cqw}
+.t-mag .pg.ct2.c-frame .ttl{line-height:1.1;font-size:calc(var(--tl)*.8);left:var(--M);right:var(--M);top:29cqw;transform:translateY(-100%)}
 .t-mag .pg.ct2.c-frame .per{top:114.5cqw}
-.t-mag .pg.ct2.c-window .ttl{font-size:6.4cqw;letter-spacing:.04em;top:111.5cqw}
+.t-mag .pg.ct2.c-window .ttl{font-size:6.4cqw;line-height:1.12;letter-spacing:.04em;top:111cqw}
 .t-mag .pg.ct2.c-window .per{top:121cqw}
 /* record card: title and date stand close over the photo */
 .t-b .pg.ct2.c-window .ttl{left:var(--M);right:var(--M);top:35.4cqw;transform:translateY(-100%)}
@@ -46,7 +46,7 @@
 .t-album .pg.ct2.cover-board .per{left:6.2cqw!important;top:107cqw!important}
 .t-album .pg.ct2.cover-side .ttl{left:6cqw!important;right:6cqw;top:26cqw!important;transform:translateY(-100%)}
 .t-album .pg.ct2.cover-side .per{left:6.2cqw!important;top:27.5cqw!important}
-.t-album .pg.ct2.cover-cloth .ttl,.t-album .pg.ct2.cover-cloth .per{color:var(--edge)}
+.t-album .pg.ct2.cover-cloth .ttl,.t-album .pg.ct2.cover-cloth .per{color:var(--ci,var(--edge))}
 /* diary */
 .t-diary .pg.ct2.c-window .ttl{left:var(--M);right:var(--M);top:95.5cqw}
 .t-diary .pg.ct2.c-window .sub{left:calc(var(--M) + .2cqw);top:114.5cqw}

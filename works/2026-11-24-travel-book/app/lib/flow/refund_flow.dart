@@ -20,8 +20,29 @@ const refundChips = [
   ('other', '기타'),
 ];
 
-Future<void> refundBook(BuildContext context, App app, Book b) async {
-  final paid = b.paid, word = paid ? '환불' : '삭제';
+/// 지우기 on the shelf. A paid book not confirmed yet goes through the refund first: its token lives only in the book, so
+/// deleting it straight away kept the person's money. False = the book is still there.
+Future<bool> deleteFromShelf(BuildContext context, App app, Book b) async {
+  if (b.purchaseToken != null && !b.unlocked && !b.gifted) {
+    if (app.refundPending(b.id)) {
+      toast(context, '환불하고 있어요. 끝나면 이 책은 저절로 지워져요');
+      return false;
+    }
+    if (app.making.contains(b.id) || app.writes.containsKey(b.id)) {
+      toast(context, '만드는 중이에요. 다 만들면 환불받고 지울 수 있어요');
+      return false;
+    }
+    await refundBook(context, app, b, fromShelf: true);
+    return await app.store.load(b.id) == null;
+  }
+  await app.store.delete(b.id);
+  return true;
+}
+
+/// [fromShelf]: asked by 지우기 on the shelf (nothing to replace under the end screen, and a payment the Worker does not
+/// hold for this phone must not keep the book undeletable).
+Future<void> refundBook(BuildContext context, App app, Book b, {bool fromShelf = false}) async {
+  final paid = b.paid || b.purchaseToken != null, word = paid ? '환불' : '삭제';
   final go = await showDialog<bool>(
     context: context,
     builder: (c) => AlertDialog(
@@ -38,17 +59,51 @@ Future<void> refundBook(BuildContext context, App app, Book b) async {
   if (go != true || !context.mounted) return;
   final fb = await showDialog<({List<String> chips, String text})>(context: context, builder: (c) => _FeedbackDialog(word: word));
   if (fb == null || !context.mounted) return;
+  // a write that started while the popups were open: its answer comes first
+  if (app.making.contains(b.id) || app.writes.containsKey(b.id)) {
+    toast(context, '만드는 중이에요. 다 만들면 다시 해 주세요');
+    return;
+  }
+  app.refunding.add(b.id);
+  try {
+    await _refund(context, app, b, fb, paid: paid, fromShelf: fromShelf);
+  } finally {
+    app.refunding.remove(b.id);
+  }
+}
+
+Future<void> _refund(BuildContext context, App app, Book b, ({List<String> chips, String text}) fb, {required bool paid, required bool fromShelf}) async {
   // the feedback and the refund count go to the Worker (a failure never blocks the refund: the payment is the person's)
   final id = kDevFree ? null : (await deviceId())?.toLowerCase();
   if (id != null) {
     try {
-      await app.pipe.ai.refund(id, b.id, fb.chips, fb.text);
+      await app.pipe.ai.refund(id, b.id, fb.chips, fb.text).timeout(const Duration(seconds: 8));
     } catch (_) {}
   }
   // the money first, the book after: a refused refund keeps the book (it was paid for)
   final status = await app.refundByUser(b);
-  if (status == 429 || status == 409) {
+  if (status == 429 || status == 409 && !fromShelf) {
     if (context.mounted) toast(context, status == 429 ? '이번 달 환불을 다 썼어요. 책은 그대로 있어요' : '환불하지 못했어요. 책은 그대로 있어요');
+    return;
+  }
+  if (status == 409) { // fromShelf: the Worker holds no refundable payment for this book (another phone's, say); never delete it unasked
+    if (!context.mounted) return;
+    final anyway = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        backgroundColor: C.paper,
+        title: Text('환불할 결제를 찾지 못했어요', style: ui(17, w: FontWeight.w800)),
+        content: Text('책을 지우면 환불받지 못해요. 설정의 문제 신고로 알려 주시면 확인해 드려요.', style: ui(13.5, color: C.body, h: 1.45)),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(c).pop(false), child: const Text('책 그대로 두기')),
+          TextButton(key: const ValueKey('delete-anyway'), onPressed: () => Navigator.of(c).pop(true), child: const Text('그래도 지우기')),
+        ],
+      ),
+    );
+    if (anyway == true) {
+      await app.store.delete(b.id);
+      app.shelfChanged.value++;
+    }
     return;
   }
   if (status != 200) {
@@ -60,7 +115,8 @@ Future<void> refundBook(BuildContext context, App app, Book b) async {
   await app.store.delete(b.id);
   app.shelfChanged.value++;
   if (!context.mounted) return;
-  await Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => RefundDoneScreen(paid: paid)));
+  final done = MaterialPageRoute<void>(builder: (_) => RefundDoneScreen(paid: paid));
+  await (fromShelf ? Navigator.of(context).push(done) : Navigator.of(context).pushReplacement(done));
 }
 
 class _FeedbackDialog extends StatefulWidget {

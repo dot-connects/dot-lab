@@ -70,11 +70,11 @@ test("month ceiling reached: 503 off and the model is never called", async () =>
   assert.equal(month(), 0);
 });
 
-test("/usage: aggregates only, capHit once a request was refused for the month ceiling", async () => {
+test("/usage: capHit follows today's numbers, so raising the ceiling or a new day opens new books again", async () => {
   const usage = async () => { const r = await handle(new Request("https://w/usage"), env, {}, counts); return { status: r.status, body: await r.json() }; };
   const before = await usage();
   assert.equal(before.status, 200);
-  assert.deepEqual(Object.keys(before.body).sort(), ["capCents", "capHit", "month", "offToday", "spentCents"]);
+  assert.deepEqual(Object.keys(before.body).sort(), ["capCents", "capHit", "dayFull", "month", "offToday", "spentCents"]);
   assert.equal(before.body.capHit, false);
   env.MONTH_CENTS = "1";
   await call({ images: imgs(5) });
@@ -82,6 +82,17 @@ test("/usage: aggregates only, capHit once a request was refused for the month c
   assert.equal(after.body.capHit, true);
   assert.equal(after.body.offToday, 1);
   assert.equal(after.body.capCents, 1);
+  env.MONTH_CENTS = "5000";
+  assert.equal((await usage()).body.capHit, false);   // refused before, but there is room now
+  const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  await counts.settle(`m|${today.slice(0, 7)}`, 47_500);   // $47.50 of $50: not enough left for a whole book
+  assert.equal((await usage()).body.capHit, true);
+  await counts.settle(`m|${today.slice(0, 7)}`, -47_500);
+  env.DAY_BOOKS = "2";
+  await counts.settle(`dp|${today}`, 2);
+  const full = (await usage()).body;
+  assert.equal(full.dayFull, true);
+  assert.equal(full.capHit, true);
 });
 
 test("/refund: one per book, counted per phone and month, feedback stored without the device; /refunds reads the count", async () => {
@@ -823,7 +834,7 @@ test("purchase refunds: a user refund is counted by the server even without /ref
   assert.equal((await giveBack(d, "bs1", "s1", "user")).status, 200);   // no /refund call first
   assert.deepEqual(await giveBack(d, "bs2", "s2", "user").then(r => [r.status, r.body]), [429, { error: "limit" }]);
   const both = await Promise.all([giveBack(d, "bs3", "s3", "auto"), giveBack(d, "bs3", "s3", "auto")]);
-  assert.ok(both.some(r => r.status === 200) && both.every(r => r.status === 200 || r.status === 409));   // the late one is either "already refunded" or "busy"
+  assert.ok(both.some(r => r.status === 200) && both.every(r => r.status === 200 || r.status === 503));   // the late one is either "already refunded" or "busy" (asked again later)
   assert.equal(g.refunds, 2);
   delete env.REFUND_MONTH;
 });

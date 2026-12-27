@@ -26,6 +26,7 @@ import 'package:tripbook/ui/shelf.dart';
 import 'package:tripbook/ui/tokens.dart';
 
 import 'harness.dart';
+import 'billing_test.dart' show FakeApi, FakeBilling;
 import 'pipeline_test.dart' show FakeAi, FakeSource;
 
 Book _preview({bool paid = true, bool unlocked = false, String id = 'bk1'}) => Book(
@@ -189,6 +190,59 @@ void main() {
     expect(find.text('환불했어요'), findsOneWidget);
     expect(find.textContaining('1,500원'), findsOneWidget);
     expect(await t.runAsync(() => store.load('bk1')), isNull); // deleted
+  });
+
+  testWidgets('지우기 on the shelf: a paid, unconfirmed book is refunded before it goes; no refund, no delete', (t) async {
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('kr.dot.tripbook/device'), (_) async => null);
+    final api = FakeApi();
+    final paidApp = App(prefs: Prefs(File('${tmp.path}/prefs.json')), store: store, pipe: app.pipe, src: _NoSrc(),
+        billing: FakeBilling(), purchases: api, billingDeviceId: () async => 'a1b2c3d4e5f60718');
+    late BuildContext ctx;
+    await pump(t, Navigator(onGenerateRoute: (_) => MaterialPageRoute<void>(builder: (c) { ctx = c; return const Scaffold(body: Text('책장')); })));
+    Future<void> settle() async {
+      for (var k = 0; k < 8; k++) { // each file step ends on the real clock, the next one starts on a pump
+        await t.pumpAndSettle();
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 80)));
+      }
+      await t.pumpAndSettle();
+    }
+    Future<bool?> delete(Book b, {required bool go}) async {
+      bool? out;
+      unawaited(deleteFromShelf(ctx, paidApp, b).then((v) => out = v));
+      await settle();
+      if (find.byKey(const ValueKey('refund-go-1')).evaluate().isEmpty) return out;
+      await t.tap(find.byKey(ValueKey(go ? 'refund-go-1' : 'refund-cancel-1')));
+      await settle();
+      if (go) {
+        await t.tap(find.byKey(const ValueKey('refund-submit')));
+        await settle();
+        if (find.byType(RefundDoneScreen).evaluate().isNotEmpty) {
+          await t.tap(find.byKey(const ValueKey('to-shelf')));
+          await settle();
+        }
+      }
+      return out;
+    }
+    Future<bool> there(String id) async => await t.runAsync(() => store.load(id)) != null;
+
+    final b = _preview()..purchaseToken = 'tok';
+    await t.runAsync(() => store.save(b));
+    expect(await delete(b, go: false), isFalse);
+    expect((await there('bk1'), api.refunded.length), (true, 0));
+    api.refundStatus = 429; // this month's refunds are used up
+    expect(await delete(b, go: true), isFalse);
+    expect(await there('bk1'), isTrue);
+    api.refundStatus = 200;
+    expect(await delete(b, go: true), isTrue);
+    expect(api.refunded.last, ('a1b2c3d4e5f60718', 'bk1', 'tok', 'user'));
+    expect(await there('bk1'), isFalse);
+    expect(find.text('책장'), findsOneWidget); // back on the shelf, not a replaced home
+
+    final own = _preview(id: 'bk2', unlocked: true)..purchaseToken = 'tok2'; // confirmed: only a delete
+    await t.runAsync(() => store.save(own));
+    api.refunded.clear();
+    expect(await delete(own, go: true), isTrue);
+    expect((await there('bk2'), api.refunded.length), (false, 0));
   });
 
   testWidgets('gift dialog: an optional name, the size, and a cancel that sends nothing', (t) async {

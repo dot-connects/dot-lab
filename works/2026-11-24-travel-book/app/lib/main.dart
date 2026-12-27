@@ -28,6 +28,7 @@ import 'flow/gift_flow.dart';
 import 'flow/making_flow.dart';
 import 'book/font_store.dart';
 import 'flow/new_book_flow.dart';
+import 'flow/refund_flow.dart' show deleteFromShelf;
 import 'pipeline.dart';
 import 'ui/gift_screens.dart' show askClipboardGift;
 import 'ui/onboarding.dart';
@@ -183,7 +184,7 @@ class _RootState extends State<_Root> with WidgetsBindingObserver {
   /// Books whose AI layout job was running when the app closed: wait for the same job in the background (the server
   /// kept working), then refresh the shelf; "다 됐어요" if the person is away by then.
   void _resumeJobs() {
-    for (final b in _books.where((b) => (b.aiLayoutPending || b.job != null && !b.written) &&
+    for (final b in _books.where((b) => (b.aiLayoutPending || b.job != null && !b.written) && !app.refundPending(b.id) &&
         (b.nextPendingAt == null || !b.nextPendingAt!.isAfter(DateTime.now())) && !app.making.contains(b.id) && !app.writes.containsKey(b.id))) {
       final wasPending = b.aiLayoutPending;
       app.making.add(b.id);
@@ -221,7 +222,7 @@ class _RootState extends State<_Root> with WidgetsBindingObserver {
   }
 
   void _resumePicks() {
-    for (final b in _books.where((b) => b.aiPickPending &&
+    for (final b in _books.where((b) => b.aiPickPending && !app.refundPending(b.id) &&
         (b.nextPendingAt == null || !b.nextPendingAt!.isAfter(DateTime.now())) && !_pendingPicks.contains(b.id))) {
       _pendingPicks.add(b.id);
       () async {
@@ -405,7 +406,7 @@ class _RootState extends State<_Root> with WidgetsBindingObserver {
         ])));
       if (choice == null) return;
       if (choice.$2) { if (!await app.unlockBook(choice.$1)) return; }
-      else await app.store.delete(choice.$1.id);
+      else if (!await deleteFromShelf(context, app, choice.$1)) return;
       await _reload();
     }
     final partial = app.limited ? await app.src.visibleCount() : null;
@@ -430,7 +431,7 @@ class _RootState extends State<_Root> with WidgetsBindingObserver {
       },
       onRename: _rename,
       onDelete: (s) async {
-        await app.store.delete(s.id);
+        await deleteFromShelf(context, app, _book(s));
         await _reload();
       },
       onSettings: _settings,

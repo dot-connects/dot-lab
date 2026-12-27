@@ -135,6 +135,15 @@ class _MakingFlowState extends State<MakingFlow> {
           lab: kLab ? await labDir(await getTemporaryDirectory()) : null,
         );
         if (widget.bookId != null) app.clearCharge(widget.bookId!);
+        if (widget.paid && !r.book.paid) { // before the screen's own save: it may be gone by now
+          r.book.paid = true;
+          await app.store.save(r.book);
+        }
+        if (run.left && r.ai == AiState.off) { // no room left while they were away: the same end as on the screen
+          await app.capStop(r.book);
+          unawaited(makingDone(tag, '지금은 책을 만들 수 없어요. 결제한 금액은 돌려 드려요', null, head: '사진 고르기가 멈췄어요'));
+          return r;
+        }
         // away = left for the shelf (and not back), or out of the app; closing with ✕ does not ask to be told
         if (run.left || WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
           final line = r.ai == AiState.ok ? '후보 ${r.book.picks.length}장을 골랐어요. 눌러서 확인해요' : 'AI 대신 폰이 후보 ${r.book.picks.length}장을 골랐어요. 눌러서 확인해요';
