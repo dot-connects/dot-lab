@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<title>어디댔어·리얼뽑기 출시 전 비교</title>
+<meta name="claude:search" content="어디댔어와 리얼뽑기 두 앱의 출시 전 검토 결과. 화면마다 지금과 개선안을 나란히 보고, 고칠 것과 갈래를 골라 답장 글로 복사한다. 폰 화면 그림이 이어지는 세로 페이지. 전후 비교, 디자인 리뷰, 시안 보드.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#121212);--ink:light-dark(#141414,#f1f1ef);--soft:light-dark(#5b5b58,#aeaeaa);--line:light-dark(#dcdcd8,#343432);--band:light-dark(#f3f3f0,#1c1c1b);--red:light-dark(#c4260f,#ff7a63);--go:light-dark(#0b5fd0,#7db4ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Pretendard Variable",Pretendard,system-ui,sans-serif;word-break:keep-all;overflow-x:clip;padding-bottom:96px}
+main,header,.bar>div{max-width:980px;margin:auto;padding-inline:16px}
+header{padding-top:36px}
+h1{font-size:clamp(30px,7vw,46px);line-height:1.12;letter-spacing:-.035em;margin:0 0 12px;font-weight:800}
+h2{font-size:30px;letter-spacing:-.03em;line-height:1.2;margin:64px 0 6px;padding-top:20px;border-top:3px solid var(--ink)}
+h3{font-size:21px;line-height:1.35;letter-spacing:-.02em;margin:0}h4{font-size:18px;margin:36px 0 4px}
+p{margin:0}.soft{color:var(--soft)}
+nav{display:flex;gap:8px;margin-top:18px;flex-wrap:wrap}nav a{color:inherit;text-decoration:none;background:var(--band);border-radius:22px;padding:10px 16px;min-height:44px;font-weight:600}
+.sum{display:grid;gap:10px;margin:22px 0 0;padding:0;list-style:none}.sum li{background:var(--band);padding:14px 16px;border-radius:10px}
+article{padding:30px 0 34px;border-bottom:1px solid var(--line)}
+.head{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;margin-bottom:6px}
+.tag{font-size:14px;color:var(--soft)}.tag b{color:var(--red)}
+.why{margin:4px 0 14px;max-width:66ch}
+.pick{flex:none;display:flex;align-items:center;gap:8px;min-height:44px;font-size:15px;cursor:pointer}.pick input{width:22px;height:22px;accent-color:var(--go)}
+.shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;max-width:calc(var(--n)*250px)}
+figure{margin:0}figure>b{display:block;font-size:14px;margin-bottom:6px}.a>b{color:var(--go)}
+.z{all:unset;display:block;position:relative;width:100%;cursor:zoom-in;border:1px solid var(--line);border-radius:14px;overflow:hidden}.z:focus-visible,button:focus-visible{outline:3px solid var(--go);outline-offset:2px}
+img{display:block;width:100%;height:auto}
+.z i{position:absolute;width:24px;height:24px;margin:-12px;border-radius:50%;background:#D3171E;color:#fff;font:700 13px/24px Pretendard,sans-serif;text-align:center;box-shadow:0 0 0 2px #fff}
+figcaption{font-size:14px;line-height:1.5;margin-top:7px;color:var(--soft)}
+.marks{margin:12px 0 0;padding:0;list-style:none;font-size:15px;display:grid;gap:4px;max-width:66ch}.marks li{display:flex;gap:8px}.marks b{flex:none;width:22px;height:22px;border-radius:50%;background:#D3171E;color:#fff;font-size:13px;line-height:22px;text-align:center;margin-top:1px}
+.opt{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.opt label{border:1px solid var(--line);border-radius:22px;min-height:44px;padding:8px 16px;display:flex;align-items:center;gap:8px;font-size:15px;cursor:pointer}.opt input{accent-color:var(--go);width:18px;height:18px;flex:none}
+.ask{background:var(--band);border-radius:12px;padding:14px 16px;margin-top:14px}
+.list{padding:0;margin:10px 0;list-style:none}.list li{border-top:1px solid var(--line);padding:10px 0}.list label{display:flex;gap:12px;align-items:flex-start;cursor:pointer}.list input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:var(--go)}.list small{display:block;font-size:14px;color:var(--soft)}
+.plain{padding-left:20px;margin:8px 0;display:grid;gap:4px}
+.bar{position:fixed;inset:auto 0 0 0;background:var(--ink);color:var(--bg);padding:10px 0 calc(10px + env(safe-area-inset-bottom,0px));z-index:5}.bar>div{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:15px}
+.bar button{font:600 15px/1 "Pretendard Variable",Pretendard,sans-serif;min-height:44px;padding:0 18px;border:0;border-radius:22px;background:var(--bg);color:var(--ink);cursor:pointer}
+#out{width:100%;min-height:160px;font:15px/1.5 inherit;font-family:inherit;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--band);color:inherit;margin-top:10px}
+dialog{border:0;padding:0;background:transparent;max-width:none;max-height:none;width:100vw;height:100dvh;margin:0}dialog::backdrop{background:rgba(0,0,0,.88)}dialog img{height:92dvh;width:auto;max-width:96vw;object-fit:contain;margin:4dvh auto;border-radius:14px;cursor:zoom-out}
+</style></head><body>
+<header><h1>어디댔어 · 리얼뽑기, 출시 전에 고칠 것</h1>
+<p class="soft">Opus 5.6과 Fable이 앱마다 따로 검토한 뒤 세 번씩 토론해 합의한 결과예요. 코드를 읽고 찾은 문제라, 고친 뒤 실제 폰에서 한 번 더 확인해야 해요.</p>
+<ul class="sum"><li><b>두 앱 모두 지금 그대로는 출시하지 않는 게 좋아요.</b> 스토어 글이 앱과 다르고, 돈이나 자리가 잘못되는 문제가 있어요.</li>
+<li><b>그림을 누르면 크게 보여요.</b> 추천하는 것은 모두 체크해 두었어요. 뺄 것만 끄고, 갈래를 고른 뒤 아래 [답장 복사]를 눌러 붙여 넣어 주세요.</li></ul>
+<nav><a href="#where">어디댔어</a><a href="#catch">리얼뽑기</a><a href="#reply">답장</a></nav></header>
+<main id="m"></main>
+<div class="bar"><div><span id="cnt"></span><button id="copy">답장 복사</button></div></div>
+<dialog id="dlg" aria-label="크게 보기"><img id="big" alt=""></dialog>
+<script>{
+const B='막음',R='권장';
+// s: [side, image, label, caption, marks[[n,x%,y%]]]
+const D=[
+{id:'where',name:'어디댔어',lead:'주차 자리를 말하면 가족 폰에 뜨는 앱. 화면은 좋아요. 자리와 알림이 틀리는 버그, 스토어 글이 먼저예요.',items:[
+ {k:'W1',lv:B,t:'홈: 적힌 차와 저장되는 차를 같게',why:'지금은 “흰 차에 저장”이라고 보여 주고 어제 쓴 가족 차에 저장할 수 있어요.',s:[
+  ['b','r-home-mock','지금','',[[1,72,38],[2,72,96.4]]],['a','w-a2','이렇게','묻는 줄은 내 차에만, 답하면 사라져요.']],
+  m:['“블루투스 미연결” 줄이 모든 차에 늘 떠 있어요.','여기 적힌 차와 실제로 저장되는 차가 다를 수 있어요.']},
+ {k:'W2',lv:B,t:'가족 알림: 자리를 크게, 고치면 따라 바뀌게',why:'아빠가 자리를 고치거나 되돌려도 엄마 폰에는 틀린 자리가 남아요.',s:[
+  ['b','w-b5','지금',''],['a','w-a5a','이렇게 · 댔을 때',''],['a','w-a5b','이렇게 · 고쳤을 때','']],
+  m:['큰 글자가 앱 이름이에요.','중요한 자리가 긴 줄 가운데 있어요.','고쳐도 알림은 그대로예요.']},
+ {k:'W3',lv:B,t:'광고 창: 언제든 취소',why:'광고를 기다리는 동안 나갈 수 없고, 광고가 안 나오면 차 추가와 가족 초대까지 막혀요. 새 광고 계정은 공개 직후 며칠 광고가 잘 안 나와요.',s:[
+  ['b','w-b6','지금',''],['a','w-a6a','이렇게 · 불러오는 중','취소를 늘 누를 수 있어요.'],['a','w-a6b','갈래 A · 못 불러오면','그냥 열어 줘요.'],['a','w-a6c','갈래 B · 못 불러오면','잠가 둬요.']],
+  m:['취소가 흐려져서 눌리지 않아요.'],
+  q:{n:'광고를 못 불러왔을 때',o:['A. 차 추가·초대·그룹은 그냥 열어 주기 (추천)','B. 12-09에 정한 대로 잠가 두기']}},
+ {k:'W4',lv:R,t:'첫 실행: 자물쇠와 광고 없이 시작',why:'깔고 1분 안에 잠긴 차, 광고 권유, “음성팩 없어요”를 만나요.',s:[
+  ['b','w-b1a','지금 · 차 고르기',''],['a','w-a1a','이렇게 · 차 고르기','바로 쓰는 4가지만 보이고 별명은 채워져 있어요.'],['a','w-a1b','이렇게 · 받는 중','다 받으면 저절로 바뀌어요.'],['a','w-a1c','이렇게 · 말한 뒤','말한 자리로 바로 시작해요.']],
+  m:['30가지 중 26가지가 잠겨 있어요.','앱을 켜자마자 광고를 권해요.','왜 꺼져 있는지 안 나와요.','별명을 직접 쳐야 해요.']},
+ {k:'W5',lv:R,t:'듣기: 취소, 그리고 층을 못 들었을 때',why:'듣는 화면에 취소가 없고, 층을 못 들은 말도 8초 뒤 그냥 닫혀요.',s:[
+  ['b','w-b3a','지금 · 듣는 중',''],['a','w-a3a','이렇게 · 듣는 중','취소가 생겨요.'],['b','r-2e-saved-sentence-mock','지금 · 층을 못 들음','8초 뒤 되돌릴 수 없어요.'],['a','w-a3c','이렇게 · 층을 못 들음','저장은 해 두고 층을 물어봐요.']],m:['그만둘 버튼이 없어요.']},
+ {k:'W6',lv:R,t:'고치기: 자주 쓰는 층을 바로',why:'층 목록이 B9부터 나와서 B2를 고르려면 한참 내려야 해요.',s:[['b','r-3-manual-mock','지금',''],['a','w-a4','이렇게','메모만 있어도 저장돼요.']]},
+ {k:'W7',lv:R,t:'초대받은 사람: 두 화면이면 끝',why:'자리만 보면 되는 부모님이 화면 다섯 개를 지나고, 같은 차를 한 대 더 만들기도 해요.',s:[['b','r-join-mock','지금','이 뒤로 소개, 알림, 차, 말해 보기가 이어져요.'],['a','w-a7a','이렇게 · 들어가기',''],['a','w-a7b','이렇게 · 위젯 놓기','']]},
+ {k:'W8',lv:B,t:'스토어 그림 다시, “동찬” 지우기',why:'스토어 그림이 옛 화면이고 위젯에 “동찬”이 보여요. 앱 안 위젯 고르는 그림에도 있어요.',s:[['b','r-ws2','지금 · 듣기','옛 화면이에요.'],['b','r-ws5','지금 · 위젯','이름이 보여요.']]}],
+ code:[['W9','광고 ID를 진짜로 바꾸기',B,'지금은 구글 시험용이라 수익이 0원이에요. 광고 계정에 앱 등록이 필요해요.'],['W10','스토어 글의 “광고와 분석 도구가 없어요” 고치기',B,'구글에 낸 데이터 답변도 함께 맞춰요.'],['W11','초대를 요청해 둔 사람이 초대 링크로 바로 들어가게',B,'지금은 대기 화면에 갇혀요.'],['W12','초대 코드 “한 번 쓸 수 있어요” 문구 고치기',B,'실제로는 24시간 동안 여러 명이 쓸 수 있어요.'],['W13','알림을 꺼 둔 사람에게 알려 주기, 밀린 기록 빨리 보내기',R,''],['W14','내 데이터 지우기 안내와 문의하기',R,'']],
+ later:['저장하고 8초 뒤에 가족에게 보내기','“글자 크게”를 듣기 화면에도','지난 자리로 다시 저장','새 폰으로 옮기기','어두운 화면'],
+ note:'공개 전에 폰 두 대로 초대, 저장, 고치기, 광고까지 한 바퀴 돌려 봐야 해요. 위치 서비스 신고가 필요한지도 정해 두어야 해요. 지금은 좌표를 보내지 않아 대상이 아닐 가능성이 있지만 확정된 건 아니에요.'},
+{id:'catch',name:'리얼뽑기',lead:'카메라로 뽑은 동물이 홈 화면 펫이 되는 앱. 집게와 캡슐 손맛은 그대로 두고, 돈과 사진, 펫이 가리는 문제를 고쳐요.',items:[
+ {k:'C1',lv:B,t:'뽑은 직후: 사진은 누를 때만',why:'동물을 뽑으면 누르지 않아도 사진이 서버와 OpenAI로 가요. 앱 첫 화면에는 폰 밖으로 안 나간다고 적혀 있어요.',s:[
+  ['b','c-b1','지금',''],['a','c-a1a','갈래 A','지금 배치 그대로.'],['a','c-a1b','갈래 B','펫으로 가는 길이 커져요.']],
+  m:['한마디를 받으려고 사진이 저절로 나가요.','큰 버튼이 자랑하기예요.','펫으로 가는 길이 작은 글자예요.'],
+  q:{n:'뽑은 직후 큰 버튼',o:['A. 자랑하기 (지금 배치)','B. 펫으로 만들기 · 홈 화면에 데려가기 (추천)']}},
+ {k:'C2',lv:B,t:'펫 만들기: 사고 싶은데 못 사는 문제',why:'무료 미리보기 10번을 다 쓰면 결제 버튼도 사라져요. 여섯 마리째부터 돈을 내고 싶어도 못 사요.',s:[
+  ['b','c-b2','지금 · 다 쓴 뒤',''],['a','c-a2c','이렇게 · 다 쓴 뒤','바로 살 수 있어요.'],['a','c-a2a','갈래 A · 미리보기 뒤','펫이 숨 쉬고 폴짝 뛰어요.'],['a','c-a2b','갈래 B · 미리보기 뒤','글로만 알려요.']],
+  q:{n:'걷는 모습 미리 보기',o:['A. 이번 출시에 넣기','B. 이번엔 글로만, 첫 업데이트에서 넣기 (추천)']}},
+ {k:'C3',lv:B,t:'펫 데려가기: 앱을 쓸 때는 숨게',why:'지금은 기본으로 모든 앱 위에 떠서 키보드 자리에 서요. 처음 띄우는 데 8~9번 누르고, 중간에 길을 잃어요.',s:[
+  ['b','c-b3k','지금 · 대화할 때',''],['a','c-a3a','이렇게 · 1','돌아오면 바로 나와요.'],['a','c-a3b','이렇게 · 2','숨을지 물어봐요.'],['a','c-a3c','이렇게 · 3','']],m:['펫이 글자판을 가려요. 높이는 계산값이라 폰에서 확인해야 해요.']},
+ {k:'C4',lv:B,t:'알림에 [펫 끄기]',why:'구글에는 알림에서 끌 수 있다고 적어 냈는데 버튼이 없어요. 폰을 껐다 켜면 펫이 사라지는데 앱은 “지금 홈 화면에 있어요”라고 해요.',s:[['b','c-b4','지금',''],['a','c-a4','이렇게','껐다 켜도 앱을 열면 펫이 돌아와요.']],m:['안드로이드 기본 눈 모양이에요.','끄는 버튼이 없어요.','눌러도 그 녀석이 안 열려요.']},
+ {k:'C5',lv:R,t:'카메라 끈 마당: 밝은 밤, 가운데 금 없애기',why:'카메라를 끈 사람이 밤에 보는 화면이 칙칙하고, 한가운데 가는 금이 있어요. 스토어 그림에도 찍혀 있어요.',s:[['b','r-yard','지금','',[[1,50,30],[2,5,22]]],['a','c-a5','이렇게','해 대신 달이 떠요.']],m:['세로 금이 있어요.','해가 덮개 아래 비쳐요.']},
+ {k:'C6',lv:R,t:'자랑 카드: 사진 옆에 털뭉치',why:'돈 내고 만든 털뭉치를 보여 줄 길이 화면 캡처뿐이에요. 두 모델은 첫 업데이트로 권했어요.',off:1,s:[['b','c-b6','지금','펫을 만들어도 사진만 나와요.'],['a','c-a6','이렇게','']]},
+ {k:'C7',lv:B,t:'스토어 첫 그림: 진짜 사진이 털뭉치로',why:'지금 그림의 “진짜 고양이” 자리에는 그린 그림이 들어가 있어요. 찍은 사진과 그 결과로 다시 찍어요.',s:[['b','r-shot2','지금',''],['a','c-a7','이렇게','예시예요. 실제 앱 화면으로 찍어요.']]}],
+ code:[['C8','우리 쪽 오류로 손님 무료 횟수가 깎이지 않게',B,'지금은 우리 OpenAI 잔액이 떨어져도 손님의 하나뿐인 무료가 사라져요.'],['C9','그리는 중 앱이 꺼져도 무료 그림을 다시 받게',B,''],['C10','스토어 글의 500원, 테스트 문구 고치기',B,'값은 11-28에 정하신 700원, 첫 한 마리는 무료로 맞춰요.'],['C11','개인정보 처리방침과 구글 답변을 실제와 맞추기',B,'위치, 구매, 기기 번호가 다르게 적혀 있어요.'],['C12','첫 판은 꼭 잡히게',R,'도감이 비어 있을 때만요.'],['C13','카메라를 거부한 사람을 설정으로 보내기',R,'지금은 눌러도 반응이 없어요.'],['C14','폰 안에서 만드는 한마디 15줄',R,'“세 번 놓치고 네 번째에 뽑힘” 같은 말이에요.'],['C15','다시 깐 폰의 옛 구매 정리, 개발자 칸 숨기기',R,'']],
+ qs:[{n:'한 달 무료 그림 비용 상한',o:['20달러 (지금 · 새 손님 약 77명)','50달러 (약 190명)','100달러 (약 380명)']},{n:'날씨 기능 (무료 날씨 자료가 비상업용이에요)',o:['켠 채로 내고 제공처에 문의하기 (추천)','답이 올 때까지 숨기기']}],
+ later:['재부팅하면 펫이 저절로 돌아오기','말풍선 말 늘리기 (횟수는 그대로)','밤에만 나오는 털뭉치','앞 카메라로 나를 뽑기','새 폰으로 펫 옮기기'],
+ note:'공개 전에 실제 폰에서 700원 결제, 그리는 중 앱 끄기, 환불을 한 번씩 해 봐야 해요. 프로덕션 신청은 12월 27일 21:16에 접수됐어요.'}];
+const e=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const tag=l=>l===B?'<span class="tag"><b>공개 전 꼭</b></span>':'<span class="tag">함께 고치면 좋음</span>';
+const ask=(q,id)=>`<div class="ask"><b>${e(q.n)}</b><div class="opt">${q.o.map((o,i)=>`<label><input type="radio" name="${id}" value="${e(o)}" ${/추천/.test(o)||(!q.o.some(x=>/추천/.test(x))&&i===1)?'checked':''}>${e(o)}</label>`).join('')}</div></div>`;
+document.getElementById('m').innerHTML=D.map(a=>`<section id="${a.id}"><h2>${a.name}</h2><p class="soft">${a.lead}</p>`+a.items.map(x=>`<article><div class="head"><div>${tag(x.lv)}<h3>${x.k}. ${e(x.t)}</h3></div><label class="pick"><input type="checkbox" id="${x.k}" data-t="${e(x.t)}" ${x.off?'':'checked'}>고치기</label></div><p class="why">${e(x.why)}</p><div class="shots" style="--n:${x.s.length}">${x.s.map(([s,i,l,c,mk])=>`<figure class="${s}"><b>${e(l)}</b><button class="z" data-i="${i}" aria-label="${e(x.t)}, ${e(l)} 크게 보기"><img src="i/${i}.jpg" alt="${e(x.t)} ${e(l)}" loading="lazy">${(mk||[]).map(([n,px,py])=>`<i style="left:${px}%;top:${py}%">${n}</i>`).join('')}</button>${c?`<figcaption>${e(c)}</figcaption>`:''}</figure>`).join('')}</div>${x.m?`<ul class="marks">${x.m.map((t,i)=>`<li><b>${i+1}</b>${e(t)}</li>`).join('')}</ul>`:''}${x.q?ask(x.q,x.k+'q'):''}</article>`).join('')
++`<h4>그림 없이 고치는 것</h4><ul class="list">${a.code.map(([k,t,l,d])=>`<li><label><input type="checkbox" id="${k}" data-t="${e(t)}" checked><span><b>${k}. ${e(t)}</b> ${tag(l)}${d?`<small>${e(d)}</small>`:''}</span></label></li>`).join('')}</ul>`
++(a.qs||[]).map((q,i)=>ask(q,a.id+'s'+i)).join('')+`<h4>첫 업데이트로 미룰 것</h4><ul class="plain soft">${a.later.map(t=>`<li>${e(t)}</li>`).join('')}</ul><h4>알아 두실 것</h4><p>${e(a.note)}</p></section>`).join('')+'<section id="reply"><h2>답장</h2><p class="soft">고른 내용이 여기 모여요. 복사해서 대화에 붙여 넣어 주세요.</p><textarea id="out" aria-label="답장" readonly></textarea></section>';
+const $=i=>document.getElementById(i),all=s=>[...document.querySelectorAll(s)];
+const KEY='r60pick';try{const o=JSON.parse(localStorage.getItem(KEY)||'null');if(o){all('input[type=checkbox]').forEach(c=>{if(c.id in o)c.checked=o[c.id]});all('input[type=radio]').forEach(r=>{if(o[r.name])r.checked=o[r.name]===r.value})}}catch{}
+const draw=()=>{const c=all('input[type=checkbox]'),on=c.filter(x=>x.checked),off=c.filter(x=>!x.checked);
+ $('cnt').textContent=`고칠 것 ${on.length}개 / ${c.length}개`;
+ $('out').value=`고칠 것: ${on.map(x=>x.id).join(', ')}\n뺄 것: ${off.length?off.map(x=>x.id+' '+x.dataset.t).join(' / '):'없음'}\n`+all('.ask').map(a=>{const r=a.querySelector('input:checked');return `- ${a.querySelector('b').textContent}: ${r?r.value.replace(' (추천)',''):'안 고름'}`}).join('\n');
+ try{const o={};c.forEach(x=>o[x.id]=x.checked);all('input[type=radio]:checked').forEach(r=>o[r.name]=r.value);localStorage.setItem(KEY,JSON.stringify(o))}catch{}};
+document.addEventListener('change',draw);draw();
+$('copy').onclick=async()=>{let ok=1;try{await navigator.clipboard.writeText($('out').value)}catch{ok=0;$('out').scrollIntoView();$('out').focus();$('out').select()}$('copy').textContent=ok?'복사했어요':'직접 복사해 주세요';setTimeout(()=>$('copy').textContent='답장 복사',1800)};
+document.addEventListener('click',v=>{const z=v.target.closest('.z');if(z){$('big').src='i/'+z.dataset.i+'.jpg';$('big').alt=z.getAttribute('aria-label');$('dlg').showModal()}else if(v.target.closest('#dlg'))$('dlg').close()});
+}</script></body></html>
