@@ -38,6 +38,10 @@ TextStyle ui(double size, {FontWeight w = FontWeight.w400, Color color = C.ink, 
     TextStyle(fontFamily: fUi, fontSize: size, fontWeight: w, fontVariations: [FontVariation('wght', w.value.toDouble())], color: color, height: h);
 // Pretendard is one variable font: the weight goes through the wght axis (as nm() does for Inter Tight).
 
+/// The shelf's text: Pretendard at medium weights with its own tracking (operator 12-27).
+TextStyle rd(double size, {FontWeight w = FontWeight.w500, Color color = C.ink, double? h, double? ls}) =>
+    ui(size, w: w, color: color, h: h).copyWith(letterSpacing: ls);
+
 /// Number text style (Inter Tight, a variable font: weight goes through the wght axis).
 TextStyle nm(double size, {FontWeight w = FontWeight.w500, Color color = C.ink, double? h, double? ls}) => TextStyle(
       fontFamily: fNum,

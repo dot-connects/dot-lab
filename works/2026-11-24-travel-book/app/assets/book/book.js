@@ -823,6 +823,66 @@
     pg.style.color = ink;
   }
 
+  // ----- cover lettering 2 (cover2.css): what the title needs to know of its photo and its own length -----
+  /** Title size (cqw) and tracking (em) by its letters: a two-letter place gets the largest, long titles two lines. */
+  function titleType(title, serif) {
+    const n = [...title.replace(/\s/g, "")].length;
+    const size = n <= 2 ? 14 : n === 3 ? 13 : n === 4 ? 12 : n === 5 ? 11 : n <= 7 ? 10 : n <= 9 ? 9.2 : 8.6;
+    const wide = n <= 2 ? 0.12 : n === 3 ? 0.07 : n === 4 ? 0.03 : 0;
+    return { size, track: serif ? wide : wide / 2 - 0.01 };
+  }
+  window.titleType = titleType; // tests
+  /** The photo's own colour (its strongest hue among 30-degree bins), deep enough to read on [paper] at 7:1; null = a grey photo
+   *  or one that cannot be read. */
+  function photoInk(im, paper) {
+    const W = 24, H = 32, cv = document.createElement("canvas");
+    cv.width = W; cv.height = H;
+    let d;
+    try { const c = cv.getContext("2d"); c.drawImage(im, 0, 0, W, H); d = c.getImageData(0, 0, W, H).data; } catch { return null; }
+    const bins = Array.from({ length: 12 }, () => [0, 0, 0]);
+    for (let i = 0; i < d.length; i += 4) {
+      const r = d[i] / 255, g = d[i + 1] / 255, b = d[i + 2] / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), df = mx - mn, s = mx ? df / mx : 0;
+      if (s <= 0.25 || mx <= 0.2) continue;
+      const h = ((mx === r ? (g - b) / df + 6 : mx === g ? (b - r) / df + 2 : (r - g) / df + 4) % 6) / 6, k = bins[Math.floor(h * 12) % 12];
+      k[0] += s; k[1] += s * h; k[2] += s * s;
+    }
+    const [w, hs, ss] = bins.reduce((a, b) => (b[0] > a[0] ? b : a));
+    if (w < W * H * 0.04) return null;
+    const h = hs / w, sat = Math.min(0.5, ss / w * 0.75);
+    for (let l = 0.24; l > 0.06; l -= 0.02) {
+      const f = n => { const k = (n + h * 12) % 12; return Math.round(255 * (l - sat * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); };
+      const hex = "#" + [f(0), f(8), f(4)].map(v => v.toString(16).padStart(2, "0")).join("");
+      if ((lum(paper) + 0.05) / (lum(hex) + 0.05) >= 7) return hex;
+    }
+    return null;
+  }
+  function typeTitle(pg, el) {
+    const t = titleType(el.textContent, getComputedStyle(el).fontFamily.includes("Buri"));
+    pg.style.setProperty("--tl", t.size + "cqw");
+    pg.style.setProperty("--tk", t.track.toFixed(3) + "em");
+  }
+  /** A title of two lines pushes the date under it down (margin, so the theme's own place comes back with a shorter title). */
+  function settleDate(pg) {
+    const t = pg.querySelector('[data-text="title"]'), d = pg.querySelector('[data-text="period"]');
+    if (!t || !d || t.dataset.free || d.dataset.free || !pg.clientWidth) return;
+    d.style.marginTop = "";
+    const r = t.getBoundingClientRect(), q = d.getBoundingClientRect(), k = pg.getBoundingClientRect().width / pg.clientWidth;
+    if (q.top > r.top && q.top < r.bottom && q.left < r.right && r.left < q.right) d.style.marginTop = ((r.bottom - q.top) / k / pg.clientWidth * 100).toFixed(2) + "cqw";
+  }
+  async function typeCover(pg, theme, chosen) {
+    const el = pg.querySelector('[data-text="title"]');
+    if (!el) return;
+    pg.classList.add("ct2");
+    typeTitle(pg, el);
+    const im = pg.querySelector("img[data-slot]"), paper = getComputedStyle(pg).getPropertyValue("--paper").trim();
+    // a colour picked for the cover brings its own ink; the album keeps its navy
+    if (chosen || theme === "album" || !im || !/^#[0-9a-f]{6}$/i.test(paper)) return;
+    im.loading = "eager";
+    await Promise.race([im.decode().catch(() => {}), new Promise(r => setTimeout(r, 1500))]);
+    const ink = im.naturalWidth ? photoInk(im, paper) : null;
+    if (ink) pg.style.setProperty("--ci", ink);
+  }
+
   const seen = new IntersectionObserver(es => {
     for (const e of es) for (const v of e.target.querySelectorAll("video[data-clip]")) e.isIntersecting && !document.hidden ? v.play().catch(() => {}) : v.pause();
   }, { threshold: 0.6 });
@@ -907,12 +967,15 @@
     const st = book.style || {};
     const pgs = [...root.querySelectorAll(".pg[data-page]")];
     if (pgs[0]) coverColor(pgs[0], st.cover);
+    if (book.coverType === 2) // every cover page: the cover step of 다듬기 draws all the designs as one book
+      await Promise.all(pgs.filter(pg => /\/(c\d$|c-|cover-)/.test((book.pages[+pg.dataset.page] || {}).layout)).map(pg => typeCover(pg, book.theme, pg === pgs[0] && st.cover)));
     if (st.page) pgs.slice(1).forEach(pg => { if (!pg.classList.contains("route")) coverColor(pg, st.page); }); // every inner page, ink follows
     for (const pg of pgs) applyFree(pg, book.pages[+pg.dataset.page]); // after the colours (the words keep their ink), before the size
     weightText(pgs, st.weight); // before the size and the fits: a heavier face is wider
     sizeText(pgs, st.size); // before the fit: a larger size must still fit
     pgs.forEach(fitBig);
     fitOverflow(pgs);
+    for (const pg of pgs) if (pg.classList.contains("ct2")) settleDate(pg);
     // the place lines sit on their photo's frame: a frame that is not positioned by its theme is made so now that the pages are
     // attached (a detached node answers "" to getComputedStyle)
     const wheres = [...root.querySelectorAll(".where")].map(w => [w, w.parentElement]).filter(([, f]) => f && !f.classList.contains("pg"));
@@ -1024,7 +1087,9 @@
     const el = byKey(n, key);
     if (!el) return;
     el.textContent = value;
+    if (key === "title" && edit.pg.classList.contains("ct2")) typeTitle(edit.pg, el);
     if (key === "title") fitBig(edit.pg);
+    if (key === "title" && edit.pg.classList.contains("ct2")) settleDate(edit.pg);
     if (curEl === el && zs && lineCount(el) !== zs.lines) zoomTo(edit.pg, el, "stay");
   };
 

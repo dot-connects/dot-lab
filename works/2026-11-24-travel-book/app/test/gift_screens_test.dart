@@ -46,7 +46,7 @@ void main() {
     expect(tapped, 1);
     final b = ShelfBook(id: 'g', title: '발리', start: DateTime(2026, 5, 1), end: DateTime(2026, 5, 8), pages: 24, gifted: true, giftFrom: '민지');
     await pump(t, shelf([b]), 'r48-r2b');
-    expect(find.text('선물'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('^선물')), findsOneWidget);
     expect(find.textContaining('민지 님의 선물'), findsOneWidget);
     await t.tap(find.text('선물 받기'));
     expect(tapped, 2);

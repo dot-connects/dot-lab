@@ -99,6 +99,7 @@ Map<String, Object?> sampleBookJs(String theme, List<SamplePage> samples, String
     'theme': theme,
     'format': 'phone',
     'toneMatch': false,
+    'coverType': 2, // a book made now gets this lettering
     'pages': [for (final p in pages) p.toJson()],
     'style': {'font': null, 'size': 1.0, 'cover': null},
     'media': {for (final id in used) id: {'src': '$base/img/${fileId(id)}.jpg'}},
@@ -122,7 +123,7 @@ ThemeRender themeRenderer(String booksDir, {required DateTime from, required Dat
       if (samples.isEmpty) return const [];
       // the theme's CSS is in the key: an app update that restyles the theme does not show the old render
       final css = await rootBundle.loadString('assets/book/themes/$theme/theme.css').catchError((_) => '');
-      final n = samples.length, id = 'preview-$theme-${_key('$title|$samples|$css|samples3|${fontStore?.has('Yeon Sung')}|${fontStore?.has('Gaegu')}')}';
+      final n = samples.length, id = 'preview-$theme-${_key('$title|$samples|$css|samples4|${fontStore?.has('Yeon Sung')}|${fontStore?.has('Gaegu')}')}';
       final out = '${(await getTemporaryDirectory()).path}/preview/$id';
       final cached = [for (var k = 1; k <= n; k++) '$out/p$k.jpg'];
       if (cached.every((p) => File(p).existsSync())) return cached;
@@ -152,7 +153,7 @@ Future<String?> renderMakingCover(String booksDir, Book b, List<LayoutDef> defs,
     ..parent.createSync(recursive: true)
     ..writeAsBytesSync(bytes, flush: true);
   final js = {
-    'id': '_preview', 'theme': b.theme, 'format': b.opts.format, 'toneMatch': b.opts.toneMatch, 'pages': [page.toJson()],
+    'id': '_preview', 'theme': b.theme, 'format': b.opts.format, 'toneMatch': b.opts.toneMatch, 'coverType': b.coverType, 'pages': [page.toJson()],
     'style': {'font': null, 'size': 1.0, 'cover': null},
     'media': {c.id: {'src': '/books/_preview/img/$name'}},
   };

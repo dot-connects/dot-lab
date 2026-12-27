@@ -18,6 +18,7 @@ class Book {
   Map<String, WriteResult> texts; // text shape -> what /write produced
   int rewrites;
   String? cover; // photo id on the cover
+  final int coverType; // the cover's lettering: 2 = printed-book type (books made since 12-27), 0 = as before; never changes for a made book
   String? coverColor; // 다듬기: "#rrggbb" behind the cover's words; null = the theme's own paper
   String? pageColor; // 다듬기: "#rrggbb" behind every inner page (not the cover); null = the theme's own paper
   String? font; // 다듬기: a CSS family from themeFonts; null = the theme's own
@@ -67,6 +68,7 @@ class Book {
     Map<String, WriteResult>? texts,
     this.rewrites = 0,
     this.cover,
+    this.coverType = 0,
     this.coverColor,
     this.pageColor,
     this.font,
@@ -114,7 +116,7 @@ class Book {
         'theme': theme, 'pool': [for (final c in pool) c.toJson()], 'picks': [for (final p in picks) p.toJson()],
         'clips': [for (final c in clips) c.toJson()], 'pickLines': pickLines, 'must': mustInclude.toList(),
         'texts': {for (final e in texts.entries) e.key: e.value.toJson()}, 'rewrites': rewrites, 'cover': cover,
-          'coverColor': coverColor, 'pageColor': pageColor, 'font': font, 'size': textSize, if (weight != 0) 'weight': weight, 'pages': [for (final p in pages) p.toJson()],
+          if (coverType != 0) 'coverType': coverType, 'coverColor': coverColor, 'pageColor': pageColor, 'font': font, 'size': textSize, if (weight != 0) 'weight': weight, 'pages': [for (final p in pages) p.toJson()],
         'original': [for (final p in original) p.toJson()], 'spare': spare, 'job': job, 'jobFix': jobFix, 'aiError': aiError,
         'aiPickPending': aiPickPending, 'aiLayoutPending': aiLayoutPending, 'unlocked': unlocked, if (paid) 'paid': true, if (purchaseToken != null) 'purchaseToken': purchaseToken, if (editOnce) 'editOnce': true, if (editLocked) 'editLocked': true, if (gifted) 'gifted': true, if (giftFrom != null) 'giftFrom': giftFrom, if (giftBookId != null) 'giftBookId': giftBookId,
         'provisionalEdited': provisionalEdited, 'pickJob': pickJob, 'pickSentIds': pickSentIds,
@@ -143,6 +145,7 @@ class Book {
         },
         rewrites: j['rewrites'] as int,
         cover: j['cover'] as String?,
+        coverType: j['coverType'] as int? ?? 0,
         coverColor: j['coverColor'] as String?,
         pageColor: j['pageColor'] as String?,
         font: j['font'] as String?,

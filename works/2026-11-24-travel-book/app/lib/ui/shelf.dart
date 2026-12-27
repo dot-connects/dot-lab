@@ -1,4 +1,4 @@
-// D2 shelf home (mockups/r24-home, picked 11-28): three views of the same books -- 진열 (face-out, two per shelf),
+// D2 shelf home (mockups/r57-warm home B + r58-shape 1, picked 12-26; views from r24-home): three views of the same books -- 진열 (face-out, two per shelf),
 // 연도 (years on one line), 한 권씩 (one book on a stage) -- the empty shelf, and the long-press menu with an inline
 // delete confirm.
 import 'dart:math' as math;
@@ -21,7 +21,14 @@ enum ShelfView {
   ShelfView get next => values[(index + 1) % values.length];
 }
 
-const _wall2 = Color(0xFFE6DCCB);
+// the warm room (r57 B): cream wall, cocoa ink
+const _ink = Color(0xFF3B281C), _ink2 = Color(0xFF6E5443), _cocoa = Color(0xFF523626), _cream = Color(0xFFFFF4E2);
+const _paper = Color(0xFFF8F0E3); // 연도: the plain wall
+
+const _counts = ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열'];
+
+/// "네 권", "12권".
+String _volumes(int n) => n > 0 && n < _counts.length ? '${_counts[n]} 권' : '$n권';
 const _ease = Cubic(.2, .8, .2, 1);
 
 class Shelf extends StatefulWidget {
@@ -85,33 +92,19 @@ class _ShelfState extends State<Shelf> {
     final at = _front == null ? -1 : ordered.indexWhere((b) => b.id == _front);
     if (at >= 0) _page = at;
     if (_page >= ordered.length) _page = math.max(0, ordered.length - 1);
-    final ink2 = view == ShelfView.one && books.isNotEmpty ? const Color(0xFF48423A) : C.ink2; // grey on the tinted glow
+    final ink2 = view == ShelfView.one && books.isNotEmpty ? const Color(0xFF4F3B2D) : _ink2; // darker on the tinted glow
     return Scaffold(
       body: Stack(children: [
-        // the wall: light from above (진열, and under the 한 권씩 glow); 연도 sits on plain paper
+        // the wall: warm cream, a little deeper towards the floor; 연도 sits on the plain one
+        const Positioned.fill(child: ColoredBox(color: _paper)),
         Positioned.fill(
           child: AnimatedOpacity(
             opacity: view == ShelfView.year ? 0 : 1,
             duration: const Duration(milliseconds: 400),
-            // r28: a warm plaster wall -- light from above and a fine grain
             child: const DecoratedBox(
               decoration: BoxDecoration(
-                gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFF2EBE0), _wall2]),
-              ),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    center: Alignment.topCenter,
-                    radius: 1.2,
-                    colors: [Color(0xFFF7F2EA), Color(0x00F7F2EA)],
-                    stops: [0, .7],
-                  ),
-                ),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    image: DecorationImage(image: AssetImage('assets/ui/plaster.png'), repeat: ImageRepeat.repeat, scale: 2),
-                  ),
-                ),
+                gradient: LinearGradient(
+                    begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFF9F1E4), Color(0xFFF3E7D5), Color(0xFFEBDBC4)], stops: [0, .6, 1]),
               ),
             ),
           ),
@@ -126,14 +119,14 @@ class _ShelfState extends State<Shelf> {
           child: Stack(key: _stackKey, children: [
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(24, 10, 14, 0),
+                padding: const EdgeInsets.fromLTRB(26, 10, 12, 0),
                 child: Row(children: [
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('내 책장', style: ui(25, w: FontWeight.w800, h: 1.2).copyWith(letterSpacing: -.7)),
-                      const SizedBox(height: 3),
-                      Text(books.isEmpty ? '아직 비어 있어요' : real == 0 ? '첫 책을 만드는 중' : '$real권 · 사진 ${fmtInt(photos)}장',
-                          style: nm(13, color: ink2, ls: -.1)),
+                      Text('내 책장', style: rd(27, w: FontWeight.w700, h: 1.15, ls: -1.1, color: _ink)),
+                      const SizedBox(height: 5),
+                      Text(books.isEmpty ? '아직 비어 있어요' : real == 0 ? '첫 책을 만드는 중' : '여행 ${_volumes(real)}, 사진 ${fmtInt(photos)}장',
+                          style: ui(14, w: FontWeight.w500, color: ink2)),
                     ]),
                   ),
                   Semantics(
@@ -142,10 +135,9 @@ class _ShelfState extends State<Shelf> {
                     child: GestureDetector(
                       behavior: HitTestBehavior.opaque,
                       onTap: widget.onSettings,
-                      child: SizedBox(width: 44, height: 44, child: Icon(Icons.settings_outlined, size: 21, color: ink2)),
+                      child: const SizedBox(width: 48, height: 48, child: Icon(Icons.tune_rounded, size: 24, color: _ink)),
                     ),
                   ),
-                  const SizedBox(width: 2),
                   _mode(),
                 ]),
               ),
@@ -177,13 +169,17 @@ class _ShelfState extends State<Shelf> {
           behavior: HitTestBehavior.opaque,
           onTap: widget.onGiftIn,
           child: Container(
-            height: 50,
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(25), border: Border.all(color: C.dash, width: 1.2)),
+            height: 52,
+            padding: const EdgeInsets.fromLTRB(18, 0, 20, 0),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFFAF0),
+              borderRadius: BorderRadius.circular(26),
+              boxShadow: const [BoxShadow(color: Color(0x735A3418), blurRadius: 14, spreadRadius: -5, offset: Offset(0, 5))],
+            ),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              const Icon(Icons.card_giftcard_outlined, size: 20, color: C.ink),
+              const Icon(Icons.card_giftcard_outlined, size: 21, color: _ink),
               const SizedBox(width: 8),
-              Text('선물 받기', style: ui(14.5, w: FontWeight.w700)),
+              Text('선물 받기', style: rd(15, w: FontWeight.w700, color: _ink, ls: -.3)),
             ]),
           ),
         ),
@@ -230,32 +226,19 @@ class _ShelfState extends State<Shelf> {
         behavior: HitTestBehavior.opaque,
         onTap: () => widget.onViewChanged(v.next),
         child: SizedBox(
-          width: 44,
-          height: 44,
+          width: 48,
+          height: 48,
           child: Center(
-            child: Container(
-              width: 36,
-              height: 36,
-              alignment: Alignment.center,
-              decoration: const BoxDecoration(
-                color: Color(0xC7FFFFFF),
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(color: Color(0x1A2B2621), spreadRadius: 1),
-                  BoxShadow(color: Color(0x2E281A0C), blurRadius: 6, spreadRadius: -2, offset: Offset(0, 2)),
-                ],
-              ),
-              child: ClipRect(
-                child: SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 340),
-                    switchInCurve: _ease,
-                    switchOutCurve: _ease,
-                    transitionBuilder: (child, a) => _roll(child, a, ValueKey(v), 1.1),
-                    child: CustomPaint(key: ValueKey(v), size: const Size(18, 18), painter: _ModeIcon(v)),
-                  ),
+            child: ClipRect(
+              child: SizedBox(
+                width: 22,
+                height: 22,
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 340),
+                  switchInCurve: _ease,
+                  switchOutCurve: _ease,
+                  transitionBuilder: (child, a) => _roll(child, a, ValueKey(v), 1.1),
+                  child: CustomPaint(key: ValueKey(v), size: const Size(22, 22), painter: _ModeIcon(v)),
                 ),
               ),
             ),
@@ -273,14 +256,14 @@ class _ShelfState extends State<Shelf> {
           height: 54,
           padding: const EdgeInsets.fromLTRB(18, 0, 22, 0),
           decoration: BoxDecoration(
-            color: off ? C.ink.withValues(alpha: .35) : C.ink,
+            color: off ? _cocoa.withValues(alpha: .35) : _cocoa,
             borderRadius: BorderRadius.circular(27),
             boxShadow: const [BoxShadow(color: Color(0x5928190A), blurRadius: 24, spreadRadius: -10, offset: Offset(0, 12))],
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Text('+', style: ui(22, color: C.paper, h: 1)),
+            Text('+', style: ui(22, color: _cream, h: 1)),
             const SizedBox(width: 7),
-            Text(label, style: ui(15, w: FontWeight.w700, color: C.paper).copyWith(letterSpacing: -.2)),
+            Text(label, style: rd(15.5, w: FontWeight.w700, color: _cream, ls: -.3)),
           ]),
         ),
       );
@@ -292,10 +275,11 @@ class _ShelfState extends State<Shelf> {
     ]);
   }
 
-  String _short(DateTime d) {
+  /// "5월, 7박 8일"; another year says so: "2025년 12월, 9박 10일".
+  String _when(ShelfBook b) {
     final now = widget.now ?? DateTime.now();
-    final md = '${two(d.month)}.${two(d.day)}';
-    return d.year == now.year ? md : '${two(d.year % 100)}.$md';
+    final y = b.start.year == now.year ? '' : '${b.start.year}년 ';
+    return '$y${b.start.month}월, ${b.days == 1 ? '당일' : '${b.days - 1}박 ${b.days}일'}';
   }
 
   Widget _book(ShelfBook b, {double w = 112, double h = 150}) => Builder(
@@ -307,95 +291,67 @@ class _ShelfState extends State<Shelf> {
       );
 
   // ----- 진열 -----
-  /// The book's width in a niche (mockups/r32-niche: 130 on a 412 screen, two to a row, 38 apart).
-  static double _nicheBook(double width) => math.max(0.0, math.min(140.0, (width - 152) / 2)).roundToDouble();
+  static const _gap = 28.0; // between the two books of a shelf
 
-  /// One niche per row of two (mockups/r32-niche B, palette 1 warm plaster, operator 11-29): an arched recess cut into
-  /// the wall, lit from behind its top lip, books standing straight on a stone floor, a stone sill below, then the
-  /// date · pages under each book.
-  Widget _niche(double w, List<Widget?> cells, List<String?> caps) {
-    final h = (w * 4 / 3).roundToDouble();
-    const r = BorderRadius.vertical(top: Radius.circular(40), bottom: Radius.circular(3));
-    Widget row(List<Widget?> xs) => Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
+  /// The book's width on a shelf: 158 on a 412 screen, two to a row; wider screens stop at 190.
+  static double _shelfBook(double width) => ((width - 68 - _gap) / 2).clamp(0.0, 190.0).roundToDouble();
+
+  /// One oak ledge on the wall with two books standing on it, when each trip was under them (r57 B).
+  Widget _ledge(double w, List<Widget?> cells, List<Widget?> caps, {bool first = false}) {
+    Widget row(List<Widget?> xs, CrossAxisAlignment align) => Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: align, children: [
           for (final (j, x) in xs.indexed) ...[
-            if (j > 0) const SizedBox(width: 38),
+            if (j > 0) const SizedBox(width: _gap),
             SizedBox(width: w, child: x),
           ],
         ]);
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Container(
-        margin: const EdgeInsets.fromLTRB(18, 22, 18, 0),
-        decoration: const BoxDecoration(
-          borderRadius: r,
-          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [_n1, _n2]),
-          boxShadow: [BoxShadow(color: Color(0x54FFFFFF), spreadRadius: 1)], // the cut edge catching the room light
-        ),
-        child: ClipRRect(
-          borderRadius: r,
-          child: Stack(children: [
-            const Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _NicheLight()))),
-            const Positioned(left: 0, right: 0, bottom: 0, height: 20, child: IgnorePointer(child: CustomPaint(painter: _Floor()))),
-            Padding(
-              padding: const EdgeInsets.only(top: 46, bottom: 10),
-              child: row([
-                for (final x in cells)
-                  x == null
-                      ? null
-                      : Stack(clipBehavior: Clip.none, children: [
-                          Positioned(
-                            left: -w * .03,
-                            right: -w * .05,
-                            bottom: -4,
-                            height: 8,
-                            child: const IgnorePointer(child: CustomPaint(painter: _Contact())),
-                          ),
-                          SizedBox(height: h, child: x),
-                        ]),
-              ]),
-            ),
+    final h = (w * 4 / 3).roundToDouble();
+    return Padding(
+      padding: EdgeInsets.only(top: first ? 40 : 20),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SizedBox(
+          height: h + 12, // the books stand 7 px into the 19 px ledge
+          child: Stack(clipBehavior: Clip.none, children: [
+            const Positioned(left: 14, right: 14, bottom: 0, height: 19, child: IgnorePointer(child: CustomPaint(painter: _Oak()))),
+            Positioned(left: 0, right: 0, top: 0, height: h, child: row(cells, CrossAxisAlignment.end)),
           ]),
         ),
-      ),
-      Container(
-        height: 10,
-        margin: const EdgeInsets.symmetric(horizontal: 29),
-        decoration: const BoxDecoration(
-          borderRadius: BorderRadius.vertical(bottom: Radius.circular(2)),
-          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [_st1, _st2, _st3], stops: [0, .55, 1]),
-          boxShadow: [
-            BoxShadow(color: Color(0x59341E0C), offset: Offset(0, 1)),
-            // a spread below -h/2 inverts the rect and paints a solid block, so the soft shadows stay shallow
-            BoxShadow(color: Color(0x66341E0C), blurRadius: 10, spreadRadius: -4, offset: Offset(0, 7)),
-            BoxShadow(color: Color(0x4D341E0C), blurRadius: 22, spreadRadius: -4, offset: Offset(0, 16)),
-          ],
-        ),
-        alignment: Alignment.topCenter,
-        child: const ColoredBox(color: Color(0x99FFFFFF), child: SizedBox(height: .75, width: double.infinity)), // lit front edge
-      ),
-      const SizedBox(height: 20),
-      row([
-        for (final c in caps)
-          c == null ? null : Text(c, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: nm(12.5, color: _cap, ls: .25)),
+        const SizedBox(height: 17),
+        row(caps, CrossAxisAlignment.start),
       ]),
-    ]);
+    );
   }
 
+  Widget _caption(ShelfBook b) => Padding(
+        padding: const EdgeInsets.only(left: 2),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          FittedBox(fit: BoxFit.scaleDown, child: Text(b.busy ?? _when(b), maxLines: 1, style: rd(14, w: FontWeight.w600, h: 1.4, ls: -.3, color: _ink))),
+          if (b.gifted) Text(giftShelfLine(b.giftFrom), maxLines: 1, overflow: TextOverflow.ellipsis, style: ui(13, w: FontWeight.w500, h: 1.35, color: _ink2)),
+        ]),
+      );
+
+  /// The window's light on the wall behind the first ledge; it scrolls away with it.
+  Widget _sunlit(Widget child) => Stack(children: [
+        const Positioned(left: 0, right: 0, top: 0, child: RepaintBoundary(child: IgnorePointer(child: CustomPaint(size: Size(double.infinity, 290), painter: _Sun())))),
+        child,
+      ]);
+
   Widget _display() => LayoutBuilder(builder: (context, c) {
-        final w = _nicheBook(c.maxWidth), h = (w * 4 / 3).roundToDouble();
+        final w = _shelfBook(c.maxWidth), h = (w * 4 / 3).roundToDouble();
         final b = widget.books;
-        return ListView(padding: const EdgeInsets.only(bottom: 130), children: [
-          for (var i = 0; i < b.length; i += 2)
-            _niche(
+        Widget at(int i) => _ledge(
               w,
               [for (var j = i; j < i + 2; j++) j < b.length ? _book(b[j], w: w, h: h) : null],
-              // date · pages only: the title is on the cover, the rendered first page (operator 11-29)
-              [for (var j = i; j < i + 2; j++) j >= b.length ? null : b[j].busy ?? '${_short(b[j].start)} · ${b[j].pages}쪽${b[j].gifted ? '\n${giftShelfLine(b[j].giftFrom)}' : ''}'],
-            ),
+              // when · how long only: the title is on the cover, the rendered first page (operator 11-29)
+              [for (var j = i; j < i + 2; j++) j < b.length ? _caption(b[j]) : null],
+              first: i == 0,
+            );
+        return ListView(padding: const EdgeInsets.only(bottom: 130), children: [
+          for (var i = 0; i < b.length; i += 2) i == 0 ? _sunlit(at(i)) : at(i),
         ]);
       });
 
   /// The dashed place of the first book; a tap starts it.
-  Widget _placeholder(double w, double h, {double fs = 13}) => Semantics(
+  Widget _placeholder(double w, double h, {double fs = 14}) => Semantics(
         button: true,
         label: '첫 책 만들기',
         child: GestureDetector(
@@ -407,7 +363,7 @@ class _ShelfState extends State<Shelf> {
             child: CustomPaint(
               painter: _Dashed(),
               child: Center(
-                child: Text('첫 책이\n여기 놓여요', textAlign: TextAlign.center, style: ui(fs, color: C.ink.withValues(alpha: .8), h: 1.5)),
+                child: Text('첫 책이\n여기 놓여요', textAlign: TextAlign.center, style: rd(fs, color: _ink, h: 1.5)),
               ),
             ),
           ),
@@ -418,9 +374,9 @@ class _ShelfState extends State<Shelf> {
       Text(freeBooks > 0 ? '최근 여행을 먼저 찾아 보여 드려요.\n날짜를 직접 골라도 돼요.\n처음 $freeBooks권은 무료예요.' : '최근 여행을 먼저 찾아 보여 드려요.\n날짜를 직접 골라도 돼요.', textAlign: align, style: ui(13.5, color: C.body, h: 1.6));
 
   Widget _empty() => LayoutBuilder(builder: (context, c) {
-        final w = _nicheBook(c.maxWidth);
+        final w = _shelfBook(c.maxWidth);
         return ListView(padding: const EdgeInsets.only(bottom: 130), children: [
-          _niche(w, [_placeholder(w, (w * 4 / 3).roundToDouble()), null], const []),
+          _sunlit(_ledge(w, [_placeholder(w, (w * 4 / 3).roundToDouble()), null], const [], first: true)),
           Padding(padding: const EdgeInsets.fromLTRB(30, 26, 30, 0), child: _hint()),
         ]);
       });
@@ -436,18 +392,18 @@ class _ShelfState extends State<Shelf> {
       });
 
   // ----- 연도 -----
-  Widget _yearHead(int year, String sub, {Color color = C.ink}) => Container(
+  Widget _yearHead(int year, String sub, {Color color = _ink}) => Container(
         padding: const EdgeInsets.fromLTRB(22, 20, 22, 12),
         decoration: const BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [C.paper, C.paper, Color(0x00F4EFE7)],
+            colors: [_paper, _paper, Color(0x00F8F0E3)],
             stops: [0, .78, 1],
           ),
         ),
         child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-          Expanded(child: Text('$year', style: nm(46, w: FontWeight.w300, h: 1, ls: -2.4, color: color))),
+          Expanded(child: Text('$year', style: rd(34, w: FontWeight.w600, h: 1.1, ls: -1.4, color: color))),
           Text(sub, style: nm(12.5, color: C.ink2)),
         ]),
       );
@@ -456,7 +412,7 @@ class _ShelfState extends State<Shelf> {
   Widget _line(List<Widget> children) => Padding(
         padding: const EdgeInsets.symmetric(horizontal: 22),
         child: Stack(children: [
-          Positioned(left: 4, top: 0, bottom: 0, width: 1, child: Container(color: C.line)),
+          Positioned(left: 4, top: 0, bottom: 0, width: 1, child: Container(color: const Color(0xFFCDB99C))),
           Padding(padding: const EdgeInsets.fromLTRB(26, 6, 0, 8), child: Column(children: children)),
         ]),
       );
@@ -465,11 +421,11 @@ class _ShelfState extends State<Shelf> {
         width: 9,
         height: 9,
         decoration: BoxDecoration(
-          color: hollow ? C.paper : C.ink,
+          color: hollow ? _paper : _cocoa,
           shape: BoxShape.circle,
           border: hollow
               ? Border.all(color: C.ink2, width: 1.2)
-              : Border.all(color: C.paper, width: 3, strokeAlign: BorderSide.strokeAlignOutside),
+              : Border.all(color: _paper, width: 3, strokeAlign: BorderSide.strokeAlignOutside),
         ),
       );
 
@@ -487,7 +443,7 @@ class _ShelfState extends State<Shelf> {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('여행 날짜 · 몇 박', style: nm(12.5, color: C.ink2)),
                     const SizedBox(height: 4),
-                    Text('첫 여행이 여기 놓여요', style: ui(17, w: FontWeight.w800, color: C.ink2)),
+                    Text('첫 여행이 여기 놓여요', style: rd(17, w: FontWeight.w600, color: _ink2)),
                   ]),
                 ),
               ),
@@ -543,7 +499,7 @@ class _ShelfState extends State<Shelf> {
                       if (b.gifted) Text(giftShelfLine(b.giftFrom), style: ui(11.5, w: FontWeight.w600, color: C.oak2)),
                       const SizedBox(height: 4),
                       Text(b.title,
-                          style: ui(17, w: FontWeight.w800, h: 1.3).copyWith(letterSpacing: -.4), maxLines: 2, overflow: TextOverflow.ellipsis),
+                          style: rd(18, w: FontWeight.w600, h: 1.3, ls: -.5, color: _ink), maxLines: 2, overflow: TextOverflow.ellipsis),
                       const Spacer(),
                       if (b.busy != null) Text(b.busy!, style: ui(12.5, w: FontWeight.w700)) else Row(children: [
                         n(b.places, '곳'),
@@ -593,7 +549,7 @@ class _ShelfState extends State<Shelf> {
               height: 34,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: go ? C.ink : null,
+                color: go ? _cocoa : null,
                 borderRadius: BorderRadius.circular(17),
                 border: go ? null : Border.all(color: C.ink, width: 1.5),
               ),
@@ -652,64 +608,40 @@ class _ShelfState extends State<Shelf> {
 }
 
 
-/// The cover face as a hardcover photobook (mockups/r31-shelf, no tilt): slightly rounded board corners, a hinge
-/// groove by the spine, spine-side shade, a faint linen grain, light from above, and layered soft shadows. All
-/// lengths scale with the width (u = w / 190), so a 78 px year-list book and a 190 px one read the same.
+/// The cover face of a thick hardback (mockups/r58-shape 1, operator 12-26): the cover image untouched, softly rounded
+/// fore-edge corners, a gentle press by the spine, a warm shadow. Lengths scale with the width (u = w / 158, the
+/// mockup's book), so a 78 px year-list book and a 190 px one read the same.
 class _Cover extends StatelessWidget {
   final ShelfBook b;
   final double w, h;
   final bool lifted;
   const _Cover(this.b, {required this.w, required this.h, this.lifted = false});
 
-  static const _sh = Color(0xFF281A0C); // shadow ink (rgb 40,26,12)
-
   @override
-  Widget build(BuildContext context) {
-    final u = w / 190;
-    final radius = BorderRadius.horizontal(
-      left: Radius.circular(math.max(1, 1.5 * u)),
-      right: Radius.circular(math.max(1.5, 3.5 * u)),
-    );
-    final shadows = lifted
-        ? const [BoxShadow(color: Color(0x8028190A), blurRadius: 26, offset: Offset(10, 16))]
-        : [
-                BoxShadow(color: _sh.withValues(alpha: .16), spreadRadius: .5),
-                BoxShadow(color: const Color(0xFF231910).withValues(alpha: .42), offset: Offset(.8 * u, 1.2 * u)), // board edge
-                BoxShadow(color: _sh.withValues(alpha: .20), blurRadius: 3 * u, offset: Offset(0, 2 * u)),
-                BoxShadow(color: _sh.withValues(alpha: .30), blurRadius: 14 * u, spreadRadius: -3 * u, offset: Offset(3 * u, 8 * u)),
-                BoxShadow(color: _sh.withValues(alpha: .36), blurRadius: 36 * u, spreadRadius: -14 * u, offset: Offset(8 * u, 22 * u)),
-              ];
-    return Container(
-      width: w,
-      height: h,
-      decoration: BoxDecoration(color: C.gridBg, borderRadius: radius, boxShadow: shadows),
-      child: ClipRRect(
-        borderRadius: radius,
-        child: Stack(fit: StackFit.expand, children: [
-          if (b.cover != null)
-            Image(image: sizedImage(context, b.cover!, w, h), fit: BoxFit.cover)
-          else
-            Padding(
-              padding: const EdgeInsets.all(8),
-              child: Text(b.title, maxLines: 4, overflow: TextOverflow.ellipsis, style: ui(w > 100 ? 13 : 9, w: FontWeight.w700)),
-            ),
-          IgnorePointer(child: CustomPaint(painter: _Finish(u))),
-          if (b.gifted && w >= 60) Positioned(top: 10 * u, right: 0, child: GiftRibbon(scale: math.max(.55, math.min(1, w / 190)))),
-          if (b.busy != null) Positioned(left: 0, right: 0, bottom: 0, child: _Busy(b.busy!, small: w < 100)),
-          if (w >= 60)
-            IgnorePointer(
-              child: Opacity(
-                opacity: .30,
-                child: Image.asset('assets/ui/linen.png', repeat: ImageRepeat.repeat, scale: 2, fit: BoxFit.none, alignment: Alignment.topLeft),
+  Widget build(BuildContext context) => ClipRRect(
+        borderRadius: _corners(w / 158),
+        child: SizedBox(
+          width: w,
+          height: h,
+          child: Stack(fit: StackFit.expand, children: [
+            const ColoredBox(color: C.gridBg),
+            if (b.cover != null)
+              Image(image: sizedImage(context, b.cover!, w, h), fit: BoxFit.cover)
+            else
+              Padding(
+                padding: const EdgeInsets.all(8),
+                child: Text(b.title, maxLines: 4, overflow: TextOverflow.ellipsis, style: rd(w > 100 ? 14 : 9, w: FontWeight.w600, color: _ink)),
               ),
-            ),
-        ]),
-      ),
-    );
-  }
+            IgnorePointer(child: CustomPaint(painter: _Finish(w / 158))),
+            if (b.busy != null) Positioned(left: 0, right: 0, bottom: 0, child: _Busy(b.busy!, small: w < 100)),
+          ]),
+        ),
+      );
 }
 
-/// Light and board marks over the cover image (r31 recipe: hinge groove, spine shade, top light, hairlines).
+/// Spine corners 3.25, fore-edge corners 7.5 (the roundness the operator set on the slider).
+BorderRadius _corners(double u) => BorderRadius.horizontal(left: Radius.circular(3.25 * u), right: Radius.circular(7.5 * u));
+
 /// "사진 고르는 중" / "만드는 중" across the foot of a cover still being made, with a small spinner.
 class _Busy extends StatelessWidget {
   final String text;
@@ -718,7 +650,7 @@ class _Busy extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         padding: EdgeInsets.symmetric(horizontal: small ? 4 : 8, vertical: small ? 4 : 7),
-        color: C.ink.withValues(alpha: .82),
+        color: _ink.withValues(alpha: .9),
         child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
           SizedBox(
             width: small ? 8 : 11,
@@ -731,72 +663,77 @@ class _Busy extends StatelessWidget {
       );
 }
 
+/// Light on the cover: a soft press beside the spine, a lit top edge, the fore-edge and foot turning away.
 class _Finish extends CustomPainter {
   final double u;
   const _Finish(this.u);
   @override
   void paint(Canvas c, Size s) {
     final r = Offset.zero & s;
-    const k = Color(0xFF000000), wh = Color(0xFFFFFFFF), ink = Color(0xFF140C06);
-    Shader across(List<Color> cs, List<double> st) => LinearGradient(colors: cs, stops: st).createShader(r);
-    // hinge groove a few % in from the spine
+    const dark = Color(0xFF462812), light = Color(0xFFFFFAEE);
     c.drawRect(
         r,
         Paint()
-          ..shader = across([
-            k.withValues(alpha: .20), k.withValues(alpha: .02), wh.withValues(alpha: .12), wh.withValues(alpha: .03),
-            k.withValues(alpha: .30), k.withValues(alpha: .12), wh.withValues(alpha: .20), wh.withValues(alpha: 0),
-          ], const [0, .012, .026, .038, .046, .053, .061, .085]));
-    // spine-side shade and the right edge
-    c.drawRect(
-        r,
-        Paint()
-          ..shader = across([ink.withValues(alpha: .12), ink.withValues(alpha: 0), ink.withValues(alpha: 0), ink.withValues(alpha: .14)],
-              const [0, .24, .965, 1]));
-    // light from above
-    c.drawRect(
-        r,
-        Paint()
-          ..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [
-            wh.withValues(alpha: .12), wh.withValues(alpha: 0), k.withValues(alpha: 0), k.withValues(alpha: .10),
-          ], stops: const [0, .3, .7, 1])
+          ..shader = LinearGradient(colors: [
+            dark.withValues(alpha: .15), dark.withValues(alpha: 0), dark.withValues(alpha: .20),
+            light.withValues(alpha: .20), light.withValues(alpha: 0),
+          ], stops: const [0, .03, .05, .064, .08])
               .createShader(r));
-    // hairlines: lit top, shaded bottom, lit right edge
-    final hair = Paint()..strokeWidth = .75;
-    c.drawLine(Offset(0, .4), Offset(s.width, .4), hair..color = wh.withValues(alpha: .55));
-    c.drawLine(Offset(0, s.height - .4), Offset(s.width, s.height - .4), hair..color = k.withValues(alpha: .40));
-    c.drawLine(Offset(s.width - .4, 0), Offset(s.width - .4, s.height), hair..color = wh.withValues(alpha: .30));
+    void edge(Rect e, Alignment from, Alignment to, Color col) =>
+        c.drawRect(e, Paint()..shader = LinearGradient(begin: from, end: to, colors: [col, col.withValues(alpha: 0)]).createShader(e));
+    final t = 2.5 * u;
+    edge(Rect.fromLTWH(0, 0, s.width, t), Alignment.topCenter, Alignment.bottomCenter, light.withValues(alpha: .55));
+    edge(Rect.fromLTWH(0, s.height - t, s.width, t), Alignment.bottomCenter, Alignment.topCenter, dark.withValues(alpha: .20));
+    edge(Rect.fromLTWH(s.width - t, 0, t, s.height), Alignment.centerRight, Alignment.centerLeft, dark.withValues(alpha: .20));
   }
 
   @override
   bool shouldRepaint(_Finish old) => old.u != u;
 }
 
-/// The page block behind the cover's fore-edge, straight (the old skewed strip read as a rhombus): a few px of paper
-/// set in from the board, the back board's edge beyond it.
+/// The whole book: the warm shadow, the back board, the thick block of pages, the cover, and a gift's bookmark.
 class _Edged extends StatelessWidget {
   final ShelfBook b;
   final _Cover child;
   const _Edged(this.b, {required this.child});
   @override
   Widget build(BuildContext context) {
-    final u = child.w / 190;
-    final t = math.max(2.0, 5 * u), inset = math.max(1.5, 4 * u), board = math.max(1.0, 1.4 * u);
+    final u = child.w / 158;
     return Stack(clipBehavior: Clip.none, children: [
       Positioned(
-        right: -(t - 3) - board,
-        top: 1,
-        bottom: 1,
-        width: board + 3,
+        left: 3 * u,
+        right: -8.5 * u,
+        top: 1 * u,
+        bottom: -3 * u,
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: const Color(0x9E3E3228),
-            borderRadius: BorderRadius.horizontal(right: Radius.circular(math.max(1.0, 2 * u))),
+            color: const Color(0xFFD0C3AF),
+            borderRadius: _corners(u),
+            boxShadow: child.lifted
+                ? const [BoxShadow(color: Color(0x8028190A), blurRadius: 26, offset: Offset(8, 16))]
+                : [BoxShadow(color: const Color(0x6B7A4C28), blurRadius: 18 * u, spreadRadius: -2 * u, offset: Offset(4 * u, 4 * u))],
           ),
         ),
       ),
-      Positioned(right: -(t - 3), top: inset, bottom: inset, width: t, child: const CustomPaint(painter: _Pages())),
+      Positioned(
+        right: -6 * u,
+        top: 4 * u,
+        bottom: 0,
+        width: 30 * u,
+        child: ClipRRect(
+          borderRadius: BorderRadius.horizontal(right: Radius.circular(6 * u)),
+          child: const CustomPaint(painter: _Pages()),
+        ),
+      ),
       child,
+      if (b.gifted && child.w >= 60)
+        Positioned(
+          right: 14 * u,
+          top: -5 * u,
+          width: 23 * u,
+          height: 35 * u,
+          child: Semantics(label: '선물', child: const CustomPaint(painter: _Bookmark())),
+        ),
     ]);
   }
 }
@@ -805,27 +742,31 @@ class _Pages extends CustomPainter {
   const _Pages();
   @override
   void paint(Canvas c, Size s) {
-    final r = Offset.zero & s;
-    c.drawRect(r, Paint()..color = const Color(0xFFF6F1E7));
-    final p = Paint()..color = const Color(0xFFCFC5B2);
-    for (var x = .75; x < s.width; x += 1.5) {
-      c.drawRect(Rect.fromLTWH(x, 0, .75, s.height), p);
+    c.drawRect(Offset.zero & s, Paint()..color = const Color(0xFFFFF9EC));
+    final p = Paint()..color = const Color(0xFFE3D2B6);
+    for (var x = 1.0; x < s.width; x += 2) {
+      c.drawRect(Rect.fromLTWH(x, 0, 1, s.height), p);
     }
-    // shade where the paper meets the cover, top light, bottom shade, overall dimming
-    c.drawRect(r, Paint()..shader = const LinearGradient(colors: [Color(0x61281A0C), Color(0x00281A0C)], stops: [0, .8]).createShader(r));
-    c.drawRect(
-        r,
-        Paint()
-          ..shader = const LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0x80FFFFFF), Color(0x00FFFFFF), Color(0x00281A0C), Color(0x29281A0C)],
-              stops: [0, .18, .8, 1]).createShader(r));
-    c.drawRect(r, Paint()..color = const Color(0x14281A0C));
   }
 
   @override
   bool shouldRepaint(_Pages old) => false;
+}
+
+/// A gift book's ribbon, hanging over the top edge.
+class _Bookmark extends CustomPainter {
+  const _Bookmark();
+  @override
+  void paint(Canvas c, Size s) => c.drawPath(
+      Path()
+        ..lineTo(s.width, 0)
+        ..lineTo(s.width, s.height)
+        ..lineTo(s.width / 2, s.height * .8)
+        ..lineTo(0, s.height)
+        ..close(),
+      Paint()..color = const Color(0xFFB0563A));
+  @override
+  bool shouldRepaint(_Bookmark old) => false;
 }
 
 /// "08.02 – 08.05 · 3박 4일", or "10.19 · 당일".
@@ -863,7 +804,7 @@ class _OneViewState extends State<_OneView> {
         final books = widget.books;
         final w = math.min(210.0, (c.maxWidth * .54).roundToDouble()), h = (w * 4 / 3).roundToDouble();
         final b = books[_i];
-        const ink2 = Color(0xFF48423A);
+        const ink2 = Color(0xFF4F3B2D);
         return SingleChildScrollView(
           padding: const EdgeInsets.only(bottom: 110),
           child: Column(children: [
@@ -917,7 +858,7 @@ class _OneViewState extends State<_OneView> {
                       textAlign: TextAlign.center,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: ui(28, w: FontWeight.w800, h: 1.2).copyWith(letterSpacing: -.9)),
+                      style: rd(28, w: FontWeight.w600, h: 1.2, ls: -1, color: _ink)),
                   const SizedBox(height: 6),
                   Text(_dates(b), style: nm(13.5, color: ink2)),
                   const SizedBox(height: 18),
@@ -927,7 +868,7 @@ class _OneViewState extends State<_OneView> {
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         decoration: j == 0 ? null : const BoxDecoration(border: Border(left: BorderSide(color: Color(0x242B2621)))),
                         child: Column(children: [
-                          Text('$v', style: nm(20, w: FontWeight.w600, ls: -.5)),
+                          Text('$v', style: rd(20, w: FontWeight.w600, ls: -.5, color: _ink)),
                           Text(u, style: ui(12, color: ink2)),
                         ]),
                       ),
@@ -976,7 +917,7 @@ class _OneViewState extends State<_OneView> {
                           clipBehavior: Clip.antiAlias,
                           decoration: const BoxDecoration(
                             color: C.gridBg,
-                            borderRadius: BorderRadius.horizontal(left: Radius.circular(2), right: Radius.circular(3)),
+                            borderRadius: BorderRadius.horizontal(left: Radius.circular(2), right: Radius.circular(4)),
                             boxShadow: [BoxShadow(color: Color(0x80281A0C), blurRadius: 6, spreadRadius: -3, offset: Offset(0, 3))],
                           ),
                           child: x.cover == null ? null : Image(image: sizedImage(context, x.cover!, 25, 33), fit: BoxFit.cover),
@@ -1023,7 +964,7 @@ class _Glow extends StatelessWidget {
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [Color(0x4DF4EFE7), Color(0x8CF4EFE7), Color(0xF0F4EFE7)],
+              colors: [Color(0x80F9F1E4), Color(0x9EF9F1E4), Color(0xF7F3E7D5)],
               stops: [0, .45, .74],
             ),
           ),
@@ -1039,12 +980,12 @@ class _ModeIcon extends CustomPainter {
   void paint(Canvas c, Size s) {
     c.scale(s.width / 16);
     final p = Paint()
-      ..color = C.ink
+      ..color = _ink
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.5
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
-    final fill = Paint()..color = C.ink;
+    final fill = Paint()..color = _ink;
     switch (v) {
       case ShelfView.display:
         c.drawRRect(RRect.fromLTRBR(2.5, 3, 7, 11, const Radius.circular(.6)), p);
@@ -1066,93 +1007,54 @@ class _ModeIcon extends CustomPainter {
   bool shouldRepaint(_ModeIcon old) => old.v != v;
 }
 
-// 진열 niche, palette 1 warm plaster (mockups/r32-niche .p1)
-const _n1 = Color(0xFFDDD0BB), _n2 = Color(0xFFBCAB90); // niche interior, top and floor
-const _st1 = Color(0xFFF3ECDF), _st2 = Color(0xFFDDD1BD), _st3 = Color(0xFFC0B198); // stone
-const _cap = Color(0xFF6A6053);
-const _nsh = Color(0xFF341E0C); // shadow tint (52,30,12)
-
-Shader _down(Rect r, List<Color> cs, List<double> st) =>
-    LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: cs, stops: st).createShader(r);
-
-/// Inside the niche: a warm light from a strip hidden behind the top lip, the lip's shadow over it, the side walls
-/// in shade, and the floor end a little darker (CSS inset shadows drawn as gradients).
-class _NicheLight extends CustomPainter {
-  const _NicheLight();
+/// The ledge: a round-ended oak board, lit on top, its shadow on the wall below.
+class _Oak extends CustomPainter {
+  const _Oak();
   @override
   void paint(Canvas c, Size s) {
     final r = Offset.zero & s;
-    c.drawRect(r, Paint()..shader = _down(r, [_nsh.withValues(alpha: 0), _nsh.withValues(alpha: .20)], const [.38, 1]));
-    // the glow: an ellipse 70% wide, 62% tall, centred 4% down
-    const glow = Color(0xFFFFF0D4);
-    c.save();
-    c.translate(s.width / 2, s.height * .04);
-    c.scale(1, (s.height * .62) / (s.width * .70));
-    final g = Rect.fromCircle(center: Offset.zero, radius: s.width * .70);
-    c.drawRect(
-        g,
+    c.drawRRect(
+        RRect.fromLTRBR(12, s.height - 3, s.width + 6, s.height + 9, const Radius.circular(6)),
         Paint()
-          ..shader = RadialGradient(colors: [glow.withValues(alpha: .9), glow.withValues(alpha: .45), glow.withValues(alpha: 0)], stops: const [0, .42, 1])
-              .createShader(g));
-    c.restore();
-    // top lip
-    final top = Rect.fromLTWH(0, 0, s.width, 26);
-    c.drawRect(top, Paint()..shader = _down(top, [_nsh.withValues(alpha: .62), _nsh.withValues(alpha: .24), _nsh.withValues(alpha: 0)], const [0, .3, 1]));
-    c.drawRect(Rect.fromLTWH(0, 0, s.width, 2), Paint()..color = _nsh.withValues(alpha: .40));
-    // side walls
-    Shader across(Rect r, double a, bool left) => LinearGradient(
-          begin: left ? Alignment.centerLeft : Alignment.centerRight,
-          end: left ? Alignment.centerRight : Alignment.centerLeft,
-          colors: [_nsh.withValues(alpha: a), _nsh.withValues(alpha: a * .35), _nsh.withValues(alpha: 0)],
-          stops: const [0, .22, 1],
-        ).createShader(r);
-    final l = Rect.fromLTWH(0, 0, 20, s.height), rt = Rect.fromLTWH(s.width - 20, 0, 20, s.height);
-    c.drawRect(l, Paint()..shader = across(l, .40, true));
-    c.drawRect(rt, Paint()..shader = across(rt, .32, false));
+          ..color = const Color(0x42704422)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4));
+    c.drawRRect(
+        RRect.fromRectAndRadius(r, const Radius.circular(9)),
+        Paint()
+          ..shader = const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFFDDB385), Color(0xFFD3A676), Color(0xFFEBCBA2), Color(0xFFBE8A5B), Color(0xFFAF7B4F), Color(0xFF9C6A40)],
+            stops: [0, .37, .42, .53, .79, 1],
+          ).createShader(r));
   }
 
   @override
-  bool shouldRepaint(_NicheLight old) => false;
+  bool shouldRepaint(_Oak old) => false;
 }
 
-/// The niche's stone floor: lit at the front, shaded where it meets the back wall and the sides.
-class _Floor extends CustomPainter {
-  const _Floor();
+/// Four panes of window light (the mockup's 412-wide drawing).
+class _Sun extends CustomPainter {
+  const _Sun();
+  static const _panes = [
+    [196, 10, 294, 22, 262, 130, 164, 118],
+    [303, 23, 401, 35, 369, 143, 271, 131],
+    [161, 127, 259, 139, 227, 247, 129, 235],
+    [268, 140, 366, 152, 334, 260, 236, 248],
+  ];
   @override
   void paint(Canvas c, Size s) {
-    final r = Offset.zero & s;
-    c.drawRect(r, Paint()..shader = _down(r, const [_st3, _st2, _st1], const [0, .35, 1]));
-    c.drawRect(Rect.fromLTWH(0, 0, s.width, 1.5), Paint()..color = _nsh.withValues(alpha: .30));
-    for (final left in [true, false]) {
-      final e = left ? Rect.fromLTWH(0, 0, 16, s.height) : Rect.fromLTWH(s.width - 16, 0, 16, s.height);
-      c.drawRect(
-          e,
-          Paint()
-            ..shader = LinearGradient(
-              begin: left ? Alignment.centerLeft : Alignment.centerRight,
-              end: left ? Alignment.centerRight : Alignment.centerLeft,
-              colors: [_nsh.withValues(alpha: left ? .34 : .28), _nsh.withValues(alpha: 0)],
-            ).createShader(e));
+    final k = s.width / 412;
+    final p = Paint()
+      ..color = const Color(0xFFFFF8E4)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.2);
+    for (final a in _panes) {
+      c.drawPath(Path()..addPolygon([for (var i = 0; i < 8; i += 2) Offset(a[i] * k, a[i + 1].toDouble())], true), p);
     }
   }
 
   @override
-  bool shouldRepaint(_Floor old) => false;
-}
-
-/// Where the book stands on the floor: a thin dark soft line.
-class _Contact extends CustomPainter {
-  const _Contact();
-  @override
-  void paint(Canvas c, Size s) => c.drawOval(
-        Offset.zero & s,
-        Paint()
-          ..color = _nsh.withValues(alpha: .55)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
-      );
-
-  @override
-  bool shouldRepaint(_Contact old) => false;
+  bool shouldRepaint(_Sun old) => false;
 }
 
 class _Dashed extends CustomPainter {

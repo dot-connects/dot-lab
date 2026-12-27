@@ -83,9 +83,9 @@ void main() {
   testWidgets('shelf display', (t) async {
     await pump(t, shelf(sampleBooks, ShelfView.display), 'd2-1-display');
     expect(find.text('내 책장'), findsOneWidget);
-    expect(find.text('5권 · 사진 214장'), findsOneWidget);
-    expect(find.text('06.12 · 24쪽'), findsOneWidget);
-    expect(find.text('25.04.02 · 32쪽'), findsOneWidget);
+    expect(find.text('여행 다섯 권, 사진 214장'), findsOneWidget);
+    expect(find.text('6월, 2박 3일'), findsOneWidget);
+    expect(find.text('2025년 4월, 3박 4일'), findsOneWidget);
     expect(find.text('새 책'), findsOneWidget);
   });
 

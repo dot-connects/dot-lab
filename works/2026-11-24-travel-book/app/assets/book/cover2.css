@@ -1,0 +1,56 @@
+/* Cover lettering 2 (operator 12-26, mockups/r59-type): the frames and photos of every theme stay; only the words change.
+   Set like a printed book: a title of 9-14% of the cover's width instead of 24-40%, medium weight, the photo's own colour,
+   one date line. New books only (book.coverType = 2, book.js typeCover sets --tl size, --tk tracking, --ci ink). */
+.pg.ct2 .ttl{font-weight:600;font-size:var(--tl);letter-spacing:var(--tk);line-height:1.24;color:var(--ci,var(--ink));white-space:normal;text-wrap:balance}
+.pg.ct2 :is(.sub,.per){font:500 3.6cqw/1.4 var(--f);letter-spacing:.02em;color:var(--ci,var(--ink));opacity:.86;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pg.ct2 .sub::before{display:none!important}
+/* words on a full-bleed photo: white, bottom left (the gift's bookmark hangs over the top right) */
+.pg.ct2:is(.c1,.c-bleed) .ttl{left:8cqw;right:8cqw;bottom:15.5cqw;color:#fff}
+.pg.ct2:is(.c1,.c-bleed) .sub{left:8.2cqw;bottom:8.6cqw;color:#fff;opacity:1}
+.pg.ct2:is(.c1,.c-bleed) :is(.scrim,.sh){height:44%;background:linear-gradient(to top,rgba(10,10,10,.56),rgba(10,10,10,.34) 45%,rgba(10,10,10,0))}
+/* photo */
+.pg.ct2.c2 .ttl{left:8cqw;right:8cqw;top:103cqw}
+.pg.ct2.c2 .sub{left:8.2cqw;top:122cqw}
+.pg.ct2.c3 .ttl{left:8cqw;right:8cqw;top:30cqw;transform:translateY(-100%)}
+.pg.ct2.c3 .sub{left:8.2cqw;top:31.5cqw}
+/* quiet book: serif */
+.t-a .pg.ct2 .ttl{font-family:var(--f2)}
+.t-a .pg.ct2.c-plate .ttl{left:var(--M);right:var(--M);top:99.5cqw}
+.t-a .pg.ct2.c-plate .sub{left:calc(var(--M) + .2cqw);top:118.5cqw}
+.t-a .pg.ct2.c-paper .ttl{left:var(--M);right:var(--M);top:52cqw;transform:translateY(-100%)}
+.t-a .pg.ct2.c-paper .sub{left:calc(var(--M) + .2cqw);top:54cqw}
+.t-a .pg.ct2.c-band .ttl{font-size:calc(var(--tl)*.72)}
+.t-a .pg.ct2.c-band .per{width:26cqw;top:99cqw;font-size:2.8cqw;white-space:normal}
+/* magazine: the place is the masthead, TRAVEL a small line over it */
+.t-mag .pg.ct2 .mast{font:400 4.6cqw/1 var(--s);letter-spacing:.34em;text-indent:.34em}
+.t-mag .pg.ct2 .ttl{font-family:var(--f2)}
+.t-mag .pg.ct2.c-mast .mast{left:0;right:0;top:9cqw;text-align:center;font-size:4.6cqw}
+.t-mag .pg.ct2.c-mast .ttl{left:8cqw;right:8cqw;top:15.5cqw;bottom:auto;text-align:center;font-size:calc(var(--tl)*1.22);color:#fff}
+.t-mag .pg.ct2.c-mast .per{left:8cqw;right:auto;width:auto;bottom:8.6cqw;text-align:left;color:#fff;opacity:1}
+.t-mag .pg.ct2.c-mast .ln{left:8cqw;width:60cqw;bottom:15cqw;font-weight:500}
+.t-mag .pg.ct2.c-mast .st{height:40%;background:linear-gradient(rgba(10,10,10,.5),rgba(10,10,10,.3) 60%,rgba(10,10,10,0))}
+.t-mag .pg.ct2.c-mast .sb{height:36%;background:linear-gradient(0deg,rgba(10,10,10,.55),rgba(10,10,10,.3) 55%,rgba(10,10,10,0))}
+.t-mag .pg.ct2.c-frame .mast{left:var(--M);top:5.5cqw;text-indent:0;font-size:4.2cqw}
+.t-mag .pg.ct2.c-frame .ttl{font-size:calc(var(--tl)*.86);left:var(--M);right:var(--M);top:29cqw;transform:translateY(-100%)}
+.t-mag .pg.ct2.c-frame .per{top:114.5cqw}
+.t-mag .pg.ct2.c-window .ttl{font-size:6.4cqw;letter-spacing:.04em;top:111.5cqw}
+.t-mag .pg.ct2.c-window .per{top:121cqw}
+/* record card: title and date stand close over the photo */
+.t-b .pg.ct2.c-window .ttl{left:var(--M);right:var(--M);top:35.4cqw;transform:translateY(-100%)}
+.t-b .pg.ct2.c-window .sub{left:calc(var(--M) + .2cqw);top:36.6cqw}
+.t-b .pg.ct2.c-index .ttl{left:var(--M);right:var(--M);top:38.5cqw;transform:translateY(-100%)}
+.t-b .pg.ct2.c-index .sub{left:var(--M);top:40cqw}
+/* album: its own round face, wide set */
+.t-album .pg.ct2 .ttl{font-family:var(--f);font-weight:700}
+.t-album .pg.ct2.cover-board .ttl{left:6cqw!important;right:6cqw;top:88cqw!important}
+.t-album .pg.ct2.cover-board .per{left:6.2cqw!important;top:107cqw!important}
+.t-album .pg.ct2.cover-side .ttl{left:6cqw!important;right:6cqw;top:26cqw!important;transform:translateY(-100%)}
+.t-album .pg.ct2.cover-side .per{left:6.2cqw!important;top:27.5cqw!important}
+.t-album .pg.ct2.cover-cloth .ttl,.t-album .pg.ct2.cover-cloth .per{color:var(--edge)}
+/* diary */
+.t-diary .pg.ct2.c-window .ttl{left:var(--M);right:var(--M);top:95.5cqw}
+.t-diary .pg.ct2.c-window .sub{left:calc(var(--M) + .2cqw);top:114.5cqw}
+.t-diary .pg.ct2.c-paper .ttl{left:var(--M);width:70cqw;top:46cqw;transform:translateY(-100%)}
+.t-diary .pg.ct2.c-paper .sub{left:calc(var(--M) + .2cqw);top:48cqw}
+.t-diary .pg.ct2.c-over .ttl{left:var(--M);right:22cqw;color:#fff}
+.t-diary .pg.ct2.c-over .sub{color:#fff;opacity:1}

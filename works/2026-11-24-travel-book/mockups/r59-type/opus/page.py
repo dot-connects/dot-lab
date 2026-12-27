@@ -1,0 +1,15 @@
+C = shelf(BOOKS)
+print('--- lengths'); L = [('group', 'photo', '스위스', (50, 45)), ('field', 'photo', '우리 셋의 첫 제주', (47, 68)), ('black', 'photo', '옐로나이프', (45, 75)), ('kyoto', 'a', '단풍놀이', (50, 58)), ('italy', 'a', '이탈리아 북쪽 바닷가 마을', (30, 45)), ('field', 'diary', '초록이 좋았던 여름', (47, 62)), ('group', 'mag', '빙하 앞에서', (50, 45)), ('bali', 'b', '바다거북 만난 날', (35, 50))]
+X = [cover(dict(theme=t, img=i, title=n, sub='2026년 5월 1일 – 8일', at=p)) for i, t, n, p in L]
+for (i, t, n, _), x in zip(L, X): print(t, n, json.dumps(x[2], ensure_ascii=False))
+css = 'body{margin:0;width:1240px;padding:26px 28px 34px;background:#ECE8E1;color:#2C2620;font:15px/1.5 Pre}h1{font:600 24px/1.3 Pre;margin:0 0 4px}h2{font:600 18px/1.3 Pre;margin:34px 0 12px}.g{display:grid;grid-template-columns:repeat(3,1fr);gap:26px 30px}.pr{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pr img.n{width:100%;display:block}.pr span{font-size:13px;color:#6b6258}.h{grid-column:1/3;font:600 15px Pre}.l{display:grid;grid-template-columns:repeat(8,1fr);gap:14px}'
+def page(t, b, c): return f'<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{t}</title><link rel="stylesheet" href="type.css"><style>{c}</style>{b}</html>'
+pr = ''.join(f'<div class="pr"><div class="h">{b["title"]} · {THEME[b["theme"]]}</div><div><img class="n" src="now/img/{b["key"]}-0.jpg" alt=""><span>지금</span></div><div>{C[b["key"]]}<span>제안</span></div></div>' for b in BOOKS)
+(D / 'covers.html').write_text(page('표지 글자', f'<h1>표지 글자, 지금과 제안</h1>「지금」은 앱 엔진으로 그린 실제 표지입니다. 「제안」의 자리·크기·색은 모두 rule.py 가 골랐습니다.<h2>여행 여섯 권</h2><div class="g">{pr}</div><h2>까다로운 사진과 긴 제목</h2><div class="l">' + ''.join(x[1] for x in X) + '</div>', css), encoding='utf8', newline='\n')
+hc = (D / 'home.css').read_text(encoding='utf8')
+def bk(k, g=0): return f'<div class="bk"><i class="sh"></i><i class="pg2"></i><i class="pg"></i><div class="bc">{C[k]}</div>{"<i class=gift></i>" if g else ""}</div>'
+def row(a, b, c, d, g=0): return f'<div class="row"><div class="bks">{bk(a, g)}{bk(b)}</div><div class="plank"></div><div class="cap"><div>{c}</div><div>{d}</div></div></div>'
+SUN = '<svg class="sun" viewBox="0 0 412 290"><g fill="#FFF8E4" style="filter:blur(2.2px)"><path d="M196 10L294 22L262 130L164 118zM303 23L401 35L369 143L271 131zM161 127L259 139L227 247L129 235zM268 140L366 152L334 260L236 248z"/></g></svg>'
+HD = '<div class="hd"><div><b>내 책장</b><span>여행 네 권, 사진 183장</span></div><i><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.6" height="12" rx="1.2"/><rect x="13.4" y="4" width="6.6" height="12" rx="1.2"/><path d="M3 20h18"/></svg></i></div>'
+home = f'<div class="scr">{SUN}{HD}' + row('bali', 'canada', '<b>5월, 7박 8일</b>지우 님의 선물', '<b>2025년 12월, 9박 10일</b>', 1) + row('italy', 'cebu', '<b>2024년 9월, 6박 7일</b>', '<b>2024년 4월, 7박 8일</b>') + '<div class="btn b1">선물 받기</div><div class="btn b2">새 책</div></div>'
+(D / 'home.html').write_text(page('내 책장', home, hc), encoding='utf8', newline='\n')

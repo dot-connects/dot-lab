@@ -19,7 +19,9 @@ LayoutDef? coverFor(String theme, List<LayoutDef> defs, Shot shot) {
   final covers = [for (final d in defs) if (d.kind == 'cover' && !d.retired && d.slots.length == 1) d];
   // 'S' windows crop any photo to about a square (paginate.dart _fits)
   bool fits(LayoutDef d) => d.slots.single == 'S' || slotFits(d.slots.single, shot);
-  return covers.where((d) => d.id == themeCover[theme] && fits(d)).firstOrNull ?? covers.where(fits).firstOrNull;
+  // a wide photo filling a tall cover loses the people at its sides: it lies whole over the words instead
+  final own = theme == 'photo' && shot.w > shot.h * 1.1 ? 'photo/c2' : themeCover[theme];
+  return covers.where((d) => d.id == own && fits(d)).firstOrNull ?? covers.where(fits).firstOrNull;
 }
 
 /// The cover's date line, in the way the theme's sample shows it.
