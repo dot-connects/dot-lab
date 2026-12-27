@@ -262,7 +262,7 @@ class _BookShapeScreenState extends State<BookShapeScreen> {
           _toggleRow('영상 쪽', '영상 ${widget.videos}개 중 고른 것에서 3–5초씩', o.extras.contains('video'), (v) => _extra('video', v)),
         _toggleRow('차례 쪽', '표지 다음에 날마다 들른 곳과 쪽수를 적어요', o.extras.contains('toc'), (v) => _extra('toc', v), themes: 'toc'),
         const OptLabel('판형', note: 'PDF는 고른 판형으로 다시 짜요'),
-        Sg(const [SgItem('phone', '폰 세로', sub: '화면으로 볼 때'), SgItem('a5', 'A5 세로', sub: '인쇄'), SgItem('square', '정사각', sub: '20cm · 인쇄')],
+        Sg(const [SgItem('phone', '폰 세로', sub: '화면으로 볼 때'), SgItem('a5', 'A5 세로', sub: '인쇄')], // 'square' waits: its pages are cut at the foot (operator 12-27)
             o.format, (v) => _set(() {
                   o.format = v;
                   if (v != 'phone') o.quality = 'original'; // print sizes want the original files
