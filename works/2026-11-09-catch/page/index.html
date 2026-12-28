@@ -43,6 +43,8 @@ video{display:block;width:100%;aspect-ratio:9/16;border-radius:22px;border:3px s
 .no{margin:0;font-size:14px;color:var(--muted);text-align:center}
 footer{display:flex;justify-content:center;gap:14px;font-size:13px}
 footer a{color:var(--muted)}
+.cta.soon{opacity:.6;cursor:default}
+a.cta{box-sizing:border-box;text-align:center;text-decoration:none}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion: reduce){.cta:active{transform:none}}
 </style>
@@ -66,24 +68,10 @@ footer a{color:var(--muted)}
     <div><img src="img/apps.webp" width="240" height="427" alt="홈 화면의 털뭉치와 앱 말풍선"><p><b>홈 화면에서 같이 살고</b>톡 치면 좋아하고, 두 번 치면 최근 앱이나 자주 쓰는 앱을 꺼내 줘요.</p></div>
   </div>
 
-  <button class="cta" id="try" aria-expanded="false" aria-controls="steps">안드로이드 먼저 해 보기</button>
-  <div class="steps" id="steps" hidden>
-    <div><b>1. 테스터 그룹 가입</b><br>Google 계정으로 그룹에 들어와요.<br><span data-link="group"></span></div>
-    <div><b>2. 참여하고 받기</b><br>참여 링크에서 '테스터 되기'를 누르고 Play 스토어에서 받아요.<br><span data-link="optin"></span></div>
-  </div>
-  <p class="no">아이폰은 아직 안 돼요.</p>
+  <a class="cta soon" data-app="kr.dot.catchpet">출시 준비 중이에요</a>
+  <p class="no">나오면 이 버튼에서 바로 받을 수 있어요. 아이폰은 아직 안 돼요.</p>
   <footer><a href="privacy.html">개인정보 처리방침</a><a href="../../../">다른 작품</a></footer>
 </main>
-<script>
-// The closed-test links (spec-release.md 9); empty until the Play account and the tester group exist.
-const LINKS = { group: "https://groups.google.com/g/dot-testers", optin: "https://play.google.com/apps/testing/kr.dot.catchpet" };
-const LABEL = { group: "그룹 가입하기 →", optin: "참여 링크 열기 →" };
-for (const el of document.querySelectorAll("[data-link]")) {
-  const url = LINKS[el.dataset.link];
-  el.outerHTML = url ? `<a href="${url}" target="_blank" rel="noopener">${LABEL[el.dataset.link]}</a>` : `<span class="soon">링크를 곧 열어요</span>`;
-}
-const btn = document.getElementById("try"), steps = document.getElementById("steps");
-btn.addEventListener("click", () => { steps.hidden = !steps.hidden; btn.setAttribute("aria-expanded", String(!steps.hidden)); });
-</script>
+<script src="../../../testers/apps.js"></script>
 </body>
 </html>
