@@ -404,7 +404,8 @@ async function integrity(req, env, path, b, text) {
     const want = await requestHash(path, b.device, text);
     const r = integrityVerdict(v, { pkg: env.PKG || "kr.dot.catchpet", certHex: certHex(env.CERT_SHA256), requestHash: want, now: Date.now() });
     if (r !== "ok") console.log("integrity", r);
-    return r;
+    // a phone frozen between the token and the upload: the app asks again with a new token, a 403 would end its purchase
+    return r === "old" ? "busy" : r;
   } catch (e) {
     console.log("integrity call", e?.status);
     return e?.status === 0 ? "off" : (e?.status === 400 ? "badtoken" : "busy");   // Google trouble is retryable (review M2)
@@ -543,7 +544,6 @@ async function freeSheet(b, req, env, counts, day, ledger, { style, styles, jobO
     // older than a day: drawn again on the free one it already counted, like a dead draw
     await ledger.redo(row);
     c = await claim();
-    if (c.go === "draw") c.dead = true;
   }
   if (c.go !== "new" && c.go !== "draw") return json({ error: "busy" }, 409);
   const isNew = c.go === "new", kRefused = `${day}|refused:${b.device}`;
@@ -551,7 +551,7 @@ async function freeSheet(b, req, env, counts, day, ledger, { style, styles, jobO
     if (isNew) await ledger.drop(row); else await ledger.beat(row, 0);
     return json({ error: "later" }, 429);
   }
-  if (c.dead && await tooOften(row, b.device, counts, day, ledger)) return json({ error: "later" }, 429);
+  if ((c.dead || c.drawn) && await tooOften(row, b.device, counts, day, ledger)) return json({ error: "later" }, 429);
 
   // a device id is app-made: one network and everyone are capped a day too (security review)
   const kIp = `${day}|freeip:${ipKey(req.headers.get("cf-connecting-ip"))}`, kAll = `${day}|freeall`;
@@ -572,6 +572,8 @@ async function freeSheet(b, req, env, counts, day, ledger, { style, styles, jobO
     let kept = true;
     await Promise.all(todo.map(s => drawn(s) && env.SHEETS.put(keyOf(s), b64bytes(drawn(s).data), { httpMetadata: { contentType: drawn(s).mime } })))
       .catch(e => { kept = false; console.log("store failed", e?.message); });   // handed over anyway
+    // drawn once before: its free one paid for that, so it is not handed back, and the row waits for the next try
+    if (failed(rs) && c.drawn) { await ledger.fail(row); return json({ error: "later" }, 429); }
     if (failed(rs)) {
       const errs = rs.off ? [] : rs.filter(r => r.err).map(r => r.err), refused = errs.some(e => e.rejected);
       if (refused) await counts.take(kRefused, 1e9);

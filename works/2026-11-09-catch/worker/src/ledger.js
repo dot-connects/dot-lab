@@ -27,7 +27,8 @@ export class Ledger {
     const took = row.state === "failed"
       ? await this.#q("UPDATE purchases SET state = 'drawing', at = ?2 WHERE token = ?1 AND state = 'failed' RETURNING token", token, now).first()
       : await this.#q("UPDATE purchases SET at = ?2 WHERE token = ?1 AND state = 'drawing' AND at <= ?3 RETURNING token", token, now, now - STALE).first();
-    return !took ? { go: "busy" } : row.state === "failed" ? { go: "draw" } : { go: "draw", dead: true };
+    // drawn: it was finished once before (redo), so whatever it cost has been handed over already
+    return !took ? { go: "busy" } : { go: "draw", ...(row.state === "failed" ? {} : { dead: true }), ...(row.sheet_key ? { drawn: true } : {}) };
   }
 
   async forget(token) { await this.#q("DELETE FROM purchases WHERE token = ?1 AND state = 'drawing'", token).run(); }

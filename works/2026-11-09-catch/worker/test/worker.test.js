@@ -942,6 +942,28 @@ test("a stored free sheet older than a day is drawn again without counting, with
   assert.equal(await ledger.freeLeft("dev-aaaaaaaa", 3), 2, "one in all");
 });
 
+test("a free pet handed over once is not handed back when its redraw a day later fails", async () => {
+  await both();
+  const get = env.SHEETS.get, draw = env.callModel;
+  env.SHEETS.get = async k => { const o = await get(k); return o && { ...o, uploaded: new Date(Date.now() - 25 * 3600e3) }; };
+  env.FREE_SHEETS = "1";
+  env.callModel = async () => { throw Object.assign(new Error("model HTTP 500"), { sent: true, unbilled: true }); };
+  const r = await both();
+  assert.deepEqual([r.status, r.body], [429, { error: "later" }], "not final: the app keeps its request");
+  assert.equal(await ledger.freeLeft("dev-aaaaaaaa", 1), 0);
+  env.callModel = draw;
+  assert.equal((await both()).status, 200, "the next try draws it");
+  assert.equal(await ledger.freeLeft("dev-aaaaaaaa", 1), 0);
+});
+
+test("an integrity token that got old on the way is asked again, never a final 403", async () => {
+  const google = env.google;
+  env.google = { ...google, decodeIntegrity: async (...a) => { const v = await google.decodeIntegrity(...a); return { ...v, requestDetails: { ...v.requestDetails, timestampMillis: String(Date.now() - 301_000) } }; } };
+  const r = await both();
+  assert.deepEqual([r.status, r.body], [503, { error: "busy" }]);
+  assert.equal(calls.length, 0);
+});
+
 test("the free caps refuse before anything is kept: tomorrow the same request draws", async () => {
   env.FREE_ALL_DAY = "0";
   assert.equal((await both()).body.error, "all");
