@@ -12,8 +12,8 @@ import org.junit.Test
 /** When a player reaches the free or the paid button (r61 A2). */
 class MakeStepTest {
     private fun step(making: Boolean = false, bought: Boolean = false, drawing: Boolean = false, held: Boolean = false, previews: Int = 0,
-        previewLeft: Int = 10, previewShut: Boolean = false, freeLeft: Int = 1, freeShut: Boolean = false) =
-        makeStep(making, bought, drawing, held, previews, previewLeft, previewShut, freeLeft, freeShut)
+        previewLeft: Int = 10, previewShut: Boolean = false, freeLeft: Int = 1, freeShut: Boolean = false, asked: Boolean = false) =
+        makeStep(making, bought, drawing, held, asked, previews, previewLeft, previewShut, freeLeft, freeShut)
 
     @Test fun previewFirstThenTheFreeOneThenThePrice() {
         assertEquals(PREVIEW, step())
@@ -39,6 +39,14 @@ class MakeStepTest {
     @Test fun aPaidPetWaitingToBeDrawnComesBeforeAnythingFree() {
         assertEquals(PAY, step(held = true))
         assertEquals(PAY, step(held = true, previews = 2))
+    }
+
+    // its free one is counted on the server and not here yet: never offer to sell it (r61 review O-A1)
+    @Test fun anOpenFreeRequestComesBeforeThePrice() {
+        assertEquals(FREE, step(asked = true, freeLeft = 0))
+        assertEquals(FREE, step(asked = true, freeLeft = 0, previews = 2, freeShut = true))
+        assertEquals("paid for already: that one first", PAY, step(asked = true, held = true, freeLeft = 0))
+        assertEquals(MAKING, step(asked = true, making = true))
     }
 
     @Test fun workInProgressAndDonePetsWin() {

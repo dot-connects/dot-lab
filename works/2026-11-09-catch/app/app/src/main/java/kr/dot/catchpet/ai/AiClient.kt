@@ -36,8 +36,8 @@ class AiClient(private val base: String, private val deviceId: String, private v
             (look?.let { mapOf("look" to Base64.encodeToString(it, Base64.NO_WRAP)) } ?: emptyMap())), token)
 
     /** What is left for this device: free previews and free pet sheets (operator 11-18: 10 and 5). */
-    /** [monthOpen]: the month's free pictures are not used up (an older Worker does not say: open). */
-    class Quota(val previewLeft: Int, val previewTotal: Int, val freeLeft: Int, val freeTotal: Int, val monthOpen: Boolean = true)
+    /** [monthOpen]: the month's free pictures are not used up; [paidOpen]: a bought one can be drawn (an older Worker does not say: open). */
+    class Quota(val previewLeft: Int, val previewTotal: Int, val freeLeft: Int, val freeTotal: Int, val monthOpen: Boolean = true, val paidOpen: Boolean = true)
 
     suspend fun quota(): Result<Quota> = withContext(Dispatchers.IO) {
         runCatching {
@@ -47,7 +47,7 @@ class AiClient(private val base: String, private val deviceId: String, private v
                 c.setRequestProperty("x-app", "catchpet")
                 if (c.responseCode != 200) throw Fail("http", c.responseCode)
                 val o = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
-                Quota(o.optInt("preview_left", 0), o.optInt("preview_total", 0), o.optInt("free_left", 0), o.optInt("free_total", 0), o.optBoolean("month_open", true))
+                Quota(o.optInt("preview_left", 0), o.optInt("preview_total", 0), o.optInt("free_left", 0), o.optInt("free_total", 0), o.optBoolean("month_open", true), o.optBoolean("paid_open", true))
             } catch (e: IOException) { throw Fail("net", 0) } finally { c.disconnect() }
         }
     }

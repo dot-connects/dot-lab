@@ -399,7 +399,7 @@ test("free test sheets: 3 per device, a failed draw does not use one, then 429 f
 test("/quota tells the app what is left", async () => {
   await paid();
   const q = await call(null, { method: "GET", path: "/quota?device=dev-aaaaaaaa" });
-  assert.deepEqual(q.body, { free_left: 2, free_total: 3, preview_left: 5, preview_total: 5, month_open: true });
+  assert.deepEqual(q.body, { free_left: 2, free_total: 3, preview_left: 5, preview_total: 5, month_open: true, paid_open: true });
   assert.equal((await call(null, { method: "GET", path: "/quota?device=x" })).status, 400);
 });
 
@@ -562,20 +562,37 @@ test("L2: reports stop at 20 a device a day", async () => {
   assert.equal((await rep()).status, 429);
 });
 
-test("security: failed free draws are handed back, refused or billed ones only 3 times a day", async () => {
-  const fail = e => { env.callModel = async () => { throw Object.assign(new Error("x"), { sent: true, ...e }); }; };
-  fail({ rejected: true, unbilled: true });
-  let r = await paid();
-  assert.equal(r.status, 422); assert.deepEqual(r.body, { error: "refused", back: true });
+const died = async (token = null) => {   // the row of a Worker that died mid-draw, 2 minutes ago
+  const t = token || sqlite.prepare("SELECT token FROM purchases WHERE token LIKE 'free:%'").get().token;
+  sqlite.prepare("UPDATE purchases SET state = 'drawing', at = ? WHERE token = ?").run(Date.now() - 120_000, t);
+  env.SHEETS.m.clear();
+};
+const failing = e => { env.callModel = async j => { calls.push(j); throw Object.assign(new Error("x"), { sent: true, ...e }); }; };
+const drawing = () => { env.callModel = async j => { calls.push(j); return { mime: "image/webp", data: "Zm9v" }; }; };
+
+test("a refused free sheet never costs the free one; the 4th today waits for tomorrow before OpenAI is asked", async () => {
+  // previews refused before it do not count against it
+  failing({ rejected: true, unbilled: true });
+  for (let i = 0; i < 4; i++) await call(ok());
+  for (let i = 0; i < 3; i++) {
+    const r = await paid({ entry: `e${i}` });
+    assert.equal(r.status, 422); assert.deepEqual(r.body, { error: "refused", back: true });
+    assert.equal(await ledger.freeLeft("dev-aaaaaaaa", 3), 3);
+  }
+  const n = calls.length;
+  const r = await paid({ entry: "e4" });
+  assert.equal(r.status, 429); assert.deepEqual(r.body, { error: "later" });
+  assert.equal(calls.length, n, "not sent to OpenAI");
   assert.equal(await ledger.freeLeft("dev-aaaaaaaa", 3), 3);
-  fail({ billed: true });
-  for (let i = 0; i < 2; i++) assert.equal((await paid()).status, 502);
-  assert.equal(await ledger.freeLeft("dev-aaaaaaaa", 3), 3);
-  fail({ rejected: true, unbilled: true });
-  r = await paid();
-  assert.deepEqual(r.body, { error: "refused", back: false }, "the 4th today keeps its slot, and says so");
+  drawing();
+  assert.equal((await call(sheetBody({ layout: "12", entry: "e4" }), { path: "/sheet", day: "2026-11-12" })).status, 200, "tomorrow it is drawn");
+});
+
+test("a billed empty answer hands the free sheet back 3 times a day; OpenAI's own failures always", async () => {
+  failing({ billed: true });
+  for (let i = 0; i < 4; i++) assert.equal((await paid()).status, 502);
   assert.equal(await ledger.freeLeft("dev-aaaaaaaa", 3), 2);
-  fail({});   // OpenAI's side: always handed back
+  failing({});
   for (let i = 0; i < 5; i++) assert.equal((await paid()).status, 502);
   assert.equal(await ledger.freeLeft("dev-aaaaaaaa", 3), 2);
 });
@@ -794,10 +811,18 @@ test("callOpenAI tells a refused picture from our own trouble (429, 401, billing
   const err = async (status, error) => { fakeFetch(reply(status, { error }), reply(status, { error })); try { await callOpenAI(job(), { OPENAI_KEY: "k" }); } catch (e) { return [!!e.rejected, !!e.ours, !!e.unbilled]; } };
   assert.deepEqual(await err(400, { code: "moderation_blocked", type: "image_generation_user_error" }), [true, false, true]);
   assert.deepEqual(await err(400, { code: "invalid_image" }), [true, false, true]);
-  assert.deepEqual(await err(400, { code: null, type: "image_generation_user_error" }), [true, false, true]);
+  // the type alone says nothing: a billing limit was reported with it, and a purchase refused for good locks buying for 3 days
+  assert.deepEqual(await err(400, { code: null, type: "image_generation_user_error" }), [false, true, true]);
+  assert.deepEqual(await err(400, { code: "billing_hard_limit_reached", type: "image_generation_user_error" }), [false, true, true]);
+  assert.deepEqual(await err(400, { code: "content_policy_violation" }), [true, false, true]);
   for (const [st, e] of [[429, { code: "insufficient_quota" }], [429, { code: "rate_limit_exceeded" }], [401, { code: "invalid_api_key" }], [403, {}], [400, { code: "billing_hard_limit_reached" }], [400, { code: "unknown_parameter" }]])
     assert.deepEqual(await err(st, e), [false, true, true], `${st} ${e.code}`);
   assert.deepEqual(await err(503, {}), [false, false, true]);
+});
+
+test("nothing is sold while the switch is off", async () => {
+  env.MONTH_CENTS = "0";
+  assert.equal((await call(null, { method: "GET", path: "/quota?device=dev-aaaaaaaa" })).body.paid_open, false);
 });
 
 test("our own OpenAI trouble (429) costs the player nothing, preview or free sheet, however often", async () => {
@@ -863,24 +888,58 @@ test("two identical free requests at once: one draws, the other hears busy; then
   assert.equal(await ledger.freeLeft("dev-aaaaaaaa", 3), 2);
 });
 
-test("a free draw whose Worker died is taken over without counting again", async () => {
+test("a free draw whose Worker died is taken over without counting again, 3 times a day; then it keeps its place", async () => {
   await both();
-  const row = sqlite.prepare("SELECT token FROM purchases WHERE token LIKE 'free:%'").get();
-  sqlite.prepare("UPDATE purchases SET state = 'drawing', at = ? WHERE token = ?").run(Date.now() - 120_000, row.token);
-  env.SHEETS.m.clear();
-  assert.equal((await both()).status, 200);
-  assert.equal(calls.length, 4, "drawn again");
-  assert.equal(await ledger.freeLeft("dev-aaaaaaaa", 3), 2, "still one");
+  for (let i = 0; i < 3; i++) { await died(); assert.equal((await both()).status, 200, `take-over ${i}`); }
+  assert.equal(calls.length, 8);
+  await died();
+  for (let i = 0; i < 2; i++) assert.deepEqual((await both()).body, { error: "later" }, "said at once, not after 90 s of busy");
+  assert.equal(calls.length, 8, "a phone cannot drain the month by closing the app");
+  assert.equal(await ledger.freeLeft("dev-aaaaaaaa", 3), 2, "its free one is still held");
+  const b = sheetBody({ layout: "12", style: "both" });
+  assert.equal((await call(b, { path: "/sheet", day: "2026-11-12" })).status, 200, "tomorrow it is drawn");
+  assert.equal(await ledger.freeLeft("dev-aaaaaaaa", 3), 2, "and was counted once");
 });
 
-test("a stored free sheet older than a day is not handed out: the request is a new one", async () => {
+test("a paid draw whose Worker died is taken over after 90 s, 3 times a day a token; a failed one is not counted", async () => {
+  purchases.set("PD1", { purchaseState: 0, consumptionState: 0 });
+  const buy = (day = "2026-11-11") => call(sheetBody({ layout: "12", style: "both", product: "sheet_both", purchaseToken: "PD1" }), { path: "/sheet", day });
+  failing({});
+  for (let i = 0; i < 5; i++) assert.equal((await buy()).status, 502, "a failed try is not a dead one");
+  drawing();
+  assert.equal((await buy()).status, 200);
+  for (let i = 0; i < 3; i++) { await died("PD1"); assert.equal((await buy()).status, 200); }
+  await died("PD1");
+  const n = calls.length;
+  const r = await buy();
+  assert.equal(r.status, 429); assert.deepEqual(r.body, { error: "later" });
+  assert.equal(calls.length, n);
+  assert.equal((await buy("2026-11-12")).status, 200);
+});
+
+test("a live paid draw beats: a second request hears busy, however long it takes", async t => {
+  t.mock.timers.enable({ apis: ["setInterval", "Date"], now: Date.now() });
+  purchases.set("PL1", { purchaseState: 0, consumptionState: 0 });
+  let release;
+  env.callModel = () => new Promise(res => { release = () => res({ mime: "image/webp", data: "Zm9v" }); });
+  const first = paid({ product: "sheet_fluff", purchaseToken: "PL1" });
+  while (!release) await new Promise(r => setImmediate(r));
+  for (let i = 0; i < 12; i++) { t.mock.timers.tick(20_000); await new Promise(r => setImmediate(r)); }
+  assert.deepEqual((await paid({ product: "sheet_fluff", purchaseToken: "PL1" })).body, { error: "busy" }, "4 minutes in");
+  release();
+  assert.equal((await first).status, 200);
+});
+
+test("a stored free sheet older than a day is drawn again without counting, within the 3 a day", async () => {
   await both();
   const get = env.SHEETS.get;
   env.SHEETS.get = async k => { const o = await get(k); return o && { ...o, uploaded: new Date(Date.now() - 25 * 3600e3) }; };
-  const r = await both();
-  assert.equal(r.status, 200);
-  assert.equal(calls.length, 4);
-  assert.equal(r.body.free_left, 1);
+  env.FREE_SHEETS = "1";   // its only one is used: a new request would be refused
+  for (let i = 0; i < 3; i++) assert.equal((await both()).status, 200);
+  assert.equal(calls.length, 8);
+  assert.deepEqual((await both()).body, { error: "later" });
+  env.FREE_SHEETS = "3";
+  assert.equal(await ledger.freeLeft("dev-aaaaaaaa", 3), 2, "one in all");
 });
 
 test("the free caps refuse before anything is kept: tomorrow the same request draws", async () => {
@@ -893,7 +952,12 @@ test("the free caps refuse before anything is kept: tomorrow the same request dr
 test("/quota says when the month's free pictures are gone; /usage gives the operator's alert its numbers", async () => {
   env.MONTH_CENTS = "20"; env.PAID_MONTH_CENTS = "50";
   await both();   // 16
-  assert.equal((await call(null, { method: "GET", path: "/quota?device=dev-aaaaaaaa" })).body.month_open, false, "16 + 16 > 20");
+  const quota = async () => (await call(null, { method: "GET", path: "/quota?device=dev-aaaaaaaa" })).body;
+  assert.equal((await quota()).month_open, false, "16 + 16 > 20");
+  assert.equal((await quota()).paid_open, true);
+  counts.m.set("paidusd|2026-11", 40);
+  assert.equal((await quota()).paid_open, false, "40 + 16 > 50: said before anyone pays");
+  counts.m.delete("paidusd|2026-11");
   counts.m.set("2026-11-11|ours", 3);
   const u = await call(null, { method: "GET", path: "/usage", headers: {} });
   assert.equal(u.status, 200, "no app header: ai-hub's poller reads it");

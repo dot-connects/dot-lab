@@ -206,7 +206,7 @@ fun PetScreen(onBack: () -> Unit) {
                             if (pic != null) Image(pic, label, Modifier.fillMaxSize().padding(3.dp), contentScale = ContentScale.Fit)
                             else Box(Modifier.fillMaxSize().padding(6.dp).background(Book.Field, CircleShape))
                         }
-                        Text(label, fontFamily = Book.Display, fontSize = 14.sp, color = if (sel) Book.Ink else Book.Muted)
+                        Text(label, Modifier.padding(top = 3.dp), fontFamily = Book.Display, fontSize = 14.sp, color = if (sel) Book.Ink else Book.Muted)
                     }
                 }
             }

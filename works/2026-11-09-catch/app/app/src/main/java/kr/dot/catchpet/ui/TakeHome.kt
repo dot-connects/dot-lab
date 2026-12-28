@@ -62,11 +62,13 @@ object TakeHome {
     var id by mutableStateOf<String?>(null); private set
     var step by mutableStateOf(Step.ALLOW); internal set
     private var look: String? = null
-    /** The usage-access settings were opened from the sheet: the next resume is the answer. */
+    /** The usage-access settings were opened from the sheet: the next resume brings the answer. */
     internal var asked = false
+    /** Back from those settings and it is still off. */
+    var notYet by mutableStateOf(false); internal set
 
     fun open(ctx: Context, id: String, look: String? = null) {
-        this.look = look; asked = false
+        this.look = look; asked = false; notYet = false
         step = if (Settings.canDrawOverlays(ctx)) Step.COMING else Step.ALLOW
         this.id = id
     }
@@ -80,6 +82,13 @@ object TakeHome {
         PetService.start(ctx)
         val prefs = PetPrefs.prefs(ctx)
         step = if (PetPrefs.usageGranted(ctx) || prefs.getBoolean("hide_asked", false)) Step.DONE else Step.HIDE
+    }
+
+    /** Back in the app from the usage-access settings: on = answered; still off = the same page says so. */
+    internal fun returned(ctx: Context, granted: Boolean) {
+        if (!asked) return
+        asked = false; notYet = !granted
+        if (granted) hideAnswered(ctx, homeOnly = true)
     }
 
     internal fun hideAnswered(ctx: Context, homeOnly: Boolean) {
@@ -108,12 +117,12 @@ fun TakeHomeSheet() {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         when (TakeHome.step) {
             TakeHome.Step.ALLOW -> if (Settings.canDrawOverlays(ctx)) TakeHome.step = TakeHome.Step.COMING
-            TakeHome.Step.HIDE -> if (TakeHome.asked) TakeHome.hideAnswered(ctx, homeOnly = true)
+            TakeHome.Step.HIDE -> TakeHome.returned(ctx, PetPrefs.usageGranted(ctx))
             else -> {}
         }
     }
     androidx.activity.compose.BackHandler { TakeHome.close() }
-    TakeHomePaper(e, TakeHome.step, hides = PetPrefs.homeOnly(ctx) && PetPrefs.usageGranted(ctx),
+    TakeHomePaper(e, TakeHome.step, hides = PetPrefs.homeOnly(ctx) && PetPrefs.usageGranted(ctx), notYet = TakeHome.notYet,
         onAllow = { ctx.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${ctx.packageName}"))) },
         onHide = { TakeHome.asked = true; ctx.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) },
         onAnywhere = { TakeHome.hideAnswered(ctx, homeOnly = false) },
@@ -127,7 +136,7 @@ fun TakeHomeSheet() {
 @Composable
 internal fun TakeHomePaper(
     e: Dex.Entry, step: TakeHome.Step, hides: Boolean,
-    onAllow: () -> Unit, onHide: () -> Unit, onAnywhere: () -> Unit, onHome: () -> Unit, onClose: () -> Unit,
+    onAllow: () -> Unit, onHide: () -> Unit, onAnywhere: () -> Unit, onHome: () -> Unit, onClose: () -> Unit, notYet: Boolean = false,
 ) {
     val still = remember { MutableInteractionSource() }
     // a tap beside the paper closes only the last page: before that it would lose the player's place
@@ -149,11 +158,12 @@ internal fun TakeHomePaper(
                         Text("앱을 쓸 때는 숨어 있을까요?", fontFamily = Book.Display, fontSize = 22.sp)
                         Text("영상이나 키보드를 가리지 않게 홈 화면에서만 나와요. 목록에서 리얼뽑기를 한 번 더 켜 주세요.")
                         SettingsPicture()
-                        Note("맨 앞 앱 이름만 폰 안에서 봐요. 어디에도 보내지 않아요.")
+                        Note("지금 열린 앱과 최근 7일 동안 쓴 앱을 폰 안에서만 봐요. 어디에도 보내지 않아요.")
+                        if (notYet) Note("아직 안 켜졌어요. 목록에서 리얼뽑기를 켜고 돌아와 주세요.", color = Book.Warn)
                         InkButton("홈 화면에서만 나오기", onClick = onHide)
                         Column(Modifier.align(Alignment.CenterHorizontally), horizontalAlignment = Alignment.CenterHorizontally) {
                             Quiet("어디서나 같이 있기", onClick = onAnywhere)
-                            Note("이때는 옆 벽 위쪽에 붙어 있어요")
+                            Note("걷지는 않고 옆 벽 위쪽에 붙어 있어요")
                         }
                     }
                     else -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

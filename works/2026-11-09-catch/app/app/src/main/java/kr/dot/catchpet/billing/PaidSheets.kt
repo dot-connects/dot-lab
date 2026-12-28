@@ -51,7 +51,8 @@ class PaidSheets(
     private val send: suspend (entry: String, token: String) -> Result<Unit>,
 ) {
     /** LOST: drawn once, but its creature is not on this phone any more (a reinstall): cleared so buying works again. */
-    enum class Outcome { DONE, PENDING, FAILED, REFUSED, BUSY, NO_ENTRY, LOST }
+    /** LATER: its take-overs for today are used up, the Worker goes on tomorrow. */
+    enum class Outcome { DONE, PENDING, FAILED, LATER, REFUSED, BUSY, NO_ENTRY, LOST }
 
     /** Draws the Worker answered "model" to, per token: [restore] stops after [AUTO_MAX], a tap does not. */
     private val failed = Collections.synchronizedMap(HashMap<String, Int>())
@@ -72,8 +73,9 @@ class PaidSheets(
             val err = send(entry, p.token).exceptionOrNull()
             if (err != null) {
                 if (!permanent(err)) {
-                    if ((err as? AiClient.Fail)?.status == 502) failed.merge(p.token, 1, Int::plus)
-                    return Outcome.FAILED
+                    val f = err as? AiClient.Fail
+                    if (f?.status == 502) failed.merge(p.token, 1, Int::plus)
+                    return if (f?.code == "later") Outcome.LATER else Outcome.FAILED
                 }
                 // drawn and stored by the Worker: only a missing entry (or another phone's purchase) is hopeless
                 if (p.acked) return if (err is AiClient.Fail && (err.code == "noentry" || err.status == 402)) lost(p) else Outcome.FAILED

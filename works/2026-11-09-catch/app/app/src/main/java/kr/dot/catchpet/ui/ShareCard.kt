@@ -22,7 +22,9 @@ import java.util.Locale
 import kotlin.math.max
 
 /** What a 자랑하기 card shows: kept from the moment of the catch, or read from a dex entry. */
-class Brag(val name: String, val kind: String, val pic: Bitmap?, val critterId: String?, val cap: Int, val at: Long = System.currentTimeMillis()) {
+class Brag(val name: String, val kind: String, val pic: Bitmap?, val critterId: String?, val cap: Int, val at: Long = System.currentTimeMillis(),
+    /** A fur critter met before: not a new friend. */
+    val again: Boolean = false) {
     val person get() = Dex.hasPerson(kind)
 
     /** The AI card line + two traits (Worker /card), set when it arrives; null = the fixed line. */
@@ -31,7 +33,7 @@ class Brag(val name: String, val kind: String, val pic: Bitmap?, val critterId: 
 
     /** A critter's catch carries no picture: read its front cell (off the main thread). */
     fun ready(ctx: Context): Brag = if (pic == null && critterId != null)
-        Brag(name, kind, Frames.asset(ctx, critterId, "front"), critterId, cap, at).also { it.line = line; it.tags = tags } else this
+        Brag(name, kind, Frames.asset(ctx, critterId, "front"), critterId, cap, at, again).also { it.line = line; it.tags = tags } else this
 
     companion object {
         /** A dex entry: a critter's front picture, a real thing's cut-out photo (its first pose). */
@@ -76,7 +78,7 @@ object ShareCard {
         p.shader = null
 
         val t = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = INK; textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD }
-        val title = if (b.critterId != null) "새 친구! ${b.name}" else Dex.withObject("${Dex.kindName(b.kind)} ${b.name}") + " 뽑았다!"
+        val title = if (b.critterId != null) (if (b.again) "${b.name} 또 왔네!" else "새 친구! ${b.name}") else Dex.withObject("${Dex.kindName(b.kind)} ${b.name}") + " 뽑았다!"
         t.textSize = 82f
         while (t.measureText(title) > W - 120f && t.textSize > 40f) t.textSize -= 4f
         // white lift under the title, like the app's headings

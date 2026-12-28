@@ -5,7 +5,8 @@ package kr.dot.catchpet.ai
 fun aiMessage(code: String?, status: Int, back: Boolean? = null): String = when {
     code == "device" -> "무료 미리보기를 다 썼어요"
     code == "free" -> "무료 펫 그림을 다 썼어요"
-    code == "refused" -> if (back == true) "이 사진은 그릴 수 없었어요. 횟수는 돌려드렸어요" else "이 사진은 그릴 수 없었어요. 다른 녀석으로 해 보세요"
+    code == "refused" -> if (back == true) "이 사진은 못 그려요. 횟수는 그대로예요 · 다른 녀석으로 해 보세요" else "이 사진은 못 그려요. 다른 녀석으로 해 보세요"
+    code == "later" -> "오늘은 여기까지예요. 내일 이어서 만들어요"
     code == "month" -> "이번 달 무료 그림이 다 찼어요. 다음 달 1일에 다시 열려요"
     code == "model" && back == true -> "지금은 그림을 못 그려요. 횟수는 그대로예요"
     code == "integrity" || status == 403 -> "이 기기에서는 그림을 만들 수 없어요. Play 스토어에서 받은 앱인지 확인해 주세요"

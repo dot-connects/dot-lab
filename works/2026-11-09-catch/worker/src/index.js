@@ -131,8 +131,9 @@ async function styleImage() {
 
 const statusError = (what, r, body) => {
   const e = body?.error || {};
-  // "moderation_blocked", "invalid_image...", type "image_generation_user_error"; billing_hard_limit_reached is a 400 too, and ours
-  const rejected = [400, 413, 415, 422].includes(r.status) && /moderation|policy|safety|image/i.test(`${e.code || ""} ${e.type || ""}`);
+  // known codes only: a refusal is final (a purchase waits 3 days for Play's refund), and billing_hard_limit_reached was
+  // reported with type "image_generation_user_error". An unknown 4xx is ours: it can be tried again and the operator hears of it
+  const rejected = r.status < 500 && /^(moderation|content_policy|safety|invalid_image)/.test(e.code || "");
   return Object.assign(new Error(`${what} HTTP ${r.status} ${e.code || ""}`), { sent: true, unbilled: true, rejected, ours: r.status < 500 && !rejected });
 };
 
@@ -301,12 +302,12 @@ const refundable = e => !e.sent || (!e.rejected && !e.billed);
 const FAIL_BACK = 3;
 /**
  * What a failed free draw gives back: {slot} the device's own count, {day} the network's and everyone's day slots.
- * A refused or billed picture keeps the day slots, and the device gets its own back [FAIL_BACK] times a day: junk
- * pictures cannot be retried for free until they drain the month (review M1 11-13, r61 A1).
+ * A refused or billed picture keeps the day slots, and the device gets its own back [FAIL_BACK] times a day (counted
+ * under [key]): junk pictures cannot be retried for free until they drain the month (review M1 11-13, r61 A1).
  */
-async function givesBack(errs, counts, day, device) {
+async function givesBack(errs, counts, key) {
   if (errs.every(refundable)) return { slot: true, day: true };
-  return { slot: !!(await counts.take(`${day}|fail:${device}`, FAIL_BACK)), day: false };
+  return { slot: !!(await counts.take(key, FAIL_BACK)), day: false };
 }
 /** The answer to a failed draw. "month" = full until the 1st, "refused" = this picture will not be drawn. */
 function failure(rs, back) {
@@ -344,7 +345,7 @@ async function transform(b, req, env, counts, day, origin, dev, ledger) {
   }
   const rs = await paidCalls([previewJob(b)], CENTS.preview, env, counts, day);
   if (rs.off || rs[0].err) {
-    const back = rs.off ? { slot: true, day: true } : await givesBack([rs[0].err], counts, day, b.device);
+    const back = rs.off ? { slot: true, day: true } : await givesBack([rs[0].err], counts, `${day}|fail:${b.device}`);
     if (back.slot) await ledger.giveFree(kDev);
     if (back.day) { await counts.give(kIp); await counts.give(kAll); }
     return failure(rs, back.slot);
@@ -410,6 +411,23 @@ async function integrity(req, env, path, b, text) {
   }
 }
 
+const BEAT = 20_000, REDO_DAY = 3;
+/** Keeps the row of a live draw fresh, so only a dead one is taken over (free and paid, r61 fix 3). */
+async function drawing(token, ledger, work) {
+  const beat = setInterval(() => ledger.beat(token, Date.now()).catch(() => {}), BEAT);
+  try { return await work(); } finally { clearInterval(beat); }
+}
+/**
+ * A dead draw is taken over [REDO_DAY] times a day per [who] (a device, or one purchase): each may cost OpenAI money
+ * again, and an app closed over and over must not drain the month. Beyond that the row stays as it is, dead and with
+ * its free one still counted, and the answer is "later" ("all" would offer the 700-won button).
+ */
+async function tooOften(token, who, counts, day, ledger) {
+  if (await counts.take(`${day}|redo:${who}`, REDO_DAY)) return false;
+  await ledger.beat(token, 0);
+  return true;
+}
+
 async function sheet(b, req, env, counts, day, dev, ledger, text) {
   if (!validKind(b.kind) || !goodDevice(b.device) || !goodImage(b.image) || !/^[A-Za-z0-9_-]{1,64}$/.test(b.entry || "")) return json({ error: "bad request" }, 400);
   const style = b.style ?? "fluff";   // apps before 0.3.8 send no style: the fur-ball sheet
@@ -463,49 +481,53 @@ async function sheet(b, req, env, counts, day, dev, ledger, text) {
     c = await ledger.claim(token, b.product, b.device, Date.now());
     if (c.go !== "draw") return json({ error: "busy" }, 409);
   }
-  // "new" and "draw" (a failed or dead earlier try) both ask Google first: a refund in between draws nothing (review M1)
-  const drop = async () => (c.go === "new" ? ledger.forget(token) : ledger.fail(token));
-  let p;
-  try { p = await g.getPurchase(env, b.product, token); }
-  catch (e) {
-    console.log("purchase check", e?.status);
-    await drop();
-    if (e?.status === 0) return json({ error: "off" }, 503);
-    // only "this token is not a purchase" is final; a Google outage or our auth trouble is retryable (review M2)
-    return [400, 404, 410].includes(e?.status) ? json({ error: "purchase" }, 402) : json({ error: "busy" }, 503);
-  }
-  const v = purchaseVerdict(p);
-  if (v !== "ok") { await drop(); return json({ error: v === "pending" ? "pending" : "purchase" }, 402); }
-  // the app puts its device id on the purchase (obfuscatedAccountId): another phone's token draws nothing (review M2)
-  if (p.obfuscatedExternalAccountId && p.obfuscatedExternalAccountId !== b.device) { await drop(); return json({ error: "purchase" }, 402); }
-  const key = `sheet/${await sha256hex(token)}`;
-  // both: a half stored by an earlier try that failed on its other half is not drawn (or paid) again
-  const have = both ? await Promise.all(styles.map(s => env.SHEETS.get(partKey(key, s)).catch(() => null))) : [null];
-  const todo = styles.filter((s, i) => !have[i]);
-  const rs = todo.length ? await paidCalls(todo.map(jobOf), CENTS.sheet, env, counts, day, "paid") : [];
-  const fresh = rs.off ? [] : rs;
-  try {
-    await Promise.all(todo.map((s, i) => fresh[i]?.img && env.SHEETS.put(partKey(key, s), b64bytes(fresh[i].img.data), { httpMetadata: { contentType: fresh[i].img.mime } })));
-    if (!failed(rs)) await ledger.finish(token, key, layoutOf(b));
-  } catch (e) {   // the sheet is drawn and paid for: hand it over anyway (review M4); unconsumed, a retry draws again
-    console.log("store failed", e?.message);
-    if (!failed(rs)) await ledger.fail(token).catch(() => {});
-  }
-  if (failed(rs)) {
-    if (!rs.off && rs.some(r => r.err?.rejected)) { await ledger.refuse(token); return json({ error: "refused" }, 402); }
-    await ledger.fail(token); return failure(rs);
-  }
-  const imgs = await Promise.all(styles.map((s, i) => (have[i] ? fromR2(have[i]) : fresh[todo.indexOf(s)].img)));
-  await ack();
-  return json({ ...out(imgs), layout: layoutOf(b) });
+  if (c.dead && await tooOften(token, await sha256hex(token), counts, day, ledger)) return json({ error: "later" }, 429);
+  return drawing(token, ledger, async () => {
+    // "new" and "draw" (a failed or dead earlier try) both ask Google first: a refund in between draws nothing (review M1)
+    const drop = async () => (c.go === "new" ? ledger.forget(token) : ledger.fail(token));
+    let p;
+    try { p = await g.getPurchase(env, b.product, token); }
+    catch (e) {
+      console.log("purchase check", e?.status);
+      await drop();
+      if (e?.status === 0) return json({ error: "off" }, 503);
+      // only "this token is not a purchase" is final; a Google outage or our auth trouble is retryable (review M2)
+      return [400, 404, 410].includes(e?.status) ? json({ error: "purchase" }, 402) : json({ error: "busy" }, 503);
+    }
+    const v = purchaseVerdict(p);
+    if (v !== "ok") { await drop(); return json({ error: v === "pending" ? "pending" : "purchase" }, 402); }
+    // the app puts its device id on the purchase (obfuscatedAccountId): another phone's token draws nothing (review M2)
+    if (p.obfuscatedExternalAccountId && p.obfuscatedExternalAccountId !== b.device) { await drop(); return json({ error: "purchase" }, 402); }
+    const key = `sheet/${await sha256hex(token)}`;
+    // both: a half stored by an earlier try that failed on its other half is not drawn (or paid) again
+    const have = both ? await Promise.all(styles.map(s => env.SHEETS.get(partKey(key, s)).catch(() => null))) : [null];
+    const todo = styles.filter((s, i) => !have[i]);
+    const rs = todo.length ? await paidCalls(todo.map(jobOf), CENTS.sheet, env, counts, day, "paid") : [];
+    const fresh = rs.off ? [] : rs;
+    try {
+      await Promise.all(todo.map((s, i) => fresh[i]?.img && env.SHEETS.put(partKey(key, s), b64bytes(fresh[i].img.data), { httpMetadata: { contentType: fresh[i].img.mime } })));
+      if (!failed(rs)) await ledger.finish(token, key, layoutOf(b));
+    } catch (e) {   // the sheet is drawn and paid for: hand it over anyway (review M4); unconsumed, a retry draws again
+      console.log("store failed", e?.message);
+      if (!failed(rs)) await ledger.fail(token).catch(() => {});
+    }
+    if (failed(rs)) {
+      if (!rs.off && rs.some(r => r.err?.rejected)) { await ledger.refuse(token); return json({ error: "refused" }, 402); }
+      await ledger.fail(token); return failure(rs);
+    }
+    const imgs = await Promise.all(styles.map((s, i) => (have[i] ? fromR2(have[i]) : fresh[todo.indexOf(s)].img)));
+    await ack();
+    return json({ ...out(imgs), layout: layoutOf(b) });
+  });
 }
 
-const FREE_STALE = 90_000, BEAT = 20_000, FREE_KEEP = 24 * 3600e3;
+const FREE_KEEP = 24 * 3600e3, REFUSED_DAY = 3;
 /**
  * A free pet sheet, kept a day in R2 (r61 A3): the app may be closed while it is drawn, and it is the player's only
  * one. The row "free:<hash>" makes the same request one draw and one count: a repeat gets the stored pictures, or 409
  * while the first still draws. The key holds the picture's hash, not only the entry id: ids started over with a
- * reinstall before 0.8.4. A failed draw drops its row; a drawn half stays in R2 and is not drawn again.
+ * reinstall before 0.8.4. A failed draw drops its row; a drawn half stays in R2 and is not drawn again. A refused
+ * picture is not billed and never costs the free one; after [REFUSED_DAY] of them the device waits for tomorrow.
  */
 async function freeSheet(b, req, env, counts, day, ledger, { style, styles, jobOf, out, failed, fromR2 }) {
   const total = num(env.FREE_SHEETS, 0);
@@ -513,19 +535,27 @@ async function freeSheet(b, req, env, counts, day, ledger, { style, styles, jobO
   const row = `free:${id}`, keyOf = s => `free/${id}.${s}`;
   const stored = async s => { const o = await env.SHEETS.get(keyOf(s)).catch(() => null); return o && !(o.uploaded && Date.now() - +new Date(o.uploaded) > FREE_KEEP) ? o : null; };
   const answer = async imgs => json({ ...out(imgs), layout: layoutOf(b), free_left: await ledger.freeLeft(b.device, total).catch(() => null) });
-  const claim = () => ledger.claim(row, `free_${style}`, b.device, Date.now(), FREE_STALE);
+  const claim = () => ledger.claim(row, `free_${style}`, b.device, Date.now());
   let c = await claim();
   if (c.go === "cached") {
     const parts = await Promise.all(styles.map(stored));
     if (parts.every(Boolean)) return answer(await Promise.all(parts.map(fromR2)));
-    await ledger.drop(row);   // older than a day: a new request
+    // older than a day: drawn again on the free one it already counted, like a dead draw
+    await ledger.redo(row);
     c = await claim();
+    if (c.go === "draw") c.dead = true;
   }
   if (c.go !== "new" && c.go !== "draw") return json({ error: "busy" }, 409);
+  const isNew = c.go === "new", kRefused = `${day}|refused:${b.device}`;
+  if (await counts.get(kRefused) >= REFUSED_DAY) {
+    if (isNew) await ledger.drop(row); else await ledger.beat(row, 0);
+    return json({ error: "later" }, 429);
+  }
+  if (c.dead && await tooOften(row, b.device, counts, day, ledger)) return json({ error: "later" }, 429);
 
   // a device id is app-made: one network and everyone are capped a day too (security review)
   const kIp = `${day}|freeip:${ipKey(req.headers.get("cf-connecting-ip"))}`, kAll = `${day}|freeall`;
-  if (c.go === "new") {   // "draw" = a Worker died mid-draw: that one is counted already
+  if (isNew) {   // "draw" = a Worker died mid-draw: that one is counted already
     const refuse = async (error, status, ...taken) => { for (const k of taken) await counts.give(k); await ledger.drop(row); return json({ error }, status); };
     if (!(await counts.take(kAll, num(env.FREE_ALL_DAY, 60)))) return refuse("all", 429);
     if (!(await counts.take(kIp, num(env.FREE_IP_DAY, 6)))) return refuse("all", 429, kAll);
@@ -534,8 +564,7 @@ async function freeSheet(b, req, env, counts, day, ledger, { style, styles, jobO
     catch (e) { console.log("counter failed", e?.message); return refuse("busy", 503, kIp, kAll); }
     if (!got) return refuse("free", 429, kIp, kAll);
   }
-  const beat = setInterval(() => ledger.beat(row, Date.now()).catch(() => {}), BEAT);
-  try {
+  return drawing(row, ledger, async () => {
     const have = await Promise.all(styles.map(stored));
     const todo = styles.filter((s, i) => !have[i]);
     const rs = todo.length ? await paidCalls(todo.map(jobOf), CENTS.sheet, env, counts, day) : [];
@@ -544,15 +573,17 @@ async function freeSheet(b, req, env, counts, day, ledger, { style, styles, jobO
     await Promise.all(todo.map(s => drawn(s) && env.SHEETS.put(keyOf(s), b64bytes(drawn(s).data), { httpMetadata: { contentType: drawn(s).mime } })))
       .catch(e => { kept = false; console.log("store failed", e?.message); });   // handed over anyway
     if (failed(rs)) {
-      const back = rs.off ? { slot: true, day: true } : await givesBack(rs.filter(r => r.err).map(r => r.err), counts, day, b.device);
+      const errs = rs.off ? [] : rs.filter(r => r.err).map(r => r.err), refused = errs.some(e => e.rejected);
+      if (refused) await counts.take(kRefused, 1e9);
+      const back = refused ? { slot: true, day: false } : await givesBack(errs, counts, `${day}|sheetfail:${b.device}`);
       if (back.slot) await ledger.giveFree(b.device);
-      if (back.day) { await counts.give(kIp); await counts.give(kAll); }
+      if (back.day && isNew) { await counts.give(kIp); await counts.give(kAll); }   // a taken-over one took none today
       await ledger.drop(row);
       return failure(rs, back.slot);
     }
     if (kept) await ledger.finish(row, keyOf(""), layoutOf(b)); else await ledger.drop(row);
     return answer(await Promise.all(styles.map((s, i) => (have[i] ? fromR2(have[i]) : drawn(s)))));
-  } finally { clearInterval(beat); }
+  });
 }
 
 const REASONS = ["odd", "person", "other"];
@@ -585,7 +616,9 @@ export async function handle(req, env, counts, { day = new Date(Date.now() + 9 *
     const total = num(env.FREE_SHEETS, 0), pv = num(env.PREVIEW_FREE, 10);
     return json({ free_left: await ledger.freeLeft(device, total), free_total: total,
                   preview_left: await ledger.freeLeft(`pv:${device}`, pv), preview_total: pv,
-                  month_open: roomLeft(await counts.get(`usd|${day.slice(0, 7)}`), num(env.MONTH_CENTS, 500)) });
+                  month_open: roomLeft(await counts.get(`usd|${day.slice(0, 7)}`), num(env.MONTH_CENTS, 500)),
+                  // asked before Play's payment sheet opens: nobody pays for a picture that cannot be drawn
+                  paid_open: !!secret(env.OPENAI_KEY) && num(env.MONTH_CENTS, 500) > 0 && roomLeft(await counts.get(`paidusd|${day.slice(0, 7)}`), num(env.PAID_MONTH_CENTS, 5000)) });
   }
   if (req.method !== "POST" || !["/transform", "/sheet", "/report", "/card"].includes(path)) return json({ error: "not found" }, 404);
   if (+(req.headers.get("content-length") || 0) > BODY_MAX) return json({ error: "too big" }, 413);

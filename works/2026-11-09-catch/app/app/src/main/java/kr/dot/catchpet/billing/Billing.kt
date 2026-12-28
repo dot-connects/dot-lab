@@ -85,10 +85,12 @@ private class PlayStore(ctx: Context, onUpdate: (BillingResult, List<PlayPurchas
  */
 object Billing {
     /** "700원" from Play, or null while the product is not found (shown as "준비 중"). */
-    var price by mutableStateOf<String?>(null); private set
+    var price by mutableStateOf<String?>(null); internal set
     /** Entries with a purchase that is paid but not drawn yet: the button retries it instead of charging again. */
     val kept = mutableStateMapOf<String, String>()   // entry id -> token
     val waiting = mutableStateMapOf<String, Boolean>()   // entry id -> a pending payment
+
+    internal const val NOT_YET = "아직 다 못 만들었어요. 결제는 그대로 있어요. 다시 누르면 새로 결제하지 않고 이어서 만들어요"
 
     /** Purchases cleared because their creature is not on this phone (a reinstall): the pet settings say whom to write to. */
     fun lost(ctx: Context): Int = prefs(ctx).getInt("bill_lost", 0)
@@ -144,7 +146,7 @@ object Billing {
             for ((paid, out) in res) after(app, paid, out)
             if (sheets.online) {   // Play's list is complete: a cancelled pending or a finished purchase leaves no mark behind
                 val live = { outs: Set<PaidSheets.Outcome> -> res.filter { it.second in outs }.mapNotNull { it.first.entry }.toSet() }
-                val k = live(setOf(PaidSheets.Outcome.FAILED, PaidSheets.Outcome.BUSY)); val w = live(setOf(PaidSheets.Outcome.PENDING, PaidSheets.Outcome.BUSY))
+                val k = live(setOf(PaidSheets.Outcome.FAILED, PaidSheets.Outcome.LATER, PaidSheets.Outcome.BUSY)); val w = live(setOf(PaidSheets.Outcome.PENDING, PaidSheets.Outcome.BUSY))
                 kept.keys.filter { it !in k }.forEach { kept.remove(it) }
                 waiting.keys.filter { it !in w }.forEach { waiting.remove(it) }
             }
@@ -179,8 +181,9 @@ object Billing {
         when (out) {
             PaidSheets.Outcome.DONE -> { kept.remove(e); waiting.remove(e) }
             PaidSheets.Outcome.PENDING -> { waiting[e] = true; AiWork.message[e] = "결제를 확인하고 있어요. 끝나면 바로 만들어 줄게요" }
-            PaidSheets.Outcome.FAILED -> { kept[e] = paid.token; waiting.remove(e)
-                AiWork.message[e] = "그림을 못 그렸어요. 결제는 그대로 있으니 다시 누르면 새로 결제하지 않고 그려요" }
+            PaidSheets.Outcome.FAILED -> { kept[e] = paid.token; waiting.remove(e); AiWork.message[e] = NOT_YET }
+            PaidSheets.Outcome.LATER -> { kept[e] = paid.token; waiting.remove(e)
+                AiWork.message[e] = "오늘은 여기까지예요. 결제는 그대로 있어요. 내일 이어서 만들어요" }
             PaidSheets.Outcome.REFUSED -> { kept.remove(e); waiting.remove(e)
                 AiWork.message[e] = "이 사진은 그릴 수 없었어요. 결제는 3일 안에 자동으로 돌아와요. 그동안은 다른 펫도 살 수 없어요" }
             PaidSheets.Outcome.BUSY, PaidSheets.Outcome.NO_ENTRY, PaidSheets.Outcome.LOST -> Log.w("Billing", "purchase $out")

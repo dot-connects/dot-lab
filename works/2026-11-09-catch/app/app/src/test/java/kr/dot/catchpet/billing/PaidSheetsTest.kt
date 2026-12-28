@@ -129,6 +129,19 @@ class PaidSheetsTest {
         assertEquals(3, sent)
     }
 
+    // still being drawn, or today's take-overs used up: not a failure, however often it is asked
+    @Test fun notYetIsNotAFailedDraw() = runBlocking {
+        for ((code, status) in listOf("busy" to 409, "busy" to 503, "slow down" to 429, "later" to 429)) {
+            val p = Paid("tok", "e1", false); var sent = 0
+            val store = FakeStore(mutableListOf(p))
+            val ps = PaidSheets(store, FakeLedger(), ::refusedForGood) { _, _ -> sent++; Result.failure(AiClient.Fail(code, status)) }
+            val want = if (code == "later") PaidSheets.Outcome.LATER else PaidSheets.Outcome.FAILED
+            repeat(5) { assertEquals(want, ps.restore().single().second) }
+            assertEquals("$code $status", 5, sent)
+            assertTrue(store.consumed.isEmpty())
+        }
+    }
+
     @Test fun offlineResumesDoNotUseUpTheRetries() = runBlocking {
         val p = Paid("tok", "e1", false)
         var sent = 0

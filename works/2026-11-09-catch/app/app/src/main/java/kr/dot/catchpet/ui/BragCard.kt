@@ -85,7 +85,7 @@ fun BragCard(b: Brag, onClose: () -> Unit, onDex: () -> Unit, onMake: () -> Unit
                 val k = ribK.value
                 alpha = k.coerceIn(0f, 1f); translationY = (1f - k) * -50.dp.toPx(); rotationZ = -2f - 12f * (1f - k)
             }.felt(Color(0xFFE0794A), 12.dp, stitch = true).padding(horizontal = 24.dp, vertical = 6.dp)) {
-                Text("새로 뽑았다!", fontFamily = Book.Display, fontSize = 26.sp, color = Color(0xFFFFFAF0))
+                Text(if (b.again) "또 만났다!" else "새로 뽑았다!", fontFamily = Book.Display, fontSize = 26.sp, color = Color(0xFFFFFAF0))
             }
             Spacer(Modifier.height(16.dp))
             Box(Modifier.fillMaxWidth(0.82f).aspectRatio(4f / 5f).graphicsLayer {

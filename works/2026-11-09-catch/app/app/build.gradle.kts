@@ -81,7 +81,6 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
-    implementation("androidx.compose.ui:ui-text-google-fonts")   // Jua + Gowun Dodum for the menus (mockup A)
     implementation("androidx.activity:activity-compose:1.9.3")
     // Play flagged fragment 1.1.0 (pulled in transitively) as outdated (11-28)
     implementation("androidx.fragment:fragment:1.8.5")

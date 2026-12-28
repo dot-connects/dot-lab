@@ -36,11 +36,11 @@ test("fail -> the next claim draws again", async () => {
   assert.deepEqual(await led.claim("T", "sheet_fluff", "dev-a", 3000), { go: "busy" }, "and is drawing again");
 });
 
-test("a drawing row older than 10 minutes is taken over (a Worker died mid-draw)", async () => {
+test("a drawing row without a beat for 90 seconds is taken over (a Worker died mid-draw)", async () => {
   await led.claim("T", "sheet_fluff", "dev-a", 1000);
-  assert.deepEqual(await led.claim("T", "sheet_fluff", "dev-a", 1000 + 599_000), { go: "busy" });
-  assert.deepEqual(await led.claim("T", "sheet_fluff", "dev-a", 1000 + 601_000), { go: "draw" });
-  assert.deepEqual(await led.claim("T", "sheet_fluff", "dev-a", 1000 + 602_000), { go: "busy" });
+  assert.deepEqual(await led.claim("T", "sheet_fluff", "dev-a", 1000 + 89_000), { go: "busy" });
+  assert.deepEqual(await led.claim("T", "sheet_fluff", "dev-a", 1000 + 91_000), { go: "draw", dead: true });
+  assert.deepEqual(await led.claim("T", "sheet_fluff", "dev-a", 1000 + 92_000), { go: "busy" });
 });
 
 test("two claims racing on one fresh token: exactly one is new", async () => {
@@ -82,10 +82,10 @@ test("takeFree reserves atomically up to the total and giveFree hands one back",
   assert.equal(await led.takeFree("dev-b", 0), false);
 });
 
-test("L3: a drawing row is taken over only after 10 minutes (a draw can take 3+)", async () => {
+test("L3: a drawing row is taken over only after 90 s without a beat (a live draw beats every 20 s)", async () => {
   await led.claim("T", "sheet_fluff", "dev-a", 0);
-  assert.deepEqual(await led.claim("T", "sheet_fluff", "dev-a", 590_000), { go: "busy" });
-  assert.deepEqual(await led.claim("T", "sheet_fluff", "dev-a", 601_000), { go: "draw" });
+  assert.deepEqual(await led.claim("T", "sheet_fluff", "dev-a", 89_000), { go: "busy" });
+  assert.deepEqual(await led.claim("T", "sheet_fluff", "dev-a", 91_000), { go: "draw", dead: true });
 });
 
 test("redo turns a done row back into one the next claim draws (an R2 part expired)", async () => {
@@ -99,12 +99,12 @@ test("a refused token stays refused; a beat keeps a short-stale draw alive; drop
   await led.claim("T", "sheet_both", "dev-a", 1000);
   await led.refuse("T");
   assert.deepEqual(await led.claim("T", "sheet_both", "dev-a", 9e9), { go: "refused" });
-  await led.claim("F", "free_both", "dev-a", 1000, 90_000);
+  await led.claim("F", "free_both", "dev-a", 1000);
   await led.beat("F", 80_000);
-  assert.deepEqual(await led.claim("F", "free_both", "dev-a", 160_000, 90_000), { go: "busy" });
-  assert.deepEqual(await led.claim("F", "free_both", "dev-a", 171_000, 90_000), { go: "draw" });
+  assert.deepEqual(await led.claim("F", "free_both", "dev-a", 160_000), { go: "busy" });
+  assert.deepEqual(await led.claim("F", "free_both", "dev-a", 171_000), { go: "draw", dead: true });
   await led.finish("F", "k", "12");
   await led.beat("F", 999_999);
   await led.drop("F");
-  assert.deepEqual(await led.claim("F", "free_both", "dev-a", 1_000_000, 90_000), { go: "new" });
+  assert.deepEqual(await led.claim("F", "free_both", "dev-a", 1_000_000), { go: "new" });
 });

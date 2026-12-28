@@ -1,27 +1,41 @@
 package kr.dot.catchpet.ai
 
 import android.content.Context
+import kotlinx.coroutines.delay
 
 /**
- * Free pet sheets asked for and not answered yet: entry id -> when. The app may be closed during the 1-3 minutes; the
- * Worker keeps the drawn pictures a day, so the same request sent again on the next start gets them (r61 A3) without
- * drawing or counting twice. Every write is a commit(): the process may die right after.
+ * The entries whose free pet sheet was asked for and not answered yet. The app may be closed during the 1-3 minutes; the
+ * Worker holds the free one for this very request, so the same request sent again on the next start is drawn and counted
+ * once (r61 A3). Only a final answer ends it, never time. Every write is a commit(): the process may die right after.
  */
 object PendingFree {
     private const val KEY = "free_open"
-    const val KEEP_MS = 24 * 3600_000L
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("catchpet", Context.MODE_PRIVATE)
-    private fun read(ctx: Context) = prefs(ctx).getStringSet(KEY, emptySet())!!.associate { it.substringBefore('\t') to (it.substringAfter('\t').toLongOrNull() ?: 0L) }
-    private fun write(ctx: Context, m: Map<String, Long>) { prefs(ctx).edit().putStringSet(KEY, m.map { "${it.key}\t${it.value}" }.toSet()).commit() }
+    fun list(ctx: Context): Set<String> = prefs(ctx).getStringSet(KEY, emptySet())!!.toSet()
+    @Synchronized fun add(ctx: Context, id: String) { prefs(ctx).edit().putStringSet(KEY, list(ctx) + id).commit() }
+    @Synchronized fun remove(ctx: Context, id: String) { if (id in list(ctx)) prefs(ctx).edit().putStringSet(KEY, list(ctx) - id).commit() }
 
-    @Synchronized fun add(ctx: Context, id: String, now: Long = System.currentTimeMillis()) { val m = read(ctx); write(ctx, m + (id to (m[id] ?: now))) }
-    @Synchronized fun remove(ctx: Context, id: String) { val m = read(ctx); if (id in m) write(ctx, m - id) }
-    @Synchronized fun list(ctx: Context, now: Long = System.currentTimeMillis()): List<String> = read(ctx).filterValues { now - it < KEEP_MS }.keys.toList()
+    private val FINAL = setOf("refused", "model", "month", "all", "free", "noentry")
 
-    /** No final answer from the Worker: it may be drawing, or have drawn, this one. */
+    /** Not a final answer: the Worker may be drawing, have drawn, or still hold the free one for this request. */
     fun keeps(t: Throwable): Boolean {
         val f = t as? AiClient.Fail ?: return true   // drawn, but not saved on this phone
-        return f.code != "noentry" && (f.status == 0 || f.status == 409 || f.code == "http")
+        return f.code == "http" || f.code !in FINAL && f.status !in setOf(400, 403, 413)
     }
+}
+
+/**
+ * Sends the same sheet request, free or paid, until it has an answer: 409 = its first sending is still being drawn,
+ * "busy" / "slow down" = ask again. Every sending carries the whole picture, so not too often; about 10 minutes in all.
+ */
+internal suspend fun <T> untilAnswered(gapMs: Long = 30_000, send: suspend () -> Result<T>): Result<T> {
+    var r = send()
+    repeat(20) {
+        val f = r.exceptionOrNull() as? AiClient.Fail
+        if (f == null || f.status != 409 && f.code != "busy" && f.code != "slow down") return r
+        delay(gapMs)
+        r = send()
+    }
+    return r
 }

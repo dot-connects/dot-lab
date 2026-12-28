@@ -293,7 +293,8 @@ private fun RealAi(ctx: Context, e: Dex.Entry) {
         }
         val name = withSubject(e.name)
         val held = e.id in Billing.kept || Billing.waiting[e.id] == true
-        val step = makeStep(making, bought, drawing, held, LOOKS.size - missing.size, left.preview, AiWork.shut(sheet = false), left.sheet, AiWork.shut(sheet = true))
+        val asked = remember(AiWork.rev, making) { e.id in kr.dot.catchpet.ai.PendingFree.list(ctx) }
+        val step = makeStep(making, bought, drawing, held, asked, LOOKS.size - missing.size, left.preview, AiWork.shut(sheet = false), left.sheet, AiWork.shut(sheet = true))
         val noPreview = missing.size == LOOKS.size
         if (!noPreview && !bought && !making) DtNote("이 모습으로 홈 화면을 걸어요")
         // a notification says it is done: asked for here, where it is promised (either answer goes on)
@@ -317,12 +318,12 @@ private fun RealAi(ctx: Context, e: Dex.Entry) {
                 DtNote("그냥 볼 수 있어요" + if (!dev && left.preview > 0) " · 앞으로 ${(left.preview + 1) / 2}마리" else "")
             }
             MakeStep.FREE -> {   // the free one first (the Worker counts it)
-                InkButton(Purchase.freeLabel(left.sheet, left.sheetTotal, dev)) { guarded { told { AiWork.buyBoth(ctx, e, if (dev) token else null) } } }
+                InkButton(Purchase.freeLabel(left.sheet, left.sheetTotal, dev, asked)) { guarded { told { AiWork.buyBoth(ctx, e, if (dev) token else null) } } }
                 DtNote(if (noPreview) "미리보기 없이 바로 만들어요 · 털뭉치·피규어 둘 다"
                     else (Billing.price?.let { "다음부터 한 마리 $it · " } ?: "") + "털뭉치·피규어 둘 다")
             }
             MakeStep.PAY -> {
-                PayButton(Billing.price, kept = e.id in Billing.kept, waiting = Billing.waiting[e.id] == true,
+                PayButton(Billing.price, kept = e.id in Billing.kept, waiting = Billing.waiting[e.id] == true, open = !AiWork.paidShut,
                     note = (if (noPreview) "미리보기 없이 바로 만들어요" else "털뭉치·피규어 둘 다") + " · 이 폰에 저장돼요") { guarded { told { Billing.buy(ctx, e.id) } } }
                 if (!held && left.sheet != 0 && AiWork.shut(sheet = true) && AiWork.message[e.id] == null)
                     DtNote(if (AiWork.shutForMonth) "이번 달 무료 그림은 다 찼어요 · 다음 달 1일에 다시 열려요" else "오늘 무료 그림은 다 찼어요 · 내일 다시 열려요")
@@ -339,10 +340,11 @@ private fun notifies(ctx: Context) = ctx.getSystemService(android.app.Notificati
 
 /** The paid button once the free one is gone: Play's price, a paid-but-not-drawn retry, or no answer from Play. */
 @Composable
-internal fun PayButton(price: String?, kept: Boolean, waiting: Boolean, note: String = "털뭉치·피규어 둘 다 · 이 폰에 저장돼요", onBuy: () -> Unit) {
+internal fun PayButton(price: String?, kept: Boolean, waiting: Boolean, open: Boolean = true, note: String = "털뭉치·피규어 둘 다 · 이 폰에 저장돼요", onBuy: () -> Unit) {
     when {
         kept -> { InkButton("펫 만들기 · 결제됨", onClick = onBuy); DtNote("결제한 펫을 다시 그려요 · 새로 결제하지 않아요") }
         waiting -> { InkButton("결제 확인 중…", enabled = false) {}; DtNote("결제가 끝나면 바로 만들어 줄게요") }
+        !open -> { InkButton("펫 만들기", enabled = false) {}; DtNote("지금은 살 수 없어요. 며칠 뒤 다시 열어 주세요") }
         price == null -> { InkButton("펫 만들기", enabled = false) {}; DtNote("지금은 살 수 없어요. 인터넷을 확인하고 잠시 뒤 다시 열어 주세요") }
         else -> { InkButton("펫 만들기 · $price", onClick = onBuy); DtNote(note) }
     }

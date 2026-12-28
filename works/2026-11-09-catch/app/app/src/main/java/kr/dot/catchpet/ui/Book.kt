@@ -40,9 +40,8 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.googlefonts.Font
-import androidx.compose.ui.text.googlefonts.GoogleFont
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
@@ -52,8 +51,8 @@ import kr.dot.catchpet.R
 
 /**
  * The menus' look: felt (operator 11-28, mockups/next7v4 v5.2 screens 4-6). Sky over grass under a wool texture,
- * felt pills and panels with a dashed stitch (FeltArt.pill), Jua for headings and Gowun Dodum for text (Google Fonts
- * through Play services, so the APK stays small; the system font until they arrive).
+ * felt pills and panels with a dashed stitch (FeltArt.pill), Jua for headings and Gowun Dodum for text (both
+ * SIL OFL, in the app: assets/licenses).
  */
 object Book {
     val Sky = Color(0xFFB9DCF2)
@@ -67,9 +66,8 @@ object Book {
     val Field = Color(0xFFEFE6D2)
     val Warn = Color(0xFFB3261E)
 
-    private val fonts = GoogleFont.Provider("com.google.android.gms.fonts", "com.google.android.gms", R.array.com_google_android_gms_fonts_certs)
-    val Display = FontFamily(Font(GoogleFont("Jua"), fonts))
-    val Body = FontFamily(Font(GoogleFont("Gowun Dodum"), fonts))
+    val Display = FontFamily(Font(R.font.jua))
+    val Body = FontFamily(Font(R.font.gowun_dodum))
 
     val LINE = 2.5.dp
     val DROP = 4.dp

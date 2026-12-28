@@ -49,7 +49,9 @@ object AiWork {
      * The free pictures are shut though this device has some left: the month's money is used up (the Worker says so on
      * every /quota), or today's limit for everyone or this network was hit ([sheet] = the free pets', else the previews').
      */
-    private var monthShut by androidx.compose.runtime.mutableStateOf(false)
+    internal var monthShut by androidx.compose.runtime.mutableStateOf(false)
+    /** Nothing can be bought now: the month's bought pictures are used up, or the server is switched off. */
+    var paidShut by androidx.compose.runtime.mutableStateOf(false); internal set
     private val dayShut = mutableStateMapOf<Boolean, Long>()   // sheet? -> the day (KST, as the Worker counts)
     private fun today() = (System.currentTimeMillis() + 9 * 3600_000L) / 86_400_000L
     fun shut(sheet: Boolean): Boolean = !dev && (monthShut || dayShut[sheet] == today())
@@ -68,7 +70,7 @@ object AiWork {
             client(app).quota().onSuccess { q ->
                 prefs(app).edit().putInt("q_preview", q.previewLeft).putInt("q_preview_total", q.previewTotal)
                     .putInt("q_sheet", q.freeLeft).putInt("q_sheet_total", q.freeTotal).apply()
-                withContext(Dispatchers.Main) { monthShut = !q.monthOpen; rev++ }
+                withContext(Dispatchers.Main) { monthShut = !q.monthOpen; paidShut = !q.paidOpen; rev++ }
             }
         }
     }
@@ -101,7 +103,7 @@ object AiWork {
     fun preview(ctx: Context, e: Dex.Entry, style: String) = run(ctx, e, "preview-$style") { app ->
         val r = client(app).preview(cutOut(app, e), e.kind, style, if (dev) BuildConfig.DEBUG_PURCHASE else null)
         r.onSuccess { rep -> rep.left?.let { lower(app, "q_preview", it) }; Dex.savePreview(app, e.id, rep.image, ext(rep.mime), style) }
-        r.onFailure { if ((it as? AiClient.Fail)?.code == "device") lower(app, "q_preview", 0); noteShut(it, sheet = false) }
+        r.onFailure { if ((it as? AiClient.Fail)?.code == "device") lower(app, "q_preview", 0) else refresh(app); noteShut(it, sheet = false) }
         r
     }
 
@@ -116,33 +118,22 @@ object AiWork {
 
     /**
      * Both looks from one request (operator 11-28: one free sheet, or one 700-won purchase). [token]: the dev app's
-     * token; null = a free sheet. An older Worker that does not know style "both" (400, or 413 for two looks) gets the two single requests.
+     * token; null = a free sheet.
      */
     fun buyBoth(ctx: Context, e: Dex.Entry, token: String?) = run(ctx, e, "sheet-both") { app ->
         val png = cutOut(app, e)
         val looks = STYLES.mapNotNull { s -> look(app, e, s)?.let { s to it } }.toMap()
         if (token == null) PendingFree.add(app, e.id)
-        var r = client(app).sheetBoth(png, e.kind, e.id, token, looks)
-        // 409: this very request is being drawn (sent before the app was closed): its pictures are ready in a few minutes
-        var waits = 0
-        while (token == null && (r.exceptionOrNull() as? AiClient.Fail)?.status == 409 && waits++ < 40) {
-            kotlinx.coroutines.delay(15_000)
-            r = client(app).sheetBoth(png, e.kind, e.id, token, looks)
-        }
-        val f = r.exceptionOrNull() as? AiClient.Fail
-        if (f != null && (f.status == 400 && f.code == "bad request" || f.status == 413)) {   // 413: the old body cap had room for one look
-            // ponytail: an older Worker spends two free sheets here; delete once the "both" Worker is deployed
-            for (s in STYLES) client(app).sheet(png, e.kind, e.id, token, s, looks[s]).onSuccess { keep(app, e, s, it) }
-                .onFailure { if ((it as? AiClient.Fail)?.code == "free") lower(app, "q_sheet", 0) }.getOrThrow()
-            Done.notify(app, e.name, "both")
-            Result.success(Unit)
-        } else r.onSuccess { m ->
+        untilAnswered { client(app).sheetBoth(png, e.kind, e.id, token, looks) }.onSuccess { m ->
             for (s in STYLES) keep(app, e, s, m.getValue(s))   // fluff first: it becomes the pet's look
             PendingFree.remove(app, e.id)
             Done.notify(app, e.name, "both")
         }.onFailure {
             if (!PendingFree.keeps(it)) PendingFree.remove(app, e.id)
             if ((it as? AiClient.Fail)?.code == "free") lower(app, "q_sheet", 0)
+            // a /quota asked while it was drawn said 0, and the Worker has handed the free one back since: ask again,
+            // "not known" until then, so the price is not offered for it
+            else if (!dev) { prefs(app).edit().putInt("q_sheet", -1).apply(); refresh(app) }
             noteShut(it, sheet = true)
         }
     }
@@ -169,7 +160,8 @@ object AiWork {
         val done = kotlinx.coroutines.CompletableDeferred<Result<Unit>>()
         val started = run(ctx, e, "sheet-both", { r -> done.complete(r.map { }) }) { app ->
             val looks = STYLES.mapNotNull { s -> look(app, e, s)?.let { s to it } }.toMap()
-            client(app).sheetBoth(cutOut(app, e), e.kind, e.id, null, looks, purchase).onSuccess { m ->
+            val png = cutOut(app, e)
+            untilAnswered { client(app).sheetBoth(png, e.kind, e.id, null, looks, purchase) }.onSuccess { m ->
                 for (s in STYLES) keep(app, e, s, m.getValue(s))
                 Done.notify(app, e.name, "both")
             }
@@ -193,10 +185,14 @@ object AiWork {
     suspend fun card(ctx: Context, name: String, kind: String, pic: android.graphics.Bitmap): Pair<String, List<String>>? {
         if (!carded.add(name)) return null
         val app = ctx.applicationContext
+        if (prefs(app).getLong("card_shut", -1L) == today()) return null   // no more lines today: the photo stays here
         // the app scope: closing the card does not drop an answer on its way
         return scope.async {
             val r = client(app).card(jpeg512(pic), kind, if (dev) BuildConfig.DEBUG_PURCHASE else null)
-                .onFailure { Log.w("AiWork", "card failed: ${it.message}") }.getOrNull() ?: return@async null
+                .onFailure {
+                    Log.w("AiWork", "card failed: ${it.message}")
+                    if ((it as? AiClient.Fail)?.code in setOf("off", "all", "device")) prefs(app).edit().putLong("card_shut", today()).apply()
+                }.getOrNull() ?: return@async null
             // the dex writes on its own thread: the entry may land a moment after the catch
             repeat(10) {
                 Dex.list(app).firstOrNull { it.name == name && it.critterId == null }?.let { Dex.saveCard(app, it.id, r.first, r.second); return@async r }

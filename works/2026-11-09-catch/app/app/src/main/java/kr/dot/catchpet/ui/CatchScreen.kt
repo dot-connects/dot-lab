@@ -682,7 +682,7 @@ private class CatchGame(
             critGone = true; critPic = pic?.bmp
             capColor = CapColors.random()
             val r = sink.onCaught("critter", null, id, label, capColor)
-            capBrag = Brag(r.name, "critter", null, id, capColor).also { it.line = quip("critter") }   // its picture is read when shared
+            capBrag = Brag(r.name, "critter", null, id, capColor, again = !r.grew).also { it.line = quip("critter") }   // its picture is read when shared
             capText = if (r.grew) "새 친구! ${r.name}" else "${r.name} 또 왔네!"
             capsule = Capsule(tipX, tipY + HANG, floorY, w); capClose = CapClose(260f); capT = 0f
         } else if (c.st == Claw.St.CARRY && !released) {

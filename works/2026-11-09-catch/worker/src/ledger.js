@@ -1,21 +1,21 @@
 // The purchase ledger: one Play purchase token draws one sheet, ever. Every step is one atomic SQL statement, so two
 // requests with the same token can never both draw (D1 runs each statement on its own).
 //   absent  -> claim inserts "drawing"            -> {go:"new"}  (the caller asks Google on new AND draw; refused -> forget/fail)
-//   drawing -> claim within 10 min                -> {go:"busy"}; older -> taken over -> {go:"draw"}
+//   drawing -> claim within 90 s of the last beat -> {go:"busy"}; older (its Worker died) -> taken over -> {go:"draw", dead:true}
 //   failed  -> claim                              -> {go:"draw"}
 //   done    -> claim                              -> {go:"cached", key, layout, consumed, device}
 //   done, a stored part gone (R2 30 days) -> redo -> failed -> the next claim draws (review 11-29 H3)
 //   refused (OpenAI will not draw this picture)    -> claim -> {go:"refused"}, for good: Play refunds the unacknowledged purchase
 // A free sheet is one row too (token "free:<hash of the request>"), so a lost answer is fetched again, not drawn and
-// counted again (r61 A3); its live draw keeps `at` fresh (beat), so a dead one is taken over after a short [stale].
+// counted again (r61 A3); and, like a paid one, keeps `at` fresh while it is drawn (beat).
 // The column "consumed" means acknowledged since 11-29 (the Worker no longer consumes; no migration needed).
-const STALE = 600_000;   // above any draw (medium 1536 can take 3+ min): a live draw is never taken over (review L3)
+const STALE = 90_000;   // a live draw beats every 20 s (index.js drawing)
 
 export class Ledger {
   constructor(db) { this.db = db; }
   #q(sql, ...a) { return this.db.prepare(sql).bind(...a); }
 
-  async claim(token, product, device, now, stale = STALE) {
+  async claim(token, product, device, now) {
     const ins = await this.#q("INSERT INTO purchases (token, product, device, state, at) VALUES (?1, ?2, ?3, 'drawing', ?4) ON CONFLICT(token) DO NOTHING RETURNING token",
       token, product, device, now).first();
     if (ins) return { go: "new" };
@@ -26,8 +26,8 @@ export class Ledger {
     if (row.state === "refused") return { go: "refused" };
     const took = row.state === "failed"
       ? await this.#q("UPDATE purchases SET state = 'drawing', at = ?2 WHERE token = ?1 AND state = 'failed' RETURNING token", token, now).first()
-      : await this.#q("UPDATE purchases SET at = ?2 WHERE token = ?1 AND state = 'drawing' AND at <= ?3 RETURNING token", token, now, now - stale).first();
-    return took ? { go: "draw" } : { go: "busy" };
+      : await this.#q("UPDATE purchases SET at = ?2 WHERE token = ?1 AND state = 'drawing' AND at <= ?3 RETURNING token", token, now, now - STALE).first();
+    return !took ? { go: "busy" } : row.state === "failed" ? { go: "draw" } : { go: "draw", dead: true };
   }
 
   async forget(token) { await this.#q("DELETE FROM purchases WHERE token = ?1 AND state = 'drawing'", token).run(); }
