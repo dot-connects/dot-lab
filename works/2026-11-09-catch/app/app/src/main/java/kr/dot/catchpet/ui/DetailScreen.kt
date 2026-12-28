@@ -58,7 +58,11 @@ import androidx.compose.ui.text.style.TextDecoration
 import kr.dot.catchpet.ai.AiWork
 import kotlinx.coroutines.launch
 import kr.dot.catchpet.billing.Billing
+import kr.dot.catchpet.billing.MakeStep
 import kr.dot.catchpet.billing.Purchase
+import kr.dot.catchpet.billing.makeStep
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -108,6 +112,7 @@ fun DetailScreen(id: String, onPet: () -> Unit, onBack: () -> Unit) {
     var fav by remember(id) { mutableStateOf(id in Dex.favs(ctx)) }
     // the pet may have been turned off from its own bubble meanwhile
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { tick++ }
+    LaunchedEffect(TakeHome.id, TakeHome.step) { tick++ }   // it was just taken to the home screen
     BookPage(sky = 0.37f) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             InkPill("‹ 도감", onClick = onBack)
@@ -151,7 +156,7 @@ fun DetailScreen(id: String, onPet: () -> Unit, onBack: () -> Unit) {
             }
         }
         if (renaming) RenameDialog(shown, onDone = { n -> renaming = false; if (n != null) Dex.rename(ctx, e.id, n)?.let { shown = it.name } })
-        if (real) RealAi(ctx, e) { tick++ } else CritterPet(ctx, e) { tick++ }
+        if (real) RealAi(ctx, e) else CritterPet(ctx, e)
         Row(Modifier.align(Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
             if (real) Text("이름 바꾸기", fontSize = 14.sp, color = Book.Muted, textDecoration = TextDecoration.Underline,
                 modifier = Modifier.clip(RoundedCornerShape(50)).clickable { renaming = true }.padding(12.dp))
@@ -162,17 +167,6 @@ fun DetailScreen(id: String, onPet: () -> Unit, onBack: () -> Unit) {
     }
     bragPerson?.let { b -> PersonConsent(PersonUse.SHARE) { ok -> bragPerson = null; if (ok) ShareCard.share(ctx, b) } }
     if (deleting && e != null) DeleteDialog(listOf(e), onDone = { yes -> deleting = false; if (yes && removeEntries(ctx, listOf(e.id)) == 0) onBack() })
-}
-
-/** Makes [id] the pet and, when the pet is on screen, swaps it at once (operator 11-15: it did not change). */
-internal fun usePet(ctx: Context, id: String) {
-    setPet(ctx, id)
-    if (android.provider.Settings.canDrawOverlays(ctx)) PetService.start(ctx)
-    else {   // review M3 (11-15): without the overlay permission nothing would happen; ask for it
-        android.widget.Toast.makeText(ctx, "'다른 앱 위에 표시'를 허용하고 다시 눌러 주세요", android.widget.Toast.LENGTH_LONG).show()
-        ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-            android.net.Uri.parse("package:${ctx.packageName}")))
-    }
 }
 
 /** This entry is the pet on screen right now (the overlay is on). */
@@ -212,25 +206,25 @@ internal fun DeleteDialog(es: List<Dex.Entry>, onDone: (Boolean) -> Unit) {
 }
 
 @Composable
-private fun CritterPet(ctx: Context, e: Dex.Entry, changed: () -> Unit) {
+private fun CritterPet(ctx: Context, e: Dex.Entry) {
     if (isShownPet(ctx, e.id)) Panel { Text("지금 홈 화면에 떠 있는 펫이에요", fontFamily = Book.Display, fontSize = 17.sp) }
-    else InkButton("펫으로 쓰기") { usePet(ctx, e.id); changed() }
+    else InkButton("홈 화면에 데려가기") { TakeHome.open(ctx, e.id) }
 }
 
 private val LOOKS = listOf("fluff" to "털뭉치", "figure" to "피규어")
 
 /** "콩떡이" / "감자가": the subject particle after a Korean word. */
-private fun withSubject(word: String): String {
+internal fun withSubject(word: String): String {
     val c = word.lastOrNull() ?: return word
     return word + if (c in '가'..'힣' && (c - '가') % 28 != 0) "이" else "가"
 }
 
 /**
- * Make a pet (mockup v5.2 screen 5): [펫 미리보기] draws both looks, then [펫 만들기 · 무료 N장] makes both pets for
- * one free sheet (700 won once they run out); the two capsules wobble until they arrive, and a notification says so.
+ * Make a pet (mockup v5.2 screen 5, texts r60 mockup 2): [먼저 그려 보기] draws both looks, then [펫 만들기] makes both
+ * pets, the first one free, 700 won after that ([makeStep] decides which); the two capsules wobble until they arrive.
  */
 @Composable
-private fun RealAi(ctx: Context, e: Dex.Entry, changed: () -> Unit) {
+private fun RealAi(ctx: Context, e: Dex.Entry) {
     val busy = AiWork.busyOf(e.id)
     // a person's photo leaves the phone only after "허락받았어요" (asked once per dex entry)
     val prefs = remember { ctx.getSharedPreferences("catchpet", Context.MODE_PRIVATE) }
@@ -244,8 +238,7 @@ private fun RealAi(ctx: Context, e: Dex.Entry, changed: () -> Unit) {
             if (ok) { prefs.edit().putBoolean("ai_ok_${e.id}", true).apply(); go() }
         }
     }
-    var reporting by remember { mutableStateOf<String?>(null) }   // the look being reported
-    reporting?.let { style -> ReportDialog(ctx, e, style) { reporting = null } }
+    var reporting by remember { mutableStateOf(false) }
     // operator 11-18: free previews and free pet sheets per device, the counts on the button
     LaunchedEffect(e.id) { AiWork.refresh(ctx) }
     val left = remember(AiWork.rev) { AiWork.left(ctx) }
@@ -258,6 +251,10 @@ private fun RealAi(ctx: Context, e: Dex.Entry, changed: () -> Unit) {
     val making = busy.any { it.startsWith("sheet-") }
     val bought = e.ai.sheets.isNotEmpty()
     val missing = LOOKS.map { it.first }.filter { preview(it) == null }
+    val canPreview = left.preview != 0 && !AiWork.shut(sheet = false)
+    val reportable = LOOKS.filter { (s, _) -> preview(s) != null || s in e.ai.sheets } +
+        listOf("card" to "한마디").filter { Dex.card(ctx, e.id)?.second?.isNotEmpty() == true }   // a line with tags came from the model
+    if (reporting) ReportDialog(ctx, e, reportable) { reporting = false }
     Panel {
         Text("펫으로 만들기", fontFamily = Book.Display, fontSize = 19.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -269,9 +266,12 @@ private fun RealAi(ctx: Context, e: Dex.Entry, changed: () -> Unit) {
                     .padding(start = 7.dp, end = 7.dp, top = 7.dp, bottom = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(11.dp)).background(Color(0xFFF1E7D6))
-                        .let { if (redraw) it.clickable { guarded { AiWork.preview(ctx, e, style) } } else it },
+                        // an empty tile draws its own look (one of the two failed)
+                        .let { if (redraw || !bought && !making && !drawing && drawn == null && missing.size == 1 && canPreview) it.clickable { guarded { AiWork.preview(ctx, e, style) } } else it },
                         contentAlignment = Alignment.Center) {
-                        val pic = drawn?.let { rememberFile(e.id, it, keyGreen = true) }
+                        // made without a preview: the pet's own front picture
+                        val pic = if (drawn != null) rememberFile(e.id, drawn, keyGreen = true)
+                            else if (has) rememberPetFront(e.copy(ai = e.ai.copy(sheet = e.ai.sheets[style], petStyle = style))) else null
                         // the capsule keeps rocking until the sheet lands, then pops open (a failed draw just stops)
                         var hatching by remember(e.id) { mutableStateOf(false) }
                         LaunchedEffect(making, has) { if (making && !has) hatching = true }
@@ -288,47 +288,63 @@ private fun RealAi(ctx: Context, e: Dex.Entry, changed: () -> Unit) {
                         }
                     }
                     Text(label, fontFamily = Book.Display, fontSize = 15.sp)
-                    // Play AI-content rule: every AI picture can be reported without leaving the app (spec-release 4)
-                    if (drawn != null || has) Text("신고", fontSize = 12.sp, color = Book.Muted,
-                        modifier = Modifier.clip(RoundedCornerShape(50)).clickable { reporting = style }.padding(horizontal = 10.dp, vertical = 2.dp))
                 }
             }
         }
-        val free = dev || left.sheet != 0   // -1 = not heard yet: let the Worker decide
         val name = withSubject(e.name)
-        when {
-            making -> { InkButton("만드는 중… 나가도 돼요", enabled = false) {}; DtNote("보통 1~3분 · 다 되면 알림으로 알려 줄게요") }
-            bought -> {
+        val held = e.id in Billing.kept || Billing.waiting[e.id] == true
+        val step = makeStep(making, bought, drawing, held, LOOKS.size - missing.size, left.preview, AiWork.shut(sheet = false), left.sheet, AiWork.shut(sheet = true))
+        val noPreview = missing.size == LOOKS.size
+        if (!noPreview && !bought && !making) DtNote("이 모습으로 홈 화면을 걸어요")
+        // a notification says it is done: asked for here, where it is promised (either answer goes on)
+        var wants by remember { mutableStateOf<(() -> Unit)?>(null) }
+        val notify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { wants?.invoke(); wants = null }
+        fun told(go: () -> Unit) = if (notifies(ctx)) go() else { wants = go; notify.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
+        when (step) {
+            MakeStep.MAKING -> { InkButton("만드는 중… 1~3분", enabled = false) {}
+                DtNote(if (notifies(ctx)) "다 되면 알림으로 알려 줄게요 · 나갔다 와도 이어서 받아요" else "다 되면 여기에 나와요 · 나갔다 와도 이어서 받아요") }
+            MakeStep.BOUGHT -> {
                 if (isShownPet(ctx, e.id)) InkButton("지금 홈 화면에 있어요", enabled = false) {}
-                else InkButton("홈 화면에 데려가기") { usePet(ctx, e.id); changed() }
+                else InkButton("홈 화면에 데려가기") { TakeHome.open(ctx, e.id) }
                 DtNote(if (e.ai.sheets.size > 1) "털뭉치·피규어 $name 왔어요! 홈에 띄울 쪽은 펫 설정에서 골라요" else "$name 왔어요! 펫 설정에서 크기와 자리를 바꿀 수 있어요")
                 if (dev) Text("다시 만들기 (개발판)", fontSize = 13.sp, color = Book.Muted, textDecoration = TextDecoration.Underline,
                     modifier = Modifier.align(Alignment.CenterHorizontally).clip(RoundedCornerShape(50)).clickable { guarded { AiWork.buyBoth(ctx, e, token) } }.padding(6.dp))
             }
-            drawing -> { InkButton("그리는 중…", enabled = false) {}; DtNote("털뭉치와 피규어를 같이 그리고 있어요") }
-            missing.isNotEmpty() -> {
-                val can = dev || left.preview != 0
-                InkButton(if (can) "펫 미리보기" else "무료 미리보기를 다 썼어요", enabled = can) { guarded { missing.forEach { AiWork.preview(ctx, e, it) } } }
-                DtNote("사진으로 털뭉치·피규어 두 가지를 그려 볼게요 · 미리보기는 무료" + if (!dev && left.preview > 0) " (${left.preview}번 남음)" else "")
+            MakeStep.DRAWING -> { InkButton("그리는 중…", enabled = false) {}; DtNote("털뭉치와 피규어를 같이 그리고 있어요") }
+            MakeStep.PREVIEW -> {
+                InkButton("먼저 그려 보기") { guarded { missing.forEach { AiWork.preview(ctx, e, it) } } }
+                // one press draws two
+                DtNote("그냥 볼 수 있어요" + if (!dev && left.preview > 0) " · 앞으로 ${(left.preview + 1) / 2}마리" else "")
             }
-            free -> {   // free sheets first (the Worker counts them)
-                InkButton(Purchase.makeLabel(left.sheet, dev)) { guarded { AiWork.buyBoth(ctx, e, if (dev) token else null) } }
-                DtNote("털뭉치·피규어 둘 다 한 번에 만들어요 · 1장만 써요")
+            MakeStep.FREE -> {   // the free one first (the Worker counts it)
+                InkButton(Purchase.freeLabel(left.sheet, left.sheetTotal, dev)) { guarded { told { AiWork.buyBoth(ctx, e, if (dev) token else null) } } }
+                DtNote(if (noPreview) "미리보기 없이 바로 만들어요 · 털뭉치·피규어 둘 다"
+                    else (Billing.price?.let { "다음부터 한 마리 $it · " } ?: "") + "털뭉치·피규어 둘 다")
             }
-            else -> PayButton(Billing.price, kept = e.id in Billing.kept, waiting = Billing.waiting[e.id] == true) { guarded { Billing.buy(ctx, e.id) } }
+            MakeStep.PAY -> {
+                PayButton(Billing.price, kept = e.id in Billing.kept, waiting = Billing.waiting[e.id] == true,
+                    note = (if (noPreview) "미리보기 없이 바로 만들어요" else "털뭉치·피규어 둘 다") + " · 이 폰에 저장돼요") { guarded { told { Billing.buy(ctx, e.id) } } }
+                if (!held && left.sheet != 0 && AiWork.shut(sheet = true) && AiWork.message[e.id] == null)
+                    DtNote(if (AiWork.shutForMonth) "이번 달 무료 그림은 다 찼어요 · 다음 달 1일에 다시 열려요" else "오늘 무료 그림은 다 찼어요 · 내일 다시 열려요")
+            }
         }
         AiWork.message[e.id]?.let { DtNote(it, Book.Warn) }
+        // Play AI-content rule: every AI picture and line can be reported without leaving the app (spec-release 4)
+        if (reportable.isNotEmpty()) Text("그림·글 신고", fontSize = 12.sp, color = Book.Muted, textDecoration = TextDecoration.Underline,
+            modifier = Modifier.align(Alignment.CenterHorizontally).clip(RoundedCornerShape(50)).clickable { reporting = true }.padding(horizontal = 10.dp, vertical = 4.dp))
     }
 }
 
-/** The paid button once the free sheets are gone: Play's price, a paid-but-not-drawn retry, or "준비 중" (no product yet). */
+private fun notifies(ctx: Context) = ctx.getSystemService(android.app.NotificationManager::class.java).areNotificationsEnabled()
+
+/** The paid button once the free one is gone: Play's price, a paid-but-not-drawn retry, or no answer from Play. */
 @Composable
-internal fun PayButton(price: String?, kept: Boolean, waiting: Boolean, onBuy: () -> Unit) {
+internal fun PayButton(price: String?, kept: Boolean, waiting: Boolean, note: String = "털뭉치·피규어 둘 다 · 이 폰에 저장돼요", onBuy: () -> Unit) {
     when {
         kept -> { InkButton("펫 만들기 · 결제됨", onClick = onBuy); DtNote("결제한 펫을 다시 그려요 · 새로 결제하지 않아요") }
         waiting -> { InkButton("결제 확인 중…", enabled = false) {}; DtNote("결제가 끝나면 바로 만들어 줄게요") }
-        price == null -> { InkButton("펫 만들기 · 준비 중", enabled = false) {}; DtNote("무료를 다 썼어요. 구매는 곧 열려요") }
-        else -> { InkButton("펫 만들기 · $price", onClick = onBuy); DtNote("털뭉치·피규어 둘 다 한 번에 만들어요") }
+        price == null -> { InkButton("펫 만들기", enabled = false) {}; DtNote("지금은 살 수 없어요. 인터넷을 확인하고 잠시 뒤 다시 열어 주세요") }
+        else -> { InkButton("펫 만들기 · $price", onClick = onBuy); DtNote(note) }
     }
 }
 
@@ -421,23 +437,26 @@ private fun Modifier.dashed() = drawBehind {
 
 private val REASONS = listOf("odd" to "이상하거나 불쾌해요", "person" to "사람이 잘못 그려졌어요", "other" to "기타")
 
-/** Three reasons -> Worker /report (no picture is sent), then a thank-you line. */
+/** Which one (when there are several), then three reasons -> Worker /report (no picture is sent), then a thank-you line. */
 @Composable
-private fun ReportDialog(ctx: Context, e: Dex.Entry, style: String, onDone: () -> Unit) {
+private fun ReportDialog(ctx: Context, e: Dex.Entry, things: List<Pair<String, String>>, onDone: () -> Unit) {
+    var style by remember { mutableStateOf(things.singleOrNull()?.first) }
     var state by remember { mutableStateOf<Boolean?>(null) }   // null = choosing, true = sent, false = failed
     var sending by remember { mutableStateOf(false) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDone,
         containerColor = Book.Paper,
-        title = { Text("이 그림 신고하기", fontFamily = Book.Display, color = Book.Ink) },
+        title = { Text(if (style == null) "무엇을 신고할까요?" else "신고하기", fontFamily = Book.Display, color = Book.Ink) },
         text = {
             if (state == true) Text("알려 줘서 고마워요. 확인해 볼게요.", fontFamily = Book.Body, color = Book.Ink)
             else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (state == false) Text("보내지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.", fontFamily = Book.Body, color = Book.Warn)
-                    for ((key, label) in REASONS) InkPill(label, onClick = if (sending) null else ({
+                    val which = style
+                    if (which == null) for ((s, label) in things) InkPill(label, onClick = { style = s })
+                    else for ((key, label) in REASONS) InkPill(label, onClick = if (sending) null else ({
                         sending = true
-                        scope.launch { state = AiWork.report(ctx, e, style, key); sending = false }
+                        scope.launch { state = AiWork.report(ctx, e, which, key); sending = false }
                     }))
             }
         },

@@ -294,8 +294,37 @@ object FeltArt {
             val l = max(0f, start); val r = min(w, start + period)
             if (r > l) {
                 src.set(((l - start) * k).toInt(), 0, ((r - start) * k).toInt().coerceAtMost(p.width), p.height)
-                dst.set(l, top, start + src.right / k, top + ph)
+                dst.set(l, top, start + src.right / k + 1f, top + ph)   // 1 px under the next copy: no seam where they meet
                 cv.drawBitmap(p, src, dst, bmp)
+            }
+            start += period
+        }
+    }
+
+    // the night over the daylight picture (r60 mockup 5), in its own px (3980 x 1000): the moon hides the sun
+    private const val SUN_X = 3750f; private const val SUN_Y = 234f; private const val MOON_R = 52f
+    private val WINDOW = floatArrayOf(1932f, 486f, 1948f, 486f)   // the house's window, lit
+    private val STARS = Random(11).let { r -> FloatArray(44 * 3) { i -> when (i % 3) { 0 -> (i / 3 + r.nextFloat()) * 3980f / 44; 1 -> 15f + r.nextFloat() * 300f; else -> 2.4f + r.nextInt(3) * 0.9f } } }
+
+    /** A light blue night over the yard (a violet one turned the grass olive), stars, a felt moon where the sun hangs, the house's window lit. */
+    fun night(cv: Canvas, w: Float, h: Float, x0: Float, period: Float, hz: Float) {
+        val p = pano ?: return
+        cv.drawColor(0x5734408A)
+        val ph = period * p.height / p.width; val top = hz - 0.52f * ph
+        val k = period / 3980f
+        var start = ((x0 % period) + period) % period - period
+        while (start < w) {
+            fun dot(px: Float, py: Float, r: Float, color: Int) { val x = start + px * k; if (x > -r * k && x < w + r * k) { fill.color = color; cv.drawCircle(x, top + py * k, r * k, fill) } }
+            fill.shader = null
+            for (i in STARS.indices step 3) dot(STARS[i], STARS[i + 1], STARS[i + 2], 0xE6FBF3E2.toInt())
+            for (i in WINDOW.indices step 2) dot(WINDOW[i], WINDOW[i + 1], 6f, 0xFFF6C744.toInt())
+            val mx = start + SUN_X * k; val my = top + SUN_Y * k; val r = MOON_R * k
+            if (mx > -r && mx < w + r) {
+                fill.color = Color.BLACK; fill.shader = android.graphics.RadialGradient(mx, my, r * 1.9f, intArrayOf(0x66FBF3E2, 0x66FBF3E2, 0x00FBF3E2), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
+                cv.drawCircle(mx, my, r * 1.9f, fill); fill.shader = null
+                pill(cv, RectF(mx - r, my - r, mx + r, my + r), 0xFFFBF3E2.toInt(), stitch = false)
+                stroke.strokeWidth = r * 0.05f; stroke.color = 0x663B2E22; stroke.pathEffect = DashPathEffect(floatArrayOf(r * 0.16f, r * 0.12f), 0f)
+                cv.drawCircle(mx, my, r * 0.86f, stroke); stroke.pathEffect = null
             }
             start += period
         }

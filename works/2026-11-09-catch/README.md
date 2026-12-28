@@ -1,6 +1,15 @@
 # 우리 집 몬스터 잡기 — 작업 폴더
 
-## 지금 (2026-11-19, 0.6.0 출시 준비)
+## 지금 (2026-12-28, 0.8.4 공개 준비 — r61)
+
+- 결정 `mockups/r61-apply-review/DECISIONS.md`. 앱 0.8.4(vc714)와 새 Worker 는 같은 날 낸다. vc713 은 새 Worker 와도 맞는다(거절된 구매 = 402, 나머지 새 코드는 일반 문구).
+- Worker 배포 때 한 번: `npx wrangler@4 r2 bucket lifecycle add dot-lab-catch-sheets --name free-1d --prefix free/ --expire-days 1`(그냥 만든 그림 하루 뒤 삭제). D1 은 안 바뀐다.
+- `FREE_SHEETS = "1"`(첫 한 마리만 그냥)은 이미 `wrangler.toml` 에 있다. 배포하는 순간 테스터도 1장이 된다.
+- 한도 알림: Worker `GET /usage` 를 ai-hub 가 읽는다(여행 한 권 `tripbook_cap.py` 와 같은 길).
+- 실패는 셋으로 나뉜다: 사진 거절(`refused`, 하루 3번까지 횟수 환원) / 우리 쪽 429·401(전부 환원, `<날짜>|ours` 로 셈) / 5xx(전부 환원). 무료 장은 같은 요청이면 한 번만 그리고 한 번만 센다(`freeSheet`).
+- 버튼 순서는 `billing/MakeStep.kt`, 데려가기 한 장은 `ui/TakeHome.kt`, 못 받은 무료 장 다시 받기는 `ai/PendingFree.kt`, 폰 안 한마디는 `game/Quip.kt`.
+
+## 이전 (2026-11-19, 0.6.0 출시 준비)
 
 - 앱 0.6.0: 서명 AAB(API 36, 16KB 정렬). `cloudProject`(app/build.gradle.kts 맨 위)가 0이면 `bundleRelease` 가 멈춘다.
 - 다음: 운영자 `scripts/wizard-play-console.bat` 메뉴 7 1~4 → 프로젝트 번호 → `cloudProject` 넣고 AAB → 메뉴 3 업로드 →

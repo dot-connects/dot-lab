@@ -129,11 +129,13 @@ class PetService : Service() {
             // heat review 11-28: the lock screen covers the overlay (screen on for a notification, before unlock):
             // drawing it there is wasted, so it waits like a hidden pet until USER_PRESENT
             val hidden = (homeOnly && !home) || keyguard.isKeyguardLocked
-            // operator 11-15 plan A: away from home it stays high on a wall, clear of any keyboard;
-            // only when usage access tells home from other apps: without it the pet keeps its floor (review 11-16 H1)
-            brain?.upHigh(usageOk && !homeOnly && !home)
+            // operator 11-15 plan A: away from home it stays high on a wall, clear of any keyboard
+            val away = usageOk && !homeOnly && !home
+            // without usage access every app might be the one on top, a keyboard with it: it keeps to the upper wall
+            // everywhere (r61 A5; it used to stand on the floor, right over the keyboard's last row)
+            brain?.upHigh(away || !usageOk)
             if (hidden || bubble?.expired() == true) closeBubble()
-            if (hidden || talk?.expired() == true || brain?.upHigh == true) closeTalk()
+            if (hidden || talk?.expired() == true || away) closeTalk()
             // coming back to home from another app also gives it a chance to talk (spec 1, review 11-16 M1)
             if (usageOk && home && !wasHome) wantTalkAt = now
             wasHome = home
@@ -189,9 +191,8 @@ class PetService : Service() {
         if (!PetPrefs.talkOn(this)) { wantTalkAt = 0L; return }
         if (now - wantTalkAt > 5000) { wantTalkAt = 0L; return }
         val b = brain ?: return
-        // on home only; without usage access we cannot tell, then a pet that is not up high counts as home
-        val onHome = if (usageOk) home else !b.upHigh
-        if (!onHome || b.upHigh || bubble != null || talk != null || wx != null || view?.visibility != View.VISIBLE) return
+        // on home only; without usage access we cannot tell, then it always counts as home
+        if ((usageOk && !home) || bubble != null || talk != null || wx != null || view?.visibility != View.VISIBLE) return
         if (b.act == PetBrain.Act.HANG || b.act == PetBrain.Act.FALL || b.act == PetBrain.Act.PONDER) { wantTalkAt = 0L; return }
         wantTalkAt = 0L
         val friend = PetPrefs.friend(this)

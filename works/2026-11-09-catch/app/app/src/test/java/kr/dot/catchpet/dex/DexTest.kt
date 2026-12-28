@@ -57,17 +57,37 @@ class DexTest {
     }
 
     @Test fun corruptOrHalfWrittenEntriesAreSkippedAndTheirNumbersNotReused() {
-        Dex.add(ctx, "dog", png, null, "front")
+        val e1 = Dex.add(ctx, "dog", png, null, "front").id
         val bad = Dex.dir(ctx, "e2").apply { mkdirs() }
         File(bad, "meta.json").writeText("{nope")
         Dex.dir(ctx, "e3").mkdirs()                                     // crash before meta.json
-        File(Dex.dir(ctx, "e1"), "meta.json.tmp").writeText("partial")  // crash mid-write of e1
-        assertEquals(listOf("e1"), Dex.list(ctx).map { it.id })
+        File(Dex.dir(ctx, e1), "meta.json.tmp").writeText("partial")  // crash mid-write of e1
+        assertEquals(listOf(e1), Dex.list(ctx).map { it.id })
         assertNull(Dex.get(ctx, "e2"))
         val next = Dex.add(ctx, "dog", png, null, "front")
         assertEquals(4, next.no)
         assertTrue(next.name in Dex.NAMES && next.name != Dex.list(ctx).first().name)
-        assertFalse(File(Dex.dir(ctx, "e4"), "meta.json.tmp").exists())   // written by rename
+        assertFalse(File(Dex.dir(ctx, next.id), "meta.json.tmp").exists())   // written by rename
+    }
+
+    // an old purchase names the entry it was for: after a reinstall "e1" must not be another animal (r61 A16)
+    @Test fun idsOfTwoInstallsNeverMeet() {
+        val a = Dex.add(ctx, "dog", png, null, "front"); val a2 = Dex.add(ctx, "cat", png, null, "front")
+        assertEquals(a.id.substringAfter('-'), a2.id.substringAfter('-'))
+        Dex.root(ctx).deleteRecursively()   // "clear data"
+        val b = Dex.add(ctx, "dog", png, null, "front")
+        assertEquals(a.no, b.no)
+        assertTrue(a.id != b.id)
+        assertNull(Dex.get(ctx, a.id))
+    }
+
+    @Test fun entriesFromBeforeTheTagStillOpenAndKeepTheirNumbers() {
+        val e = Dex.add(ctx, "dog", png, null, "front")
+        val d = Dex.dir(ctx, "e7"); Dex.dir(ctx, e.id).renameTo(d)
+        File(d, "meta.json").run { writeText(readText().replace(e.id, "e7").replace("\"no\":1", "\"no\":7")) }
+        assertEquals("e7", Dex.get(ctx, "e7")!!.id)
+        assertEquals(8, Dex.add(ctx, "cat", png, null, "front").no)
+        assertTrue(Dex.delete(ctx, "e7"))
     }
 
     @Test fun speciesNamesAndTheirParticle() {

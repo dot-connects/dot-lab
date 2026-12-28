@@ -46,13 +46,16 @@ import kr.dot.catchpet.pet.Frames
 object Intro {
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("catchpet", Context.MODE_PRIVATE)
     fun seen(ctx: Context) = prefs(ctx).getBoolean("intro_seen", false)
-    fun done(ctx: Context) = prefs(ctx).edit().putBoolean("intro_seen", true).apply()
+    fun done(ctx: Context) = prefs(ctx).edit().putBoolean("intro_seen", true).putLong("intro_day", today()).apply()
+    private fun today() = java.time.LocalDate.now().toEpochDay()
+    private var day: Long? = null   // read every frame by the yard
+    fun firstDay(ctx: Context) = (day ?: prefs(ctx).getLong("intro_day", -1L).also { if (it >= 0) day = it }) == today()
 }
 
 private class Page(val title: String, val note: String)
 
 private val PAGES = listOf(
-    Page("우리 집 강아지·고양이를\n집게로 뽑아요", "카메라에 비친 강아지·고양이·사람을 집어요.\n찍은 화면은 폰 밖으로 나가지 않아요."),
+    Page("우리 집 강아지·고양이를\n집게로 뽑아요", "카메라에 비친 강아지·고양이·사람을 집어요.\n카메라 영상은 폰 밖으로 나가지 않아요.\n뽑은 동물 사진 한 장만 한마디를 받으러 다녀와요."),
     Page("캡슐에 담아\n도감에 모아요", "숨은 털뭉치 16마리도 함께 모을 수 있어요."),
     Page("털뭉치가 돼서\n내 폰에 살아요", "홈 화면을 걸어 다니고, 말도 걸고,\n두 번 톡 하면 자주 쓰는 앱을 열어 줘요."),
 )

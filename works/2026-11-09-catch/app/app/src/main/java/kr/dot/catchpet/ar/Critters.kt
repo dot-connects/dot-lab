@@ -37,6 +37,8 @@ class Critters(
     private val ctx: Context,
     private val scene: Boolean = false,
     private val rnd: Random = Random.Default,
+    /** The yard's hour: the clock, but daylight all through the day the app was first opened (r60 mockup 5). */
+    private val palOf: () -> Yard.Pal = { if (kr.dot.catchpet.ui.Intro.firstDay(ctx)) Yard.DAY else Yard.palNow() },
 ) : CritterSource, SensorEventListener {
     private class One(val id: String, val dir: Int, var az: Float, val feet01: Float, val size: Float, val pic: Bitmap) {
         val rect = RectF()   // view px at rest (masks use it), updated each frame
@@ -146,10 +148,10 @@ class Critters(
      * critters far first. Painted here, on the same canvas and frame as the critters (one redraw, never out of step).
      */
     private fun drawScene(cv: Canvas, map: ScreenMap, held: String?) {
-        val v = Yard.View(map.viewW, map.viewH, yaw, shift01, SystemClock.uptimeMillis() / 1000f, Yard.palNow())
+        val v = Yard.View(map.viewW, map.viewH, yaw, shift01, SystemClock.uptimeMillis() / 1000f, palOf())
         FeltArt.pano(cv, v.w, v.h, v.x(0f), 360f * v.degW, v.hz)
-        // the felt picture is daylight: dusk and night tint it
-        if (v.pal !== Yard.DAY) cv.drawColor(if (v.pal.dark) 0x8C1C2356.toInt() else 0x33FF8E6E)
+        // the felt picture is daylight: dusk tints it, night lays its own sky over it
+        if (v.pal.dark) FeltArt.night(cv, v.w, v.h, v.x(0f), 360f * v.degW, v.hz) else if (v.pal !== Yard.DAY) cv.drawColor(0x33FF8E6E)
         for (c in live.sortedBy { it.feet01 }) if (c.id != held) critter(cv, v, c)
     }
 
@@ -181,7 +183,7 @@ class Critters(
     override fun drawHeld(cv: Canvas, map: ScreenMap, held: String, cx: Float, dy: Float, pose: Pose) {
         val c = live.firstOrNull { it.id == held } ?: return
         val r = c.rect
-        val v = if (scene) Yard.View(map.viewW, map.viewH, yaw, shift01, SystemClock.uptimeMillis() / 1000f, Yard.palNow()) else null
+        val v = if (scene) Yard.View(map.viewW, map.viewH, yaw, shift01, SystemClock.uptimeMillis() / 1000f, palOf()) else null
         shadowAt(cv, v, cx, r.bottom, r.width(), r.height(), Posed.shadowScale(-dy, r.height()))
         tmp.set(r); tmp.offset(cx - r.centerX(), dy)
         Posed.draw(cv, c.pic, tmp, pose, paint)

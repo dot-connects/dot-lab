@@ -89,23 +89,25 @@ fun PetScreen(onBack: () -> Unit) {
     val pets by produceState<List<Dex.Entry>>(emptyList()) {
         value = withContext(Dispatchers.IO) { Dex.list(ctx).filter { it.critterId != null || it.ai.owned } }
     }
-    val saved = remember { PetDraft.load(ctx) }
+    var saved by remember { mutableStateOf(PetDraft.load(ctx)) }
     var d by remember { mutableStateOf(saved) }
     val dirty = d != saved
     var asking by remember { mutableStateOf(false) }
     var dev by remember { mutableStateOf(false) }
     var picking by remember { mutableStateOf(false) }
-    var askedDraw by remember { mutableStateOf(false) }
     var usage by remember { mutableStateOf(PetPrefs.usageGranted(ctx)) }
     var on by remember { mutableStateOf(PetPrefs.overlayOn(ctx)) }
-    var canDraw by remember { mutableStateOf(Settings.canDrawOverlays(ctx)) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         on = PetPrefs.overlayOn(ctx)
-        canDraw = Settings.canDrawOverlays(ctx)
         val u = PetPrefs.usageGranted(ctx); if (u != usage) { usage = u; if (on) PetService.start(ctx) }
     }
 
-    val notify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { PetService.start(ctx); on = true }
+    // the sheet (TakeHome) put the pet out, with the one picked here
+    androidx.compose.runtime.LaunchedEffect(TakeHome.id, TakeHome.step) {
+        on = PetPrefs.overlayOn(ctx)
+        val now = PetDraft.load(ctx)
+        saved = saved.copy(pet = now.pet, look = now.look, homeOnly = now.homeOnly); if (TakeHome.step == TakeHome.Step.DONE) d = d.copy(homeOnly = now.homeOnly)
+    }
     val pet = pets.firstOrNull { it.id == d.pet }?.let { p -> p.copy(ai = p.ai.copy(sheet = p.ai.sheets[d.look] ?: p.ai.sheet, petStyle = d.look ?: p.ai.petStyle)) }
     fun save() {
         d.save(ctx)
@@ -145,16 +147,15 @@ fun PetScreen(onBack: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("펫 띄우기", fontFamily = Book.Display, fontSize = 18.sp, modifier = Modifier.weight(1f))
                 InkSwitch(on) {
-                    when {
-                        saved.pet == null -> {}
-                        !it -> { PetService.stop(ctx); on = false }
-                        !canDraw -> { askedDraw = true; ctx.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${ctx.packageName}"))) }
-                        else -> notify.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    // nothing picked yet: the first one; what is picked here goes out without a trip through [저장]
+                    val p = pets.firstOrNull { p -> p.id == d.pet } ?: pets.firstOrNull()
+                    if (!it) { PetService.stop(ctx); on = false }
+                    else if (p != null) {
+                        if (p.id != d.pet) d = d.copy(pet = p.id, look = p.ai.petStyle)
+                        TakeHome.open(ctx, p.id, d.look)
                     }
                 }
             }
-            if (saved.pet == null) Note(if (d.pet == null) "아래에서 띄울 녀석을 먼저 골라 주세요." else "고른 녀석을 저장하면 띄울 수 있어요.")
-            if (!canDraw && askedDraw) Note("'다른 앱 위에 표시'에서 리얼뽑기를 허용하면 켜져요.")
             Seg(listOf("홈 화면" to true, "항상" to false), d.homeOnly) { v ->
                 d = d.copy(homeOnly = v)
                 if (v && !usage) ctx.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
@@ -162,9 +163,9 @@ fun PetScreen(onBack: () -> Unit) {
             Note(when {
                 // operator 11-16: say that in other apps it only sits on the sides
                 !d.homeOnly && usage -> "앱을 쓰는 동안에도 녀석이 늘 있어요. 다만 홈이 아닌 앱에서는 키보드를 가리지 않게 양옆 벽 위쪽에만 붙어 있어요."
-                !d.homeOnly -> "앱을 쓰는 동안에도 녀석이 늘 있어요. 앱에서는 양옆 벽 위쪽에만 붙어 있게 하려면 '사용정보 접근'에서 리얼뽑기를 허용해 주세요. 허용 전에는 바닥에도 내려와요."
+                !d.homeOnly -> "앱을 쓰는 동안에도 녀석이 늘 있어요. 앱에서는 양옆 벽 위쪽에 붙어 있어요. 홈에서 걸어 다니게 하려면 '사용정보 접근'에서 리얼뽑기를 허용해 주세요."
                 usage -> "홈 화면에서만 보이고, 앱을 열면 숨어요."
-                else -> "홈 화면에서만 보이려면 '사용정보 접근'에서 리얼뽑기를 허용해 주세요. 허용 전에는 항상 보여요."
+                else -> "홈 화면에서만 보이려면 '사용정보 접근'에서 리얼뽑기를 허용해 주세요. 허용 전에는 어디서나 옆 벽 위쪽에 붙어 있어요."
             })
             if (!usage) Row { InkPill("사용정보 접근 열기", Book.Sun, onClick = { ctx.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }) }
         }
@@ -231,7 +232,9 @@ fun PetScreen(onBack: () -> Unit) {
             }
         }
 
-        if (dev) Developer(ctx)
+        if (dev && kr.dot.catchpet.BuildConfig.DEBUG) Developer(ctx)
+        val lost = remember { kr.dot.catchpet.billing.Billing.lost(ctx) }
+        if (lost > 0) Note("예전에 산 펫 ${lost}마리를 이 폰에서 찾지 못했어요. dotconnects.lab@gmail.com 으로 알려 주시면 돌려드릴게요.")
         // Play policy: the privacy policy reachable inside the app (T-0203)
         Text("개인정보 처리방침", fontFamily = Book.Body, fontSize = 14.sp, color = Book.Muted,
             modifier = Modifier.align(Alignment.CenterHorizontally).clip(RoundedCornerShape(50))
@@ -296,6 +299,10 @@ private fun WeatherPanel(critter: String?) {
             else -> "날씨를 확인하는 중이에요."
         })
         if (on || denied) Note("대략적인 위치는 폰 안에만 두고, 날씨를 물을 때만 Open-Meteo 에 보내요.")
+        // on a wall the weather acts do not play (their frames stand on the floor)
+        if (on && !PetPrefs.usageGranted(ctx)) Note("우산 쓴 모습은 '홈 화면'에서만 나오게 했을 때 볼 수 있어요.")
+        if (on) Text("날씨 자료: Open-Meteo.com", fontSize = 12.sp, color = Book.Muted, textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,
+            modifier = Modifier.clip(RoundedCornerShape(50)).clickable { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://open-meteo.com/"))) }.padding(vertical = 4.dp))
         if (on && !ready) {
             Note(if (asked) (if (critter != null) "몸짓 그림을 받는 중이에요." else "소품 그림을 받는 중이에요.") else if (critter != null) "털뭉치의 날씨 몸짓 그림(1MB 안팎)은 와이파이에 연결되면 받아요." else "날씨 소품 그림(0.4MB)은 와이파이에 연결되면 받아요. 받기 전엔 간단한 소품을 써요.")
             if (!asked) Row { InkPill("지금 받기", Book.Sun, onClick = { kr.dot.catchpet.pet.WxPack.request(ctx, set, anyNetwork = true); asked = true }) }
@@ -368,7 +375,7 @@ private fun Developer(ctx: Context) {
 
 /** The pet's front picture as the overlay draws it (critter asset or the bought sheet's first cell). */
 @Composable
-private fun rememberPetFront(e: Dex.Entry): androidx.compose.ui.graphics.ImageBitmap? {
+internal fun rememberPetFront(e: Dex.Entry): androidx.compose.ui.graphics.ImageBitmap? {
     val ctx = LocalContext.current
     val v by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, e.id, e.ai.sheet, e.ai.petStyle) {
         value = withContext(Dispatchers.IO) { kr.dot.catchpet.pet.Frames.load(ctx, e)?.get("front")?.asImageBitmap() }

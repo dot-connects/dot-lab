@@ -45,6 +45,22 @@ object AiWork {
         return Left(p.getInt("q_preview", -1), p.getInt("q_preview_total", 10), p.getInt("q_sheet", -1), p.getInt("q_sheet_total", 5))
     }
 
+    /**
+     * The free pictures are shut though this device has some left: the month's money is used up (the Worker says so on
+     * every /quota), or today's limit for everyone or this network was hit ([sheet] = the free pets', else the previews').
+     */
+    private var monthShut by androidx.compose.runtime.mutableStateOf(false)
+    private val dayShut = mutableStateMapOf<Boolean, Long>()   // sheet? -> the day (KST, as the Worker counts)
+    private fun today() = (System.currentTimeMillis() + 9 * 3600_000L) / 86_400_000L
+    fun shut(sheet: Boolean): Boolean = !dev && (monthShut || dayShut[sheet] == today())
+    /** Shut until the 1st (else until tomorrow). */
+    val shutForMonth: Boolean get() = monthShut
+    private fun noteShut(t: Throwable, sheet: Boolean) = when ((t as? AiClient.Fail)?.code) {
+        "month" -> monthShut = true
+        "all" -> dayShut[sheet] = today()
+        else -> {}
+    }
+
     fun refresh(ctx: Context) {
         if (dev) return
         val app = ctx.applicationContext
@@ -52,7 +68,7 @@ object AiWork {
             client(app).quota().onSuccess { q ->
                 prefs(app).edit().putInt("q_preview", q.previewLeft).putInt("q_preview_total", q.previewTotal)
                     .putInt("q_sheet", q.freeLeft).putInt("q_sheet_total", q.freeTotal).apply()
-                withContext(Dispatchers.Main) { rev++ }
+                withContext(Dispatchers.Main) { monthShut = !q.monthOpen; rev++ }
             }
         }
     }
@@ -85,7 +101,7 @@ object AiWork {
     fun preview(ctx: Context, e: Dex.Entry, style: String) = run(ctx, e, "preview-$style") { app ->
         val r = client(app).preview(cutOut(app, e), e.kind, style, if (dev) BuildConfig.DEBUG_PURCHASE else null)
         r.onSuccess { rep -> rep.left?.let { lower(app, "q_preview", it) }; Dex.savePreview(app, e.id, rep.image, ext(rep.mime), style) }
-        r.onFailure { if ((it as? AiClient.Fail)?.code == "device") lower(app, "q_preview", 0) }
+        r.onFailure { if ((it as? AiClient.Fail)?.code == "device") lower(app, "q_preview", 0); noteShut(it, sheet = false) }
         r
     }
 
@@ -105,7 +121,14 @@ object AiWork {
     fun buyBoth(ctx: Context, e: Dex.Entry, token: String?) = run(ctx, e, "sheet-both") { app ->
         val png = cutOut(app, e)
         val looks = STYLES.mapNotNull { s -> look(app, e, s)?.let { s to it } }.toMap()
-        val r = client(app).sheetBoth(png, e.kind, e.id, token, looks)
+        if (token == null) PendingFree.add(app, e.id)
+        var r = client(app).sheetBoth(png, e.kind, e.id, token, looks)
+        // 409: this very request is being drawn (sent before the app was closed): its pictures are ready in a few minutes
+        var waits = 0
+        while (token == null && (r.exceptionOrNull() as? AiClient.Fail)?.status == 409 && waits++ < 40) {
+            kotlinx.coroutines.delay(15_000)
+            r = client(app).sheetBoth(png, e.kind, e.id, token, looks)
+        }
         val f = r.exceptionOrNull() as? AiClient.Fail
         if (f != null && (f.status == 400 && f.code == "bad request" || f.status == 413)) {   // 413: the old body cap had room for one look
             // ponytail: an older Worker spends two free sheets here; delete once the "both" Worker is deployed
@@ -115,8 +138,26 @@ object AiWork {
             Result.success(Unit)
         } else r.onSuccess { m ->
             for (s in STYLES) keep(app, e, s, m.getValue(s))   // fluff first: it becomes the pet's look
+            PendingFree.remove(app, e.id)
             Done.notify(app, e.name, "both")
-        }.onFailure { if ((it as? AiClient.Fail)?.code == "free") lower(app, "q_sheet", 0) }
+        }.onFailure {
+            if (!PendingFree.keeps(it)) PendingFree.remove(app, e.id)
+            if ((it as? AiClient.Fail)?.code == "free") lower(app, "q_sheet", 0)
+            noteShut(it, sheet = true)
+        }
+    }
+
+    /** On start and every resume: a free pet asked for before the app was closed is asked for again (r61 A3). */
+    fun resumeFree(ctx: Context) {
+        if (dev) return
+        val app = ctx.applicationContext
+        scope.launch {
+            for (id in PendingFree.list(app)) {
+                val e = Dex.get(app, id)
+                if (e == null || e.ai.sheets.size > 1) PendingFree.remove(app, id)
+                else withContext(Dispatchers.Main) { if (!isBusy(id)) buyBoth(app, e, null) }
+            }
+        }
     }
 
     /**

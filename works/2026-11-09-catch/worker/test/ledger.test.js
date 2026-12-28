@@ -94,3 +94,17 @@ test("redo turns a done row back into one the next claim draws (an R2 part expir
   await led.redo("T");
   assert.deepEqual(await led.claim("T", "sheet_both", "dev-a", 2000), { go: "draw" });
 });
+
+test("a refused token stays refused; a beat keeps a short-stale draw alive; drop forgets any state", async () => {
+  await led.claim("T", "sheet_both", "dev-a", 1000);
+  await led.refuse("T");
+  assert.deepEqual(await led.claim("T", "sheet_both", "dev-a", 9e9), { go: "refused" });
+  await led.claim("F", "free_both", "dev-a", 1000, 90_000);
+  await led.beat("F", 80_000);
+  assert.deepEqual(await led.claim("F", "free_both", "dev-a", 160_000, 90_000), { go: "busy" });
+  assert.deepEqual(await led.claim("F", "free_both", "dev-a", 171_000, 90_000), { go: "draw" });
+  await led.finish("F", "k", "12");
+  await led.beat("F", 999_999);
+  await led.drop("F");
+  assert.deepEqual(await led.claim("F", "free_both", "dev-a", 1_000_000, 90_000), { go: "new" });
+});

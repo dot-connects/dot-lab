@@ -89,11 +89,59 @@ class PaidSheetsTest {
         assertTrue(store.consumed.isEmpty()); assertTrue(led.open.isEmpty())
     }
 
+    // r61 A16: a reinstall lost the dex entry of a purchase the Worker already acknowledged. Play will not refund that one
+    // by itself and, unconsumed, it would block every later purchase: consume it and tell the player
+    @Test fun anAcknowledgedPurchaseWithoutItsEntryIsClearedAndReported() = runBlocking {
+        val p = Paid("tok", "e1", false, acked = true)
+        val store = FakeStore(mutableListOf(p)); val led = FakeLedger()
+        val ps = PaidSheets(store, led, ::refusedForGood) { _, _ -> Result.failure(AiClient.Fail("noentry", 0)) }
+        assertEquals(PaidSheets.Outcome.LOST, ps.restore().single().second)
+        assertEquals(listOf("tok"), store.consumed)
+        assertTrue(led.open.isEmpty())
+        assertTrue("nothing left to block a purchase", ps.restore().isEmpty())
+    }
+
+    @Test fun anUnacknowledgedOneWithoutItsEntryIsLeftForPlaysRefund() = runBlocking {
+        val p = Paid("tok", "e1", false)
+        val store = FakeStore(mutableListOf(p))
+        val ps = PaidSheets(store, FakeLedger(), ::refusedForGood) { _, _ -> Result.failure(AiClient.Fail("noentry", 0)) }
+        assertEquals(PaidSheets.Outcome.REFUSED, ps.handle(p))
+        assertTrue(store.consumed.isEmpty())
+    }
+
+    // an acknowledged purchase whose entry is here but which 0.8.3 had marked refused, or that carries no entry at all
+    @Test fun noAcknowledgedPurchaseStaysStuck() = runBlocking {
+        val led = FakeLedger().apply { markRefused("old") }
+        val store = FakeStore(mutableListOf(Paid("old", "e1", false, acked = true), Paid("none", null, false, acked = true)))
+        val ps = PaidSheets(store, led, permanent) { _, _ -> error("not sent") }
+        assertEquals(listOf(PaidSheets.Outcome.LOST, PaidSheets.Outcome.LOST), ps.restore().map { it.second })
+        assertEquals(listOf("old", "none"), store.consumed)
+    }
+
+    // a failed draw is not sent again on every resume; a tap still is
+    @Test fun aFailedDrawIsRetriedByItselfTwiceThenOnlyByATap() = runBlocking {
+        val p = Paid("tok", "e1", false)
+        var sent = 0
+        val ps = PaidSheets(FakeStore(mutableListOf(p)), FakeLedger(), ::refusedForGood) { _, _ -> sent++; Result.failure(AiClient.Fail("model", 502)) }
+        repeat(5) { assertEquals(PaidSheets.Outcome.FAILED, ps.restore().single().second) }
+        assertEquals(2, sent)
+        ps.handle(p)
+        assertEquals(3, sent)
+    }
+
+    @Test fun offlineResumesDoNotUseUpTheRetries() = runBlocking {
+        val p = Paid("tok", "e1", false)
+        var sent = 0
+        val ps = PaidSheets(FakeStore(mutableListOf(p)), FakeLedger(), ::refusedForGood) { _, _ -> if (++sent < 6) Result.failure(AiClient.Fail("net", 0)) else Result.success(Unit) }
+        repeat(6) { ps.restore() }
+        assertEquals(6, sent)
+    }
+
     @Test fun whichWorkerAnswersAreFinal() {
-        for (f in listOf(AiClient.Fail("integrity", 403), AiClient.Fail("purchase", 402), AiClient.Fail("bad request", 400), AiClient.Fail("noentry", 0)))
+        for (f in listOf(AiClient.Fail("refused", 402), AiClient.Fail("integrity", 403), AiClient.Fail("purchase", 402), AiClient.Fail("bad request", 400), AiClient.Fail("noentry", 0)))
             assertTrue(f.message, refusedForGood(f))
         for (f in listOf(AiClient.Fail("net", 0), AiClient.Fail("busy", 409), AiClient.Fail("busy", 503), AiClient.Fail("model", 502),
-            AiClient.Fail("pending", 402), AiClient.Fail("noproof", 0), AiClient.Fail("limit", 429)))
+            AiClient.Fail("pending", 402), AiClient.Fail("month", 503), AiClient.Fail("noproof", 0), AiClient.Fail("limit", 429)))
             assertFalse(f.message, refusedForGood(f))
         assertFalse(refusedForGood(IllegalStateException("busy")))
     }

@@ -7,16 +7,20 @@ compatibility_date = "2026-10-01"
 # (the /sheet token until real billing; unset or empty = /sheet answers 402).
 # MONTH_CENTS = the public month's money ceiling over /transform + /sheet ("0" = AI off, dev included).
 [vars]
-# operator 11-18: free previews per device in all, free pet sheets per device (test period)
+# operator 11-18: free previews per device in all
 PREVIEW_FREE = "10"
 ALL_DAY = "150"   # 12 testers x 10 previews fit in one day (review 11-19 L8)
-MONTH_CENTS = "2000"
+# operator 12-28: 50 dollars of free pictures a month (about 190 new players at the reserved price)
+MONTH_CENTS = "5000"
+# previews a day per network: phone carriers and offices share one address (r61 A8)
+IP_DAY = "60"
 # the dev app (operator's DEBUG_PURCHASE token) has no day/entry limits and its own month ceiling
 DEV_MONTH_CENTS = "2000"
 PKG = "kr.dot.catchpet"
-FREE_SHEETS = "5"
+# operator 11-26: the first pet is free, then 700 won. Deploy together with the public release: test builds showed 5
+FREE_SHEETS = "1"
 # free sheets a day per network and for everyone (device ids are app-made); bought sheets' own month guard
-FREE_IP_DAY = "6"
+FREE_IP_DAY = "30"
 FREE_ALL_DAY = "60"
 PAID_MONTH_CENTS = "5000"
 # /card (AI card line, 1 cent reserved a call): a day per device, per network and for everyone, and its own
@@ -38,11 +42,13 @@ name = "LIMIT"
 namespace_id = "2612"
 simple = { limit = 10, period = 60 }
 
-# Play release (spec-release.md): package, test-period free sheets ("0" in production),
+# Play release (spec-release.md): package,
 # the app-signing certificate SHA-256 from Play Console (App integrity > App signing; empty = no app passes integrity).
 # Secret GOOGLE_SA = the service-account JSON (wizard menu 7); without it non-dev AI calls answer 503 off.
 
-# paid sheets kept 30 days so a purchase token never draws twice (bucket lifecycle rule: expire after 30 days)
+# paid sheets ("sheet/") kept 30 days so a purchase token never draws twice (bucket lifecycle rule: expire after 30 days);
+# free sheets ("free/") one day (r61 A3; the Worker hands out none older). Deleting them needs a second rule, once:
+#   npx wrangler@4 r2 bucket lifecycle add dot-lab-catch-sheets --name free-1d --prefix free/ --expire-days 1
 [[r2_buckets]]
 binding = "SHEETS"
 bucket_name = "dot-lab-catch-sheets"

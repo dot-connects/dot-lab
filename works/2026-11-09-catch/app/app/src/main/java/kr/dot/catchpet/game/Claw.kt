@@ -47,6 +47,8 @@ class Claw(
     var y = restY; private set
     var open = 1f; private set
     var result: Result? = null; private set
+    /** The player's very first catch (an empty dex): whatever it touches is won and does not slip out (r61 A12). */
+    var sure = false
     /** How far a held thing has been lifted (px, <= 0 is up). */
     var carryDy = 0f; private set
     /** ms in the current state. */
@@ -157,7 +159,7 @@ class Claw(
                     if (tg != null) {
                         val p = r.p * (1f - MOTION_CUT * min(1f, motion))
                         val roll = rnd()
-                        result = r.copy(win = roll < p, p = p)
+                        result = r.copy(win = sure || roll < p, p = p)
                         dropLift = dropLiftFor(roll, p, base - restY)
                     }
                 }
@@ -179,7 +181,7 @@ class Claw(
                     val under = targets.any { o -> sameThing(tg, o) && o.box.let { b -> b != null && mx in b.x0 - 2..b.x1 + 2 } }
                     outMs = if (under) 0f else outMs + dtMs
                     slip01 = (outMs / SLIP_MS).coerceIn(0f, 1f)
-                    if (outMs > SLIP_MS) {
+                    if (outMs > SLIP_MS && !sure) {
                         r = r.copy(win = false, slipped = true); result = r
                         fall()
                         return

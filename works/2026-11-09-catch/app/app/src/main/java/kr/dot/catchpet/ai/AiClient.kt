@@ -16,8 +16,9 @@ import java.security.SecureRandom
 /** [integrity]: request hash -> Play Integrity token for the release app (null in the dev app, which sends its token). */
 class AiClient(private val base: String, private val deviceId: String, private val integrity: (suspend (String) -> String?)? = null) {
     /** code = the Worker's error field, or "net" when it couldn't be reached. */
-    class Fail(val code: String, val status: Int) : Exception("$status $code") {
-        val text get() = aiMessage(code, status)
+    /** back = the Worker handed the free count back (null = it did not say). */
+    class Fail(val code: String, val status: Int, val back: Boolean? = null) : Exception("$status $code") {
+        val text get() = aiMessage(code, status, back)
     }
 
     /** image = the decoded picture bytes (webp), left = what the Worker says is left (previews today / sheet retries). */
@@ -35,7 +36,8 @@ class AiClient(private val base: String, private val deviceId: String, private v
             (look?.let { mapOf("look" to Base64.encodeToString(it, Base64.NO_WRAP)) } ?: emptyMap())), token)
 
     /** What is left for this device: free previews and free pet sheets (operator 11-18: 10 and 5). */
-    class Quota(val previewLeft: Int, val previewTotal: Int, val freeLeft: Int, val freeTotal: Int)
+    /** [monthOpen]: the month's free pictures are not used up (an older Worker does not say: open). */
+    class Quota(val previewLeft: Int, val previewTotal: Int, val freeLeft: Int, val freeTotal: Int, val monthOpen: Boolean = true)
 
     suspend fun quota(): Result<Quota> = withContext(Dispatchers.IO) {
         runCatching {
@@ -45,7 +47,7 @@ class AiClient(private val base: String, private val deviceId: String, private v
                 c.setRequestProperty("x-app", "catchpet")
                 if (c.responseCode != 200) throw Fail("http", c.responseCode)
                 val o = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
-                Quota(o.optInt("preview_left", 0), o.optInt("preview_total", 0), o.optInt("free_left", 0), o.optInt("free_total", 0))
+                Quota(o.optInt("preview_left", 0), o.optInt("preview_total", 0), o.optInt("free_left", 0), o.optInt("free_total", 0), o.optBoolean("month_open", true))
             } catch (e: IOException) { throw Fail("net", 0) } finally { c.disconnect() }
         }
     }
@@ -111,7 +113,8 @@ class AiClient(private val base: String, private val deviceId: String, private v
                 } catch (e: IOException) { throw Fail("net", 0) }
                 val text = (if (status in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
                 val o = runCatching { JSONObject(text) }.getOrNull()
-                if (status !in 200..299 || o == null || !o.has(need)) throw Fail(o?.optString("error")?.ifEmpty { null } ?: "http", status)
+                if (status !in 200..299 || o == null || !o.has(need)) throw Fail(o?.optString("error")?.ifEmpty { null } ?: "http", status,
+                    if (o?.has("back") == true) o.optBoolean("back") else null)
                 o
             } catch (e: IOException) {
                 throw Fail("net", 0)

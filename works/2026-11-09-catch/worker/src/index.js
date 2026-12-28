@@ -8,6 +8,9 @@
 // The Origin / x-app check only keeps other web pages out; it is not a cost guard (any client can send the header).
 // Secrets: OPENAI_KEY (none = 503 "off"), DEBUG_PURCHASE (the dev app's token: /sheet + previews without day limits,
 // on its own month ceiling DEV_MONTH_CENTS; empty = /sheet refused).
+// Who pays for a failure (r61 A1): a refused picture and an OpenAI error status are not billed, so the month's cents
+// come back; the player's own count comes back too (for a refused or empty answer at most FAIL_BACK times a day).
+// GET /usage = the month's numbers, polled by ai-hub for the operator's Telegram alerts (as the travel book's).
 // Set ALL_DAY = "0" to stop previews, MONTH_CENTS = "0" to stop every AI call at once.
 
 import { secret } from "./secret.js";
@@ -126,10 +129,18 @@ async function styleImage() {
   return (styleRef = new Uint8Array(await r.arrayBuffer()));
 }
 
+const statusError = (what, r, body) => {
+  const e = body?.error || {};
+  // "moderation_blocked", "invalid_image...", type "image_generation_user_error"; billing_hard_limit_reached is a 400 too, and ours
+  const rejected = [400, 413, 415, 422].includes(r.status) && /moderation|policy|safety|image/i.test(`${e.code || ""} ${e.type || ""}`);
+  return Object.assign(new Error(`${what} HTTP ${r.status} ${e.code || ""}`), { sent: true, unbilled: true, rejected, ours: r.status < 500 && !rejected });
+};
+
 /**
  * One OpenAI image edit: {prompt, image (base64 PNG), ref (send the style picture too), quality, size} -> {mime, data}.
- * Errors carry .sent once the request left for OpenAI (the money reservation then stays) and .billed when OpenAI
- * answered 200 without a picture. One retry on 5xx, none on 4xx.
+ * Errors carry .sent once the request left for OpenAI (the money reservation then stays), .billed when OpenAI answered
+ * 200 without a picture, .unbilled for any error status (the reservation comes back), .rejected when it will not draw
+ * THIS picture, .ours when the 4xx is our own trouble (quota, rate, key, a bad parameter). One retry on 5xx, none on 4xx.
  */
 export async function callOpenAI({ prompt, image, ref, look, quality, size }, env) {
   const form = new FormData();
@@ -144,8 +155,7 @@ export async function callOpenAI({ prompt, image, ref, look, quality, size }, en
     catch (e) { throw sent(new Error("model network " + (e?.message || e))); }
     if (r.status >= 500 && attempt === 0) continue;
     const body = await r.json().catch(() => ({}));
-    // a 4xx is a refusal OpenAI does not bill (bad image, moderation): marked so the money reservation comes back
-    if (!r.ok) throw Object.assign(sent(new Error(`model HTTP ${r.status} ${body?.error?.code || ""}`)), { rejected: r.status < 500 });
+    if (!r.ok) throw statusError("model", r, body);
     const data = body?.data?.[0]?.b64_json;
     if (!data) throw Object.assign(sent(new Error("model gave no image")), { billed: true });
     return { mime: `image/${body.output_format || "webp"}`, data };
@@ -200,7 +210,7 @@ export async function callCard({ kind, image }, env) {
     });
   } catch (e) { throw sent(new Error("card network " + (e?.message || e))); }
   const body = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(sent(new Error(`card HTTP ${r.status} ${body?.error?.code || ""}`)), { rejected: r.status < 500 });
+  if (!r.ok) throw statusError("card", r, body);
   let out = null;
   try { out = cardLine(JSON.parse(body.output?.find(o => o.type === "message")?.content?.[0]?.text ?? "")); } catch {}
   if (!out) throw Object.assign(sent(new Error("card unusable")), { billed: true });
@@ -215,6 +225,7 @@ export class MemoryCounts {
   async take(k, limit) { const n = this.m.get(k) || 0; if (n >= limit) return 0; this.m.set(k, n + 1); return n + 1; }
   async give(k) { const n = this.m.get(k) || 0; if (n > 0) this.m.set(k, n - 1); }
   async add(k, n, limit) { const t = (this.m.get(k) || 0) + n; if (t > limit) return 0; this.m.set(k, t); return t; }
+  async get(k) { return this.m.get(k) || 0; }
 }
 // ponytail: one row per key per day, never pruned; a few hundred rows a day, prune if it ever matters
 export class D1Counts {
@@ -230,6 +241,7 @@ export class D1Counts {
     const r = await this.db.prepare("INSERT INTO counts (k, n) VALUES (?1, ?2) ON CONFLICT(k) DO UPDATE SET n = n + ?2 WHERE n + ?2 <= ?3 RETURNING n").bind(k, n, limit).first();
     return r ? r.n : 0;
   }
+  async get(k) { const r = await this.db.prepare("SELECT n FROM counts WHERE k = ?1").bind(k).first(); return r ? r.n : 0; }
 }
 
 // one IPv6 user holds a whole /64: count per network, not per address (security review)
@@ -266,13 +278,14 @@ async function paidCalls(jobs, cents, env, counts, day, dev = false) {
   const [key, capVar, capDefault] = BUCKETS[dev === true ? "dev" : dev || "pub"];
   const kUsd = `${key}|${day.slice(0, 7)}`;
   const cap = num(env.MONTH_CENTS, 500) <= 0 ? 0 : num(env[capVar], capDefault);
-  if (cap <= 0 || !(await counts.add(kUsd, cents * jobs.length, cap))) return { off: true };
+  if (cap <= 0 || !(await counts.add(kUsd, cents * jobs.length, cap))) return { off: true, month: cap > 0 };   // month: full until the 1st
   return Promise.all(jobs.map(async job => {
     try {
       return { img: await (job.card ? env.callCard || callCard : env.callModel || callOpenAI)(job, env) };
     } catch (e) {
       console.log("model failed", e?.message || e);   // status only: never the model's words about the photo
-      if (!e?.sent || e?.rejected) await counts.add(kUsd, -cents, cap);
+      if (!e?.sent || e?.rejected || e?.unbilled) await counts.add(kUsd, -cents, cap);
+      if (e?.ours) await counts.take(`${day}|ours`, 1e9);   // no credit, rate limit, key: the operator hears of it (/usage)
       return { err: e };
     }
   }));
@@ -283,8 +296,24 @@ async function paidCall(job, cents, env, counts, day, onFail, dev = false) {
   if (r[0].err) await onFail(r[0].err);
   return r[0];
 }
-// a free slot comes back only if the call never left or OpenAI failed on its side (5xx, not billed)
+// not the picture's fault: the call never left, OpenAI failed, or it was our own trouble (429, key)
 const refundable = e => !e.sent || (!e.rejected && !e.billed);
+const FAIL_BACK = 3;
+/**
+ * What a failed free draw gives back: {slot} the device's own count, {day} the network's and everyone's day slots.
+ * A refused or billed picture keeps the day slots, and the device gets its own back [FAIL_BACK] times a day: junk
+ * pictures cannot be retried for free until they drain the month (review M1 11-13, r61 A1).
+ */
+async function givesBack(errs, counts, day, device) {
+  if (errs.every(refundable)) return { slot: true, day: true };
+  return { slot: !!(await counts.take(`${day}|fail:${device}`, FAIL_BACK)), day: false };
+}
+/** The answer to a failed draw. "month" = full until the 1st, "refused" = this picture will not be drawn. */
+function failure(rs, back) {
+  if (rs.off) return json({ error: rs.month ? "month" : "off" }, 503);
+  if (rs.some(r => r.err?.rejected)) return json({ error: "refused", back }, 422);
+  return json({ error: "model", back }, 502);
+}
 
 const previewJob = b => ({ prompt: (b.kind.includes("+") ? GROUP_PROMPTS : PROMPTS)[b.style](b.kind), image: b.image, ref: b.style === "fluff", quality: "low", size: "1024x1024" });
 
@@ -313,12 +342,14 @@ async function transform(b, req, env, counts, day, origin, dev, ledger) {
     // a network's day cap is not the device's own count: "all", so the app keeps its "N left" (review 11-19 M1)
     return broke ? json({ error: "busy" }, 503, origin) : json({ error: ipOk ? "device" : "all" }, 429, origin);
   }
-  const job = previewJob(b);
-  // day slots come back unless OpenAI refused (4xx) or billed: a refused call keeps its slot, so junk images cannot
-  // be retried for free until they drain the month (review M1, 2026-11-13); its money comes back in paidCall
-  const r = await paidCall(job, CENTS.preview, env, counts, day, async e => { if (!e.sent || (!e.rejected && !e.billed)) { await ledger.giveFree(kDev); await counts.give(kIp); await counts.give(kAll); } });
-  if (r.off) return json({ error: "off" }, 503, origin);
-  if (r.err) return json({ error: "model" }, 502, origin);
+  const rs = await paidCalls([previewJob(b)], CENTS.preview, env, counts, day);
+  if (rs.off || rs[0].err) {
+    const back = rs.off ? { slot: true, day: true } : await givesBack([rs[0].err], counts, day, b.device);
+    if (back.slot) await ledger.giveFree(kDev);
+    if (back.day) { await counts.give(kIp); await counts.give(kAll); }
+    return failure(rs, back.slot);
+  }
+  const r = rs[0];
   return json({ mime: r.img.mime, image: r.img.data, left: await ledger.freeLeft(kDev, perDev).catch(() => null) }, 200, origin);
 }
 
@@ -391,7 +422,6 @@ async function sheet(b, req, env, counts, day, dev, ledger, text) {
   const out = imgs => (both ? { sheets: Object.fromEntries(styles.map((s, i) => [s, { mime: imgs[i].mime, image: imgs[i].data }])) }
                             : { mime: imgs[0].mime, image: imgs[0].data });
   const failed = rs => !!rs.off || rs.some(r => r.err);
-  const failure = rs => (rs.off ? json({ error: "off" }, 503) : json({ error: "model" }, 502));
 
   if (dev) {   // the dev app: no integrity, no purchase, no limits, its own month ceiling (operator 11-16)
     const rs = await paidCalls(styles.map(jobOf), CENTS.sheet, env, counts, day, true);
@@ -404,25 +434,8 @@ async function sheet(b, req, env, counts, day, dev, ledger, text) {
   if (ig !== "ok") return json({ error: "integrity" }, 403);
 
   const token = typeof b.purchaseToken === "string" ? b.purchaseToken : "";
-  if (!token) {   // a test-period free sheet: reserved before the draw, handed back if it fails (review H1)
-    const total = num(env.FREE_SHEETS, 0);
-    // a device id is app-made (a reinstall = 3 more): one network and everyone are capped a day too (security review)
-    const kIp = `${day}|freeip:${ipKey(req.headers.get("cf-connecting-ip"))}`, kAll = `${day}|freeall`;
-    if (!(await counts.take(kAll, num(env.FREE_ALL_DAY, 60)))) return json({ error: "all" }, 429);
-    if (!(await counts.take(kIp, num(env.FREE_IP_DAY, 6)))) { await counts.give(kAll); return json({ error: "all" }, 429); }
-    let got = false;
-    try { got = await ledger.takeFree(b.device, total); }
-    catch (e) { console.log("counter failed", e?.message); await counts.give(kIp); await counts.give(kAll); return json({ error: "busy" }, 503); }
-    if (!got) { await counts.give(kIp); await counts.give(kAll); return json({ error: "free" }, 429); }
-    // the transform rule: a slot comes back only if no call was refused or billed, so failures cannot be farmed
-    // (security review). ponytail: in "both" a drawn half is lost when the other half fails; keep it if that adds up
-    const rs = await paidCalls(styles.map(jobOf), CENTS.sheet, env, counts, day);
-    if (failed(rs)) {
-      if (rs.off || rs.filter(r => r.err).every(r => refundable(r.err))) { await ledger.giveFree(b.device); await counts.give(kIp); await counts.give(kAll); }
-      return failure(rs);
-    }
-    return json({ ...out(rs.map(r => r.img)), layout: layoutOf(b), free_left: await ledger.freeLeft(b.device, total).catch(() => null) });
-  }
+  const fromR2 = async o => ({ mime: o.httpMetadata?.contentType || "image/webp", data: bytesB64(new Uint8Array(await o.arrayBuffer())) });
+  if (!token) return freeSheet(b, req, env, counts, day, ledger, { style, styles, jobOf, out, failed, fromR2 });
 
   if (token.length > 512 || PRODUCT_STYLE[b.product] !== style) return json({ error: "bad request" }, 400);
   const g = google(env);
@@ -431,12 +444,13 @@ async function sheet(b, req, env, counts, day, dev, ledger, text) {
     try { if (await g.acknowledgePurchase(env, b.product, token)) await ledger.markConsumed(token); }
     catch (e) { console.log("acknowledge", e?.status); }   // the next fetch of the stored sheet tries again
   };
-  const fromR2 = async o => ({ mime: o.httpMetadata?.contentType || "image/webp", data: bytesB64(new Uint8Array(await o.arrayBuffer())) });
   // both: one R2 object per style, "<key>.fluff" and "<key>.figure"
   const partKey = (key, s) => (both ? `${key}.${s}` : key);
   let c = await ledger.claim(token, b.product, b.device, Date.now());
   if (c.go === "mismatch") return json({ error: "bad request" }, 400);
   if (c.go === "busy") return json({ error: "busy" }, 409);
+  // 402 and not 422: every app version reads a 402 as final and says "Play refunds it in 3 days"
+  if (c.go === "refused") return json({ error: "refused" }, 402);
   if (c.go === "cached") {
     if (c.device && c.device !== b.device) return json({ error: "purchase" }, 402);   // another phone's token (review M2)
     const parts = await Promise.all(styles.map(s => env.SHEETS.get(partKey(c.key, s))));
@@ -477,17 +491,85 @@ async function sheet(b, req, env, counts, day, dev, ledger, text) {
     console.log("store failed", e?.message);
     if (!failed(rs)) await ledger.fail(token).catch(() => {});
   }
-  if (failed(rs)) { await ledger.fail(token); return failure(rs); }
+  if (failed(rs)) {
+    if (!rs.off && rs.some(r => r.err?.rejected)) { await ledger.refuse(token); return json({ error: "refused" }, 402); }
+    await ledger.fail(token); return failure(rs);
+  }
   const imgs = await Promise.all(styles.map((s, i) => (have[i] ? fromR2(have[i]) : fresh[todo.indexOf(s)].img)));
   await ack();
   return json({ ...out(imgs), layout: layoutOf(b) });
+}
+
+const FREE_STALE = 90_000, BEAT = 20_000, FREE_KEEP = 24 * 3600e3;
+/**
+ * A free pet sheet, kept a day in R2 (r61 A3): the app may be closed while it is drawn, and it is the player's only
+ * one. The row "free:<hash>" makes the same request one draw and one count: a repeat gets the stored pictures, or 409
+ * while the first still draws. The key holds the picture's hash, not only the entry id: ids started over with a
+ * reinstall before 0.8.4. A failed draw drops its row; a drawn half stays in R2 and is not drawn again.
+ */
+async function freeSheet(b, req, env, counts, day, ledger, { style, styles, jobOf, out, failed, fromR2 }) {
+  const total = num(env.FREE_SHEETS, 0);
+  const id = await sha256hex([b.device, b.entry, b.kind, style, layoutOf(b), await sha256hex(b.image)].join("|"));
+  const row = `free:${id}`, keyOf = s => `free/${id}.${s}`;
+  const stored = async s => { const o = await env.SHEETS.get(keyOf(s)).catch(() => null); return o && !(o.uploaded && Date.now() - +new Date(o.uploaded) > FREE_KEEP) ? o : null; };
+  const answer = async imgs => json({ ...out(imgs), layout: layoutOf(b), free_left: await ledger.freeLeft(b.device, total).catch(() => null) });
+  const claim = () => ledger.claim(row, `free_${style}`, b.device, Date.now(), FREE_STALE);
+  let c = await claim();
+  if (c.go === "cached") {
+    const parts = await Promise.all(styles.map(stored));
+    if (parts.every(Boolean)) return answer(await Promise.all(parts.map(fromR2)));
+    await ledger.drop(row);   // older than a day: a new request
+    c = await claim();
+  }
+  if (c.go !== "new" && c.go !== "draw") return json({ error: "busy" }, 409);
+
+  // a device id is app-made: one network and everyone are capped a day too (security review)
+  const kIp = `${day}|freeip:${ipKey(req.headers.get("cf-connecting-ip"))}`, kAll = `${day}|freeall`;
+  if (c.go === "new") {   // "draw" = a Worker died mid-draw: that one is counted already
+    const refuse = async (error, status, ...taken) => { for (const k of taken) await counts.give(k); await ledger.drop(row); return json({ error }, status); };
+    if (!(await counts.take(kAll, num(env.FREE_ALL_DAY, 60)))) return refuse("all", 429);
+    if (!(await counts.take(kIp, num(env.FREE_IP_DAY, 6)))) return refuse("all", 429, kAll);
+    let got = false;
+    try { got = await ledger.takeFree(b.device, total); }
+    catch (e) { console.log("counter failed", e?.message); return refuse("busy", 503, kIp, kAll); }
+    if (!got) return refuse("free", 429, kIp, kAll);
+  }
+  const beat = setInterval(() => ledger.beat(row, Date.now()).catch(() => {}), BEAT);
+  try {
+    const have = await Promise.all(styles.map(stored));
+    const todo = styles.filter((s, i) => !have[i]);
+    const rs = todo.length ? await paidCalls(todo.map(jobOf), CENTS.sheet, env, counts, day) : [];
+    const drawn = s => (rs.off ? null : rs[todo.indexOf(s)]?.img);
+    let kept = true;
+    await Promise.all(todo.map(s => drawn(s) && env.SHEETS.put(keyOf(s), b64bytes(drawn(s).data), { httpMetadata: { contentType: drawn(s).mime } })))
+      .catch(e => { kept = false; console.log("store failed", e?.message); });   // handed over anyway
+    if (failed(rs)) {
+      const back = rs.off ? { slot: true, day: true } : await givesBack(rs.filter(r => r.err).map(r => r.err), counts, day, b.device);
+      if (back.slot) await ledger.giveFree(b.device);
+      if (back.day) { await counts.give(kIp); await counts.give(kAll); }
+      await ledger.drop(row);
+      return failure(rs, back.slot);
+    }
+    if (kept) await ledger.finish(row, keyOf(""), layoutOf(b)); else await ledger.drop(row);
+    return answer(await Promise.all(styles.map((s, i) => (have[i] ? fromR2(have[i]) : drawn(s)))));
+  } finally { clearInterval(beat); }
 }
 
 const REASONS = ["odd", "person", "other"];
 // one rate-limit gate for every metered path, before integrity: a junk token must not cost a Google call (review 11-19 L4)
 const slow = async (req, env) => !!env.LIMIT && !(await env.LIMIT.limit({ key: req.headers.get("cf-connecting-ip") || "?" })).success;
 
+// room for one more free pet (two sheets) under the public month ceiling
+const roomLeft = (spent, cap) => cap > 0 && spent + 2 * CENTS.sheet <= cap;
+
 export async function handle(req, env, counts, { day = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), ledger = new Ledger(env.DB) } = {}) {   // KST day
+  if (req.method === "GET" && new URL(req.url).pathname === "/usage") {   // aggregates only, no app header (ai-hub's poller)
+    if (await slow(req, env)) return json({ error: "slow down" }, 429);
+    const month = day.slice(0, 7), cap = num(env.MONTH_CENTS, 500);
+    const [spent, paid, cards, ours] = await Promise.all([`usd|${month}`, `paidusd|${month}`, `cardusd|${month}`, `${day}|ours`].map(k => counts.get(k)));
+    return json({ month, day, spentCents: spent, capCents: cap, capHit: !roomLeft(spent, cap), paidCents: paid, paidCapCents: num(env.PAID_MONTH_CENTS, 5000),
+                  cardCents: cards, cardCapCents: num(env.CARD_MONTH_CENTS, 300), openaiTrouble: ours });
+  }
   const origin = req.headers.get("origin"), app = req.headers.get("x-app") === "catchpet";
   const dbg = secret(env.DEBUG_PURCHASE), given = req.headers.get("x-purchase") || "";
   // compared as digests so the time taken says nothing about the token (review L4)
@@ -502,7 +584,8 @@ export async function handle(req, env, counts, { day = new Date(Date.now() + 9 *
     if (!goodDevice(device)) return json({ error: "bad request" }, 400);
     const total = num(env.FREE_SHEETS, 0), pv = num(env.PREVIEW_FREE, 10);
     return json({ free_left: await ledger.freeLeft(device, total), free_total: total,
-                  preview_left: await ledger.freeLeft(`pv:${device}`, pv), preview_total: pv });
+                  preview_left: await ledger.freeLeft(`pv:${device}`, pv), preview_total: pv,
+                  month_open: roomLeft(await counts.get(`usd|${day.slice(0, 7)}`), num(env.MONTH_CENTS, 500)) });
   }
   if (req.method !== "POST" || !["/transform", "/sheet", "/report", "/card"].includes(path)) return json({ error: "not found" }, 404);
   if (+(req.headers.get("content-length") || 0) > BODY_MAX) return json({ error: "too big" }, 413);
@@ -513,7 +596,7 @@ export async function handle(req, env, counts, { day = new Date(Date.now() + 9 *
   try { b = JSON.parse(text); } catch {}
   if (!b || typeof b !== "object") return json({ error: "bad request" }, 400);
   if (path === "/report") {
-    if (!goodDevice(b.device) || !/^[A-Za-z0-9_-]{1,64}$/.test(b.entry || "") || !validKind(b.kind) || !STYLES.includes(b.style) || !REASONS.includes(b.reason)) return json({ error: "bad request" }, 400);
+    if (!goodDevice(b.device) || !/^[A-Za-z0-9_-]{1,64}$/.test(b.entry || "") || !validKind(b.kind) || ![...STYLES, "card"].includes(b.style) || !REASONS.includes(b.reason)) return json({ error: "bad request" }, 400);
     if (env.LIMIT) { const { success } = await env.LIMIT.limit({ key: req.headers.get("cf-connecting-ip") || "?" }); if (!success) return json({ error: "slow down" }, 429); }
     if (!(await counts.take(`${day}|report:${b.device}`, 20))) return json({ error: "slow down" }, 429);   // review L2
     await ledger.report(b, Date.now());
@@ -532,5 +615,9 @@ export async function handle(req, env, counts, { day = new Date(Date.now() + 9 *
 }
 
 export default {
-  async fetch(req, env) { return handle(req, env, new D1Counts(env.DB), { ledger: new Ledger(env.DB) }); },
+  async fetch(req, env, ctx) {
+    const res = handle(req, env, new D1Counts(env.DB), { ledger: new Ledger(env.DB) });
+    ctx?.waitUntil(res.catch(() => {}));   // the app left: up to 30 s more to finish and store what is nearly drawn
+    return res;
+  },
 };

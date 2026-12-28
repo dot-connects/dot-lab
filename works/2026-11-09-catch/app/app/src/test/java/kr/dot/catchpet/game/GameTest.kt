@@ -118,6 +118,22 @@ class ClawTest {
         assertSame(high, c.result!!.target)
     }
 
+    // r61 A12: with an empty dex whatever the claw touches is caught, at its edge, moving, on the worst roll
+    @Test fun theFirstCatchCannotBeLost() {
+        val c = Claw(90f, 160f, 4f) { 0.999f }
+        c.sure = true
+        c.aim(0.65f); c.release()
+        val still = listOf(body(30, 60, 100, 140)); val moved = listOf(body(2, 20, 100, 140))
+        val seen = run(c) { st -> if (st == Claw.St.UP) moved else still }
+        assertTrue(c.result!!.win); assertFalse(c.result!!.slipped)
+        assertTrue(Claw.St.CARRY in seen && Claw.St.FALL !in seen)
+        val air = Claw(90f, 160f, 4f) { 0.999f }
+        air.sure = true
+        air.aim(0.1f); air.release()
+        run(air, still)
+        assertFalse("air is still air", air.result!!.win)
+    }
+
     @Test fun lowRollWinsAndCarries() {
         val c = Claw(90f, 160f, 4f) { 0.05f }
         c.aim(0.5f); c.release()

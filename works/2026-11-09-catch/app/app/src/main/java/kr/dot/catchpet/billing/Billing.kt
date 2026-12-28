@@ -57,7 +57,7 @@ private class PlayStore(ctx: Context, onUpdate: (BillingResult, List<PlayPurchas
     }
 
     fun paid(p: PlayPurchase): Paid? = if (PaidSheets.PRODUCT !in p.products) null else when (p.purchaseState) {
-        PlayPurchase.PurchaseState.PURCHASED -> Paid(p.purchaseToken, entryOf(p), pending = false)
+        PlayPurchase.PurchaseState.PURCHASED -> Paid(p.purchaseToken, entryOf(p), pending = false, acked = p.isAcknowledged)
         PlayPurchase.PurchaseState.PENDING -> Paid(p.purchaseToken, entryOf(p), pending = true)
         else -> null
     }
@@ -89,6 +89,9 @@ object Billing {
     /** Entries with a purchase that is paid but not drawn yet: the button retries it instead of charging again. */
     val kept = mutableStateMapOf<String, String>()   // entry id -> token
     val waiting = mutableStateMapOf<String, Boolean>()   // entry id -> a pending payment
+
+    /** Purchases cleared because their creature is not on this phone (a reinstall): the pet settings say whom to write to. */
+    fun lost(ctx: Context): Int = prefs(ctx).getInt("bill_lost", 0)
 
     private val main = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var store: PlayStore? = null
@@ -159,12 +162,19 @@ object Billing {
                 val res = refresh(app)
                 if (res.any { it.second == PaidSheets.Outcome.REFUSED || it.second == PaidSheets.Outcome.NO_ENTRY })
                     entry?.let { AiWork.message[it] = "이전 결제가 자동 환불될 때까지(최대 3일) 새로 살 수 없어요" }
+                else if (res.any { it.second == PaidSheets.Outcome.LOST })
+                    entry?.let { AiWork.message[it] = "이전 결제를 정리했어요. 다시 눌러 주세요" }
             }
             else -> entry?.let { AiWork.message[it] = "결제를 하지 못했어요. 잠시 뒤 다시 눌러 주세요" }
         }
     }
 
     private fun after(app: Context, paid: Paid, out: PaidSheets.Outcome) {
+        if (out == PaidSheets.Outcome.LOST) {
+            prefs(app).edit().putInt("bill_lost", lost(app) + 1).commit()
+            android.widget.Toast.makeText(app, "예전에 산 펫을 이 폰에서 찾지 못했어요. 펫 설정 맨 아래를 봐 주세요", android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
         val e = paid.entry ?: return
         when (out) {
             PaidSheets.Outcome.DONE -> { kept.remove(e); waiting.remove(e) }
@@ -172,8 +182,8 @@ object Billing {
             PaidSheets.Outcome.FAILED -> { kept[e] = paid.token; waiting.remove(e)
                 AiWork.message[e] = "그림을 못 그렸어요. 결제는 그대로 있으니 다시 누르면 새로 결제하지 않고 그려요" }
             PaidSheets.Outcome.REFUSED -> { kept.remove(e); waiting.remove(e)
-                AiWork.message[e] = "이 펫은 만들 수 없었어요. 결제는 3일 안에 자동 환불돼요" }
-            PaidSheets.Outcome.BUSY, PaidSheets.Outcome.NO_ENTRY -> Log.w("Billing", "purchase $out")
+                AiWork.message[e] = "이 사진은 그릴 수 없었어요. 결제는 3일 안에 자동으로 돌아와요. 그동안은 다른 펫도 살 수 없어요" }
+            PaidSheets.Outcome.BUSY, PaidSheets.Outcome.NO_ENTRY, PaidSheets.Outcome.LOST -> Log.w("Billing", "purchase $out")
         }
     }
 

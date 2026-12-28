@@ -16,6 +16,12 @@ class ErrorsTest {
         assertEquals("인터넷에 연결되지 않았어요. 와이파이나 데이터를 켜고 다시 눌러 주세요", aiMessage("net", 0))
         assertEquals("구매가 확인되지 않았어요. 돈은 나가지 않았어요", aiMessage("purchase", 402))
         assertEquals("구매가 확인되지 않았어요. 돈은 나가지 않았어요", aiMessage(null, 402))
+        // whose fault it was, and whether the count came back (r61 A1)
+        assertEquals("이 사진은 그릴 수 없었어요. 횟수는 돌려드렸어요", aiMessage("refused", 422, back = true))
+        assertEquals("이 사진은 그릴 수 없었어요. 다른 녀석으로 해 보세요", aiMessage("refused", 422, back = false))
+        assertEquals("지금은 그림을 못 그려요. 횟수는 그대로예요", aiMessage("model", 502, back = true))
+        assertEquals(busy, aiMessage("model", 502, back = false))
+        assertEquals("이번 달 무료 그림이 다 찼어요. 다음 달 1일에 다시 열려요", aiMessage("month", 503))
         val bad = "이 사진은 그릴 수 없어요. 앱을 업데이트하거나 다른 녀석으로 해 보세요"
         for (c in listOf("bad request", "bad", null)) assertEquals(bad, aiMessage(c, 400))
     }

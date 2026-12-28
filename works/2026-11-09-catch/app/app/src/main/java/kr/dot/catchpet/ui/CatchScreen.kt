@@ -80,7 +80,8 @@ import kotlin.random.Random
 /** Where a catch goes (the Dex wires this). Called the moment the claw reaches the top (plan R6), before the capsule. */
 interface CatchSink {
     /** png: the cut-out (real things) or null (critters). label: the pose. */
-    fun onCaught(kind: String, png: Bitmap?, critterId: String?, label: String, cap: Int): Caught
+    /** line: the card's line made on the phone, kept with a real thing's entry. */
+    fun onCaught(kind: String, png: Bitmap?, critterId: String?, label: String, cap: Int, line: String? = null): Caught
 }
 
 /** [grew]: the dex count went up (a new one, not a critter met again); [name]: what it is called in the dex. */
@@ -106,36 +107,65 @@ interface CritterSource {
 object NoCritters : CritterSource { override fun masks(map: ScreenMap): List<Mask> = emptyList() }
 
 @Composable
-fun CatchScreen(sink: CatchSink, critters: CritterSource, dexCount: Int, onOpenDex: () -> Unit) {
+fun CatchScreen(sink: CatchSink, critters: CritterSource, dexCount: Int, onMake: (Brag) -> Unit = {}, onOpenDex: () -> Unit) {
     val ctx = LocalContext.current
     val prefs = remember { ctx.getSharedPreferences("catchpet", Context.MODE_PRIVATE) }
     var granted by remember { mutableStateOf(ctx.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
     var cameraOff by remember { mutableStateOf(prefs.getBoolean("camera_off", false)) }
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it; if (it) cameraOff = false }
+    var tapped by remember { mutableStateOf(false) }
+    var blocked by remember { mutableStateOf(false) }   // refused for good: Android asks no more, only its settings can turn it on
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        granted = it; if (it) cameraOff = false
+        val act = generateSequence(ctx) { c -> (c as? android.content.ContextWrapper)?.baseContext }.filterIsInstance<android.app.Activity>().firstOrNull()
+        if (!it && tapped && act?.shouldShowRequestPermissionRationale(Manifest.permission.CAMERA) == false) blocked = true
+    }
+    // back from the settings
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+        val now = ctx.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        if (now && !granted) { granted = true; blocked = false }
+    }
+    if (blocked) CameraBlocked(onClose = { blocked = false })
     LaunchedEffect(Unit) { if (!granted && !cameraOff) ask.launch(Manifest.permission.CAMERA) }
     Box(Modifier.fillMaxSize()) {
         // camera on/off, like the AR switch in Pokémon GO (operator 11-13); drawn on the rail, top left
         val toggle = {
+            tapped = true
             when {
                 cameraOff -> { cameraOff = false; prefs.edit().putBoolean("camera_off", false).apply(); if (!granted) ask.launch(Manifest.permission.CAMERA) }
                 !granted -> ask.launch(Manifest.permission.CAMERA)
                 else -> { cameraOff = true; prefs.edit().putBoolean("camera_off", true).apply() }
             }
         }
-        if (!granted || cameraOff) SceneCatch(ctx, sink, dexCount, onOpenDex, toggle)
-        else CameraCatch(ctx, sink, critters, dexCount, onOpenDex, toggle)
+        if (!granted || cameraOff) SceneCatch(ctx, sink, dexCount, onMake, onOpenDex, toggle)
+        else CameraCatch(ctx, sink, critters, dexCount, onMake, onOpenDex, toggle)
     }
 }
 
 @Composable
-private fun SceneCatch(ctx: Context, sink: CatchSink, dexCount: Int, onOpenDex: () -> Unit, onCamera: () -> Unit) {
-    val crit = remember { Critters(ctx.applicationContext, scene = true) }
-    val src = remember { SceneSource() }
-    key(src) { CatchView(ctx, src, crit, sink, dexCount, onOpenDex, onCamera, cameraOn = false) }
+internal fun CameraBlocked(onClose: () -> Unit) {
+    val ctx = LocalContext.current
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onClose,
+        containerColor = Book.Paper,
+        title = { androidx.compose.material3.Text("카메라가 꺼져 있어요", fontFamily = Book.Display, color = Book.Ink) },
+        text = { androidx.compose.material3.Text("폰 설정의 '권한'에서 카메라를 허용하면 진짜 강아지·고양이를 뽑을 수 있어요.", fontFamily = Book.Body, color = Book.Ink) },
+        confirmButton = { InkPill("설정 열기", Book.Sun, onClick = {
+            onClose()
+            ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:${ctx.packageName}")))
+        }) },
+        dismissButton = { InkPill("나중에", onClick = onClose) },
+    )
 }
 
 @Composable
-private fun CameraCatch(ctx: Context, sink: CatchSink, critters: CritterSource, dexCount: Int, onOpenDex: () -> Unit, onCamera: () -> Unit) {
+private fun SceneCatch(ctx: Context, sink: CatchSink, dexCount: Int, onMake: (Brag) -> Unit, onOpenDex: () -> Unit, onCamera: () -> Unit) {
+    val crit = remember { Critters(ctx.applicationContext, scene = true) }
+    val src = remember { SceneSource() }
+    key(src) { CatchView(ctx, src, crit, sink, dexCount, onMake, onOpenDex, onCamera, cameraOn = false) }
+}
+
+@Composable
+private fun CameraCatch(ctx: Context, sink: CatchSink, critters: CritterSource, dexCount: Int, onMake: (Brag) -> Unit, onOpenDex: () -> Unit, onCamera: () -> Unit) {
     val owner = LocalLifecycleOwner.current
     // developer switch "AR 털 녀석": ARCore when it is installed and a session opens; any failure -> CameraX + gyro
     val wantAr = remember { ctx.getSharedPreferences("catchpet", Context.MODE_PRIVATE).getBoolean("ar", false) }
@@ -149,12 +179,12 @@ private fun CameraCatch(ctx: Context, sink: CatchSink, critters: CritterSource, 
         val msg = if (ar != null) "AR 켜짐: 털 녀석이 바닥에 붙어요" else "일반 모드: " + (ArSource.note ?: "AR 이 멈췄어요")
         android.widget.Toast.makeText(ctx, msg, android.widget.Toast.LENGTH_LONG).show()
     }
-    key(src) { CatchView(ctx, src, crit, sink, dexCount, onOpenDex, onCamera, cameraOn = true) }
+    key(src) { CatchView(ctx, src, crit, sink, dexCount, onMake, onOpenDex, onCamera, cameraOn = true) }
 }
 
 @Composable
 private fun CatchView(
-    ctx: Context, src: FrameSource, critters: CritterSource, sink: CatchSink, dexCount: Int, onOpenDex: () -> Unit,
+    ctx: Context, src: FrameSource, critters: CritterSource, sink: CatchSink, dexCount: Int, onMake: (Brag) -> Unit, onOpenDex: () -> Unit,
     onCamera: () -> Unit, cameraOn: Boolean,
 ) {
     val seg = remember { Segmenter(ctx.applicationContext) }
@@ -254,7 +284,7 @@ private fun CatchView(
         if (game.askPerson != null) PersonConsent(PersonUse.DEX) { game.keepPerson(it) }
         // operator 11-16: the card stays on screen until [계속 뽑기] or [자랑하기]
         game.bragCard?.let { b ->
-            BragCard(b, onClose = { game.bragCard = null }, onDex = { game.bragCard = null; openDex() }) {
+            BragCard(b, onClose = { game.bragCard = null }, onDex = { game.bragCard = null; openDex() }, onMake = { game.bragCard = null; onMake(b) }) {
                 game.bragCard = null
                 if (b.person) bragPerson = b else ShareCard.share(ctx, b)
             }
@@ -402,9 +432,14 @@ private class CatchGame(
         val b = askPerson ?: return
         askPerson = null
         if (!keep) return
-        val r = sink.onCaught(pendingKind, b, null, "front", capColor)
-        say(caughtText(pendingKind, r.name), true); bragCard = Brag(r.name, pendingKind, b, null, capColor); pulse = 1f; Sfx.play(R.raw.sfx_win, 0.6f)
+        val quip = quip(pendingKind)
+        val r = sink.onCaught(pendingKind, b, null, "front", capColor, quip)
+        say(caughtText(pendingKind, r.name), true); bragCard = Brag(r.name, pendingKind, b, null, capColor).also { it.line = quip }; pulse = 1f; Sfx.play(R.raw.sfx_win, 0.6f)
     }
+
+    /** Drops that came up empty since the last catch, for the card's line. */
+    private var misses = 0
+    private fun quip(kind: String) = kr.dot.catchpet.game.Quip.line(kind, misses, java.time.LocalTime.now().hour).also { misses = 0 }
 
     /** "강아지 도토리를 뽑았다!": what it is and the name it got (operator 11-15). */
     private fun caughtText(kind: String, name: String) = Dex.withObject("${Dex.kindName(kind)} $name") + " 뽑았다!"
@@ -442,6 +477,7 @@ private class CatchGame(
         val px = c.x * w
         if (c.st == Claw.St.AIM) { if (railTickX < 0f || abs(px - railTickX) > 22f) { if (railTickX >= 0f) Sfx.play(R.raw.sfx_rail, 0.25f); railTickX = px } }
         val before = c.st
+        c.sure = dexCount == 0
         c.step(dt, targets) { x, y -> m?.toGrid(x * d, y * d) ?: (-1 to -1) }
         Sfx.motor(when { c.st == Claw.St.DOWN -> 0.85f; c.st == Claw.St.UP && !c.hold -> 1.15f; c.st == Claw.St.FALL && c.t > c.fallHold -> 1.15f; else -> 0f })
         if (before == Claw.St.AIM && c.st == Claw.St.DOWN) Sfx.play(R.raw.sfx_drop, 0.5f)
@@ -471,6 +507,7 @@ private class CatchGame(
             else -> {}
         }
         if (c.st == Claw.St.DONE && capsule == null) {
+            misses++
             val r = c.result!!
             if (!toasted) say(when { r.target == null -> AIR.random(); r.slipped -> SLIPPED.random(); else -> NEAR.random() }, false)
             if (before != Claw.St.FALL) Sfx.play(R.raw.sfx_miss, 0.4f)
@@ -607,6 +644,7 @@ private class CatchGame(
         }
         val got = shown
         if (got?.cut == null || got.opaque < 0.05f) {
+            misses++
             capsule = null; c.handedOff(); say(NEAR.random(), false); toasted = true; next()
             return
         }
@@ -618,8 +656,9 @@ private class CatchGame(
             letGo(c, "")
             return
         }
-        val r = sink.onCaught(kind, got.cut.bmp, null, "front", capColor)
-        capBrag = Brag(r.name, kind, got.cut.bmp, null, capColor)
+        val quip = quip(kind)
+        val r = sink.onCaught(kind, got.cut.bmp, null, "front", capColor, quip)
+        capBrag = Brag(r.name, kind, got.cut.bmp, null, capColor).also { it.line = quip }
         letGo(c, caughtText(kind, r.name))
     }
 
@@ -643,7 +682,7 @@ private class CatchGame(
             critGone = true; critPic = pic?.bmp
             capColor = CapColors.random()
             val r = sink.onCaught("critter", null, id, label, capColor)
-            capBrag = Brag(r.name, "critter", null, id, capColor)   // its picture is read when shared
+            capBrag = Brag(r.name, "critter", null, id, capColor).also { it.line = quip("critter") }   // its picture is read when shared
             capText = if (r.grew) "새 친구! ${r.name}" else "${r.name} 또 왔네!"
             capsule = Capsule(tipX, tipY + HANG, floorY, w); capClose = CapClose(260f); capT = 0f
         } else if (c.st == Claw.St.CARRY && !released) {

@@ -11,7 +11,8 @@ import java.nio.file.StandardCopyOption
 /**
  * The dex on disk: filesDir/dex/<id>/meta.json + <pose>.png (real things) + ai/ (previews, sheet).
  * Every file is written to a temp file and renamed, and meta.json goes last, so a crash leaves either the old
- * entry or a folder without meta (skipped). Ids are "e<no>", which also fits the Worker's entry regex.
+ * entry or a folder without meta (skipped). Ids are "e<no>-<tag>" (the Worker's entry regex allows that; "e<no>" before
+ * 0.8.4): the tag is this install's own, so an old purchase or request never lands on a new install's e5 (r61 A16).
  */
 object Dex {
     /**
@@ -41,7 +42,7 @@ object Dex {
         val cap: Int? = null,
     )
 
-    private val ENTRY_ID = Regex("^e(\\d+)$")
+    private val ENTRY_ID = Regex("^e(\\d+)(?:-[a-z0-9]{5})?$")
     private val KIND_NAMES = mapOf(
         "dog" to "강아지", "cat" to "고양이", "person" to "사람",
         "bird" to "새", "cow" to "소", "horse" to "말", "sheep" to "양", "elephant" to "코끼리", "bear" to "곰",
@@ -110,13 +111,20 @@ object Dex {
         val seq = File(root(ctx), "next.txt")
         val no = max((usedNos.maxOrNull() ?: 0) + 1, runCatching { seq.readText().trim().toInt() }.getOrDefault(1))
         root(ctx).mkdirs(); atomicWrite(seq, (no + 1).toString().toByteArray())
-        val id = "e$no"
+        val id = "e$no-${tag(ctx)}"
         // the catch screen picks the name first so it can say it (operator 11-15); an existing one is never reused
         val used = all.map { it.name }.toSet()
         val name = if (critterId != null) critterName(ctx, critterId) else name?.takeIf { it !in used } ?: cuteName(used)
         dir(ctx, id).mkdirs()
         if (png != null) atomicWrite(file(ctx, id, "$pose.png"), png)
         return write(ctx, Entry(id, kind, name, no, critterId, listOf(pose), now, AiState(emptyList(), null, false), cap))
+    }
+
+    private fun tag(ctx: Context): String {
+        val f = File(root(ctx), "tag.txt")
+        runCatching { f.readText().trim() }.getOrNull()?.takeIf { it.length == 5 }?.let { return it }
+        val abc = "abcdefghijklmnopqrstuvwxyz0123456789"; val r = java.security.SecureRandom()
+        return (1..5).map { abc[r.nextInt(abc.length)] }.joinToString("").also { atomicWrite(f, it.toByteArray()) }
     }
 
     /** Every readable entry by number; a folder whose meta can't be read is skipped. */

@@ -14,7 +14,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.ByteArrayOutputStream
 import java.io.File
 
 /**
@@ -27,12 +26,10 @@ import java.io.File
 class StoreShotTest {
     @get:Rule val rule = createComposeRule()
     private val out = "build/outputs/roborazzi/store"
+    private val LINE = "세 번 놓치고 네 번째에 뽑힘"
 
-    private fun png(path: String): ByteArray {
-        val b = BitmapFactory.decodeFile(File("../../out/ai/$path").path)
-        return ByteArrayOutputStream().also { b.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
-    }
-    private fun jpg(path: String) = File("../../out/ai/$path").readBytes()
+    // a real photo and what our Worker really drew from it (store/shots/src, sources in store/listing.md)
+    private fun src(name: String) = File("../../store/shots/src/$name").readBytes()
 
     private fun seed(): Dex.Entry {
         // no live Worker from a test: /quota would overwrite the counts below with whatever is deployed
@@ -40,21 +37,31 @@ class StoreShotTest {
         System.setProperty("https.proxyHost", "127.0.0.1"); System.setProperty("https.proxyPort", "9")
         val ctx = RuntimeEnvironment.getApplication()
         Dex.root(ctx).deleteRecursively()
-        ctx.getSharedPreferences("catchpet", Context.MODE_PRIVATE).edit().putBoolean("camera_off", true).putBoolean("intro_done", true)
-            .putInt("q_preview", 10).putInt("q_preview_total", 10).putInt("q_sheet", 5).putInt("q_sheet_total", 5).commit()
-        val cat = Dex.add(ctx, "cat", png("black-cat-ai.jpg"), null, "front", name = "까망이")
-        Dex.savePreview(ctx, cat.id, jpg("black-cat-ai.jpg"), "jpg", "fluff")
-        Dex.savePreview(ctx, cat.id, jpg("black-cat-fig.jpg"), "jpg", "figure")
-        val dog = Dex.add(ctx, "dog", png("white-dog-ai.jpg"), null, "front", name = "솜이")
-        Dex.savePreview(ctx, dog.id, jpg("white-dog-ai.jpg"), "jpg", "fluff")
-        for (c in listOf("monggeul", "meongsom", "dalsom", "bamtol", "nyangsom")) Dex.add(ctx, "critter", null, c, "front")
-        return cat
+        // the yard in daylight whatever the clock says
+        Intro.done(ctx)
+        ctx.getSharedPreferences("catchpet", Context.MODE_PRIVATE).edit().putBoolean("camera_off", true).commit()
+        val cat = Dex.add(ctx, "cat", src("cat-a09-cut.png"), null, "front", name = "라떼")
+        Dex.saveSheet(ctx, cat.id, src("cat-a09-fluff.webp"), "webp", "fluff")
+        Dex.saveSheet(ctx, cat.id, src("cat-a09-figure.webp"), "webp", "figure")
+        Dex.saveCard(ctx, cat.id, LINE, emptyList())
+        for (c in listOf("monggeul", "meongsom", "dalsom", "bamtol", "nyangsom", "kkulkkul")) Dex.add(ctx, "critter", null, c, "front")
+        return Dex.get(ctx, cat.id)!!
+    }
+
+    /** Right after the catch: the card as it stands before any line from the server. */
+    @Test fun bragCard() {
+        seed()
+        val pic = BitmapFactory.decodeFile(File("../../store/shots/src/cat-a09-cut.png").path)
+        val brag = Brag("라떼", "cat", pic, null, CapColors.of(1)).also { it.line = LINE }
+        rule.setContent { BragCard(brag, {}, {}, {}, {}) }
+        repeat(3) { rule.waitForIdle(); Thread.sleep(800) }; rule.waitForIdle()
+        rule.onRoot().captureRoboImage("$out/card.png")
     }
 
     @Test fun catchScreen() {
         seed()
         val sink = object : CatchSink {
-            override fun onCaught(kind: String, png: Bitmap?, critterId: String?, label: String, cap: Int) = Caught(true, "몽글")
+            override fun onCaught(kind: String, png: Bitmap?, critterId: String?, label: String, cap: Int, line: String?) = Caught(true, "몽글")
         }
         rule.mainClock.autoAdvance = false   // the catch screen animates forever: step the clock by hand
         rule.setContent { CatchScreen(sink, NoCritters, 7) {} }
