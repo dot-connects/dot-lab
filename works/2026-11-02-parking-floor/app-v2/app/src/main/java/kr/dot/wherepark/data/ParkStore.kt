@@ -55,9 +55,12 @@ object ParkStore {
         write(ctx, carId, h.drop(1))
         kr.dot.wherepark.car.ExitNotifier.clearDriving(ctx, carId)  // an undone drive must not leave a stale drivingAt
         kr.dot.wherepark.family.Push.withdrawAll(ctx, carId)
+        // The earlier record goes out again only if it was still waiting when this one took its place. The server has it otherwise, and
+        // someone may have driven off or fixed it since.
+        val over = SyncQueue.ops(ctx).firstNotNullOfOrNull { op -> (op as? Op.PutPark)?.takeIf { it.park.carId == carId && it.park.id == undone.id }?.over }
         SyncQueue.dropKey(ctx, "park:$carId")
         if (!sendStarted(ctx, undone.id)) {
-            if (prev != null) SyncQueue.add(ctx, Op.PutPark(prev))
+            over?.let { SyncQueue.add(ctx, it) }
         } else {
             SyncQueue.add(ctx, Op.Undo(carId, undone.id))
         }

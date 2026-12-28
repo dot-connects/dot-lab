@@ -190,7 +190,7 @@ class SyncQueueTest {
 
 
     @Test fun undoBeforePickMeansPutParkIsNeverMarkedStarted() {
-        ParkStore.save(ctx, park("a", 1)); ParkStore.save(ctx, park("a", 2)); SyncQueue.add(ctx, Op.PutPark(park("a", 2)))
+        unsent(park("a", 1)); unsent(park("a", 2))
         ParkStore.undo(ctx, "a")
         SyncEngine.run(ctx)
         assertFalse(ParkStore.sendStarted(ctx, 2)); assertTrue(ParkStore.sendStarted(ctx, 1))
@@ -204,11 +204,31 @@ class SyncQueueTest {
 
 
     // row: undo before sending = op replaced / dropped
-    @Test fun undoBeforeSendRestoresPrevAndReplacesOp() {
-        ParkStore.save(ctx, park("a", 1)); ParkStore.save(ctx, park("a", 2)); SyncQueue.add(ctx, Op.PutPark(park("a", 2)))
+    private fun unsent(p: kr.dot.wherepark.core.Park) { ParkStore.save(ctx, p); SyncQueue.add(ctx, Op.PutPark(p)) }
+
+    @Test fun undoBeforeSendPutsTheUnsentPrevBack() {
+        unsent(park("a", 1)); unsent(park("a", 2)); unsent(park("a", 2, floor = 5))   // the last one is a fix: it still stands over park 1
         assertEquals(1L, ParkStore.undo(ctx, "a")!!.id)
         assertEquals(1L, ParkStore.latest(ctx, "a")!!.id)
         assertEquals(1L, (SyncQueue.ops(ctx).single() as Op.PutPark).park.id)
+    }
+
+    // r61 review M1: the family may have driven off or fixed the earlier spot meanwhile; sending it again would undo that
+    @Test fun undoBeforeSendNeverSendsAPrevTheServerHasAlready() {
+        ParkStore.setFromServer(ctx, "a", park("a", 1)); unsent(park("a", 2))
+        assertEquals(1L, ParkStore.undo(ctx, "a")!!.id)
+        assertTrue(SyncQueue.ops(ctx).isEmpty())
+    }
+
+    @Test fun undoBeforeSendPutsAnUnsentFixAndAnUnsentDriveBack() {
+        ParkStore.setFromServer(ctx, "a", park("a", 1))
+        unsent(park("a", 1, floor = 3)); unsent(park("a", 2)); ParkStore.undo(ctx, "a")
+        assertEquals(kr.dot.wherepark.core.Floor.Under(3), (SyncQueue.ops(ctx).single() as Op.PutPark).park.spot.floor)
+        SyncQueue.dropKey(ctx, "park:a")
+        kr.dot.wherepark.car.ExitNotifier.took(ctx, park("a", 1))
+        unsent(park("a", 2)); ParkStore.undo(ctx, "a")
+        val s = SyncQueue.ops(ctx).single() as Op.State
+        assertEquals(ParkState.DRIVING, s.state); assertEquals(1L, s.parkId)
     }
 
     @Test fun undoBeforeSendWithoutPrevDropsOp() {

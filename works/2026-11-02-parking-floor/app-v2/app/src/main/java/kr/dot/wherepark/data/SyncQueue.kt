@@ -35,7 +35,8 @@ sealed interface Op {
         override val key get() = "share:$carId:$groupId"
         override fun withSeq(s: Long) = copy(seq = s)
     }
-    data class PutPark(val park: Park, override val seq: Long = 0) : Op {
+    /** [over] = the unsent op of an earlier record that this one pushed out of the queue: undoing this one puts it back (ParkStore.undo). */
+    data class PutPark(val park: Park, override val seq: Long = 0, val over: Op? = null) : Op {
         override val key get() = "park:${park.carId}"
         override val carId get() = park.carId
         override fun withSeq(s: Long) = copy(seq = s)
@@ -69,7 +70,7 @@ private fun Op.toJson(): JSONObject = JSONObject().put("seq", seq).also {
         is Op.PutCar -> it.put("t", "putCar").put("car", Wire.carJson(car, 0))
         is Op.DelCar -> it.put("t", "delCar").put("carId", carId)
         is Op.Share -> it.put("t", "share").put("carId", carId).put("groupId", groupId).put("on", on)
-        is Op.PutPark -> it.put("t", "putPark").put("park", Wire.parkJson(park, true))
+        is Op.PutPark -> it.put("t", "putPark").put("park", Wire.parkJson(park, true)).put("over", over?.toJson())
         is Op.Undo -> it.put("t", "undo").put("carId", carId).put("parkId", parkId)
         is Op.State -> it.put("t", "state").put("carId", carId).put("state", state.name).put("parkId", parkId).put("atMs", atMs)
         is Op.PutPhoto -> it.put("t", "photo").put("carId", carId).put("parkId", parkId).put("file", file)
@@ -82,7 +83,7 @@ private fun opOf(j: JSONObject): Op {
         "putCar" -> Op.PutCar(Wire.car(j.getJSONObject("car")), s)
         "delCar" -> Op.DelCar(j.getString("carId"), s)
         "share" -> Op.Share(j.getString("carId"), j.getString("groupId"), j.getBoolean("on"), s)
-        "putPark" -> Op.PutPark(Wire.park(j.getJSONObject("park")), s)
+        "putPark" -> Op.PutPark(Wire.park(j.getJSONObject("park")), s, j.optJSONObject("over")?.let(::opOf))
         "undo" -> Op.Undo(j.getString("carId"), j.getLong("parkId"), s)
         "state" -> Op.State(j.getString("carId"), ParkState.valueOf(j.getString("state")), j.longOrNull("parkId"), j.longOrNull("atMs"), s)
         else -> Op.PutPhoto(j.getString("carId"), j.getLong("parkId"), j.getString("file"), s)
@@ -128,7 +129,12 @@ object SyncQueue {
         var o = op
         when (op) {
             is Op.DelCar -> list.removeAll { it.carId == op.carId && it !is Op.PutCar && it !is Op.DelCar }
-            is Op.PutPark -> list.removeAll { it.key == "state:${op.carId}" }
+            is Op.PutPark -> {
+                val was = list.firstOrNull { it.key == op.key } as? Op.PutPark
+                val drive = list.firstOrNull { it is Op.State && it.carId == op.carId && it.parkId != op.park.id }
+                o = op.copy(over = if (was?.park?.id == op.park.id) was?.over else was?.copy(over = null) ?: drive)
+                list.removeAll { it.key == "state:${op.carId}" }
+            }
             is Op.State -> list.firstOrNull { it is Op.PutPark && it.carId == op.carId && (op.parkId == null || op.parkId == it.park.id) }?.let { pending ->
                 o = (pending as Op.PutPark).let { it.copy(park = it.park.copy(state = op.state, drivingBy = null, leftAt = op.atMs)) }
             }

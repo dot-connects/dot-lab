@@ -59,6 +59,7 @@ object Push {
     private const val KEY = "wp_notif"
     private const val SENT_KEY = "wp_fcm_sent"
     private const val SENT_AT_KEY = "wp_fcm_sent_at"
+    private const val TOLD = "wp_told"
 
     @Volatile var post: (Context, Notice) -> Unit = ::postNotification
     @Volatile var withdraw: (Context, Int) -> Unit = { ctx, id -> ctx.getSystemService(NotificationManager::class.java).cancel(id) }
@@ -142,6 +143,18 @@ object Push {
     /** This phone changed the spot itself: what it was told about the car before is old. */
     fun withdrawAll(ctx: Context, carId: String) { withdraw(ctx, parkId(carId)); withdraw(ctx, driveId(carId)) }
 
+    /**
+     * While my own save waits, the family's newer spot is not stored here, so every pull finds it "new" again: remember what was told
+     * until it is stored. True = told already.
+     */
+    private fun toldBefore(ctx: Context, carId: String, what: String, waiting: Boolean): Boolean = synchronized(SyncQueue) {
+        val o = Prefs.obj(ctx, TOLD)
+        val same = o.optString(carId) == what
+        if (waiting && !same) Prefs.put(ctx, TOLD, o.put(carId, what))
+        if (!waiting && o.has(carId)) Prefs.put(ctx, TOLD, o.also { it.remove(carId) })
+        same
+    }
+
     /** What this phone knew right before a merge; [pending] = cars it changed itself and has not sent yet. Read under the queue lock. */
     class Seen(val parks: Map<String, kr.dot.wherepark.core.Park?>, val members: Set<String>, val pending: Set<String>)
 
@@ -151,7 +164,7 @@ object Push {
         SyncQueue.pendingParks(ctx),
     )
 
-    /** Notices for what a merge brought in, against [before]. Called by Merge.state for every pull path. */
+    /** Notices for what came in, against [before]: by Merge.state for every pull path, by SyncEngine for the one car whose save lost. */
     fun notifyMerged(ctx: Context, st: ApiState, before: Seen) {
         // nothing known yet (first pull after joining): the family's old spots are not news
         if (before.members.isEmpty()) return
@@ -176,8 +189,11 @@ object Push {
             if (old?.id == p.id && old.state == p.state) {
                 // a repeat, or the same record with the spot fixed: the notice follows without a sound, also for a spot I saved (my own
                 // fix is already in [old]). No name: the server keeps who saved it, not who fixed it.
-                if (p.state == ParkState.PARKED && old.spot != p.spot && enabled(ctx, "park:${car.id}"))
-                    post(ctx, Notice(CH_PARK, parkId, parkTitle(p.spot, car.name), parkLine("자리를 고쳤어요", p.spot), car.id, silent = true))
+                if (p.state == ParkState.PARKED && old.spot != p.spot) {
+                    if (enabled(ctx, "park:${car.id}"))
+                        post(ctx, Notice(CH_PARK, parkId, parkTitle(p.spot, car.name), parkLine("자리를 고쳤어요", p.spot), car.id, silent = true))
+                    else withdraw(ctx, parkId)   // one from before the switch went off would keep the old spot
+                }
                 return@forEach
             }
             if (p.state != ParkState.PARKED) withdraw(ctx, parkId)      // the car is not there any more
@@ -186,11 +202,13 @@ object Push {
             if (byMe) return@forEach
             // someone else saved where the car is: this phone's own "어디 댔어요?" question for it is answered
             if (p.state == ParkState.PARKED) kr.dot.wherepark.car.ExitNotifier.cancel(ctx, car.id)
+            if (toldBefore(ctx, car.id, "${p.id}:${p.state}", waiting = car.id in before.pending)) return@forEach
             when (p.state) {
                 ParkState.DRIVING -> if (enabled(ctx, "drive:${car.id}"))
                     post(ctx, Notice(CH_DRIVE, driveId, "나갔어요 · ${car.name}", whoText(p.drivingOther, p.drivingBy ?: p.byName, "가져갔어요"), car.id))
                 ParkState.PARKED -> if (enabled(ctx, "park:${car.id}"))
                     post(ctx, Notice(CH_PARK, parkId, parkTitle(p.spot, car.name), parkLine(whoText(p.byOther, p.byName, "댔어요"), p.spot), car.id))
+                    else withdraw(ctx, parkId)
                 ParkState.LEFT -> {}
             }
         }

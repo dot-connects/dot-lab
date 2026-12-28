@@ -263,7 +263,7 @@ class ListenModelTest {
     }
 
     @Test fun undoBeforeSendRestoresPrevInTheQueue() {
-        ParkStore.save(ctx, Kit.park("a", 1))
+        ParkStore.save(ctx, Kit.park("a", 1)); SyncQueue.add(ctx, Op.PutPark(Kit.park("a", 1)))   // not sent either
         val m = model("a")
         m.say("지하 4층 A 1")
         m.undo()

@@ -466,6 +466,31 @@ test("LEFT is stored with leftAt, masked like DRIVING, validated, and replaced b
   assert.equal((await call("PUT", `/v3/cars/${C}/park`, pk(300, { state: "LEFT", leftAt: 300 }), mx.token)).body.park.leftAt, 300);
 });
 
+test("the same park sent again while someone else has the car fixes the spot but not who drives", async () => {
+  const { o, mx, my } = await world();
+  const seen = async () => (await call("GET", "/v3/state", null, o.token)).body.parks[C];
+  const state = (s, who, extra = {}) => call("POST", `/v3/cars/${C}/state`, { state: s, parkId: 100, ...extra }, who.token);
+  await call("PUT", `/v3/cars/${C}/park`, pk(100), mx.token);
+  await state("DRIVING", my);
+  // MX's phone had no signal: it sends the park again as it knew it (PARKED), or with the drive it had seen (DRIVING)
+  for (const known of ["PARKED", "DRIVING"]) {
+    const r = await call("PUT", `/v3/cars/${C}/park`, pk(100, { state: known, floor: "B3" }), mx.token);
+    assert.equal(r.status, 200); assert.equal(r.body.park.state, "DRIVING");
+    const s = await seen();
+    assert.equal(s.state, "DRIVING"); assert.equal(s.drivingBy, "MY"); assert.equal(s.floor, "B3"); assert.equal(s.by, "MX");
+  }
+  await state("LEFT", my, { atMs: 150 });
+  await call("PUT", `/v3/cars/${C}/park`, pk(100), mx.token);
+  assert.equal((await seen()).state, "LEFT"); assert.equal((await seen()).leftAt, 150); assert.equal((await seen()).drivingBy, "MY");
+  // whoever has the car may say it stands there; so may anyone with the explicit state call, and a new park always counts
+  assert.equal((await call("PUT", `/v3/cars/${C}/park`, pk(100), my.token)).body.park.state, "PARKED");
+  assert.equal((await seen()).leftAt, undefined); assert.equal((await seen()).drivingBy, null);
+  await state("DRIVING", my); await state("PARKED", mx);
+  assert.equal((await seen()).state, "PARKED");
+  await state("DRIVING", my); await call("PUT", `/v3/cars/${C}/park`, pk(200), mx.token);
+  assert.equal((await seen()).state, "PARKED"); assert.equal((await seen()).drivingBy, null);
+});
+
 test("a lost park CAS re-judges recency: an older row loses to the incoming park, a newer row answers stale", async t => {
   const { o, mx } = await world();
   const row = id => ({ park: { ...pk(id).park, photo: false }, prev: null, by: "Owner", byId: o.deviceId, drivingBy: null, drivingById: null, updated: id });

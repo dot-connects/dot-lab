@@ -116,7 +116,8 @@ class FakeWorker : Transport {
                 val p = Wire.park(b.getJSONObject("park"), cid)
                 if (current != null && !ParkRules.accept(current, p)) return parkReply(409, "stale")
                 if (current?.id != p.id) previous[cid] = current
-                parks[cid] = p.copy(byId = if (current?.id == p.id) current.byId else me, byName = if (current?.id == p.id) current.byName else devices.getValue(me).name)
+                val taken = current?.takeIf { it.id == p.id && it.state != ParkState.PARKED && it.drivingById != me }
+                parks[cid] = (if (taken == null) p else p.copy(state = taken.state, leftAt = taken.leftAt, drivingBy = taken.drivingBy, drivingById = taken.drivingById)).copy(byId = if (current?.id == p.id) current.byId else me, byName = if (current?.id == p.id) current.byName else devices.getValue(me).name)
             }
             "state" -> {
                 if (current == null || current.id != b.longOrNull("parkId")) return parkReply(409, "moved")

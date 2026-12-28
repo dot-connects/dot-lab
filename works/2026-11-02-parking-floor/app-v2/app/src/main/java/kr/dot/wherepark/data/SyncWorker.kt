@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.content.Context
 import android.util.Log
 import kr.dot.wherepark.core.isMine
+import kr.dot.wherepark.family.Push
 import androidx.work.Worker
 import androidx.work.WorkerParameters
 
@@ -50,6 +51,7 @@ object SyncEngine {
     private fun settle(ctx: Context, op: Op, auth: String, status: Int, body: org.json.JSONObject?): Boolean {
         var notice: String? = null
         var refresh = false
+        var news: Pair<ApiState, Push.Seen>? = null
         when {
             status in 200..299 -> SyncQueue.ifCurrent(ctx, op) { SyncQueue.drop(ctx, op.key, op.seq) }
             status == 409 -> SyncQueue.ifCurrent(ctx, op) {
@@ -61,7 +63,13 @@ object SyncEngine {
                     CarStore.setLocalOnly(ctx, CarStore.localOnly(ctx) + op.carId)
                     notice = "그룹과 나누지 못한 차가 있어요 (${op.car.name}). 이 폰에만 남아 있어요"
                 } else {
-                    body?.optJSONObject("park")?.let { ParkStore.setFromServer(ctx, op.carId, Wire.park(it, op.carId)); refresh = true }
+                    body?.optJSONObject("park")?.let {
+                        val p = Wire.park(it, op.carId)
+                        val before = Push.seen(ctx)
+                        ParkStore.setFromServer(ctx, op.carId, p); refresh = true
+                        // the pull after this finds nothing changed: say here that the family's spot replaced mine
+                        CarStore.cars(ctx).firstOrNull { c -> c.id == op.carId }?.let { c -> news = ApiState(GroupStore.me(ctx), emptyList(), listOf(c), mapOf(c.id to p)) to before }
+                    }
                 }
             }
             status == 401 -> GroupStore.dropIfSame(ctx, auth)
@@ -87,6 +95,7 @@ object SyncEngine {
             else -> return false
         }
         notice?.let { notify(ctx, it) }
+        news?.let { (st, before) -> Push.notifyMerged(ctx, st, before) }
         if (refresh) WidgetRefresh.request(ctx)
         return true
     }

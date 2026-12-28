@@ -152,8 +152,11 @@ export async function putPark(env, store, me, car, park, view, now) {
     const cur = await store.park3(id);
     if (cur && cur.park.id !== park.id && cur.park.atMs >= park.atMs) return json({ error: "stale", park: view(cur) }, 409);
     const same = cur?.park.id === park.id;
-    const next = { park: { ...park, photo: same ? cur.park.photo : false }, prev: same ? cur.prev : cur ? history(cur) : null,
-      by: same ? cur.by : me.name, byId: same ? cur.byId : me.id, ...driver(park.state, me), updated: now };
+    // The same park again (a fix, or a phone that was offline) while someone else has the car: the spot is theirs to fix, not the drive.
+    const taken = same && cur.park.state !== "PARKED" && cur.drivingById !== me.id;
+    const drive = taken ? { drivingBy: cur.drivingBy, drivingById: cur.drivingById } : driver(park.state, me);
+    const next = { park: { ...park, ...(taken && { state: cur.park.state, leftAt: cur.park.leftAt }), photo: same ? cur.park.photo : false },
+      prev: same ? cur.prev : cur ? history(cur) : null, by: same ? cur.by : me.name, byId: same ? cur.byId : me.id, ...drive, updated: now };
     if (await store.casPark3(id, cur, next, me.id)) {
       if (cur && !same && cur.prev?.park.photo) await dropPhoto(env, car, cur.prev.park.id);
       return json({ park: view(next) });

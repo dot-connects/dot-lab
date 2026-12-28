@@ -307,7 +307,7 @@ class PushTest {
         pull(driving(100))
         assertEquals(listOf(parkNotice), withdrawn); withdrawn.clear()
         pull(with(park("a", 200)))
-        assertEquals(listOf(driveNotice), withdrawn)
+        assertEquals(listOf(driveNotice, parkNotice), withdrawn)
         assertTrue(posted.isEmpty())
     }
 
@@ -322,6 +322,55 @@ class PushTest {
         posted.clear(); withdrawn.clear()
         pull(with(park("a", 100)))
         assertTrue(posted.isEmpty()); assertEquals(listOf(driveNotice), withdrawn)
+    }
+
+    @Test fun aNoticeFromBeforeTheSwitchWentOffDoesNotStay() {
+        pull(with(park("a", 100))); Push.setEnabled(ctx, "park:a", false)
+        posted.clear(); withdrawn.clear()
+        pull(with(park("a", 100, floor = 3)))
+        assertEquals(listOf(parkNotice), withdrawn)
+        withdrawn.clear(); pull(with(park("a", 200)))
+        assertTrue(parkNotice in withdrawn); assertTrue(posted.isEmpty())
+    }
+
+    // r61 review M2: I saved offline, dad moved the car later, my save reaches the server first and loses
+    private val c = "c_0000000a"
+    private fun lose(theirs: kr.dot.wherepark.core.Park, by: String = "아빠", byId: String = "m2") {
+        val park = JSONObject(Kit.serverPark(theirs, by)).put("byId", byId)
+        val state = JSONObject(serverState(100)).put("cars", JSONArray().put(Wire.carJson(car(c).copy(groups = listOf("g1")), 0))).put("parks", JSONObject().put(c, park)).toString()
+        net.handler = { m, p, _, _ -> if (m == "GET" && p == "/v3/state") 200 to state else 409 to JSONObject().put("error", "stale").put("park", park).toString() }
+    }
+    private fun unsent(p: kr.dot.wherepark.core.Park) {
+        kr.dot.wherepark.data.CarStore.upsert(ctx, car(c)); ParkStore.save(ctx, p); SyncQueue.add(ctx, Op.PutPark(p)); withdrawn.clear()
+    }
+
+    @Test fun losingToANewerFamilySpotTellsMeOnceAndAnswersTheExitQuestion() {
+        val cancelled = mutableListOf<String>()
+        kr.dot.wherepark.car.ExitNotifier.cancel = { _, id -> cancelled += id }
+        try {
+            unsent(park(c, 200)); lose(park(c, 300, floor = 4))
+            assertTrue(kr.dot.wherepark.data.SyncEngine.run(ctx))        // 409, then its own pull
+            Push.pullAndNotify(ctx)
+        } finally { kr.dot.wherepark.car.ExitNotifier.cancel = kr.dot.wherepark.car.ExitNotifier::cancelNotice }
+        assertEquals(300L, ParkStore.latest(ctx, c)!!.id)
+        assertEquals(listOf("B4 C 37 · 차 $c" to "아빠가 댔어요"), posted.map { it.title to it.text }); assertFalse(posted.single().silent)
+        assertEquals(listOf(c), cancelled)
+    }
+
+    @Test fun toldByAPullFirstTheLostSaveDoesNotRingAgain() {
+        unsent(park(c, 200)); lose(park(c, 300, floor = 4))
+        Push.pullAndNotify(ctx); Push.pullAndNotify(ctx)
+        assertEquals(1, posted.size); assertEquals(200L, ParkStore.latest(ctx, c)!!.id)
+        kr.dot.wherepark.data.SyncEngine.run(ctx)
+        assertEquals(1, posted.size); assertEquals(300L, ParkStore.latest(ctx, c)!!.id)
+        lose(park(c, 400, floor = 5)); Push.pullAndNotify(ctx)            // the next one rings
+        assertEquals(2, posted.size)
+    }
+
+    @Test fun losingToMyOwnNewerRecordIsNoNews() {
+        unsent(park(c, 200)); lose(park(c, 300), "나", "m1")
+        kr.dot.wherepark.data.SyncEngine.run(ctx)
+        assertEquals(300L, ParkStore.latest(ctx, c)!!.id); assertTrue(posted.isEmpty())
     }
 
     @Test fun memoOnlySpotIsTheTitle() {
