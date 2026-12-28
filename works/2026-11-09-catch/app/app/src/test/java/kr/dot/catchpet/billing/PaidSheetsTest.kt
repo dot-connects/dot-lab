@@ -89,6 +89,18 @@ class PaidSheetsTest {
         assertTrue(store.consumed.isEmpty()); assertTrue(led.open.isEmpty())
     }
 
+    // refunded meanwhile (Play lists it no more): said as it is, not as a picture that cannot be drawn
+    @Test fun aRefundedPurchaseIsCancelledNotRefused() = runBlocking {
+        val store = FakeStore(); val led = FakeLedger().apply { remember("tok", "e1") }; var sent = 0
+        val ps = PaidSheets(store, led, ::refusedForGood) { _, _ -> sent++; Result.failure(AiClient.Fail("purchase", 402)) }
+        assertEquals(PaidSheets.Outcome.CANCELLED, ps.restore().single().second)
+        assertTrue("not asked again", ps.restore().isEmpty())
+        assertEquals(1, sent)
+        assertTrue(store.consumed.isEmpty()); assertTrue(led.open.isEmpty())
+        val refused = PaidSheets(store, FakeLedger(), ::refusedForGood) { _, _ -> Result.failure(AiClient.Fail("refused", 402)) }
+        assertEquals("the picture", PaidSheets.Outcome.REFUSED, refused.handle(Paid("t2", "e1", false)))
+    }
+
     // r61 A16: a reinstall lost the dex entry of a purchase the Worker already acknowledged. Play will not refund that one
     // by itself and, unconsumed, it would block every later purchase: consume it and tell the player
     @Test fun anAcknowledgedPurchaseWithoutItsEntryIsClearedAndReported() = runBlocking {

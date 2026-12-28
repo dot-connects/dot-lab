@@ -190,14 +190,19 @@ internal fun removeEntries(ctx: Context, ids: List<String>): Int {
 internal fun DeleteDialog(es: List<Dex.Entry>, onDone: (Boolean) -> Unit) {
     val who = if (es.size == 1) Dex.withObject(es[0].name) else "${es.size}마리를"
     val bought = es.any { it.ai.owned }
-    val drawing = es.count { AiWork.isBusy(it.id) || Billing.holds(it.id) }
+    val (kept, going) = es.partition { AiWork.isBusy(it.id) || Billing.holds(it.id) }
+    val drawing = kept.size
+    // its free pet is still owed to this very picture. Said, not blocked: with no answer from the server it could never be deleted
+    val asked = kr.dot.catchpet.ai.PendingFree.list(LocalContext.current)
+    val free = going.any { it.id in asked }
     androidx.compose.material3.AlertDialog(
         onDismissRequest = { onDone(false) },
         containerColor = Book.Paper,
         title = { Text("$who 지울까요?", fontFamily = Book.Display, color = Book.Ink) },
         text = {
             Text("사진과 그려 본 그림이 이 폰에서 지워져요." + (if (bought) " 산 펫 그림도 함께 지워지고" else "") + " 되돌릴 수 없어요." +
-                (if (drawing > 0) " 그리는 중이거나 결제가 끝나지 않은 ${drawing}마리는 다 만든 뒤에 지울 수 있어서 이번엔 빠져요." else ""),
+                (if (drawing > 0) " 그리는 중이거나 결제가 끝나지 않은 ${drawing}마리는 다 만든 뒤에 지울 수 있어서 이번엔 빠져요." else "") +
+                (if (free) " 아직 다 못 받은 무료 펫이 있어요. 지우면 그 무료 펫은 다시 받을 수 없어요." else ""),
                 fontFamily = Book.Body, color = Book.Ink)
         },
         confirmButton = { InkPill("지우기", Color(0xFFFF8A80), onClick = { onDone(true) }) },

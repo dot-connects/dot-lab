@@ -52,7 +52,8 @@ class PaidSheets(
 ) {
     /** LOST: drawn once, but its creature is not on this phone any more (a reinstall): cleared so buying works again. */
     /** LATER: its take-overs for today are used up, the Worker goes on tomorrow. */
-    enum class Outcome { DONE, PENDING, FAILED, LATER, REFUSED, BUSY, NO_ENTRY, LOST }
+    /** CANCELLED: Google says it is no purchase any more (cancelled, or refunded already). */
+    enum class Outcome { DONE, PENDING, FAILED, LATER, REFUSED, CANCELLED, BUSY, NO_ENTRY, LOST }
 
     /** Draws the Worker answered "model" to, per token: [restore] stops after [AUTO_MAX], a tap does not. */
     private val failed = Collections.synchronizedMap(HashMap<String, Int>())
@@ -80,7 +81,7 @@ class PaidSheets(
                 // drawn and stored by the Worker: only a missing entry (or another phone's purchase) is hopeless
                 if (p.acked) return if (err is AiClient.Fail && (err.code == "noentry" || err.status == 402)) lost(p) else Outcome.FAILED
                 ledger.markRefused(p.token); ledger.forget(p.token)
-                return Outcome.REFUSED
+                return if ((err as? AiClient.Fail)?.code == "purchase") Outcome.CANCELLED else Outcome.REFUSED
             }
             ledger.markDrawn(p.token)
             ledger.forget(p.token)

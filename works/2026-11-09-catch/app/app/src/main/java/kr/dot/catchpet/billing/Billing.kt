@@ -162,7 +162,7 @@ object Billing {
             BillingResponseCode.ITEM_ALREADY_OWNED -> {   // an earlier purchase was never finished: say so here, finish it (review H2)
                 entry?.let { AiWork.message[it] = "이전 결제를 먼저 마무리하고 있어요. 잠시 뒤 다시 눌러 주세요" }
                 val res = refresh(app)
-                if (res.any { it.second == PaidSheets.Outcome.REFUSED || it.second == PaidSheets.Outcome.NO_ENTRY })
+                if (res.any { it.second in setOf(PaidSheets.Outcome.REFUSED, PaidSheets.Outcome.CANCELLED, PaidSheets.Outcome.NO_ENTRY) })
                     entry?.let { AiWork.message[it] = "이전 결제가 자동 환불될 때까지(최대 3일) 새로 살 수 없어요" }
                 else if (res.any { it.second == PaidSheets.Outcome.LOST })
                     entry?.let { AiWork.message[it] = "이전 결제를 정리했어요. 다시 눌러 주세요" }
@@ -186,6 +186,7 @@ object Billing {
                 AiWork.message[e] = "오늘은 여기까지예요. 결제는 그대로 있어요. 내일 이어서 만들어요" }
             PaidSheets.Outcome.REFUSED -> { kept.remove(e); waiting.remove(e)
                 AiWork.message[e] = "이 사진은 그릴 수 없었어요. 결제는 3일 안에 자동으로 돌아와요. 그동안은 다른 펫도 살 수 없어요" }
+            PaidSheets.Outcome.CANCELLED -> { kept.remove(e); waiting.remove(e); AiWork.message[e] = "결제가 취소됐어요" }
             PaidSheets.Outcome.BUSY, PaidSheets.Outcome.NO_ENTRY, PaidSheets.Outcome.LOST -> Log.w("Billing", "purchase $out")
         }
     }

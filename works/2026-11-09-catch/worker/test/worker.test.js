@@ -917,6 +917,25 @@ test("a paid draw whose Worker died is taken over after 90 s, 3 times a day a to
   assert.equal((await buy("2026-11-12")).status, 200);
 });
 
+test("pictures all stored but the row left dead: answered from storage, however often, not counted as a take-over", async () => {
+  // the Worker died between storing the pictures and closing the row
+  const dead = token => sqlite.prepare("UPDATE purchases SET state = 'drawing', at = 0, sheet_key = NULL WHERE token = ? OR (? = '' AND token LIKE 'free:%')").run(token, token);
+  purchases.set("PD2", { purchaseState: 0, consumptionState: 0 });
+  const buy = () => paid({ style: "both", product: "sheet_both", purchaseToken: "PD2" });
+  for (const [ask, token] of [[both, ""], [buy, "PD2"]]) {
+    assert.equal((await ask()).status, 200);
+    const n = calls.length;
+    for (let i = 0; i < 5; i++) { dead(token); assert.equal((await ask()).status, 200, `${token || "free"} ${i}`); }
+    assert.equal(calls.length, n, "nothing drawn");
+  }
+  assert.equal(await ledger.freeLeft("dev-aaaaaaaa", 3), 2, "counted once");
+  for (let i = 0; i < 3; i++) await counts.take("2026-11-11|refused:dev-aaaaaaaa", 1e9);
+  dead("");
+  assert.equal((await both()).status, 200, "a day of refused pictures does not hold back a finished one");
+  dead("PD2"); purchases.set("PD2", { purchaseState: 1, consumptionState: 0 });
+  assert.deepEqual((await buy()).body, { error: "purchase" }, "refunded in between: Google is still asked");
+});
+
 test("a live paid draw beats: a second request hears busy, however long it takes", async t => {
   t.mock.timers.enable({ apis: ["setInterval", "Date"], now: Date.now() });
   purchases.set("PL1", { purchaseState: 0, consumptionState: 0 });

@@ -42,6 +42,14 @@ class TakeHomeTest {
         assertTrue(PetPrefs.homeOnly(ctx) && PetPrefs.prefs(ctx).getBoolean("hide_asked", false))
     }
 
+    @Test fun switchedOnByHandAfterNotYetIsAnAnswerToo() {
+        TakeHome.returned(ctx, granted = false)
+        TakeHome.returned(ctx, granted = true)   // opened the phone's settings without our button
+        assertEquals(TakeHome.Step.DONE, TakeHome.step)
+        assertFalse(TakeHome.notYet)
+        assertTrue(PetPrefs.homeOnly(ctx))
+    }
+
     @Test fun aResumeWithoutATripToTheSettingsAnswersNothing() {
         TakeHome.asked = false
         TakeHome.returned(ctx, granted = false)

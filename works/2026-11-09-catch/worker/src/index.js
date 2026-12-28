@@ -482,7 +482,10 @@ async function sheet(b, req, env, counts, day, dev, ledger, text) {
     c = await ledger.claim(token, b.product, b.device, Date.now());
     if (c.go !== "draw") return json({ error: "busy" }, 409);
   }
-  if (c.dead && await tooOften(token, await sha256hex(token), counts, day, ledger)) return json({ error: "later" }, 429);
+  const key = `sheet/${await sha256hex(token)}`;
+  // what an earlier try stored is not drawn (or paid) again: one half of "both", or all of it when only the row died
+  const have = await Promise.all(styles.map(s => env.SHEETS.get(partKey(key, s)).catch(() => null)));
+  if (c.dead && !have.every(Boolean) && await tooOften(token, await sha256hex(token), counts, day, ledger)) return json({ error: "later" }, 429);
   return drawing(token, ledger, async () => {
     // "new" and "draw" (a failed or dead earlier try) both ask Google first: a refund in between draws nothing (review M1)
     const drop = async () => (c.go === "new" ? ledger.forget(token) : ledger.fail(token));
@@ -499,9 +502,6 @@ async function sheet(b, req, env, counts, day, dev, ledger, text) {
     if (v !== "ok") { await drop(); return json({ error: v === "pending" ? "pending" : "purchase" }, 402); }
     // the app puts its device id on the purchase (obfuscatedAccountId): another phone's token draws nothing (review M2)
     if (p.obfuscatedExternalAccountId && p.obfuscatedExternalAccountId !== b.device) { await drop(); return json({ error: "purchase" }, 402); }
-    const key = `sheet/${await sha256hex(token)}`;
-    // both: a half stored by an earlier try that failed on its other half is not drawn (or paid) again
-    const have = both ? await Promise.all(styles.map(s => env.SHEETS.get(partKey(key, s)).catch(() => null))) : [null];
     const todo = styles.filter((s, i) => !have[i]);
     const rs = todo.length ? await paidCalls(todo.map(jobOf), CENTS.sheet, env, counts, day, "paid") : [];
     const fresh = rs.off ? [] : rs;
@@ -547,11 +547,13 @@ async function freeSheet(b, req, env, counts, day, ledger, { style, styles, jobO
   }
   if (c.go !== "new" && c.go !== "draw") return json({ error: "busy" }, 409);
   const isNew = c.go === "new", kRefused = `${day}|refused:${b.device}`;
-  if (await counts.get(kRefused) >= REFUSED_DAY) {
+  const have = await Promise.all(styles.map(stored));
+  const whole = !isNew && have.every(Boolean);   // only its row died: nothing to draw, so no limit applies
+  if (!whole && await counts.get(kRefused) >= REFUSED_DAY) {
     if (isNew) await ledger.drop(row); else await ledger.beat(row, 0);
     return json({ error: "later" }, 429);
   }
-  if ((c.dead || c.drawn) && await tooOften(row, b.device, counts, day, ledger)) return json({ error: "later" }, 429);
+  if (!whole && (c.dead || c.drawn) && await tooOften(row, b.device, counts, day, ledger)) return json({ error: "later" }, 429);
 
   // a device id is app-made: one network and everyone are capped a day too (security review)
   const kIp = `${day}|freeip:${ipKey(req.headers.get("cf-connecting-ip"))}`, kAll = `${day}|freeall`;
@@ -565,7 +567,6 @@ async function freeSheet(b, req, env, counts, day, ledger, { style, styles, jobO
     if (!got) return refuse("free", 429, kIp, kAll);
   }
   return drawing(row, ledger, async () => {
-    const have = await Promise.all(styles.map(stored));
     const todo = styles.filter((s, i) => !have[i]);
     const rs = todo.length ? await paidCalls(todo.map(jobOf), CENTS.sheet, env, counts, day) : [];
     const drawn = s => (rs.off ? null : rs[todo.indexOf(s)]?.img);

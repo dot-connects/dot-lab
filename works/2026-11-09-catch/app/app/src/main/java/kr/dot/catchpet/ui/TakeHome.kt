@@ -84,9 +84,9 @@ object TakeHome {
         step = if (PetPrefs.usageGranted(ctx) || prefs.getBoolean("hide_asked", false)) Step.DONE else Step.HIDE
     }
 
-    /** Back in the app from the usage-access settings: on = answered; still off = the same page says so. */
+    /** Back in the app: usage access on = answered, however it was switched on; still off after our settings trip = the page says so. */
     internal fun returned(ctx: Context, granted: Boolean) {
-        if (!asked) return
+        if (!asked && !granted) return
         asked = false; notYet = !granted
         if (granted) hideAnswered(ctx, homeOnly = true)
     }

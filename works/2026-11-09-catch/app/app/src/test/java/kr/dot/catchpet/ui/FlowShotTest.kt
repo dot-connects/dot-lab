@@ -67,7 +67,7 @@ class FlowShotTest {
             // its picture is cut from twelve cells off the main thread: a busy PC takes seconds
             if (name == "home-done") rule.waitUntil(60_000) { rule.onAllNodesWithContentDescription(fur.name).fetchSemanticsNodes().size == 2 }
             // a dialog is its own window: the whole screen, or it is drawn as wide as the picture
-            if (name == "camera-blocked") captureScreenRoboImage("build/outputs/roborazzi/flow/$name.png")
+            if (name in setOf("camera-blocked", "delete-free-open")) captureScreenRoboImage("build/outputs/roborazzi/flow/$name.png")
             else rule.onRoot().captureRoboImage("build/outputs/roborazzi/flow/$name.png")
         }
         fun brag(kind: String, critter: String?, line: String, again: Boolean = false) = Brag(if (critter != null) "밤톨" else "라떼", kind, if (critter != null) null else pic, critter, CapColors.of(2), again = again).also { it.line = line }
@@ -103,6 +103,9 @@ class FlowShotTest {
         AiWork.paidShut = true; shot("detail-cannot-buy") { DetailScreen(drawn.id, {}) {} }; AiWork.paidShut = false
         Billing.price = null
 
+        kr.dot.catchpet.ai.PendingFree.add(ctx, drawn.id)
+        shot("delete-free-open") { BookPage {}; DeleteDialog(listOf(drawn)) {} }
+        kr.dot.catchpet.ai.PendingFree.remove(ctx, drawn.id)
         shot("camera-blocked") { BookPage {}; CameraBlocked {} }
         shot("intro") { IntroScreen {} }
     }
