@@ -4,6 +4,8 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.Lifecycle
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
 import kr.dot.catchpet.pet.PetPrefs
 import kr.dot.catchpet.pet.PetService
 import androidx.compose.foundation.border
@@ -102,7 +104,7 @@ fun setPet(ctx: Context, id: String) {
 /** One entry (felt mockup v5.2 screen 5): the catch on a pedestal, its AI line, a star that pins it in the dex, and
  *  one button that previews both looks and then makes both pets at once. */
 @Composable
-fun DetailScreen(id: String, onPet: () -> Unit, onBack: () -> Unit) {
+fun DetailScreen(id: String, onPet: () -> Unit, onCatch: () -> Unit = {}, onBack: () -> Unit) {
     val ctx = LocalContext.current
     val rev = AiWork.rev
     var tick by remember { mutableStateOf(0) }
@@ -156,7 +158,7 @@ fun DetailScreen(id: String, onPet: () -> Unit, onBack: () -> Unit) {
             }
         }
         if (renaming) RenameDialog(shown, onDone = { n -> renaming = false; if (n != null) Dex.rename(ctx, e.id, n)?.let { shown = it.name } })
-        if (real) RealAi(ctx, e) else CritterPet(ctx, e)
+        if (real) RealAi(ctx, e, onCatch) { tick++ } else CritterPet(ctx, e)
         Row(Modifier.align(Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
             if (real) Text("이름 바꾸기", fontSize = 14.sp, color = Book.Muted, textDecoration = TextDecoration.Underline,
                 modifier = Modifier.clip(RoundedCornerShape(50)).clickable { renaming = true }.padding(12.dp))
@@ -171,6 +173,15 @@ fun DetailScreen(id: String, onPet: () -> Unit, onBack: () -> Unit) {
 
 /** This entry is the pet on screen right now (the overlay is on). */
 internal fun isShownPet(ctx: Context, id: String) = petId(ctx) == id && PetPrefs.overlayOn(ctx)
+
+/** [style] is the look this pet has from now on (operator 12-28: a tap on its tile); on the home screen already, it changes there at once. */
+internal fun pickLook(ctx: Context, id: String, style: String) {
+    val e = Dex.get(ctx, id) ?: return
+    if (e.ai.petStyle == style || style !in e.ai.sheets) return
+    Dex.setPetStyle(ctx, id, style)
+    if (isShownPet(ctx, id)) PetService.start(ctx)   // every start re-reads the pet, and the widget with it
+    else if (petId(ctx) == id) kr.dot.catchpet.widget.PetWidgets.refresh(ctx)
+}
 
 /** Deletes entries; the pet among them turns the floating pet off. */
 internal fun removeEntries(ctx: Context, ids: List<String>): Int {
@@ -229,7 +240,7 @@ internal fun withSubject(word: String): String {
  * pets, the first one free, 700 won after that ([makeStep] decides which); the two capsules wobble until they arrive.
  */
 @Composable
-private fun RealAi(ctx: Context, e: Dex.Entry) {
+private fun RealAi(ctx: Context, e: Dex.Entry, onCatch: () -> Unit, onPicked: () -> Unit) {
     val busy = AiWork.busyOf(e.id)
     // a person's photo leaves the phone only after "허락받았어요" (asked once per dex entry)
     val prefs = remember { ctx.getSharedPreferences("catchpet", Context.MODE_PRIVATE) }
@@ -266,8 +277,10 @@ private fun RealAi(ctx: Context, e: Dex.Entry) {
             for ((style, label) in LOOKS) {
                 val drawn = preview(style)
                 val has = e.ai.sheets.containsKey(style)
-                val redraw = dev && "preview-$style" !in busy && !making   // dev app: tap a look to draw it again
-                Column(Modifier.weight(1f).felt(if (has) Color(0xFFFFF1C2) else Book.Cream, 16.dp)
+                val redraw = dev && !bought && "preview-$style" !in busy && !making   // dev app: tap a look to draw it again
+                val chosen = has && (e.ai.petStyle == style || e.ai.sheets.size == 1)
+                Column(Modifier.weight(1f).felt(if (chosen) Color(0xFFFFF1C2) else Book.Cream, 16.dp)
+                    .let { if (has && e.ai.sheets.size > 1) it.clip(RoundedCornerShape(16.dp)).selectable(chosen, role = Role.RadioButton) { pickLook(ctx, e.id, style); onPicked() } else it }
                     .padding(start = 7.dp, end = 7.dp, top = 7.dp, bottom = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(11.dp)).background(Color(0xFFF1E7D6))
@@ -307,20 +320,20 @@ private fun RealAi(ctx: Context, e: Dex.Entry) {
         val notify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { wants?.invoke(); wants = null }
         fun told(go: () -> Unit) = if (notifies(ctx)) go() else { wants = go; notify.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
         when (step) {
-            MakeStep.MAKING -> { InkButton("만드는 중… 1~3분", enabled = false) {}
-                DtNote(if (notifies(ctx)) "다 되면 알림으로 알려 줄게요 · 나갔다 와도 이어서 받아요" else "다 되면 여기에 나와요 · 나갔다 와도 이어서 받아요") }
+            MakeStep.MAKING -> { InkButton("만드는 중… 1~3분", enabled = false) {}   // it goes on in the app's scope
+                DtNote(if (notifies(ctx)) "다 되면 알림으로 알려 줄게요 · 나갔다 와도 이어서 받아요" else "다 되면 여기에 나와요 · 나갔다 와도 이어서 받아요")
+                InkButton("그동안 더 뽑으러 가기", onClick = onCatch) }
             MakeStep.BOUGHT -> {
                 if (isShownPet(ctx, e.id)) InkButton("지금 홈 화면에 있어요", enabled = false) {}
                 else InkButton("홈 화면에 데려가기") { TakeHome.open(ctx, e.id) }
-                DtNote(if (e.ai.sheets.size > 1) "털뭉치·피규어 $name 왔어요! 홈에 띄울 쪽은 펫 설정에서 골라요" else "$name 왔어요! 펫 설정에서 크기와 자리를 바꿀 수 있어요")
+                DtNote(if (e.ai.sheets.size > 1) "칸을 눌러 데려갈 모습을 골라요" else "$name 왔어요! 펫 설정에서 크기와 자리를 바꿀 수 있어요")
                 if (dev) Text("다시 만들기 (개발판)", fontSize = 13.sp, color = Book.Muted, textDecoration = TextDecoration.Underline,
                     modifier = Modifier.align(Alignment.CenterHorizontally).clip(RoundedCornerShape(50)).clickable { guarded { AiWork.buyBoth(ctx, e, token) } }.padding(6.dp))
             }
             MakeStep.DRAWING -> { InkButton("그리는 중…", enabled = false) {}; DtNote("털뭉치와 피규어를 같이 그리고 있어요") }
             MakeStep.PREVIEW -> {
                 InkButton("먼저 그려 보기") { guarded { missing.forEach { AiWork.preview(ctx, e, it) } } }
-                // one press draws two
-                DtNote("그냥 볼 수 있어요" + if (!dev && left.preview > 0) " · 앞으로 ${(left.preview + 1) / 2}마리" else "")
+                DtNote(Purchase.previewNote(left.preview, if (AiWork.shut(sheet = true)) 0 else left.sheet, left.sheetTotal, dev))
             }
             MakeStep.FREE -> {   // the free one first (the Worker counts it)
                 InkButton(Purchase.freeLabel(left.sheet, left.sheetTotal, dev, asked)) { guarded { told { AiWork.buyBoth(ctx, e, if (dev) token else null) } } }

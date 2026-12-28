@@ -183,7 +183,7 @@ object AiWork {
      * any failure, and the card keeps its fixed line (never retried in a loop).
      */
     suspend fun card(ctx: Context, name: String, kind: String, pic: android.graphics.Bitmap): Pair<String, List<String>>? {
-        if (!carded.add(name)) return null
+        if (!kr.dot.catchpet.ui.PhotoNotice.seen(ctx) || !carded.add(name)) return null
         val app = ctx.applicationContext
         if (prefs(app).getLong("card_shut", -1L) == today()) return null   // no more lines today: the photo stays here
         // the app scope: closing the card does not drop an answer on its way

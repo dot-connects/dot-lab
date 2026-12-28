@@ -1,5 +1,6 @@
 package kr.dot.catchpet.ui
 
+import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,6 +17,29 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
+
+/**
+ * Said once, before the camera is first turned on (operator 12-28): a caught animal's photo goes out for its line. Until
+ * [알겠어요] the camera stays off and no photo leaves for a line (AiWork.card).
+ */
+object PhotoNotice {
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences("catchpet", Context.MODE_PRIVATE)
+    fun seen(ctx: Context) = prefs(ctx).getBoolean("photo_told", false)
+    fun done(ctx: Context) { prefs(ctx).edit().putBoolean("photo_told", true).commit() }
+}
+
+@Composable
+internal fun PhotoNoticeDialog(onClose: () -> Unit, onOk: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onClose,   // the back key: the camera stays off, asked again when it is turned on
+        properties = DialogProperties(dismissOnClickOutside = false),
+        containerColor = Book.Paper,
+        title = { Text("사진 한 장을 보내요", fontFamily = Book.Display, color = Book.Ink) },
+        text = { Text("진짜 강아지·고양이를 뽑으면 그 사진 한 장을 보내 한마디를 받아 와요. 카메라 영상은 폰 밖으로 나가지 않아요.", fontFamily = Book.Body, color = Book.Ink) },
+        confirmButton = { InkPill("알겠어요", Book.Sun, onClick = onOk) },
+    )
+}
 
 /** Where a person's photo goes next: kept on this phone, or sent out for an AI picture. */
 enum class PersonUse { DEX, AI, SHARE }

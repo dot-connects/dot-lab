@@ -1,6 +1,6 @@
 """Play store screenshots 1080x1920: a caption on top, the real screen below in a phone outline (store/listing.md).
 
-1. StoreShotTest (-PstoreShots) draws the screens; copy them here: detail -> raw-detail.png, catch -> raw-catch.png,
+1. StoreShotTest (-PstoreShots) draws the screens; copy them here: detail -> raw-detail.png, camera -> raw-camera.png,
    card -> raw-card.png, dex -> raw-dex.png. The home screen is a real phone's capture: raw-home-real.png (none yet).
 2. From works/2026-11-09-catch: python store/shots/frame.py
 """
@@ -14,7 +14,7 @@ PAPER, INK, SUN, GRASS = (255, 253, 246), (36, 51, 31), (255, 216, 77), (217, 24
 W, H = 1080, 1920
 SHOTS = [   # file, line 1, line 2 (highlighted), background
     ("raw-detail.png", "우리 집 고양이가", "털뭉치가 돼요", GRASS),
-    ("raw-catch.png", "집게를 맞추고", "쏙 뽑아요!", PAPER),
+    ("raw-camera.png", "진짜 고양이를 비추고", "캡슐로 쏙 뽑아요", PAPER),
     ("raw-card.png", "뽑은 녀석은", "캡슐에 담겨 와요", GRASS),
     ("raw-dex.png", "하나씩 뽑아서", "도감에 모아요", PAPER),
     ("raw-home-real.png", "홈 화면에서", "같이 살아요", GRASS),

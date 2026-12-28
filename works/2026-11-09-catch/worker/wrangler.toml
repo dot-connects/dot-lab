@@ -22,7 +22,7 @@ FREE_SHEETS = "1"
 # free sheets a day per network and for everyone (device ids are app-made); bought sheets' own month guard
 FREE_IP_DAY = "30"
 FREE_ALL_DAY = "60"
-PAID_MONTH_CENTS = "5000"
+PAID_MONTH_CENTS = "20000"   # operator 12-28: 200 dollars of bought pets a month
 # /card (AI card line, 1 cent reserved a call): a day per device, per network and for everyone, and its own
 # month ceiling (MONTH_CENTS "0" still stops it)
 CARD_DAY = "40"

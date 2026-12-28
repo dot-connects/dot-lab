@@ -41,7 +41,7 @@ Drafted 2026-11-18, rewritten 2026-12-28 for the public release (r61). Lab copy 
 ## 그래픽
 - 아이콘 512×512: `out/store-icon-512.png` (있음).
 - 그래픽 이미지 1024×500: `store/graphics/feature-1024x500.png` (있음, 11-19).
-- 휴대전화 스크린샷 (12-28): `shot1`(첫 장, 사진 → 털뭉치) · `shot2`(집게) · `shot3`(뽑은 카드) · `shot4`(도감). 전부 실제 앱 화면 =
+- 휴대전화 스크린샷 (12-28): `shot1`(첫 장, 사진 → 털뭉치) · `shot2`(진짜 고양이를 비춘 뽑기 화면: 카메라 자리에 A09 영상의 한 장면, `StoreShotTest.cameraScreen`) · `shot3`(뽑은 카드) · `shot4`(도감). 전부 실제 앱 화면 =
   StoreShotTest + `frame.py`. 사진은 Pexels(상업 사용 가능, `reel/SOURCES.md` A09, Sam Lion), 털뭉치·피규어는 그 사진으로 Worker 가 그린 실제 결과.
 - **아직 없음 — 실기기에서 찍을 것 한 장:** 실제 홈 화면. 밝은 배경화면, 펫 "크게", 아이콘 사이 빈자리에 서 있고 두 번 톡 말풍선이 열린 순간.
   상태 표시줄의 알림 아이콘은 지운다. `store/shots/raw-home-real.png` 로 두고 `frame.py` 를 돌리면 `shot5.png` 가 나온다.

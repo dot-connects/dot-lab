@@ -84,7 +84,7 @@ fun App(openSeq: Int = 0, openTo: String = "pet") {
             onPet = { screen = Screen.PET },
             onBack = { screen = Screen.CATCH },
         )
-        Screen.DETAIL -> DetailScreen(entryId ?: "", onPet = { screen = Screen.PET }) { screen = Screen.DEX }
+        Screen.DETAIL -> DetailScreen(entryId ?: "", onPet = { screen = Screen.PET }, onCatch = { screen = Screen.CATCH }) { screen = Screen.DEX }
         Screen.PET -> PetScreen { screen = Screen.DEX }
     }
     TakeHomeSheet()
@@ -130,7 +130,7 @@ class DexSink(private val ctx: Context) : CatchSink {
         }
         // the floating pet greets a new friend next time it talks (spec-extras 1)
         if (grew) kr.dot.catchpet.pet.PetPrefs.setFriend(ctx, name)
-        return Caught(grew, name)
+        return Caught(grew, name, if (critterId == null) null else Dex.furCount(ctx, critters.size))
     }
 
     private companion object {

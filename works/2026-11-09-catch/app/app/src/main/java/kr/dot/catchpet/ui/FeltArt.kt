@@ -46,6 +46,7 @@ object FeltArt {
     /** Decode the pictures once (idempotent). */
     fun load(res: Resources) {
         if (claw != null) return
+        text.typeface = res.getFont(R.font.jua)   // the mockup's own (next7v4 v4.css)
         val o = BitmapFactory.Options().apply { inScaled = false }
         claw = BitmapFactory.decodeResource(res, R.drawable.felt_claw, o)
         cap = BitmapFactory.decodeResource(res, R.drawable.felt_cap, o)

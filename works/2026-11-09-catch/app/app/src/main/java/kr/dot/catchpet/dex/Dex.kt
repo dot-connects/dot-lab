@@ -212,6 +212,9 @@ object Dex {
     /** Every critter id in index.json order (the dex shows the ones not met yet as "?"). */
     fun critterIds(ctx: Context): List<String> { critterName(ctx, ""); return names.orEmpty().keys.toList() }
 
+    /** "털뭉치 7/16" on a fur-ball's card (operator 12-28). */
+    fun furCount(ctx: Context, met: Int): String = "털뭉치 $met/${critterIds(ctx).size}"
+
     fun critterName(ctx: Context, critterId: String): String {
         val m = names ?: runCatching {
             val a = JSONArray(ctx.assets.open("critters/index.json").bufferedReader().use { it.readText() })

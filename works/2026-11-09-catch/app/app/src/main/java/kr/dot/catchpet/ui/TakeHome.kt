@@ -91,6 +91,9 @@ object TakeHome {
         if (granted) hideAnswered(ctx, homeOnly = true)
     }
 
+    /** [걷게 하기] on the last page: the usage-access page again, whatever was answered before (operator 12-28). */
+    internal fun walk() { asked = false; notYet = false; step = Step.HIDE }
+
     internal fun hideAnswered(ctx: Context, homeOnly: Boolean) {
         PetPrefs.prefs(ctx).edit().putBoolean("hide_asked", true).apply()
         PetPrefs.setHomeOnly(ctx, homeOnly)
@@ -122,7 +125,7 @@ fun TakeHomeSheet() {
         }
     }
     androidx.activity.compose.BackHandler { TakeHome.close() }
-    TakeHomePaper(e, TakeHome.step, hides = PetPrefs.homeOnly(ctx) && PetPrefs.usageGranted(ctx), notYet = TakeHome.notYet,
+    TakeHomePaper(e, TakeHome.step, walks = PetPrefs.usageGranted(ctx), onWalk = { TakeHome.walk() }, notYet = TakeHome.notYet,
         onAllow = { ctx.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${ctx.packageName}"))) },
         onHide = { TakeHome.asked = true; ctx.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) },
         onAnywhere = { TakeHome.hideAnswered(ctx, homeOnly = false) },
@@ -135,8 +138,8 @@ fun TakeHomeSheet() {
 
 @Composable
 internal fun TakeHomePaper(
-    e: Dex.Entry, step: TakeHome.Step, hides: Boolean,
-    onAllow: () -> Unit, onHide: () -> Unit, onAnywhere: () -> Unit, onHome: () -> Unit, onClose: () -> Unit, notYet: Boolean = false,
+    e: Dex.Entry, step: TakeHome.Step, walks: Boolean,
+    onAllow: () -> Unit, onHide: () -> Unit, onAnywhere: () -> Unit, onHome: () -> Unit, onClose: () -> Unit, notYet: Boolean = false, onWalk: () -> Unit = {},
 ) {
     val still = remember { MutableInteractionSource() }
     // a tap beside the paper closes only the last page: before that it would lose the player's place
@@ -170,7 +173,10 @@ internal fun TakeHomePaper(
                         Box(Modifier.size(56.dp)) { rememberPetFront(e)?.let { Image(it, e.name, Modifier.size(56.dp), contentScale = ContentScale.Fit) } }
                         Column(Modifier.weight(1f)) {
                             Text("${withSubject(e.name)} 홈에 가 있어요", fontFamily = Book.Display, fontSize = 18.sp)
-                            if (!hides) Note("옆 벽 위쪽에 붙어 있어요")
+                            if (!walks) {
+                                Note("걷지 않고 옆 벽에 붙어 있어요")
+                                Box(Modifier.padding(top = 8.dp)) { InkPill("걷게 하기", onClick = onWalk) }
+                            }
                         }
                         InkPill("홈으로 가기", Book.Sun, onClick = onHome)
                     }

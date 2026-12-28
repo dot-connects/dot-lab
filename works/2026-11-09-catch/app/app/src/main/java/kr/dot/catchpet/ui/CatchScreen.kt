@@ -84,8 +84,8 @@ interface CatchSink {
     fun onCaught(kind: String, png: Bitmap?, critterId: String?, label: String, cap: Int, line: String? = null): Caught
 }
 
-/** [grew]: the dex count went up (a new one, not a critter met again); [name]: what it is called in the dex. */
-data class Caught(val grew: Boolean, val name: String)
+/** [grew]: the dex count went up (a new one, not a critter met again); [name]: what it is called in the dex; [fur]: "털뭉치 7/16" for a critter. */
+data class Caught(val grew: Boolean, val name: String, val fur: String? = null)
 
 /** Virtual critters (ar/Critters): masks on the segmenter grid for the claw, drawn by the catch screen. */
 interface CritterSource {
@@ -112,6 +112,8 @@ fun CatchScreen(sink: CatchSink, critters: CritterSource, dexCount: Int, onMake:
     val prefs = remember { ctx.getSharedPreferences("catchpet", Context.MODE_PRIVATE) }
     var granted by remember { mutableStateOf(ctx.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
     var cameraOff by remember { mutableStateOf(prefs.getBoolean("camera_off", false)) }
+    var told by remember { mutableStateOf(PhotoNotice.seen(ctx)) }
+    var telling by remember { mutableStateOf(!told && !cameraOff) }   // before Android's own camera question
     var tapped by remember { mutableStateOf(false) }
     var blocked by remember { mutableStateOf(false) }   // refused for good: Android asks no more, only its settings can turn it on
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -125,18 +127,20 @@ fun CatchScreen(sink: CatchSink, critters: CritterSource, dexCount: Int, onMake:
         if (now && !granted) { granted = true; blocked = false }
     }
     if (blocked) CameraBlocked(onClose = { blocked = false })
-    LaunchedEffect(Unit) { if (!granted && !cameraOff) ask.launch(Manifest.permission.CAMERA) }
+    LaunchedEffect(Unit) { if (told && !granted && !cameraOff) ask.launch(Manifest.permission.CAMERA) }
+    if (telling) PhotoNoticeDialog(onClose = { telling = false }) {
+        PhotoNotice.done(ctx); told = true; telling = false
+        if (!granted) ask.launch(Manifest.permission.CAMERA)
+    }
     Box(Modifier.fillMaxSize()) {
         // camera on/off, like the AR switch in Pokémon GO (operator 11-13); drawn on the rail, top left
         val toggle = {
             tapped = true
-            when {
-                cameraOff -> { cameraOff = false; prefs.edit().putBoolean("camera_off", false).apply(); if (!granted) ask.launch(Manifest.permission.CAMERA) }
-                !granted -> ask.launch(Manifest.permission.CAMERA)
-                else -> { cameraOff = true; prefs.edit().putBoolean("camera_off", true).apply() }
-            }
+            val on = told && granted && !cameraOff
+            cameraOff = on; prefs.edit().putBoolean("camera_off", on).apply()
+            if (!on) { if (!told) telling = true else if (!granted) ask.launch(Manifest.permission.CAMERA) }
         }
-        if (!granted || cameraOff) SceneCatch(ctx, sink, dexCount, onMake, onOpenDex, toggle)
+        if (!told || !granted || cameraOff) SceneCatch(ctx, sink, dexCount, onMake, onOpenDex, toggle)
         else CameraCatch(ctx, sink, critters, dexCount, onMake, onOpenDex, toggle)
     }
 }
@@ -182,12 +186,12 @@ private fun CameraCatch(ctx: Context, sink: CatchSink, critters: CritterSource, 
     key(src) { CatchView(ctx, src, crit, sink, dexCount, onMake, onOpenDex, onCamera, cameraOn = true) }
 }
 
+/** [seg]: the store picture's test puts a known mask in it (no model runs on a PC). */
 @Composable
-private fun CatchView(
+internal fun CatchView(
     ctx: Context, src: FrameSource, critters: CritterSource, sink: CatchSink, dexCount: Int, onMake: (Brag) -> Unit, onOpenDex: () -> Unit,
-    onCamera: () -> Unit, cameraOn: Boolean,
+    onCamera: () -> Unit, cameraOn: Boolean, seg: Segmenter = remember { Segmenter(ctx.applicationContext) },
 ) {
-    val seg = remember { Segmenter(ctx.applicationContext) }
     val game = remember { CatchGame(src, seg, sink, critters) }
     DisposableEffect(Unit) {
         seg.start(src::latest)
@@ -682,7 +686,7 @@ private class CatchGame(
             critGone = true; critPic = pic?.bmp
             capColor = CapColors.random()
             val r = sink.onCaught("critter", null, id, label, capColor)
-            capBrag = Brag(r.name, "critter", null, id, capColor, again = !r.grew).also { it.line = quip("critter") }   // its picture is read when shared
+            capBrag = Brag(r.name, "critter", null, id, capColor, again = !r.grew, fur = r.fur).also { it.line = quip("critter") }   // its picture is read when shared
             capText = if (r.grew) "새 친구! ${r.name}" else "${r.name} 또 왔네!"
             capsule = Capsule(tipX, tipY + HANG, floorY, w); capClose = CapClose(260f); capT = 0f
         } else if (c.st == Claw.St.CARRY && !released) {

@@ -15,6 +15,10 @@ object Purchase {
         total == 1 -> "펫 만들기 · 첫 한 마리는 그냥"
         else -> "펫 만들기 · 그냥 ${left}마리"
     }
+    /** Under [먼저 그려 보기] (r61 B6): one press draws two of the [previews] left; the first pet costs nothing either, while it is there. */
+    fun previewNote(previews: Int, free: Int, total: Int, dev: Boolean): String =
+        "그려 보는 건 그냥이에요" + (if (!dev && previews > 0) " · 앞으로 ${(previews + 1) / 2}마리까지" else "") +
+            (if (!dev && free > 0 && total == 1) "\n첫 한 마리는 펫으로 만드는 것도 그냥이에요" else "")
     private const val KEY = "debug_purchase"
 
     fun locked(debugToken: String?): Boolean = debugToken.isNullOrBlank()

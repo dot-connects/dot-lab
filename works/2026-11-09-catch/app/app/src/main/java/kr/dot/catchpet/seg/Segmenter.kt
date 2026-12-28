@@ -53,10 +53,10 @@ class Segmenter(private val ctx: Context) {
     private val speciesVote = SpeciesVote()
 
     /** The tracked masks of the latest loop frame (grid ScreenMap.GRID_W x GRID_H, covering the upright frame). */
-    @Volatile var masks: List<Mask> = emptyList(); private set
+    @Volatile var masks: List<Mask> = emptyList(); internal set
 
     /** The masks steady enough to name on screen ("○○ 찾았다!"): operator 11-29 saw it pop up over an empty view. */
-    @Volatile var sure: List<Mask> = emptyList(); private set
+    @Volatile var sure: List<Mask> = emptyList(); internal set
 
     /** While the app is in the background the loop skips (review M3): no model runs on a stale frame. */
     @Volatile var paused = false

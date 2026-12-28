@@ -50,6 +50,17 @@ class TakeHomeTest {
         assertTrue(PetPrefs.homeOnly(ctx))
     }
 
+    @Test fun walkingCanStillBeChosenFromTheLastPage() {
+        TakeHome.hideAnswered(ctx, homeOnly = false)
+        assertEquals(TakeHome.Step.DONE, TakeHome.step)
+        TakeHome.walk()
+        assertEquals(TakeHome.Step.HIDE, TakeHome.step)
+        assertFalse(TakeHome.notYet)
+        TakeHome.asked = true; TakeHome.returned(ctx, granted = true)
+        assertEquals(TakeHome.Step.DONE, TakeHome.step)
+        assertTrue(PetPrefs.homeOnly(ctx))
+    }
+
     @Test fun aResumeWithoutATripToTheSettingsAnswersNothing() {
         TakeHome.asked = false
         TakeHome.returned(ctx, granted = false)

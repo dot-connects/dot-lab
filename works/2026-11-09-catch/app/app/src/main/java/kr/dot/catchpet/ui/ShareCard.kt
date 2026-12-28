@@ -24,7 +24,9 @@ import kotlin.math.max
 /** What a 자랑하기 card shows: kept from the moment of the catch, or read from a dex entry. */
 class Brag(val name: String, val kind: String, val pic: Bitmap?, val critterId: String?, val cap: Int, val at: Long = System.currentTimeMillis(),
     /** A fur critter met before: not a new friend. */
-    val again: Boolean = false) {
+    val again: Boolean = false,
+    /** "털뭉치 7/16" on a fur critter's card, null on a real thing's. */
+    val fur: String? = null) {
     val person get() = Dex.hasPerson(kind)
 
     /** The AI card line + two traits (Worker /card), set when it arrives; null = the fixed line. */
@@ -33,14 +35,15 @@ class Brag(val name: String, val kind: String, val pic: Bitmap?, val critterId: 
 
     /** A critter's catch carries no picture: read its front cell (off the main thread). */
     fun ready(ctx: Context): Brag = if (pic == null && critterId != null)
-        Brag(name, kind, Frames.asset(ctx, critterId, "front"), critterId, cap, at, again).also { it.line = line; it.tags = tags } else this
+        Brag(name, kind, Frames.asset(ctx, critterId, "front"), critterId, cap, at, again, fur).also { it.line = line; it.tags = tags } else this
 
     companion object {
         /** A dex entry: a critter's front picture, a real thing's cut-out photo (its first pose). */
         fun of(ctx: Context, e: Dex.Entry): Brag {
             val pic = if (e.critterId != null) Frames.asset(ctx, e.critterId, "front")
             else e.poses.firstOrNull()?.let { BitmapFactory.decodeFile(Dex.file(ctx, e.id, "$it.png").path) }
-            return Brag(e.name, e.kind, pic, e.critterId, e.cap ?: CapColors.of(e.no), e.caughtAt).also { b ->
+            return Brag(e.name, e.kind, pic, e.critterId, e.cap ?: CapColors.of(e.no), e.caughtAt,
+                fur = if (e.critterId == null) null else Dex.furCount(ctx, Dex.list(ctx).count { it.critterId != null })).also { b ->
                 Dex.card(ctx, e.id)?.let { (l, t) -> b.line = l; b.tags = t }
             }
         }
@@ -113,6 +116,7 @@ object ShareCard {
         p.color = INK; c.drawRect(0f, top, W.toFloat(), top + 6f, p)
         t.textAlign = Paint.Align.LEFT; t.color = INK; t.typeface = Typeface.DEFAULT_BOLD; t.textSize = 54f
         c.drawText("리얼뽑기", 64f, top + 82f, t)
+        b.fur?.let { t.textAlign = Paint.Align.RIGHT; t.textSize = 50f; c.drawText(it, W - 70f, top + 108f, t); t.textAlign = Paint.Align.LEFT }
         t.typeface = Typeface.DEFAULT; t.textSize = 36f; t.color = 0xFF5D6B57.toInt()
         c.drawText("찍으면 캡슐에 담겨요", 64f, top + 132f, t)
         return bmp

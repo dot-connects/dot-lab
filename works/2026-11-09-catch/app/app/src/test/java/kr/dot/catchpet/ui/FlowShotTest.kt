@@ -67,10 +67,10 @@ class FlowShotTest {
             // its picture is cut from twelve cells off the main thread: a busy PC takes seconds
             if (name == "home-done") rule.waitUntil(60_000) { rule.onAllNodesWithContentDescription(fur.name).fetchSemanticsNodes().size == 2 }
             // a dialog is its own window: the whole screen, or it is drawn as wide as the picture
-            if (name in setOf("camera-blocked", "delete-free-open")) captureScreenRoboImage("build/outputs/roborazzi/flow/$name.png")
+            if (name in setOf("camera-blocked", "delete-free-open", "photo-notice")) captureScreenRoboImage("build/outputs/roborazzi/flow/$name.png")
             else rule.onRoot().captureRoboImage("build/outputs/roborazzi/flow/$name.png")
         }
-        fun brag(kind: String, critter: String?, line: String, again: Boolean = false) = Brag(if (critter != null) "밤톨" else "라떼", kind, if (critter != null) null else pic, critter, CapColors.of(2), again = again).also { it.line = line }
+        fun brag(kind: String, critter: String?, line: String, again: Boolean = false) = Brag(if (critter != null) "밤톨" else "라떼", kind, if (critter != null) null else pic, critter, CapColors.of(2), again = again, fur = if (critter != null) "털뭉치 7/16" else null).also { it.line = line }
         shot("card-real") { BragCard(brag("cat", null, "세 번 놓치고 네 번째에 뽑힘"), {}, {}, {}, {}) }
         shot("card-fur") { BragCard(brag("critter", "bamtol", "마당에서 굴러다니다 뽑힘"), {}, {}, {}, {}) }
         shot("card-again") { BragCard(brag("critter", "bamtol", "구경 나왔다가 뽑힘", again = true), {}, {}, {}, {}) }
@@ -80,8 +80,8 @@ class FlowShotTest {
         prefs(0, 0); shot("detail-no-previews") { DetailScreen(fresh.id, {}) {} }
         shot("detail-made") { DetailScreen(made.id, {}) {} }
         for (s in listOf(TakeHome.Step.ALLOW, TakeHome.Step.HIDE, TakeHome.Step.DONE))
-            shot("home-${s.name.lowercase()}") { DetailScreen(fur.id, {}) {}; TakeHomePaper(fur, s, hides = false, {}, {}, {}, {}, {}) }
-        shot("home-not-yet") { DetailScreen(fur.id, {}) {}; TakeHomePaper(fur, TakeHome.Step.HIDE, hides = false, {}, {}, {}, {}, {}, notYet = true) }
+            shot("home-${s.name.lowercase()}") { DetailScreen(fur.id, {}) {}; TakeHomePaper(fur, s, walks = false, {}, {}, {}, {}, {}) }
+        shot("home-not-yet") { DetailScreen(fur.id, {}) {}; TakeHomePaper(fur, TakeHome.Step.HIDE, walks = false, {}, {}, {}, {}, {}, notYet = true) }
 
         // while and after it is made: what the button offers and what it says went wrong
         prefs(8, 1)
@@ -106,6 +106,7 @@ class FlowShotTest {
         kr.dot.catchpet.ai.PendingFree.add(ctx, drawn.id)
         shot("delete-free-open") { BookPage {}; DeleteDialog(listOf(drawn)) {} }
         kr.dot.catchpet.ai.PendingFree.remove(ctx, drawn.id)
+        shot("photo-notice") { BookPage {}; PhotoNoticeDialog({}) {} }
         shot("camera-blocked") { BookPage {}; CameraBlocked {} }
         shot("intro") { IntroScreen {} }
     }

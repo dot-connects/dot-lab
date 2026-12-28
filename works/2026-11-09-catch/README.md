@@ -8,7 +8,7 @@
 - 한도 알림: Worker `GET /usage` 를 ai-hub 가 읽는다(여행 한 권 `tripbook_cap.py` 와 같은 길).
 - 실패는 셋으로 나뉜다: 사진 거절(`refused`, 아는 code 만. 무료 장은 늘 환원, 하루 3번 거절이면 그날은 `later`) / 우리 쪽 429·401(전부 환원, `<날짜>|ours` 로 셈) / 5xx(전부 환원). 무료 장은 같은 요청이면 한 번만 그리고 한 번만 센다(`freeSheet`).
 - 그리는 중 끊긴 줄은 무료·구매 모두 90초 뒤 이어받는다(`drawing`, `tooOften`: 무료는 기기당, 구매는 토큰당 하루 3번, 넘으면 429 `later`. 그림이 이미 다 저장돼 있으면 세지 않고 바로 준다).
-- 버튼 순서는 `billing/MakeStep.kt`, 데려가기 한 장은 `ui/TakeHome.kt`, 못 받은 무료 장 다시 받기는 `ai/PendingFree.kt`, 폰 안 한마디는 `game/Quip.kt`.
+- 버튼 순서는 `billing/MakeStep.kt`, 데려가기 한 장은 `ui/TakeHome.kt`, 못 받은 무료 장 다시 받기는 `ai/PendingFree.kt`, 폰 안 한마디는 `game/Quip.kt`, 카메라를 처음 켤 때 한 번 뜨는 알림은 `ui/Consent.kt` 의 `PhotoNotice`(본 뒤에만 카메라가 켜지고 사진이 나간다).
 
 ## 이전 (2026-11-19, 0.6.0 출시 준비)
 
