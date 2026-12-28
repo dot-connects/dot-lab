@@ -40,6 +40,7 @@
 1. AAB: `./gradlew :app:bundleRelease --max-workers=2` (업로드 키 서명, 키는 `~/.wherepark/`). 그 전에 `gradle.properties` 의
    `wherepark.admob.app`·`wherepark.admob.rewarded` 에 진짜 AdMob id 를 넣는다. 비었거나 Google 시험 id 면 `checkAdIds` 가 빌드를 멈춘다.
    debug·dev 는 늘 시험 id.
+   우리 폰에 직접 까는 출시판은 `./gradlew :app:assembleRelease -PsampleAds` (업로드 키 + Google 시험 광고). 이 스위치를 켜면 AAB 는 만들어지지 않는다.
 2. Play App Signing 지문을 Play Console에서 확인 -> Worker `ASSETLINKS_SHA256`에 쉼표로 이어 추가(업로드 키 지문 + Play 지문) -> Worker 배포 -> assetlinks 검증.
 3. 비공개 테스트: 12명 x 14일, 다른 앱과 공용 테스터 그룹 사용.
 4. LBS 간이 신고 판단: `C:\DC\DD\docs\archive\2026-11-03-parking-design\family-legal.md` 결론 참조 (신고 필요 가능성 높음, 사업 시작 1개월 안 간이 신고, 개인위치정보사업 등록은 해당 없음 가능성).

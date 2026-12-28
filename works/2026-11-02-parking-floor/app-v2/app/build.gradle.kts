@@ -33,10 +33,17 @@ val upload = Properties().apply {
 // phones counts as invalid traffic, so debug and dev always use Google's sample ids. checkAdIds stops a release without real ids.
 val sampleAdApp = "ca-app-pub-3940256099942544~3347511713"
 val sampleAdUnit = "ca-app-pub-3940256099942544/5224354917"
-val adApp = (findProperty("wherepark.admob.app") as String?).orEmpty().trim()
-val adUnit = (findProperty("wherepark.admob.rewarded") as String?).orEmpty().trim()
+// -PsampleAds: a release APK (upload key, R8) with the sample ids, to hand to our own phones. It can never become a Play bundle.
+val sampleAds = hasProperty("sampleAds") && findProperty("sampleAds") != "false"
+val adApp = if (sampleAds) sampleAdApp else (findProperty("wherepark.admob.app") as String?).orEmpty().trim()
+val adUnit = if (sampleAds) sampleAdUnit else (findProperty("wherepark.admob.rewarded") as String?).orEmpty().trim()
+if (sampleAds) gradle.taskGraph.whenReady {
+    if (allTasks.any { it.name in setOf("packageReleaseBundle", "signReleaseBundle", "bundleRelease") })
+        throw GradleException("-PsampleAds is for a hand-off APK only (assembleRelease): a bundle for Play needs the real AdMob ids")
+}
 val checkAdIds = tasks.register("checkAdIds") {
-    val app = adApp; val unit = adUnit
+    val app = adApp; val unit = adUnit; val skip = sampleAds
+    onlyIf { !skip }
     doLast {
         fun bad(v: String, sep: String) = !Regex("ca-app-pub-\\d{16}$sep\\d{10}").matches(v) || "3940256099942544" in v
         if (bad(app, "~") || bad(unit, "/")) throw GradleException("release needs the real AdMob ids: set wherepark.admob.app (ca-app-pub-…~…) and " +
