@@ -239,6 +239,10 @@ internal class Faces(
 
     private fun nameMore(l: Line, more: Int) = l.car.name + if (more > 0) " 외 ${more}대" else ""
 
+    /** The name line of a one-car layout, and "외 N대" as a line of its own when it does not fit beside the name in [w]. */
+    private fun nameLines(l: Line, more: Int, w: Float, z: Float): Pair<String, String?> =
+        if (more == 0 || measure(nameMore(l, more), z, KO600) <= w) nameMore(l, more) to null else l.car.name to "외 ${more}대"
+
     /** "아직 없음" / "운행 중" / "내림 13:37" for a car with no spot to show. */
     private fun stateWords(l: Line) = when (l.st) { St.GONE -> "운행 중"; St.LEFT -> "내림 ${l.time}".trim(); else -> "아직 없음" }
 
@@ -543,11 +547,17 @@ internal class Faces(
         val under = car.bottom - car.height() * .07f
         fun rt(y: Float) = if (three && y >= under - .5f) edge else right
         val g = 3f * kb
+        val (nm, rest) = nameLines(l, cl.more, right - x0 - cz, cz)   // the colour dot takes one letter
+        val mh = if (rest == null) 0f else cz * 1.3f + g
         column(top - 2f, botTop - 4f, false, g, listOfNotNull(
-            Ln(cz * 1.3f, 2) { y -> meta(l, x0, y, right - x0, cz, listOf(nameMore(l, cl.more), l.car.name), tf = KO600, chip = null) },
+            Ln(cz * 1.3f, 3) { y -> meta(l, x0, y, right - x0, cz, listOf(nm), tf = KO600, chip = null) },
+            rest?.let { s -> Ln(cz * 1.3f, 2) { y ->
+                val x = if (measure(s, cz, KO500) <= right - x0 - cz) x0 + cz else x0   // under the name, not under the dot
+                meta(l, x, y, right - x, cz, listOf(s), bar = false, chip = null)
+            } },
             // shrinks before the memo is dropped (large text): the head then starts a little into the car's empty foot
-            if (three) Ln(max(0f, min(under - (top - 2f + cz * 1.3f + 2 * g), (botTop - 4f) - (top - 2f) - cz * 1.3f - lh - (if (m.isEmpty()) 0f else memoZ * 1.3f) - 4 * g)), 2) { } else null,
-            Ln(lh, 3) { y -> head(l, x0, y, room(cl, x0, rt(y), y, y + lh), lh, zl, zl * .8f, .55f) },
+            if (three) Ln(max(0f, min(under - (top - 2f + cz * 1.3f + mh + 2 * g), (botTop - 4f) - (top - 2f) - cz * 1.3f - mh - lh - (if (m.isEmpty()) 0f else memoZ * 1.3f) - 4 * g)), 3) { } else null,
+            Ln(lh, 4) { y -> head(l, x0, y, room(cl, x0, rt(y), y, y + lh), lh, zl, zl * .8f, .55f) },
             if (m.isEmpty()) null else Ln(memoZ * 1.3f, 1) { y ->
                 text(clip(m, memoZ, KO500, room(cl, x0, rt(y), y, y + memoZ * 1.3f)), x0, midBase(y, memoZ * 1.3f, memoZ, KO500), memoZ, KO500, t.mu)
             },
@@ -567,8 +577,10 @@ internal class Faces(
         val d = 48f
         cl.mic = RectF(right - d, bottom - d, right, bottom)
         val cx = tr.right + 10f; val cz = 13f * k; val wz = 12f * k
+        val (nm, rest) = nameLines(l, cl.more, right - cx, cz)
         column(tr.top, tr.bottom, true, 1f, listOfNotNull(
-            Ln(cz * 1.3f, 2) { y -> meta(l, cx, y, right - cx, cz, listOf(nameMore(l, cl.more), l.car.name), t.fg, KO600, bar = false, chip = null) },
+            Ln(cz * 1.3f, 3) { y -> meta(l, cx, y, right - cx, cz, listOf(nm), t.fg, KO600, bar = false, chip = null) },
+            rest?.let { s -> Ln(wz * 1.3f, 2) { y -> meta(l, cx, y, right - cx, wz, listOf(s), bar = false, chip = null) } },
             if (shown(l) && l.fw.isNotEmpty()) Ln(wz * 1.3f, 1) { y -> meta(l, cx, y, right - cx, wz, listOf(l.fw), bar = false, chip = null) } else null,
         ))
         val mz = 12f * k; val botTop = bottom - mz * 1.3f + 2f
@@ -700,7 +712,13 @@ internal class Faces(
         }
         meta(l, x0, botTop, cl.mic.left - 8f - x0, mz, bot, bar = false)
         val cz = (if (narrow) 13f else 14f) * k
-        val headLine = if (shown(l)) listOf("${josa(l.car.name, "은", "는")} 지금", l.car.name) else listOf(nameMore(l, cl.more), l.car.name)
+        val nowLine = "${josa(l.car.name, "은", "는")} 지금"
+        val rest = " 외 ${cl.more}대"   // a long name is cut before this is
+        val headLine = when {
+            cl.more == 0 -> if (shown(l)) listOf(nowLine, l.car.name) else listOf(l.car.name)
+            else -> listOfNotNull(if (shown(l)) "$nowLine ·$rest" else null, nameMore(l, cl.more),
+                clip(l.car.name, cz, KO600, right - x0 - cz - measure(rest, cz, KO600)) + rest)
+        }
         val (band, _, lat) = sayOf(l)
         val z0 = (if (narrow) 27f else if (band.isNotEmpty() && l.fw.isEmpty() || !shown(l)) 40f else 36f) * kb
         val sayH = z0 * BAND

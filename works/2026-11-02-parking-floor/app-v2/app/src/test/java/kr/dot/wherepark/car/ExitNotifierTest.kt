@@ -11,6 +11,7 @@ import kr.dot.wherepark.data.ParkStore
 import kr.dot.wherepark.data.SyncQueue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -281,5 +282,18 @@ class ExitNotifierTest {
         assertEquals(ParkState.PARKED, ParkStore.latest(c, "a")!!.state)
         ExitNotifier.untook(c, "a")                                 // not driving: nothing to take back
         assertEquals(1, SyncQueue.ops(c).size)
+    }
+
+    // r61 A1: sat in the car for a moment, never moved it: [B2 C 37 그대로 있어요]
+    @Test fun aLeftCarThatNeverMovedStandsOnTheSameRecordAndTheQuestionIsAnswered() {
+        val p = Kit.park("a", 1, atMs = t - 600_000); ParkStore.save(c, p)
+        ExitNotifier.onAppeared(c, "AA:AA"); min(5); ExitNotifier.onDisappeared(c, "AA:AA")
+        assertEquals(ParkState.LEFT, ParkStore.latest(c, "a")!!.state)
+        cancelled.clear()
+        ExitNotifier.untook(c, "a")
+        assertEquals(p, ParkStore.latest(c, "a"))                   // same id, spot and time; no "내림" time left on it
+        val op = SyncQueue.ops(c).filterIsInstance<Op.State>().single()
+        assertEquals(ParkState.PARKED, op.state); assertEquals(1L, op.parkId); assertNull(op.atMs)
+        assertEquals(listOf("a"), cancelled)
     }
 }

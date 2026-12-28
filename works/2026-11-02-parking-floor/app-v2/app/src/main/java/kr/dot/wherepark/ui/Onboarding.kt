@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import kr.dot.wherepark.core.Car
+import kr.dot.wherepark.core.Floor
 import kr.dot.wherepark.core.Spot
 import kr.dot.wherepark.core.placed
 import kr.dot.wherepark.data.CarStore
@@ -88,7 +89,10 @@ class CarStep(val carId: String) {
 }
 
 /** Practice step: the voice pack and what the practice sheet reported. */
-data class Practice(val pack: Pack, val raw: String?, val spot: Spot?)
+data class Practice(val pack: Pack, val raw: String?, val spot: Spot?) {
+    /** The example read back ("지하 2층 C37"): practice, so it must not become the first record. */
+    val example: Boolean get() = spot != null && spot.floor == Floor.Under(2) && spot.zone == "C" && spot.number == 37 && spot.pillar == null
+}
 
 @Composable
 private fun Head(text: String) = Text(text, Modifier.trimLine(31.2.sp), style = ts(26.sp, FontWeight.ExtraBold, lh = 1.2f, family = gro(800), ls = (-0.02).em))
@@ -145,9 +149,12 @@ fun StepCar(s: CarStep, link: () -> Unit, skip: () -> Unit, next: () -> Unit) = 
 fun StepPractice(p: Practice, speak: () -> Unit, save: () -> Unit, next: () -> Unit, getPack: () -> Unit = {}) {
     val placed = p.spot?.placed == true
     WScreen(null, gap = 12.dp, scroll = true, footer = {
-        if (placed) Btn("저장하고 시작", BtnKind.ACC, onClick = save)
-        Btn(if (placed) "그냥 시작" else "건너뛰기", BtnKind.GHOST, onClick = next)
-        Caption("말소리는 폰 밖으로 나가지 않아요")
+        if (p.example) Btn("시작하기", BtnKind.ACC, onClick = next)
+        else {
+            if (placed) Btn("저장하고 시작", BtnKind.ACC, onClick = save)
+            Btn(if (placed) "그냥 시작" else "건너뛰기", BtnKind.GHOST, onClick = next)
+        }
+        Caption((if (p.example) "연습이라 저장하지 않아요\n" else "") + "말소리는 폰 밖으로 나가지 않아요")
     }) {
         Steps(2)
         Head("한번 말해 보세요")

@@ -65,10 +65,11 @@ object WidgetRenderer {
     /**
      * Which cars a size shows (A안), main car first, and how many are left out ("외 N대"):
      * one row -> the main car only; two rows -> every car when there are at most two, else the main car alone.
+     * Which cars count: my cars + the main car when it is someone else's; every visible car for someone who owns none (invited family).
      */
     fun carsFor(cars: List<Car>, mainId: String?, twoRow: Boolean, meId: String? = null): Pair<List<Car>, Int> {
         val main = mainCar(cars, mainId, meId) ?: return listOf(NO_CAR) to 0
-        val pool = cars.filter { it.isMine(meId) || it.id == main.id }  // my cars + the main car when it is someone else's
+        val pool = if (cars.none { it.isMine(meId) }) cars else cars.filter { it.isMine(meId) || it.id == main.id }
         val rest = pool.sortedBy { it.order }.filter { it.id != main.id }
         return if (twoRow && pool.size <= 2) (listOf(main) + rest) to 0 else listOf(main) to rest.size
     }

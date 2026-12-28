@@ -32,7 +32,7 @@ class WidgetLayoutTest {
     private val parks = cars.associate { it.id to Park(now - 60_000, it.id, Spot(Floor.Under(2), "C", 37, "12", "엘리베이터 옆 기둥 뒤 두번째 칸"), now - 60_000, "m", "아빠", null, false, ParkState.PARKED) }
 
     private fun out(design: Design, n: Int, size: SizeF, mic: Boolean = true, strength: Int = 100, main: String? = null, scale: Float = 1f,
-                    parks: Map<String, Park?> = this.parks, wall: Int = 0xFFA9CDE6.toInt()) =
+                    parks: Map<String, Park?> = this.parks, wall: Int = 0xFFA9CDE6.toInt(), cars: List<Car> = this.cars) =
         WidgetRenderer.draw(ctx, WidgetSpec(7, Shape.ROW, null, strength, Palette.default(Shape.ROW), null, design = design), cars.take(n), parks, size, 2f,
             listOf(wall), now, mic, emptySet(), main, scale)
 
@@ -46,6 +46,33 @@ class WidgetLayoutTest {
         assertEquals(listOf("c2") to 2, ids(WidgetRenderer.carsFor(cars.take(3), "c2", true)))     // three cars: main alone
         assertEquals(listOf("c0") to 0, ids(WidgetRenderer.carsFor(cars.take(1), null, true)))
         assertEquals("", WidgetRenderer.carsFor(emptyList(), null, true).first.single().id)       // placeholder car
+    }
+
+    /** r61 A2: an invited person owns no car, so every car of the group counts; someone with a car of their own keeps "mine + the main car". */
+    @Test fun withoutACarOfMyOwnEveryCarCounts() {
+        val ids = { p: Pair<List<Car>, Int> -> p.first.map { it.id } to p.second }
+        val theirs = cars.map { it.copy(ownerId = "dad") }
+        assertEquals(listOf("c0", "c1") to 0, ids(WidgetRenderer.carsFor(theirs.take(2), null, true, "me")))
+        assertEquals(listOf("c1", "c0") to 0, ids(WidgetRenderer.carsFor(theirs.take(2), "c1", true, "me")))
+        assertEquals(listOf("c0") to 2, ids(WidgetRenderer.carsFor(theirs.take(3), null, true, "me")))
+        assertEquals(listOf("c0") to 1, ids(WidgetRenderer.carsFor(theirs.take(2), null, false, "me")))
+        val mixed = theirs.take(3) + cars[3].copy(ownerId = "me")
+        assertEquals(listOf("c3") to 0, ids(WidgetRenderer.carsFor(mixed, null, true, "me")))
+        assertEquals(listOf("c0", "c3") to 0, ids(WidgetRenderer.carsFor(mixed, "c0", true, "me")))
+    }
+
+    /** Three or more cars on a two-row widget: one car, and how many are not shown, at every size, also with a long name or large text. */
+    @Test fun twoRowsSayHowManyCarsAreLeftOut() {
+        val long = listOf(cars[0].copy(name = "우리 가족 큰 카니발")) + cars.drop(1)
+        for (d in Design.values()) for (cs in listOf(cars, long)) for (scale in listOf(1f, 1.3f))
+            for (size in listOf(SizeF(164f, 200f), SizeF(246f, 200f), SizeF(328f, 200f), SizeF(180f, 150f), SizeF(420f, 150f), SizeF(410f, 230f))) {
+                val tag = "$d ${cs[0].name} $size scale=$scale"
+                val o = out(d, 3, size, scale = scale, cars = cs)
+                assertTrue("$tag: ${o.texts.map { it.text }}", o.texts.any { it.text.endsWith("외 2대") })
+                for (i in o.texts.indices) for (j in i + 1 until o.texts.size)
+                    assertTrue("$tag '${o.texts[i].text}' on '${o.texts[j].text}'", overlap(o.texts[i].rect, o.texts[j].rect) < 2f)
+                assertFalse(tag, out(d, 1, size, scale = scale, cars = cs).texts.any { it.text.contains("외 ") })
+            }
     }
 
     @Test fun mainCarFallsBackToFirst() {

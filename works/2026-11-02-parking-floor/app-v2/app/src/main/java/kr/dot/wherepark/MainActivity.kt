@@ -287,7 +287,7 @@ class MainActivity : ComponentActivity() {
             fixMic = { listen(null) }, addGroup = { startActivity(Intent(this, AddGroupActivity::class.java)) },
             addCar = ::addCar, linkBt = { id -> linkBt(id) { tick++ } },
             invite = { startActivity(Intent(this, InviteActivity::class.java).putExtra("groupId", it)) },
-            answered = { key -> Prefs.put(this, key, "1"); tick++ }, placeWidget = { pinWidget(this) },
+            answered = { key -> HomeData.answer(this, key, System.currentTimeMillis()); tick++ }, placeWidget = { pinWidget(this) },
             makeGroup = { startActivity(Intent(this, AddGroupActivity::class.java).putExtra(AddGroupActivity.CREATE, true)) },
             haveInvite = { startActivity(Intent(this, JoinActivity::class.java)) },
             closeRemoved = { GroupStore.dismissRemoved(this); tick++ },

@@ -161,6 +161,8 @@ class AppShots {
     @Test fun adBusy() = ad("ad-busy", kr.dot.wherepark.ads.AdAsk.car2 {}, busy = true, none = false)
     @Test fun adNone() = ad("ad-none", kr.dot.wherepark.ads.AdAsk.shape(kr.dot.wherepark.core.Look(0, 0), "럭셔리") {}, busy = false, none = true)
 
+    /** r61 A1: sat in for a moment, never moved it. */
+    @Test fun detailLeft() = phone("detail-left", qualifiers = "w326dp-h706dp-port-xhdpi") { DetailScreen(white, wPark.copy(state = ParkState.LEFT, leftAt = at(20, 16, 20)), null, now, DetailActions()) }
     @Test fun detail() = phone("detail") { DetailScreen(white, wPark, null, now, DetailActions()) }
 
     @Test fun plate() = phone("plate", bar = Color.White) { PlateScreen(white, false) {} }
@@ -183,6 +185,7 @@ class AppShots {
     @Test fun onboarding3() = phone("ob3-practice") {
         StepPractice(Practice(Pack.READY, raw = "지하 2층 C 37", spot = SpotParser.parse("지하 2층 C 37").spot), {}, {}, {})
     }
+    @Test fun onboarding3Other() = phone("ob3-practice-other") { StepPractice(Practice(Pack.READY, "지하 3층 D 12", SpotParser.parse("지하 3층 D 12").spot), {}, {}, {}) }
     @Test fun onboarding3Loading() = phone("ob3-loading") { StepPractice(Practice(Pack.LOADING, null, null), {}, {}, {}) }
     @Test fun onboarding3Missing() = phone("ob3-missing") { StepPractice(Practice(Pack.MISSING, null, null), {}, {}, {}) }
     @Test fun onboarding3NoFloor() = phone("ob3-nofloor") { StepPractice(Practice(Pack.READY, "안녕하세요", SpotParser.parse("안녕하세요").spot), {}, {}, {}) }

@@ -24,7 +24,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
@@ -161,7 +160,7 @@ data class HomeData(
     val others: List<Pair<Car, String>> = emptyList(), val meId: String? = null,
     /** A group of mine with nobody else in it yet (the "아직 혼자예요" band). */
     val soloGroup: Group? = null,
-    /** Offers made once, one at a time, gone when answered: put the widget out, show it to the family; [askBt] = the one car that asks about Bluetooth. */
+    /** Offers made once (the widget one twice, [widgetOpen]), one at a time, gone when answered: put the widget out, show it to the family; [askBt] = the one car that asks about Bluetooth. */
     val askWidget: Boolean = false, val askGroup: Boolean = false, val askBt: String? = null,
 ) {
     companion object {
@@ -169,6 +168,16 @@ data class HomeData(
         const val ASK_GROUP = "wp_ask_group"
         const val ASK_BT = "wp_ask_bt"
         private fun open(ctx: Context, key: String) = Prefs.sp(ctx).getString(key, null) == null
+
+        /** The widget offer: until [나중에], then once more after the next spot I save myself ([parks] = the cars' latest records). */
+        internal fun widgetOpen(ctx: Context, parks: Collection<Park?>, me: String?): Boolean {
+            val v = Prefs.sp(ctx).getString(ASK_WIDGET, null) ?: return true
+            val later = v.toLongOrNull() ?: return false
+            return parks.any { it != null && it.atMs > later && !it.byOther && (it.byId.isEmpty() || it.byId == me) }
+        }
+
+        /** An offer was turned down. The widget one keeps when, the first time ([widgetOpen]); after the second it is over. */
+        fun answer(ctx: Context, key: String, now: Long) = Prefs.put(ctx, key, if (key != ASK_WIDGET) "1" else if (open(ctx, key)) now else "never")
 
         fun load(ctx: Context, now: Long, micReady: Boolean): HomeData {
             val all = CarStore.cars(ctx)
@@ -181,7 +190,7 @@ data class HomeData(
                 mine, parks, pend, all.filter { CarLinkStore.address(ctx, it.id) != null }.map { it.id }.toSet(), micReady, now,
                 GroupStore.removed(ctx), CarResolver.resolve(null, null, null, all, ParkStore.lastUsedCarId(ctx), me), others, me,
                 GroupStore.groups(ctx).firstOrNull { it.members.size <= 1 },
-                askWidget = all.isNotEmpty() && open(ctx, ASK_WIDGET) && AppWidgetManager.getInstance(ctx).isRequestPinAppWidgetSupported && WidgetReceiver.realIds(ctx).isEmpty(),
+                askWidget = all.isNotEmpty() && widgetOpen(ctx, parks.values, me) && AppWidgetManager.getInstance(ctx).isRequestPinAppWidgetSupported && WidgetReceiver.realIds(ctx).isEmpty(),
                 askGroup = all.isNotEmpty() && open(ctx, ASK_GROUP) && GroupStore.groups(ctx).isEmpty(),
                 askBt = mine.firstOrNull()?.id?.takeIf { open(ctx, ASK_BT) && mine.none { CarLinkStore.address(ctx, it.id) != null } },
             )
@@ -200,7 +209,7 @@ class AppActions(
     val addCar: () -> Unit = {},
     val invite: (String) -> Unit = {},
     val linkBt: (String) -> Unit = {},
-    /** An offer was turned down ([HomeData.ASK_WIDGET]…): it does not come back. */
+    /** An offer was turned down ([HomeData.ASK_WIDGET]…), see [HomeData.answer]. */
     val answered: (String) -> Unit = {},
     val placeWidget: () -> Unit = {},
     val makeGroup: () -> Unit = {},
@@ -271,23 +280,19 @@ fun HomeCard(car: Car, park: Park?, ui: CardUi, acts: AppActions, big: Boolean =
     }
 }
 
-/** "내릴 때 물어봐 드릴까요?" on one car of mine until it is answered; with a big font the answers get their own line. */
+/** The Bluetooth question on one car of mine until it is answered: what it is for, then the answers on their own line (two with a huge font). */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun BtAsk(link: () -> Unit, no: () -> Unit) {
-    val answers: @Composable () -> Unit = {
-        Row {
-            Box(Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = link).padding(horizontal = 10.dp), Alignment.Center) { Text("연결", style = ts(13.5.sp, FontWeight.Bold)) }
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(10.dp)).background(Wp.BG).padding(start = 10.dp)) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(top = 4.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Ic("bt", 16.dp, Wp.MU)
+            Text("차에서 내리면 어디 댔는지 물어볼까요?", Modifier.weight(1f), style = ts(13.5.sp))
+        }
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            Box(Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = link).padding(horizontal = 10.dp), Alignment.Center) { Text("블루투스 연결", style = ts(13.5.sp, FontWeight.Bold)) }
             Box(Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = no).padding(horizontal = 8.dp), Alignment.Center) { Text("괜찮아요", style = ts(13.5.sp, color = Wp.MU)) }
         }
-    }
-    val big = LocalDensity.current.fontScale > 1.15f
-    Column(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(10.dp)).background(Wp.BG).padding(start = 10.dp)) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Ic("bt", 16.dp, Wp.MU)
-            Text("내릴 때 물어봐 드릴까요?", Modifier.weight(1f), style = ts(13.5.sp))
-            if (!big) answers()
-        }
-        if (big) Box(Modifier.align(Alignment.End)) { answers() }
     }
 }
 

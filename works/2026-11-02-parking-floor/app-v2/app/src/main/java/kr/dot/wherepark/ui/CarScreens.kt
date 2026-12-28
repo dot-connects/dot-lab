@@ -68,7 +68,10 @@ class DetailActions(
 fun DetailScreen(car: Car, park: Park?, photo: File?, now: Long, a: DetailActions, driver: Boolean = true, iDrive: Boolean = false) =
     WScreen(car.name, onBack = a.back, scroll = true, footer = {
         Btn("새 자리 말하기", BtnKind.DARK, onClick = a.speak)
-        if (park != null && park.state != ParkState.LEFT) {   // LEFT: [새 자리 말하기] already answers "어디 댔어요"
+        if (park != null && park.state == ParkState.LEFT) {
+            // the one who drove got out where the car stood before: the old spot in words, so nobody brings back a wrong one
+            if (driver) park.spot.big().let { (x, y) -> Btn("${"$x $y".trim().ifEmpty { "그 자리" }} 그대로 있어요", BtnKind.GHOST, onClick = a.untook) }
+        } else if (park != null) {
             val driving = park.state == ParkState.DRIVING
             // pressed by mistake, or a wrong Bluetooth: the one who has the car can take it back
             if (iDrive) Btn("가져갔어요 되돌리기", BtnKind.GHOST, onClick = a.untook)
@@ -91,7 +94,7 @@ fun DetailScreen(car: Car, park: Park?, photo: File?, now: Long, a: DetailAction
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(Modifier.weight(1f)) { WhoLine(if (park.byOther) HomeCards.OTHER_GROUP else park.byName.ifBlank { null }, HomeCards.whenFull(park.atMs, now) + when (park.state) {
                     ParkState.DRIVING -> " · 운행 중"
-                    ParkState.LEFT -> " · ${HomeCards.hm(park.leftAt ?: park.atMs)} 내림 · " + if (driver) "어디 댔는지 말해 주세요" else "위치 미입력"
+                    ParkState.LEFT -> "\n${HomeCards.hm(park.leftAt ?: park.atMs)} 내림 · 위치 미입력"   // its own line: beside the car it broke in the middle
                     else -> " · " + HomeCards.ago(park.atMs, now)
                 }) }
                 CarImage(CarArt.lookOf(LocalContext.current, car), Modifier.width(96.dp).height(60.dp))

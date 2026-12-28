@@ -122,11 +122,15 @@ object ExitNotifier {
         SyncQueue.add(ctx, Op.State(p.carId, ParkState.DRIVING, parkId = p.id))
     }
 
-    /** [가져갔어요] pressed by mistake: the same record stands parked again (saving it also forgets the drive on this phone). */
+    /**
+     * The car did not go anywhere: [가져갔어요] pressed by mistake, or sat in it for a moment ("내림", [B2 C 37 그대로 있어요]). The same
+     * record stands parked again (saving it also forgets the drive on this phone); the family's phones take it as a drive called off.
+     */
     fun untook(ctx: Context, carId: String) = synchronized(SyncQueue) {
-        val p = ParkStore.latest(ctx, carId)?.takeIf { it.state == ParkState.DRIVING } ?: return@synchronized
-        ParkStore.save(ctx, p.copy(state = ParkState.PARKED, drivingBy = null, drivingById = null))
+        val p = ParkStore.latest(ctx, carId)?.takeIf { it.state != ParkState.PARKED } ?: return@synchronized
+        ParkStore.save(ctx, p.copy(state = ParkState.PARKED, drivingBy = null, drivingById = null, leftAt = null))
         SyncQueue.add(ctx, Op.State(carId, ParkState.PARKED, parkId = p.id))
+        cancel(ctx, carId)   // "어디에 댔어요?" is answered
     }
 
     /** A new park (or a server value that is not DRIVING) ends the drive: an old drivingAt must not match a later one. It also resets the 30-minute spacing. */

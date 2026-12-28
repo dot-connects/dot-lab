@@ -232,6 +232,46 @@ class GroupScreensTest {
         assertFalse(data().askGroup); assertNull(data().askBt)
     }
 
+    // r61 A4: [나중에] comes back once, after the next spot I save myself; the second time it is over
+    @Test fun laterOnTheWidgetOfferAsksOnceMoreAfterMyNextSave() {
+        fun open(vararg p: Park?) = HomeData.widgetOpen(ctx, p.toList(), "me")
+        val before = park("a", 1_000).copy(byId = "me")
+        assertTrue(open(before))
+        HomeData.answer(ctx, HomeData.ASK_WIDGET, 2_000)
+        assertFalse(open(before)); assertFalse(open(null))
+        assertFalse(open(park("a", 3_000)))                                       // the family saved, not me
+        assertFalse(open(park("a", 3_000, byOther = true).copy(byId = "")))       // nor someone from another group
+        assertTrue(open(park("a", 3_000).copy(byId = "me")))
+        assertTrue(open(park("a", 3_000).copy(byId = "")))                        // saved before I was in a group
+        HomeData.answer(ctx, HomeData.ASK_WIDGET, 4_000)
+        assertFalse(open(park("a", 5_000).copy(byId = "me")))
+        HomeData.answer(ctx, HomeData.ASK_WIDGET, 6_000)
+        assertFalse(open(park("a", 7_000).copy(byId = "me")))
+    }
+
+    // r61 A3: the example said back is practice, not a parking spot
+    @Test fun onlyTheExampleItselfIsPractice() {
+        fun p(raw: String) = Practice(Pack.READY, raw, kr.dot.wherepark.core.SpotParser.parse(raw).spot).example
+        listOf("지하 2층 C37", "지하 2층 C 37", "지하 2층 C 37번").forEach { assertTrue(it, p(it)) }
+        listOf("지하 3층 C 37", "지하 2층 C 38", "지하 2층 D 37", "지하 2층", "안녕하세요").forEach { assertFalse(it, p(it)) }
+        var saved = 0; var started = 0
+        rule.setContent { StepPractice(Practice(Pack.READY, "지하 2층 C 37", kr.dot.wherepark.core.SpotParser.parse("지하 2층 C 37").spot), {}, { saved++ }, { started++ }) }
+        rule.onNodeWithText("저장하고 시작").assertDoesNotExist()
+        rule.onNodeWithText("시작하기").performScrollTo().performClick()
+        assertEquals(0, saved); assertEquals(1, started)
+    }
+
+    // r61 A1
+    @Test fun onlyTheOneWhoDroveMaySayTheCarStillStandsThere() {
+        val left = park("a", 1_000, state = ParkState.LEFT)
+        val driver = androidx.compose.runtime.mutableStateOf(true); var back = 0
+        rule.setContent { DetailScreen(mine("a", "흰 차"), left, null, 2_000, DetailActions(untook = { back++ }), driver = driver.value) }
+        rule.onNodeWithText("B2 C 37 그대로 있어요").performScrollTo().performClick()
+        assertEquals(1, back)
+        driver.value = false
+        rule.onNodeWithText("B2 C 37 그대로 있어요").assertDoesNotExist()
+    }
+
     @Test fun onlyMyCarAsksAboutBluetoothAndOnlyWhileNoneIsLinked() {
         CarStore.upsert(ctx, theirs("b", "엄마 차", "엄마", "g1"))
         assertNull(HomeData.load(ctx, 0L, true).askBt)

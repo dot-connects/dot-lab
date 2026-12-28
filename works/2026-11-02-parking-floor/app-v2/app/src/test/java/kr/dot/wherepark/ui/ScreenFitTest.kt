@@ -12,6 +12,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.hasScrollAction
 import kr.dot.wherepark.core.Floor
 import kr.dot.wherepark.core.Park
@@ -36,12 +37,13 @@ class ScreenFitTest {
     @get:Rule val rule = createComposeRule()
     private val ctx get() = Kit.ctx()
     private val c37 = Spot(Floor.Under(2), "C", 37, null, null)
+    private val d12 = Spot(Floor.Under(3), "D", 12, null, null)
 
     @Before fun setUp() { Kit.reset(FakeNet(), mutableListOf()) }
 
     @Config(qualifiers = "w360dp-h640dp-port")
     @Test fun practiceResultKeepsTheFinishButtonsOnScreen() {
-        rule.setContent { WpTheme(bigText = true) { StepPractice(Practice(Pack.READY, raw = "지하 2층 C 37", spot = c37), {}, {}, {}) } }
+        rule.setContent { WpTheme(bigText = true) { StepPractice(Practice(Pack.READY, raw = "지하 3층 D 12", spot = d12), {}, {}, {}) } }
         rule.onNodeWithText("저장하고 시작").assertIsDisplayed()
         rule.onNodeWithText("그냥 시작").assertIsDisplayed()
     }
@@ -55,10 +57,28 @@ class ScreenFitTest {
         rule.onNodeWithText("가져갔어요").assertIsDisplayed()
     }
 
+    /** r61 A5: a 326 dp phone at a 200 % font: both answers stay whole and inside the card. */
+    @Config(qualifiers = "w326dp-h1200dp-port")
+    @Test fun bluetoothQuestionFitsANarrowPhoneWithAHugeFont() {
+        val park = Park(1, "w", c37, 1, "m1", "나", null, false, ParkState.PARKED)
+        rule.setContent {
+            val d = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, 2f)) {
+                Box(Modifier.fillMaxSize()) { HomeCard(Kit.car("w"), park, HomeCards.of(park, false, true, false, 60_000), AppActions(), askBt = true) }
+            }
+        }
+        val root = rule.onRoot().fetchSemanticsNode().boundsInRoot
+        val line = rule.onNodeWithText("괜찮아요").fetchSemanticsNode().boundsInRoot
+        listOf("블루투스 연결", "괜찮아요").forEach {
+            val b = rule.onNodeWithText(it).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            org.junit.Assert.assertTrue("$it $b", b.right <= root.right && b.height <= line.height + 1f)   // not broken over two lines
+        }
+    }
+
     @Config(qualifiers = "w640dp-h360dp-land")
     @Test fun landscapePracticeStepReachesEveryButton() {
         // short window: the buttons join the page scroll instead of being cut off
-        rule.setContent { StepPractice(Practice(Pack.READY, raw = "지하 2층 C 37", spot = c37), {}, {}, {}) }
+        rule.setContent { StepPractice(Practice(Pack.READY, raw = "지하 3층 D 12", spot = d12), {}, {}, {}) }
         rule.onNodeWithText("저장하고 시작").assert(hasAnyAncestor(hasScrollAction()))
         rule.onNodeWithText("그냥 시작").assert(hasAnyAncestor(hasScrollAction()))
     }
