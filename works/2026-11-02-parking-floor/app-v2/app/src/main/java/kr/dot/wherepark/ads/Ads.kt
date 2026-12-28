@@ -150,7 +150,7 @@ class AdAsk(val key: String, val title: String, val body: String, val ok: String
 
         fun shape(look: Look, name: String, reward: () -> Unit) =
             AdAsk("shape:${look.shape}", "$name 모양을 열까요?", "짧은 광고 하나 보면 이 모양을 계속 쓸 수 있어요.", "광고 보고 열기", look = look, pass = false, reward = reward)
-        fun car2(reward: () -> Unit) = AdAsk(CAR, "두 번째 차를 추가할까요?", "짧은 광고 하나 보면 추가할 수 있어요.", "광고 보고 추가", "car", reward = reward)
+        fun car2(reward: () -> Unit) = AdAsk(CAR, "차를 한 대 더 추가할까요?", "짧은 광고 하나 보면 추가할 수 있어요.", "광고 보고 추가", "car", reward = reward)
         fun invite(groupId: String, cancel: () -> Unit, reward: () -> Unit) =
             AdAsk(inviteKey(groupId), "가족을 한 명 더 초대할까요?", "짧은 광고 하나 보면 초대 링크가 만들어져요.", "광고 보고 초대", "person", cancel = cancel, reward = reward)
         fun group(reward: () -> Unit) = AdAsk(GROUP, "새 그룹을 만들까요?", "짧은 광고 하나 보면 만들 수 있어요.", "광고 보고 만들기", "group", reward = reward)
@@ -168,6 +168,7 @@ class AdGate(private val load: (Activity, (Ad?) -> Unit) -> Unit = Rewarded::loa
     var none by mutableStateOf(false); private set
     var say: (String) -> Unit = {}
     private var run = 0   // answers of an older run are ignored
+    private var showing = false   // the ad is on screen: the wait for it is over
 
     /** Opens the sheet, or does the job at once when its ad was already watched. */
     fun request(ctx: Context, a: AdAsk) { if (AdTicket.has(ctx, a.key)) a.reward() else { ask = a; busy = false; none = false } }
@@ -175,6 +176,7 @@ class AdGate(private val load: (Activity, (Ad?) -> Unit) -> Unit = Rewarded::loa
     fun start(act: Activity) {
         val a = ask ?: return
         if (busy) return
+        if (AdTicket.has(act, a.key)) { end(); return a.reward() }   // watched already: [다시 해 보기] must not ask for another
         busy = true; none = false
         val mine = ++run
         load(act) answer@{ ad ->
@@ -184,6 +186,7 @@ class AdGate(private val load: (Activity, (Ad?) -> Unit) -> Unit = Rewarded::loa
                 !visible(act) -> { run++; busy = false }
                 else -> {
                     var earned = false
+                    showing = true
                     ad.show(act, earned = { earned = true; AdTicket.add(act, a.key) },
                         closed = { if (mine == run) { end(); if (earned) a.reward() else { a.cancel(); say("광고를 끝까지 보면 열려요") } } },
                         failed = { if (mine == run) noAd() })
@@ -194,11 +197,12 @@ class AdGate(private val load: (Activity, (Ad?) -> Unit) -> Unit = Rewarded::loa
 
     fun cancel() { val a = ask ?: return; end(); a.cancel() }
 
-    /** Waited long enough: the same as no ad. */
-    fun giveUp() { if (busy) noAd() }
+    /** Waited long enough for an ad to load: the same as no ad. The time an ad itself takes does not count. */
+    fun giveUp() { if (busy && !showing) noAd() }
 
-    private fun end() { run++; ask = null; busy = false; none = false }
+    private fun end() { run++; ask = null; busy = false; none = false; showing = false }
     private fun noAd() {
+        showing = false
         val a = ask ?: return
         if (a.pass) { end(); say(PASSED); a.reward() } else { run++; busy = false; none = true }
     }

@@ -75,7 +75,7 @@ object HomeCards {
     private val ZONE: ZoneId = ZoneId.of("Asia/Seoul")
     const val OTHER_GROUP = "다른 그룹"
     const val EMPTY = "아직 기록이 없어요. 마이크를 눌러 말해 보세요"
-    const val NOMIC = "마이크 권한 · 음성팩이 필요해요"
+    const val NOMIC = "마이크 · 음성 파일이 필요해요"
 
     fun days(atMs: Long, nowMs: Long): Long =
         ChronoUnit.DAYS.between(Instant.ofEpochMilli(atMs).atZone(ZONE).toLocalDate(), Instant.ofEpochMilli(nowMs).atZone(ZONE).toLocalDate())
@@ -335,12 +335,12 @@ fun HomeScreen(d: HomeData, acts: AppActions) = WScreen(null, gap = 10.dp, foote
         }
         d.cars.forEach { c ->
             val p = d.parks[c.id]
-            HomeCard(c, p, HomeCards.of(p, c.id in d.pending, d.micReady, c.id in d.linked, d.now, p?.iAmDriver(d.meId) ?: true), acts, askBt = c.id == d.askBt)
+            HomeCard(c, p, HomeCards.of(p, c.id in d.pending, d.micReady, c.id in d.linked && p?.iDrive(d.meId) == true, d.now, p?.iAmDriver(d.meId) ?: true), acts, askBt = c.id == d.askBt)
         }
         var all by remember { mutableStateOf(false) }
         (if (all) d.others else d.others.take(3)).forEach { (c, label) ->
             val p = d.parks[c.id]
-            HomeCard(c, p, HomeCards.of(p, c.id in d.pending, d.micReady, c.id in d.linked, d.now, false), acts, label = label)
+            HomeCard(c, p, HomeCards.of(p, c.id in d.pending, d.micReady, c.id in d.linked && p?.iDrive(d.meId) == true, d.now, false), acts, label = label)
         }
         if (!all && d.others.size > 3) Btn("${d.others.size - 3}대 더 보기", BtnKind.GHOST, h = 44.dp, size = 14.sp, onClick = { all = true })
     }

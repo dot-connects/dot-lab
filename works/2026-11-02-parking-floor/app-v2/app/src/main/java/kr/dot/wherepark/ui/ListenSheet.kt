@@ -352,7 +352,7 @@ private fun Saved(m: ListenModel, s: Sheet.Saved, f: Faces, acts: SheetActions) 
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text("되돌리기", Modifier.weight(1f), style = ts(14.5.sp, FontWeight.Bold))
-            if (!bigFont()) Text("앞 자리로 돌아가요", style = ts(13.5.sp, color = MU))
+            if (!bigFont() && m.hasEarlier(s.park)) Text("이전 자리로 돌아가요", style = ts(13.5.sp, color = MU))
         } else if (left > 0 && !m.held) Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(SF).clickable(onClick = m::undo).padding(start = 14.dp, end = 14.dp, bottom = 10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -454,7 +454,7 @@ private fun Manual(m: ListenModel, s: Sheet.Manual, f: Faces, acts: SheetActions
         ManualWhy.FAILED -> "잘 안 들렸어요" to "골라서 넣어 주세요"
         ManualWhy.EDIT -> "고치기" to "바꿀 곳을 골라 주세요"
         ManualWhy.NO_MIC -> "마이크가 꺼져 있어요" to "골라서 넣어 주세요"
-        ManualWhy.NO_PACK -> "음성팩이 없어요" to "골라서 넣어 주세요"
+        ManualWhy.NO_PACK -> "음성 파일이 없어요" to "골라서 넣어 주세요"
         ManualWhy.NO_RECOGNIZER -> "이 폰에선 말로 저장할 수 없어요" to "골라서 넣어 주세요"
     }
     Body(top = 10.dp, bottom = 18.dp, gap = 10.dp) {
@@ -471,7 +471,7 @@ private fun Manual(m: ListenModel, s: Sheet.Manual, f: Faces, acts: SheetActions
         }
         if (s.why == ManualWhy.NO_PACK) {
             if (s.downloading) Text("다 받으면 다시 열어 주세요", style = ts(13.5.sp, color = MU))
-            else Pill("Wi-Fi에서 음성팩 받기", acts.downloadPack, size = 13.5.sp, modifier = Modifier.fillMaxWidth())
+            else Pill("음성 파일 받기(38MB)", acts.downloadPack, size = 13.5.sp, modifier = Modifier.fillMaxWidth())
         }
         if (s.floors.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text("이 차가 썼던 층", style = ts(12.5.sp, color = MU))

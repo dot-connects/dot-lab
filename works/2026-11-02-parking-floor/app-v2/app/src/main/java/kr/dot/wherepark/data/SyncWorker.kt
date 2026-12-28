@@ -12,12 +12,16 @@ class SyncWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params) {
     override fun doWork(): Result = if (SyncEngine.run(applicationContext)) Result.success() else Result.retry()
 }
 
-/** Contracts section 3 in one place; SyncWorker is a thin shell so tests can call [run] with a fake Api.transport. */
+/**
+ * Contracts section 3 in one place; SyncWorker is a thin shell so tests can call [run] with a fake Api.transport.
+ * [run], [pull] and Push.pullAndNotify hold this object's lock: one exchange at a time, so nothing is sent twice and an older answer
+ * never lands after a newer one. It is always taken before SyncQueue's lock, never inside it, and never on the main thread.
+ */
 object SyncEngine {
     @Volatile var notify: (Context, String) -> Unit = ::postNotice
 
     /** true = done (also when there is nothing to do), false = retry later. The only place a family is created (from pendingGroup). */
-    fun run(ctx: Context): Boolean {
+    @Synchronized fun run(ctx: Context): Boolean {
         if (!GroupStore.joined(ctx)) return true
         var guard = 0
         while (guard++ < 1000) {
@@ -36,7 +40,7 @@ object SyncEngine {
     }
 
     /** GET state, merge unless the queue changed meanwhile. */
-    fun pull(ctx: Context): Boolean {
+    @Synchronized fun pull(ctx: Context): Boolean {
         val gen = SyncQueue.generation(ctx)
         val st = Api.state(ctx).getOrNull() ?: return false
         return Merge.state(ctx, st, gen).also { if (it) WidgetRefresh.request(ctx) }

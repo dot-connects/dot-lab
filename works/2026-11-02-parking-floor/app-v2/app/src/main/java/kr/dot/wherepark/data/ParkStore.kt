@@ -25,13 +25,14 @@ object ParkStore {
         Prefs.put(ctx, KEY, o)
     }
 
-    /** Same id as the latest = a fix, replaces it; otherwise a new record on top. */
+    /** Same id as the latest = a fix, replaces it; otherwise a new record on top. Everything this phone does itself to a spot comes through here or [undo]. */
     fun save(ctx: Context, p: Park) = synchronized(SyncQueue) {
         val h = history(ctx, p.carId).toMutableList()
         if (h.firstOrNull()?.id == p.id) h[0] = p else h.add(0, p)
         write(ctx, p.carId, h)
         if (p.state != ParkState.DRIVING) kr.dot.wherepark.car.ExitNotifier.clearDriving(ctx, p.carId)
         Prefs.put(ctx, "wp_last_car", p.carId)
+        kr.dot.wherepark.family.Push.withdrawAll(ctx, p.carId)
     }
 
     /** Server value is canon: an id already in the history rolls the newer entries off, a new id goes on top. */
@@ -53,6 +54,7 @@ object ParkStore {
         val prev = h.getOrNull(1)
         write(ctx, carId, h.drop(1))
         kr.dot.wherepark.car.ExitNotifier.clearDriving(ctx, carId)  // an undone drive must not leave a stale drivingAt
+        kr.dot.wherepark.family.Push.withdrawAll(ctx, carId)
         SyncQueue.dropKey(ctx, "park:$carId")
         if (!sendStarted(ctx, undone.id)) {
             if (prev != null) SyncQueue.add(ctx, Op.PutPark(prev))

@@ -129,19 +129,26 @@ object Push {
     }
 
     /** One generation-guarded pull, then widget refresh; Merge.state posts the notices. false = retry. */
-    fun pullAndNotify(ctx: Context): Boolean {
+    fun pullAndNotify(ctx: Context): Boolean = synchronized(SyncEngine) {
         val gen = SyncQueue.generation(ctx)
         val st = Api.state(ctx).getOrNull() ?: return false
         if (Merge.state(ctx, st, gen)) WidgetRefresh.request(ctx)  // false = queue changed: the next pull merges and notifies
-        return true
+        true
     }
 
-    /** What this phone knew right before a merge. */
-    class Seen(val parks: Map<String, kr.dot.wherepark.core.Park?>, val members: Set<String>)
+    private fun parkId(carId: String) = "p$carId".hashCode()
+    private fun driveId(carId: String) = "d$carId".hashCode()
+
+    /** This phone changed the spot itself: what it was told about the car before is old. */
+    fun withdrawAll(ctx: Context, carId: String) { withdraw(ctx, parkId(carId)); withdraw(ctx, driveId(carId)) }
+
+    /** What this phone knew right before a merge; [pending] = cars it changed itself and has not sent yet. Read under the queue lock. */
+    class Seen(val parks: Map<String, kr.dot.wherepark.core.Park?>, val members: Set<String>, val pending: Set<String>)
 
     fun seen(ctx: Context) = Seen(
         CarStore.cars(ctx).associate { it.id to ParkStore.latest(ctx, it.id) },
         GroupStore.groups(ctx).flatMap { g -> g.members.map { it.id } }.toSet(),
+        SyncQueue.pendingParks(ctx),
     )
 
     /** Notices for what a merge brought in, against [before]. Called by Merge.state for every pull path. */
@@ -156,23 +163,27 @@ object Push {
         st.cars.forEach { car ->
             val p = st.parks[car.id]
             val old = oldParks[car.id]
-            val parkId = "p${car.id}".hashCode(); val driveId = "d${car.id}".hashCode()
+            val parkId = parkId(car.id); val driveId = driveId(car.id)
+            // changed here and still on its way: the server shows the spot from before it. Only another, newer record is news.
+            if (car.id in before.pending && (p == null || p.id == old?.id || p.atMs <= (old?.atMs ?: 0L))) return@forEach
             // undone: no record left, or an older one is back (the server refuses a new record older than the last). Whoever saved
             // the older one, what this phone was told about the undone record is wrong now.
             if (p == null || (old != null && old.id != p.id && p.atMs < old.atMs)) {
                 if (old != null) { withdraw(ctx, parkId); if (old.state == ParkState.DRIVING) withdraw(ctx, driveId) }
                 return@forEach
             }
-            if (old?.id == p.id && old.state == ParkState.DRIVING && p.state == ParkState.PARKED) return@forEach withdraw(ctx, driveId)  // [가져갔어요] taken back
-            val byMe = meId != null && (if (p.state == ParkState.DRIVING) (p.drivingById ?: p.byId) else p.byId) == meId
-            if (byMe) return@forEach
+            if (old?.id == p.id && old.state != ParkState.PARKED && p.state == ParkState.PARKED) return@forEach withdraw(ctx, driveId)  // the drive was taken back
             if (old?.id == p.id && old.state == p.state) {
-                // a repeat, or the same record with the spot fixed: the notice follows without a sound. No name: the server keeps
-                // who saved it, not who fixed it.
+                // a repeat, or the same record with the spot fixed: the notice follows without a sound, also for a spot I saved (my own
+                // fix is already in [old]). No name: the server keeps who saved it, not who fixed it.
                 if (p.state == ParkState.PARKED && old.spot != p.spot && enabled(ctx, "park:${car.id}"))
                     post(ctx, Notice(CH_PARK, parkId, parkTitle(p.spot, car.name), parkLine("자리를 고쳤어요", p.spot), car.id, silent = true))
                 return@forEach
             }
+            if (p.state != ParkState.PARKED) withdraw(ctx, parkId)      // the car is not there any more
+            if (p.state != ParkState.DRIVING) withdraw(ctx, driveId)    // nor on the road
+            val byMe = meId != null && (if (p.state == ParkState.DRIVING) (p.drivingById ?: p.byId) else p.byId) == meId
+            if (byMe) return@forEach
             // someone else saved where the car is: this phone's own "어디 댔어요?" question for it is answered
             if (p.state == ParkState.PARKED) kr.dot.wherepark.car.ExitNotifier.cancel(ctx, car.id)
             when (p.state) {

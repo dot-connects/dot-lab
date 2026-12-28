@@ -132,6 +132,36 @@ class ListenModelTest {
         assertEquals(1L, ParkStore.latest(ctx, "a")!!.id)
     }
 
+    // r61 review: opened from car a's widget mic, then b picked on the saved sheet
+    @Test fun sayAgainSavesTheCarPickedOnTheSheet() {
+        val m = model("a")
+        m.say("엘리베이터 옆에 댔어")
+        m.switchCar("b"); m.redo()
+        assertEquals("b", m.car!!.id)
+        m.say("지하 2층 C 1")
+        assertEquals("b", (m.state as Sheet.Saved).park.carId); assertNull(ParkStore.latest(ctx, "a"))
+    }
+
+    @Test fun sayAgainWithoutAPickStillFollowsASpokenName() {
+        val m = model()
+        m.say("엘리베이터 옆에 댔어"); m.redo()
+        m.say("회색 차 지하 2층 C 1")
+        assertEquals("b", (m.state as Sheet.Saved).park.carId)
+    }
+
+    @Test fun aSavedSheetEndsWhenItGoesOutOfSight() {
+        val m = model("a")
+        m.say("엘리베이터 옆에 댔어")
+        assertFalse(m.hidden(camera = true)); assertTrue(m.hidden(camera = false))
+        m.switchCar("b")                                    // held: ends too, everything is saved
+        assertTrue(m.hidden(camera = false))
+        m.fix()
+        assertFalse(m.hidden(camera = false))               // half-done edits stay
+        val l = model("a"); l.result("지하 2층 C 1")
+        assertTrue(l.hidden(camera = false))                // still listening: what was heard is saved, then the sheet goes
+        assertEquals(Floor.Under(2), ParkStore.latest(ctx, "a")!!.spot.floor)
+    }
+
     // the "어디에 댔어요?" notice now stays 3 hours: saving any other way has to answer it
     @Test fun savingAnswersTheExitQuestion() {
         val cancelled = mutableListOf<String>()

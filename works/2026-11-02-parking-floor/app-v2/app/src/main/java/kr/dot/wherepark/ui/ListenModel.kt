@@ -68,6 +68,7 @@ class ListenModel(
     }
 
     val practice = from == "practice"
+    private var picked: String? = null   // the car tapped on the saved sheet: [다시 말하기] stays with it
     var state: Sheet by mutableStateOf(Sheet.Listening())
     var car: Car? by mutableStateOf(resolve(null))
         private set
@@ -86,7 +87,7 @@ class ListenModel(
     val cars: List<Car> get() = CarStore.cars(ctx)
     val style: Style get() = car?.let { styleOf(ctx, it.id) } ?: Palette.default(Shape.ROW)
 
-    private fun resolve(spoken: String?): Car? = CarResolver.resolve(carId, btCarId, spoken, CarStore.cars(ctx), ParkStore.lastUsedCarId(ctx), GroupStore.me(ctx)?.id)
+    private fun resolve(spoken: String?): Car? = CarResolver.resolve(picked ?: carId, btCarId, spoken, CarStore.cars(ctx), ParkStore.lastUsedCarId(ctx), GroupStore.me(ctx)?.id)
 
     // recognizer events
 
@@ -140,6 +141,16 @@ class ListenModel(
     fun dismiss() {
         val s = state as? Sheet.Listening
         if (s != null && (s.heard.isNotBlank() || s.partial.isNotBlank())) stop() else close()
+    }
+
+    /**
+     * The sheet went out of sight. True = it is done and has to go, or it would come back on a later tap with yesterday's record: what
+     * was heard is saved, a saved record needs nothing more. Our own [camera] in front and half-done edits keep it.
+     */
+    fun hidden(camera: Boolean): Boolean = when (state) {
+        is Sheet.Listening -> { dismiss(); true }
+        is Sheet.Saved -> !camera
+        else -> false
     }
 
     private fun join(a: String, b: String) = listOf(a, b).map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" ")
@@ -205,6 +216,9 @@ class ListenModel(
     /** Floors this car used, newest first. */
     fun usedFloors(): List<Floor> = floors()
 
+    /** [되돌리기] has an earlier spot to go back to. */
+    fun hasEarlier(p: Park) = ParkStore.history(ctx, p.carId).any { it.id != p.id }
+
     /** [아니요]: the saved default was right. */
     fun keep() {
         val s = state as? Sheet.Saved ?: return
@@ -253,7 +267,7 @@ class ListenModel(
         val old = photoFile(s.park)
         val moved = if (s.photo && old.exists()) File(old.path + ".move").takeIf { old.renameTo(it) } else null
         undoPark(s.park)
-        car = to
+        car = to; picked = to.id
         save(s.park.spot, s.park.raw, null, to)
         val n = state as? Sheet.Saved ?: return
         if (moved != null) {

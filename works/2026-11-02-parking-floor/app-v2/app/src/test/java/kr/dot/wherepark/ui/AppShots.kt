@@ -78,7 +78,7 @@ class AppShots {
     private val white = Car("w", "흰 차", look("sedan", "white"), "12가 3456", 0)
     private val grey = Car("g", "회색 차", look("suv", "grey"), null, 1)
     private val wPark = Park(at(20, 14, 32), "w", Spot(Floor.Under(2), "C", 37, null, "엘리베이터 옆, 3번 출구 쪽"), at(20, 14, 32), "m1", "아빠", null, false, ParkState.PARKED)
-    private val gPark = Park(at(19, 19, 5), "g", Spot(Floor.Under(4), "A", 12, null, null), at(19, 19, 5), "m2", "엄마", null, false, ParkState.DRIVING, "엄마")
+    private val gPark = Park(at(19, 19, 5), "g", Spot(Floor.Under(1), "A", 12, null, null), at(19, 19, 5), "m2", "엄마", null, false, ParkState.DRIVING, "엄마", drivingById = "m2")
 
     @Before fun setUp() {
         Kit.reset(FakeNet(), mutableListOf())
@@ -215,7 +215,7 @@ class AppShots {
         rule.setContent {
             Box(Modifier.fillMaxSize().background(Color(0xFFECEBE8))) {
                 Box(Modifier.width(300.dp).testTag("card")) {
-                    HomeCard(car, park, HomeCards.of(park, pending, mic, CarLinkStore.address(ctx, car.id) != null, now), AppActions(), big = false, chips = false)
+                    HomeCard(car, park, HomeCards.of(park, pending, mic, CarLinkStore.address(ctx, car.id) != null && park?.iDrive("m1") == true, now), AppActions(), big = false, chips = false)
                 }
             }
         }

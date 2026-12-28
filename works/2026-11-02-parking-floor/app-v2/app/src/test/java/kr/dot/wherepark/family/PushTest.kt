@@ -242,17 +242,83 @@ class PushTest {
         assertEquals(2, posted.size)
     }
 
-    @Test fun aFixStaysQuietWhenTheAlarmIsOffOrTheSpotIsMine() {
+    @Test fun aFixStaysQuietWhenTheAlarmIsOffAndMyOwnSpotIsNotNews() {
         Push.setEnabled(ctx, "park:a", false)
         pull(with(park("a", 100))); pull(with(park("a", 100, floor = 3)))
         Push.setEnabled(ctx, "park:a", true)
-        pull(with(park("a", 200), "나", "m1")); pull(with(park("a", 200, floor = 3), "나", "m1"))
+        assertTrue(posted.isEmpty())
+        pull(with(park("a", 200), "나", "m1"))
         assertTrue(posted.isEmpty())
     }
 
     @Test fun takingBackADriveWithdrawsTheDriveNoticeAndSaysNothing() {
         val drive = JSONObject(with(park("a", 100, state = ParkState.DRIVING))).also { it.getJSONObject("parks").getJSONObject("a").put("drivingBy", "아빠").put("drivingById", "m2") }.toString()
         pull(with(park("a", 100))); pull(drive)
+        posted.clear(); withdrawn.clear()
+        pull(with(park("a", 100)))
+        assertTrue(posted.isEmpty()); assertEquals(listOf(driveNotice), withdrawn)
+    }
+
+    // r61 review: what this phone did itself is newer than what it reads back
+    private fun driving(id: Long) = JSONObject(with(park("a", id, state = ParkState.DRIVING))).also {
+        it.getJSONObject("parks").getJSONObject("a").put("drivingBy", "아빠").put("drivingById", "m2") }.toString()
+
+    @Test fun anUnsentFixOfSomeoneElsesSpotIsNotAnsweredWithTheOldSpot() {
+        pull(with(park("a", 100)))
+        val fixed = ParkStore.latest(ctx, "a")!!.let { it.copy(spot = it.spot.copy(floor = kr.dot.wherepark.core.Floor.Under(3))) }
+        ParkStore.save(ctx, fixed); SyncQueue.add(ctx, Op.PutPark(fixed))
+        posted.clear()
+        pull(with(park("a", 100)))
+        assertTrue(posted.isEmpty())
+        assertEquals(fixed.spot, ParkStore.latest(ctx, "a")!!.spot)
+    }
+
+    @Test fun anUnsentFirstSpotAnUndoAndADriveAreSkippedToo() {
+        val mine = park("a", 300)
+        ParkStore.save(ctx, mine); SyncQueue.add(ctx, Op.PutPark(mine)); withdrawn.clear()
+        pull(with(null)); pull(with(park("a", 100)))         // nothing yet, then a spot older than mine
+        assertTrue(posted.isEmpty()); assertTrue(withdrawn.isEmpty())
+        SyncQueue.dropKey(ctx, "park:a")
+        kr.dot.wherepark.car.ExitNotifier.took(ctx, mine)
+        pull(with(park("a", 300), "나", "m1"))
+        assertTrue(posted.isEmpty())
+        assertEquals(ParkState.DRIVING, ParkStore.latest(ctx, "a")!!.state)
+    }
+
+    @Test fun aNewerFamilySpotIsNewsEvenWhileMineIsUnsent() {
+        pull(with(park("a", 100)))
+        val mine = park("a", 200)
+        ParkStore.save(ctx, mine); SyncQueue.add(ctx, Op.PutPark(mine)); posted.clear()
+        pull(with(park("a", 300, floor = 4)))
+        assertEquals(listOf("B4 C 37 · 차 a"), posted.map { it.title })
+    }
+
+    @Test fun whatThisPhoneSavesOrUndoesTakesTheOldNoticesDown() {
+        pull(with(park("a", 100))); withdrawn.clear()
+        ParkStore.save(ctx, park("a", 200))
+        assertEquals(setOf(parkNotice, driveNotice), withdrawn.toSet())
+        withdrawn.clear(); ParkStore.undo(ctx, "a")
+        assertEquals(setOf(parkNotice, driveNotice), withdrawn.toSet())
+    }
+
+    @Test fun aDriveTakesTheSpotNoticeDownAndANewSpotTheDriveNotice() {
+        Push.setEnabled(ctx, "drive:a", false); Push.setEnabled(ctx, "park:a", false)   // also with the alarms off
+        pull(with(park("a", 100))); withdrawn.clear()
+        pull(driving(100))
+        assertEquals(listOf(parkNotice), withdrawn); withdrawn.clear()
+        pull(with(park("a", 200)))
+        assertEquals(listOf(driveNotice), withdrawn)
+        assertTrue(posted.isEmpty())
+    }
+
+    @Test fun someoneFixingMySpotTellsMeQuietly() {
+        pull(with(park("a", 100), "나", "m1")); assertTrue(posted.isEmpty())
+        pull(with(park("a", 100, floor = 3), "나", "m1"))
+        assertEquals(listOf("B3 C 37 · 차 a"), posted.map { it.title }); assertTrue(posted.single().silent)
+    }
+
+    @Test fun aLeftCarThatStandsWhereItWasIsNoNews() {
+        pull(with(park("a", 100))); pull(with(park("a", 100, state = ParkState.LEFT).copy(leftAt = 150)))
         posted.clear(); withdrawn.clear()
         pull(with(park("a", 100)))
         assertTrue(posted.isEmpty()); assertEquals(listOf(driveNotice), withdrawn)

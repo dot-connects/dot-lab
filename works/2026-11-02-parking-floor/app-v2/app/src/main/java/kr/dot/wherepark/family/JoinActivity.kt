@@ -247,6 +247,7 @@ internal fun NamePicker(name: String, change: (String) -> Unit) {
             Choice("직접 쓰기", own) { if (!own) { own = true; change("") } }
         }
         if (own) FieldCard("이름", name, { change(it.take(12)) }, placeholder = "할머니", size = 18.sp, valuePad = 4.dp)
+        if (name.isBlank()) Text(if (own) "이름을 써 주세요" else "이름을 먼저 골라 주세요", style = ts(13.sp, color = Wp.MU))   // why the button below is off
     }
 }
 

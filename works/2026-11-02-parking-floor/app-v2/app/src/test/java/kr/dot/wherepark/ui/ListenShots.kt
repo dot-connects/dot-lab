@@ -42,7 +42,7 @@ class ListenShots {
     /** For the store: the same sheet over the home screen it opens from. */
     private fun overHome(name: String, m: ListenModel) {
         val now = 1_798_436_160_000L
-        listOf(Kit.park("w", now - 7_440_000).copy(byName = "아빠"), Kit.park("g", now - 70_000_000, floor = 4).copy(byName = "엄마", spot = Spot(Floor.Under(4), "A", 12, null, null)))
+        listOf(Kit.park("w", now - 7_440_000).copy(byName = "아빠"), Kit.park("g", now - 70_000_000, floor = 1).copy(byName = "엄마", spot = Spot(Floor.Under(1), "A", 12, null, null)))
             .forEach { kr.dot.wherepark.data.ParkStore.setFromServer(ctx, it.carId, it) }
         kr.dot.wherepark.data.CarLinkStore.set(ctx, "w", "AA:BB")
         val d = HomeData.load(ctx, now, micReady = true).copy(soloGroup = null)

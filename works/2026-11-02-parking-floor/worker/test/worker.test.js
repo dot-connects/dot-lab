@@ -78,6 +78,7 @@ test("join and request pages say 그룹, not 가족", async () => {
 function openPage(html, ua, hash) {
   const els = {};
   const el = id => els[id] ||= { style: {}, href: "", textContent: "", addEventListener() {} };
+  ["open", "need"].forEach(el);
   const script = html.match(/<script>([\s\S]*)<\/script>/)[1];
   new Function("location", "document", "navigator", "URLSearchParams", script)(
     { search: "", hash, origin: "https://x", pathname: "/r" }, { getElementById: el }, { userAgent: ua }, URLSearchParams);
@@ -91,6 +92,8 @@ test("both pages lead to Play without the app and say so on phones that cannot r
     const ok = openPage(html, "Mozilla/5.0 (Linux; Android 14; SM-S911N)", hash);
     assert.match(ok.open.href, /^intent:\/\/.*browser_fallback_url=https%3A%2F%2Fplay\.google\.com%2Fstore%2Fapps%2Fdetails%3Fid%3Dkr\.dot\.wherepark/);
     assert.notEqual(ok.open.style.display, "none");
+    const chrome = openPage(html, "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36", hash);
+    assert.notEqual(chrome.open.style.display, "none"); assert.equal(chrome.need.textContent, "");   // the page's own text stays
     const iphone = openPage(html, "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X)", hash);
     assert.equal(iphone.open.style.display, "none"); assert.match(iphone.need.textContent, /아이폰은 아직/);
     const old = openPage(html, "Mozilla/5.0 (Linux; Android 12; SM-G981N)", hash);

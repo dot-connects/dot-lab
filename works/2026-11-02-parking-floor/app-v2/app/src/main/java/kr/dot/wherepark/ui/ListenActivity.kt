@@ -32,6 +32,7 @@ class ListenActivity : ComponentActivity() {
     private lateinit var model: ListenModel
     private var rec: SpeechRecognizer? = null
     private var shot: Pair<Park, File>? = null
+    private var inCamera = false
 
     private val micAsk = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) { Prefs.put(this, DENIALS, null); kr.dot.wherepark.data.WidgetRefresh.request(applicationContext); checkPack() } else {
@@ -42,6 +43,7 @@ class ListenActivity : ComponentActivity() {
     }
 
     private val camera = registerForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        inCamera = false
         val (p, f) = shot ?: return@registerForActivityResult
         if (ok) Thread { model.photoTaken(p, f) }.start()
     }
@@ -71,6 +73,7 @@ class ListenActivity : ComponentActivity() {
                 photo = ::takePhoto,
             ))
         }
+        inCamera = savedInstanceState?.getBoolean(IN_CAMERA) == true
         val restored = savedInstanceState?.getString(SHOT_CAR)?.let { c ->
             val id = savedInstanceState.getLong(SHOT_PARK)
             kr.dot.wherepark.data.ParkStore.history(this, c).firstOrNull { it.id == id }?.let { p -> p to File(savedInstanceState.getString(SHOT_FILE)!!) }
@@ -83,6 +86,7 @@ class ListenActivity : ComponentActivity() {
     /** Keeps the pending camera shot across a process death while the camera app is in front. */
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
+        outState.putBoolean(IN_CAMERA, inCamera)
         shot?.let { (p, f) -> outState.putString(SHOT_CAR, p.carId); outState.putLong(SHOT_PARK, p.id); outState.putString(SHOT_FILE, f.path) }
     }
 
@@ -121,7 +125,7 @@ class ListenActivity : ComponentActivity() {
         })
     }
 
-    /** Widget mics show "음성팩 필요" while the Korean pack is known missing (spec 8.3). */
+    /** Widget mics show "음성 파일 필요" while the Korean pack is known missing (spec 8.3). */
     private fun packKnown(ok: Boolean) {
         val was = Prefs.sp(this).getString(NO_PACK, null) == null
         if (was != ok) { Prefs.put(this, NO_PACK, if (ok) null else 1); kr.dot.wherepark.data.WidgetRefresh.request(applicationContext) }
@@ -144,10 +148,12 @@ class ListenActivity : ComponentActivity() {
         val p = (model.state as? Sheet.Saved)?.park ?: return
         val f = model.photoFile(p)
         shot = p to f
+        inCamera = true
         try {
             camera.launch(FileProvider.getUriForFile(this, "$packageName.files", f))
         } catch (_: ActivityNotFoundException) {
             shot = null
+            inCamera = false
         }
     }
 
@@ -165,13 +171,10 @@ class ListenActivity : ComponentActivity() {
 
     private fun best(b: Bundle?): String = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
 
-    /** Leaving mid-listen saves any heard text; camera and settings trips keep the sheet. */
+    /** Leaving saves any heard text and ends the sheet; camera and settings trips and half-done edits keep it ([ListenModel.hidden]). */
     override fun onStop() {
         super.onStop()
-        if (!isChangingConfigurations && model.state is Sheet.Listening) {
-            model.dismiss()  // saves synchronously when something was heard
-            if (!isFinishing) finish()  // a hidden leftover sheet would otherwise come back on the next widget tap
-        }
+        if (!isChangingConfigurations && model.hidden(inCamera) && !isFinishing) finish()
     }
 
     override fun onDestroy() {
@@ -184,6 +187,7 @@ class ListenActivity : ComponentActivity() {
         const val LANG = "ko-KR"
         const val DENIALS = "wp_mic_denials"
         const val NO_PACK = "wp_no_pack"
+        const val IN_CAMERA = "in_camera"
         const val SHOT_CAR = "shot_car"
         const val SHOT_PARK = "shot_park"
         const val SHOT_FILE = "shot_file"

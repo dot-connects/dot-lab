@@ -108,6 +108,36 @@ class AdGateTest {
         assertEquals(0, late.shown); assertEquals(1, done)
     }
 
+    // r61 review: the 20 s are for loading. A 30 s ad must not be given up on while it plays.
+    @Test fun theWaitStopsOnceTheAdIsOnScreen() {
+        val shape = AdAsk.shape(kr.dot.wherepark.core.Look(0, 0), "럭셔리") { done++ }
+        listOf(car(), shape).forEach { a ->
+            done = 0; said.clear()
+            val g = gate(); g.open(a)
+            val ad = FakeAd(); answer(ad)
+            g.giveUp()
+            assertEquals(0, done); assertTrue(g.busy); assertFalse(g.none)
+            ad.earned(); ad.closed()
+            assertEquals(1, done); assertNull(g.ask); assertTrue(said.isEmpty())
+        }
+    }
+
+    @Test fun theNextLoadIsTimedAgain() {
+        val g = gate(); g.open(AdAsk.shape(kr.dot.wherepark.core.Look(0, 0), "럭셔리") { done++ })
+        FakeAd().let { answer(it); it.failed() }
+        assertTrue(g.none)
+        g.start(act); g.giveUp()
+        assertTrue(g.none); assertFalse(g.busy); assertEquals(0, done)
+    }
+
+    @Test fun tryAgainUsesAnAdAlreadyWatched() {
+        val a = AdAsk.shape(kr.dot.wherepark.core.Look(0, 0), "럭셔리") { done++ }
+        val g = gate(); g.open(a); answer(null)
+        AdTicket.add(ctx, a.key)
+        g.start(act)
+        assertEquals(1, loads); assertEquals(1, done); assertNull(g.ask)
+    }
+
     @Test fun aWatchedAdStaysPaidUntilTheJobIsDone() {
         val g = gate(); g.open(invite())
         FakeAd().let { answer(it); it.earned(); it.closed() }       // ad seen, then making the invite fails offline

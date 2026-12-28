@@ -235,6 +235,27 @@ class SyncQueueTest {
         assertEquals(200, ops.size); assertEquals(200, ops.map { it.seq }.toSet().size)
     }
 
+    // r61 review: two runs at once registered a car twice; a slow old pull landed after a newer one
+    @Test fun sendingAndPullingGoOneAtATimeAndNeverHoldTheQueueLock() {
+        val c = car("c_0000000a")      // a real id: the fake server answers others before the handler
+        CarStore.upsert(ctx, c)
+        val busy = java.util.concurrent.atomic.AtomicInteger(); val most = java.util.concurrent.atomic.AtomicInteger(); val blocked = java.util.concurrent.atomic.AtomicInteger()
+        net.handler = { _, _, _, _ ->
+            most.accumulateAndGet(busy.incrementAndGet()) { a, b -> maxOf(a, b) }
+            // a save on the main thread has to get through while a request is out
+            Thread { SyncQueue.ops(ctx) }.apply { isDaemon = true; start(); join(2_000); if (isAlive) blocked.incrementAndGet() }
+            Thread.sleep(30)
+            busy.decrementAndGet()
+            500 to null
+        }
+        SyncQueue.add(ctx, Op.PutCar(c))
+        val jobs = listOf<() -> Unit>({ SyncEngine.run(ctx) }, { SyncEngine.run(ctx) }, { SyncEngine.pull(ctx) }, { kr.dot.wherepark.family.Push.pullAndNotify(ctx) })
+            .map { f -> Thread(f).apply { isDaemon = true; start() } }
+        jobs.forEach { it.join(20_000) }
+        assertFalse(jobs.any { it.isAlive })
+        assertEquals(1, most.get()); assertEquals(0, blocked.get()); assertEquals(4, net.calls.size)
+    }
+
     // row: merge discarded when the queue changed during the GET
     @Test fun pullDroppedWhenQueueChangedDuringGet() {
         CarStore.upsert(ctx, car("a"))

@@ -13,14 +13,14 @@ SHOTS = os.path.join(APP, "shots")
 BG, ICON_BG, FG, MUTED, ACC = (233, 231, 227), (205, 202, 199), (22, 22, 22), (108, 106, 102), (255, 106, 19)
 BOLD, REG = r"C:\Windows\Fonts\malgunbd.ttf", r"C:\Windows\Fonts\malgun.ttf"
 
-# (shot, headline, sub)
+# (shot, headline, sub[, how much of the picture to keep from the top])
 PICKS = [
     ("listen/store-listening-mock.png", "말하면 저장", "\"지하 2층 C 37\" 한마디면 끝이에요"),
     ("listen/store-saved-mock.png", "큰 글씨로 바로", "말소리는 폰 안에서만 글자로 바꿔요"),
     ("widget-preview.png", "가족 폰에도 바로 떠요", "앱을 안 열어도 홈 화면에 자리가 보여요"),
     ("app/home-mock.png", "우리 집 차를 한눈에", "언제 누가 어디에 댔는지"),
     ("app/detail-mock.png", "메모와 사진, 차 번호까지", "주차 기계 앞에서 번호를 크게 보여 줘요"),
-    ("app/group-mock.png", "링크만 보내면 같이 봐요", "가입은 없어요. 내 위치는 나누지 않아요"),
+    ("app/group-mock.png", "링크만 보내면 같이 봐요", "가입은 없어요. 내 위치는 나누지 않아요", 0.95),   # ends above the half-cut button
     ("app/caredit-mock.png", "우리 차랑 닮은 모양으로", "4가지는 바로, 나머지는 짧은 광고를 보고 열어요"),
 ]
 
@@ -73,13 +73,14 @@ def home(w: int, h: int) -> Image.Image:
     return im
 
 
-def shot(path: str, head: str, sub: str) -> Image.Image:
+def shot(path: str, head: str, sub: str, keep: float = 1.0) -> Image.Image:
     im = Image.new("RGB", (1080, 1920), BG)
     d = ImageDraw.Draw(im)
     for y, text, font, color in ((90, head, ImageFont.truetype(BOLD, 64), FG), (190, sub, ImageFont.truetype(REG, 38), MUTED)):
         w = d.textlength(text, font=font)
         d.text(((1080 - w) / 2, y), text, font=font, fill=color)
     raw = home(652, 1412) if path == "widget-preview.png" else Image.open(os.path.join(SHOTS, path)).convert("RGB")
+    raw = raw.crop((0, 0, raw.width, round(raw.height * keep)))
     h = 1920 - 300 - 60
     w = round(raw.width * h / raw.height)
     if w > 960:
@@ -97,6 +98,6 @@ if __name__ == "__main__":
     ic = icon()
     ic.save(os.path.join(HERE, "icon-512.png"))
     feature(ic).save(os.path.join(HERE, "feature-1024x500.png"))
-    for i, (p, h, s) in enumerate(PICKS, 1):
-        shot(p, h, s).save(os.path.join(HERE, f"shot-{i}.png"))
+    for i, pick in enumerate(PICKS, 1):
+        shot(*pick).save(os.path.join(HERE, f"shot-{i}.png"))
     print("ok", len(PICKS), "shots")

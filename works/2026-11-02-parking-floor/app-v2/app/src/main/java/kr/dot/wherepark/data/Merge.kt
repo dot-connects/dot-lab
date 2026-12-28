@@ -29,7 +29,7 @@ object Merge {
         val localOnly = CarStore.localOnly(ctx).filter { it !in serverIds }.toSet()
         val keepLocal = CarStore.cars(ctx).filter { it.id in localOnly && it.id !in deleted && it.id !in localCars }
         // pending park/undo/state ops win over the pulled park until they are sent
-        val keepPark = ops.filter { it is Op.PutPark || it is Op.Undo || it is Op.State }.map { it.carId }.toSet() + localOnly
+        val keepPark = SyncQueue.pendingParks(ctx) + localOnly
         val shares = ops.filterIsInstance<Op.Share>()
         fun withShares(c: Car) = shares.filter { it.carId == c.id }.fold(c) { acc, s -> acc.copy(groups = if (s.on) (acc.groups + s.groupId).distinct() else acc.groups - s.groupId) }
         val cars = (st.cars.filter { it.id !in deleted && it.id !in localCars }.map(::withShares) + localCars.values.map(::withShares) + keepLocal).sortedBy { it.order }

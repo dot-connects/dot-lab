@@ -4,7 +4,8 @@ const CARD = `<meta property="og:title" content="주차 자리를 같이 보자�
 <meta property="og:image" content="https://dot-connects.github.io/dot-lab/works/2026-11-02-parking-floor/page/img/og.jpg">`;
 const PLAY = "https://play.google.com/store/apps/details?id=kr.dot.wherepark";
 // iPhone and Android 12 or older cannot install the app: say so instead of a button that does nothing.
-const CHECK = `var ua = navigator.userAgent, av = (ua.match(/Android (\\d+)/) || [])[1];
+// Chrome writes "Android 10; K" on every phone (reduced user agent), so exactly that means "version unknown" and keeps the button.
+const CHECK = `var ua = navigator.userAgent, av = /Android 10; K[;)]/.test(ua) ? "" : (ua.match(/Android (\\d+)/) || [])[1];
   if (/iPhone|iPad|iPod/.test(ua) || (av && +av < 13)) {
     document.getElementById("open").style.display = "none";
     document.getElementById("need").textContent = av ? "이 폰은 안드로이드 " + av + "이에요. 어디댔어는 안드로이드 13부터 돼요" : "아이폰은 아직 안 돼요. 안드로이드 13 이상 폰에서 열어 주세요";

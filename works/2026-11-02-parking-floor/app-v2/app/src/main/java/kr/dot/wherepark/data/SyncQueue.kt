@@ -108,6 +108,9 @@ object SyncQueue {
 
     fun ops(ctx: Context): List<Op> = synchronized(this) { read(ctx).sortedWith(compareBy({ it.kind() }, { it.seq })) }
 
+    /** Cars whose spot was changed here and not sent yet: the server's copy of it is behind. */
+    fun pendingParks(ctx: Context): Set<String> = ops(ctx).filter { it is Op.PutPark || it is Op.Undo || it is Op.State }.map { it.carId }.toSet()
+
     fun generation(ctx: Context): Long = gen.get()
 
     /** Group membership changed online: a pull that started before it must not be merged. */
