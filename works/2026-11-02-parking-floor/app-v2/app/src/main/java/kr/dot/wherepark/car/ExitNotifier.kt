@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.util.Log
+import kr.dot.wherepark.core.Park
 import kr.dot.wherepark.core.ParkState
 import kr.dot.wherepark.data.CarLinkStore
 import kr.dot.wherepark.data.CarStore
@@ -36,7 +37,8 @@ object ExitNotifier {
     const val ACT_OFF = "kr.dot.wherepark.EXIT_OFF"
     const val THROTTLE_MS = 30 * 60_000L
     const val REAPPEAR_MS = 2 * 60_000L
-    const val TIMEOUT_MS = 10 * 60_000L
+    /** Unloading and walking home takes longer than 10 minutes; saving the spot or driving off removes it earlier. */
+    const val TIMEOUT_MS = 3 * 60 * 60_000L
     const val OFF_AFTER = 3
     /** A PARKED record this young means the driver just said where the car is: no "어디에 댔어요?". */
     const val FRESH_PARK_MS = 10 * 60_000L
@@ -112,6 +114,20 @@ object ExitNotifier {
 
     /** Remembers when this phone set DRIVING (also the [가져갔어요] button)so a later disappearance can be told from an old one. */
     fun markDriving(ctx: Context, carId: String) = putSlot(ctx, carId, slot(ctx, carId).put("drivingAt", now()).also { it.remove("gone"); it.remove("notified") })
+
+    /** [가져갔어요]: the same change as the Bluetooth reconnect. */
+    fun took(ctx: Context, p: Park) = synchronized(SyncQueue) {
+        markDriving(ctx, p.carId)
+        ParkStore.save(ctx, p.copy(state = ParkState.DRIVING, drivingBy = GroupStore.me(ctx)?.name))
+        SyncQueue.add(ctx, Op.State(p.carId, ParkState.DRIVING, parkId = p.id))
+    }
+
+    /** [가져갔어요] pressed by mistake: the same record stands parked again (saving it also forgets the drive on this phone). */
+    fun untook(ctx: Context, carId: String) = synchronized(SyncQueue) {
+        val p = ParkStore.latest(ctx, carId)?.takeIf { it.state == ParkState.DRIVING } ?: return@synchronized
+        ParkStore.save(ctx, p.copy(state = ParkState.PARKED, drivingBy = null, drivingById = null))
+        SyncQueue.add(ctx, Op.State(carId, ParkState.PARKED, parkId = p.id))
+    }
 
     /** A new park (or a server value that is not DRIVING) ends the drive: an old drivingAt must not match a later one. It also resets the 30-minute spacing. */
     fun clearDriving(ctx: Context, carId: String) = synchronized(SyncQueue) {

@@ -8,14 +8,8 @@ import android.content.pm.PackageManager
 import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
 import android.graphics.drawable.Icon
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Bundle
-import android.speech.RecognitionSupport
-import android.speech.RecognitionSupportCallback
-import android.speech.RecognizerIntent
-import android.speech.SpeechRecognizer
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -45,12 +39,14 @@ import kr.dot.wherepark.car.CarLink
 import kr.dot.wherepark.car.ExitNotifier
 import kr.dot.wherepark.core.Car
 import kr.dot.wherepark.ui.iAmDriver
+import kr.dot.wherepark.ui.iDrive
 import kr.dot.wherepark.family.GroupActivity
 import kr.dot.wherepark.family.AddGroupActivity
 import kr.dot.wherepark.core.isMine
 import kr.dot.wherepark.core.Park
-import kr.dot.wherepark.core.ParkState
 import kr.dot.wherepark.core.SpotParser
+import kr.dot.wherepark.ads.AdAsk
+import kr.dot.wherepark.ads.AdTicket
 import kr.dot.wherepark.core.newCarId
 import kr.dot.wherepark.core.Look
 import kr.dot.wherepark.data.Api
@@ -90,13 +86,14 @@ import kr.dot.wherepark.ui.ListenActivity
 import kr.dot.wherepark.ui.ListenModel
 import kr.dot.wherepark.ui.Onboarding
 import kr.dot.wherepark.ui.PlateScreen
+import kr.dot.wherepark.ui.Pack
 import kr.dot.wherepark.ui.Practice
+import kr.dot.wherepark.ui.VoicePack
 import kr.dot.wherepark.ui.Route
 import kr.dot.wherepark.ui.SettingsActions
 import kr.dot.wherepark.ui.SettingsScreen
 import kr.dot.wherepark.ui.Step1
 import kr.dot.wherepark.ui.StepCar
-import kr.dot.wherepark.ui.StepGroups
 import kr.dot.wherepark.ui.StepPractice
 import kr.dot.wherepark.ui.Wp
 import kr.dot.wherepark.ui.WpTheme
@@ -120,13 +117,12 @@ class MainActivity : ComponentActivity() {
     private var bigText by mutableStateOf(false)
     private var joinLaunched = false
     private var requestShown = false  // an accepted join request opens its confirm screen once per launch
-    private val carStep = CarStep(newCarId())
-    private var practice by mutableStateOf(Practice(false, null, null, null))
+    private var carStep by mutableStateOf(CarStep(newCarId()))
+    private var practice by mutableStateOf(Practice(Pack.UNKNOWN, null, null))
     private var draft: Pair<Nav.Edit, CarDraft>? = null
     private var draftLinkId: String? = null
     private var pendingShot: Pair<Park, File>? = null
-    private var rec: SpeechRecognizer? = null
-    private var packInstalled: Boolean? = null   // null = not checked yet
+    private val pack by lazy { VoicePack(this) { p -> carStep.packLoading = p == Pack.LOADING; practice = practice.copy(pack = p) } }
     private var linkAsk by mutableStateOf<Car?>(null)
     private var afterBt: (() -> Unit)? = null
     private var btPick by mutableStateOf<Pair<String, () -> Unit>?>(null)
@@ -140,15 +136,13 @@ class MainActivity : ComponentActivity() {
     private val adGate = kr.dot.wherepark.ads.AdGate()
     private fun addCar() {
         if (CarStore.mine(this).isEmpty()) go(Nav.Edit(null))
-        else adGate.ask = kr.dot.wherepark.ads.AdAsk.car2 { go(Nav.Edit(null)) }
+        else adGate.request(this, AdAsk.car2 { go(Nav.Edit(null)) })
     }
     private fun back() { if (stack.size > 1) stack = stack.dropLast(1) else finish() }
     private fun reset(n: Nav) { stack = listOf(n) }
 
-    private val notifAsk = registerForActivityResult(ActivityResultContracts.RequestPermission()) { tick++ }
-    /** Step 1: the voice-pack sheet waits for the notification answer, so the two system dialogs never stack. */
-    private val notifThenPack = registerForActivityResult(ActivityResultContracts.RequestPermission()) { tick++; checkPack(download = true, anyNetwork = true) }
-    private val micAsk = registerForActivityResult(ActivityResultContracts.RequestPermission()) { practice = practiceNow(practice.raw); tick++ }
+    private var afterNotif: (() -> Unit)? = null
+    private val notifAsk = registerForActivityResult(ActivityResultContracts.RequestPermission()) { tick++; afterNotif.also { afterNotif = null }?.invoke() }
     private val btAsk = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) afterBt?.invoke(); afterBt = null }
     private val practiceRun = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val raw = r.data?.getStringExtra("raw")?.takeIf { it.isNotBlank() }
@@ -192,10 +186,10 @@ class MainActivity : ComponentActivity() {
         if (top !is Nav.Onb && CarStore.cars(this).any { it.id == id }) reset(Nav.Home).also { go(Nav.Detail(id)) }
     }
 
-    /** Step 0 (invisible): an invite code goes to the join screen once; otherwise the four steps (car step skipped after a join). */
+    /** Step 0 (invisible): an invite code goes to the join screen once (it ends on the widget page); otherwise intro, car, practice. */
     private fun route() {
         when (val r = Onboarding.route(this, null)) {
-            Route.Home -> if (top is Nav.Onb) reset(Nav.Home)
+            Route.Home -> { if (!Onboarding.done(this)) Onboarding.finish(this); if (top is Nav.Onb) reset(Nav.Home) }
             is Route.Join -> {
                 if (top !is Nav.Onb) reset(Nav.Onb(1))
                 if (!joinLaunched) {
@@ -204,8 +198,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
             is Route.Steps -> {
-                if (top !is Nav.Onb) reset(Nav.Onb(1))
-                if (r.joined && (top as Nav.Onb).step == 2) reset(Nav.Onb(3))  // a group made or joined on the group step moves on to the car
+                if (top !is Nav.Onb) reset(Nav.Onb(if (r.hasCar) 3 else 1))   // closed after the car step: the car is there, do not ask for another
             }
         }
     }
@@ -215,9 +208,9 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         route()
         tick++
-        if (top is Nav.Onb && (top as Nav.Onb).step == 4) practice = practiceNow(practice.raw)
-        checkPack(download = false)   // look only: the system download sheet is shown once, on [시작하기] after the step-1 note (operator 2026-12-08)
+        pack.check(download = false)   // look only: the system download sheet is shown once, on [시작하기] after the step-1 note (operator 2026-12-08)
         val app = applicationContext
+        SyncQueue.flush(app)   // unsent spots go now, not after the retry's wait
         Thread {
             Push.start(app)
             // a group accepted my join request while I was away: ask on the join screen (never join blindly)
@@ -242,7 +235,7 @@ class MainActivity : ComponentActivity() {
     private fun onUi(f: () -> Unit) = runOnUiThread { if (!isFinishing && !isDestroyed) f() }
 
     override fun onDestroy() {
-        rec?.destroy(); rec = null
+        pack.close()
         super.onDestroy()
     }
 
@@ -294,6 +287,10 @@ class MainActivity : ComponentActivity() {
             fixMic = { listen(null) }, addGroup = { startActivity(Intent(this, AddGroupActivity::class.java)) },
             addCar = ::addCar, linkBt = { id -> linkBt(id) { tick++ } },
             invite = { startActivity(Intent(this, InviteActivity::class.java).putExtra("groupId", it)) },
+            answered = { key -> Prefs.put(this, key, "1"); tick++ }, placeWidget = { pinWidget(this) },
+            makeGroup = { startActivity(Intent(this, AddGroupActivity::class.java).putExtra(AddGroupActivity.CREATE, true)) },
+            haveInvite = { startActivity(Intent(this, JoinActivity::class.java)) },
+            closeRemoved = { GroupStore.dismissRemoved(this); tick++ },
         ))
     }
 
@@ -315,8 +312,8 @@ class MainActivity : ComponentActivity() {
         DetailScreen(car, park, photo, System.currentTimeMillis(), DetailActions(
             back = ::back, edit = { swap(Nav.Edit(car.id)) }, fix = { listen(car.id, "edit") }, speak = { listen(car.id) },
             plate = { go(Nav.Plate(car.id)) }, history = { go(Nav.History(car.id)) },
-            photo = { park?.let(::takePhoto) }, took = { park?.let(::tookCar) }, openPhoto = { photo?.let(::viewPhoto) },
-        ), park?.iAmDriver(GroupStore.me(this)?.id) ?: true)
+            photo = { park?.let(::takePhoto) }, took = { park?.let { drive { ExitNotifier.took(this, it) } } }, untook = { drive { ExitNotifier.untook(this, car.id) } }, openPhoto = { photo?.let(::viewPhoto) },
+        ), park?.iAmDriver(GroupStore.me(this)?.id) ?: true, park?.iDrive(GroupStore.me(this)?.id) ?: false)
     }
 
     /** Full-screen look at the pillar photo in whatever viewer the phone has (read grant on the FileProvider uri). */
@@ -332,13 +329,9 @@ class MainActivity : ComponentActivity() {
         try { camera.launch(FileProvider.getUriForFile(this, "$packageName.files", f)) } catch (_: Exception) { pendingShot = null }
     }
 
-    /** [가져갔어요]: same op as the Bluetooth reconnect (contracts "운행 중"). */
-    private fun tookCar(p: Park) {
-        synchronized(SyncQueue) {
-            kr.dot.wherepark.car.ExitNotifier.markDriving(this, p.carId)
-            ParkStore.save(this, p.copy(state = ParkState.DRIVING, drivingBy = GroupStore.me(this)?.name))
-            SyncQueue.add(this, Op.State(p.carId, ParkState.DRIVING, parkId = p.id))
-        }
+    /** [가져갔어요] and taking it back. */
+    private fun drive(change: () -> Unit) {
+        change()
         SyncQueue.kick(this)
         WidgetRefresh.request(applicationContext)
         tick++
@@ -352,12 +345,13 @@ class MainActivity : ComponentActivity() {
         val myCars = cars.filter { it.isMine(GroupStore.me(this)?.id) }
         val d = draft?.takeIf { it.first == n }?.second ?: run {
             val car = cars.firstOrNull { it.id == n.carId }
-                ?: Car(newCarId(), "", kr.dot.wherepark.ads.Unlocks.freeLook(myCars.map { it.color }.toSet()).id, null, (cars.maxOfOrNull { it.order } ?: -1) + 1)
+                ?: Car(newCarId(), CarStore.freshName(this), kr.dot.wherepark.ads.Unlocks.freeLook(myCars.map { it.color }.toSet()).id, null, (cars.maxOfOrNull { it.order } ?: -1) + 1)
             CarDraft(car, AppPrefs.lookOverride(this, car.id)).also { draft = n to it; draftLinkId = car.id }
         }
         val id = draftLinkId!!
         val car = cars.firstOrNull { it.id == id } ?: Car(id, d.name, d.color, null, 0)
-        CarEditScreen(d, car, n.carId == null, tick >= 0 && CarLinkStore.address(this, id) != null, EditActions(
+        CarEditScreen(d, car, n.carId == null, tick >= 0 && CarLinkStore.address(this, id) != null, notifOn = tick >= 0 && notifOn(), a = EditActions(
+            turnOnNotif = ::turnOnNotif,
             share = { g, on -> share(id, g, on) },
             save = { saveEdit(toSpot(n)) },
             back = { leaveEdit(::back) },
@@ -374,7 +368,7 @@ class MainActivity : ComponentActivity() {
 
     private fun editDirty(): Boolean {
         val (n, d) = draft ?: return false
-        return top == n && d.dirty(n.carId == null)
+        return top == n && d.changed()
     }
 
     private var afterLeave: (() -> Unit)? = null
@@ -414,7 +408,7 @@ class MainActivity : ComponentActivity() {
             .copy(name = d.name.trim(), color = d.color, plate = d.plate.trim().ifEmpty { null })
         if (car == old) return
         if (old == null && CarStore.mine(this).size >= 4) { Toast.makeText(this, "차는 4대까지예요", Toast.LENGTH_SHORT).show(); return }
-        if (old == null) CarStore.addMine(this, car)
+        if (old == null) { CarStore.addMine(this, car); AdTicket.use(this, AdAsk.CAR) }
         else { synchronized(SyncQueue) { CarStore.upsert(this, car); SyncQueue.add(this, Op.PutCar(car)) }; SyncQueue.kick(this) }
         WidgetRefresh.request(applicationContext)
         publishShortcuts()
@@ -443,10 +437,25 @@ class MainActivity : ComponentActivity() {
         reset(Nav.Home); go(Nav.Settings)
     }
 
-    /** BLUETOOTH_CONNECT first, then our list of paired devices by name; the system dialog only confirms the pick. */
+    private fun notifOn() = getSystemService(android.app.NotificationManager::class.java).areNotificationsEnabled()
+
+    /** Notifications are asked for where they are needed (linking a car, being in a group), not on the first screen. Goes on either way. */
+    private fun withNotif(then: () -> Unit) {
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return then()
+        afterNotif = then
+        notifAsk.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    /** [켜기]: ask again while Android still shows the dialog, else the app's notification settings. */
+    private fun turnOnNotif() {
+        if (shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) notifAsk.launch(Manifest.permission.POST_NOTIFICATIONS)
+        else startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName))
+    }
+
+    /** Notifications, then BLUETOOTH_CONNECT, then our list of paired devices by name; the system dialog only confirms the pick. */
     private fun linkBt(carId: String, done: () -> Unit) {
         val run = { btPick = carId to done }
-        if (CarLink.hasPermission(this)) run() else { afterBt = run; btAsk.launch(Manifest.permission.BLUETOOTH_CONNECT) }
+        withNotif { if (CarLink.hasPermission(this)) run() else { afterBt = run; btAsk.launch(Manifest.permission.BLUETOOTH_CONNECT) } }
     }
 
     /** After joining a group: one ask per car to link its Bluetooth on this phone too. */
@@ -497,7 +506,7 @@ class MainActivity : ComponentActivity() {
             val cars = CarStore.cars(this)
             val car = cars.firstOrNull { CarLinkStore.address(this, it.id) != null } ?: cars.firstOrNull()
             when {
-                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED -> notifAsk.launch(Manifest.permission.POST_NOTIFICATIONS)
+                !notifOn() -> turnOnNotif()
                 car == null -> Toast.makeText(this, "차를 먼저 넣어 주세요", Toast.LENGTH_SHORT).show()
                 else -> ExitNotifier.testNotice(this, car.id)
             }
@@ -505,6 +514,7 @@ class MainActivity : ComponentActivity() {
         group = { id -> startActivity(Intent(this, GroupActivity::class.java).putExtra("groupId", id)) },
         addGroup = { startActivity(Intent(this, AddGroupActivity::class.java)) },
         privacy = { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(AppPrefs.PRIVACY_URL))) } },
+        contact = ::contact,
         bigText = { bigText = it },
         widget = { id -> startActivity(Intent(this, kr.dot.wherepark.widget.WidgetConfigActivity::class.java).putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID, id)) },
         deleteAll = ::deleteAll,
@@ -528,11 +538,18 @@ class MainActivity : ComponentActivity() {
             WidgetRefresh.request(app)
             onUi {
                 bigText = false
+                carStep = CarStep(newCarId())   // the name and plate typed on the first run go too
+                Toast.makeText(this, "모두 지웠어요", Toast.LENGTH_SHORT).show()
                 joinLaunched = true  // a used invite code is gone with the prefs; do not reopen the join screen
                 reset(Nav.Onb(1))
                 route()
             }
         }.start()
+    }
+
+    private fun contact() {
+        val i = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:${AppPrefs.MAIL}")).putExtra(Intent.EXTRA_SUBJECT, "어디댔어 ${BuildConfig.VERSION_NAME} 문의")
+        try { startActivity(i) } catch (_: android.content.ActivityNotFoundException) { copy("mail", AppPrefs.MAIL); Toast.makeText(this, "메일 앱이 없어 주소를 복사했어요. ${AppPrefs.MAIL}", Toast.LENGTH_LONG).show() }
     }
 
     private fun copy(label: String, text: String) =
@@ -543,31 +560,31 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun Onb(step: Int) {
         when (step) {
-            1 -> Step1 {
-                // step 1 tells the size, so any network
-                if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) notifThenPack.launch(Manifest.permission.POST_NOTIFICATIONS)
-                else checkPack(download = true, anyNetwork = true)
-                go(Nav.Onb(2))
-            }
-            2 -> StepGroups(joined = tick >= 0 && GroupStore.joined(this),
-                create = { startActivity(Intent(this, AddGroupActivity::class.java)) },
-                join = { startActivity(Intent(this, JoinActivity::class.java)) },
-                ask = { startActivity(Intent(this, JoinActivity::class.java).putExtra(JoinActivity.ASK, true)) }) { go(Nav.Onb(3)) }
-            3 -> StepCar(carStep, link = { linkBt(carStep.carId) { carStep.linked = CarLinkStore.address(this, carStep.carId) != null } },
+            1 -> Step1 { pack.check(download = true, anyNetwork = true); go(Nav.Onb(2)) }   // step 1 tells the size, so any network
+            2 -> StepCar(carStep, link = { linkBt(carStep.carId) { carStep.linked = CarLinkStore.address(this, carStep.carId) != null } },
                 skip = {
                     val app = applicationContext; val id = carStep.carId  // a Bluetooth link made for a car that is never saved would linger
-                    if (CarLinkStore.address(app, id) != null) Thread { kr.dot.wherepark.car.CarLink.unlink(app, id) }.start()
-                    enterPractice()
+                    if (CarLinkStore.address(app, id) != null) Thread { CarLink.unlink(app, id) }.start()
+                    go(Nav.Onb(3))
                 }) {
-                Onboarding.saveCar(this, Car(carStep.carId, carStep.car.trim(), carStep.look.id, carStep.plate.trim().ifEmpty { null }, 0))
-                enterPractice()
+                Onboarding.saveCar(this, Car(carStep.carId, carStep.car.trim().ifEmpty { CarStep.NAME }, carStep.look.id, carStep.plate.trim().ifEmpty { null }, 0))
+                go(Nav.Onb(3))
             }
-            else -> StepPractice(practice, speak = {
-                practiceRun.launch(Intent(this, ListenActivity::class.java).putExtra("from", "practice"))
-            }, pin = { pinWidget(this); endOnboarding() }, next = { endOnboarding() },
-                askMic = { micAsk.launch(Manifest.permission.RECORD_AUDIO) },
-                getPack = { Toast.makeText(this, "음성팩을 받아요. 잠시 걸려요", Toast.LENGTH_SHORT).show(); checkPack(download = true, anyNetwork = true) })
+            else -> {
+                // the pack arrives while this screen is up: look every 3 s until it is there
+                androidx.compose.runtime.LaunchedEffect(practice.pack) {
+                    while (practice.pack != Pack.READY && practice.pack != Pack.NO_RECOGNIZER) { pack.check(download = false); kotlinx.coroutines.delay(3_000) }
+                }
+                StepPractice(practice, speak = { practiceRun.launch(Intent(this, ListenActivity::class.java).putExtra("from", "practice")) },
+                    save = ::saveAndStart, next = ::endOnboarding, getPack = { pack.check(download = true, anyNetwork = true) })
+            }
         }
+    }
+
+    /** [저장하고 시작]: the practised sentence becomes the first record, through the normal save path. */
+    private fun saveAndStart() {
+        practice.raw?.let { raw -> ListenModel(applicationContext, CarStore.mine(this).firstOrNull()?.id, null, "app").run { result(raw); stop() } }
+        endOnboarding()
     }
 
     private fun endOnboarding() {
@@ -576,50 +593,8 @@ class MainActivity : ComponentActivity() {
         tick++
     }
 
-    /** Step 4: show the practice screen and look at the voice pack right away ([지금 받기] fetches it if step 1 was skipped). */
-    private fun enterPractice() {
-        practice = practiceNow(null); go(Nav.Onb(4))
-        checkPack(download = false)
-    }
-
-    private fun practiceNow(raw: String?): Practice {
-        val mic = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-        val pack = when {
-            !SpeechRecognizer.isOnDeviceRecognitionAvailable(this) -> false
-            Prefs.sp(this).getString("wp_no_pack", null) != null -> false   // ListenActivity.NO_PACK
-            raw != null -> true
-            else -> packInstalled
-        }
-        return Practice(mic, pack, raw, raw?.let { SpotParser.parse(it, CarStore.cars(this).map { c -> c.name }).spot })
-    }
-
-    /**
-     * Is the Korean on-device pack there? Missing: fetch it quietly on Wi-Fi ([download], or [anyNetwork] for the [지금 받기] button)
-     * so it already works underground. The answer lands in [packInstalled] for the practice step.
-     */
-    private fun checkPack(download: Boolean, anyNetwork: Boolean = false) {
-        val cm = getSystemService(ConnectivityManager::class.java)
-        val unmetered = cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == true
-        if (!SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) return
-        val fetch = download && (unmetered || anyNetwork)
-        val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ko-KR")
-            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-        val r = rec ?: SpeechRecognizer.createOnDeviceSpeechRecognizer(this).also { rec = it }
-        r.checkRecognitionSupport(i, mainExecutor, object : RecognitionSupportCallback {
-            override fun onSupportResult(s: RecognitionSupport) {
-                val ko = (s.installedOnDeviceLanguages + s.pendingOnDeviceLanguages).any { it.replace('_', '-').lowercase().startsWith("ko") }
-                if (!ko) { if (fetch) { runCatching { r.triggerModelDownload(i) }; carStep.packDownloading = true } }
-                else if (s.pendingOnDeviceLanguages.any { it.lowercase().startsWith("ko") }) carStep.packDownloading = true
-                packInstalled = s.installedOnDeviceLanguages.any { it.replace('_', '-').lowercase().startsWith("ko") }
-                // a pack fetched with [지금 받기] clears the "no pack" mark a failed listen left (practice row + widget mic)
-                if (packInstalled == true && Prefs.sp(this@MainActivity).getString("wp_no_pack", null) != null) {
-                    Prefs.put(this@MainActivity, "wp_no_pack", null); kr.dot.wherepark.data.WidgetRefresh.request(applicationContext)
-                }
-                runOnUiThread { if (!isFinishing && !isDestroyed && top is Nav.Onb) practice = practiceNow(practice.raw) }
-            }
-            override fun onError(error: Int) {}
-        })
-    }
+    private fun practiceNow(raw: String?): Practice =
+        Practice(pack.state, raw, raw?.let { SpotParser.parse(it, CarStore.cars(this).map { c -> c.name }).spot })
 
     /** Long-press shortcuts: static "말로 남기기" (shortcuts.xml) + one "흰 차 어디?" per car -> its detail. */
     private fun publishShortcuts() {

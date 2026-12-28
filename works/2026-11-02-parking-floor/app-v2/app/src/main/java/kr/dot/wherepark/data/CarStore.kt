@@ -19,6 +19,12 @@ object CarStore {
 
     fun upsert(ctx: Context, c: Car) = synchronized(SyncQueue) { write(ctx, cars(ctx).filter { it.id != c.id } + c) }
 
+    /** The nickname a new car starts with, so nobody has to type: "내 차", then "내 차 2"… (no two visible cars alike: names are also spoken). */
+    fun freshName(ctx: Context): String {
+        val taken = cars(ctx).map { it.name }.toSet()
+        return generateSequence(1) { it + 1 }.map { if (it == 1) "내 차" else "내 차 $it" }.first { it !in taken }
+    }
+
     /** A new car of mine: stored, queued, and shared ON into every group I am in (the car screen toggles can turn it off). */
     fun addMine(ctx: Context, car: Car): Car {
         val c = car.copy(groups = GroupStore.groups(ctx).map { it.id })

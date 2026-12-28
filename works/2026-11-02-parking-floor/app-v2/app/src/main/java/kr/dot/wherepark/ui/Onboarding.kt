@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import kr.dot.wherepark.core.Car
 import kr.dot.wherepark.core.Spot
+import kr.dot.wherepark.core.placed
 import kr.dot.wherepark.data.CarStore
 import kr.dot.wherepark.data.GroupStore
 import kr.dot.wherepark.data.Op
@@ -53,21 +54,23 @@ import kr.dot.wherepark.widget.preview
 
 sealed interface Route {
     data class Join(val code: String) : Route
-    /** [joined] = came in through an invite: the car step is skipped (the family's cars arrive with the join). */
-    data class Steps(val joined: Boolean) : Route
+    /** [hasCar] = the car step was done before the app was closed: go on after it. */
+    data class Steps(val hasCar: Boolean) : Route
     data object Home : Route
 }
 
-/** First run (spec 10). Step 0 is invisible: an invite code (Install Referrer or link) goes straight to joining. */
+/**
+ * First run (r61 W4): intro, car, practice, home; group and widget are offered by the home bands. An invite code (Install Referrer or
+ * link) goes straight to joining, which ends on the widget page (JoinActivity): someone in a group never sees these steps.
+ */
 object Onboarding {
     fun done(ctx: Context): Boolean = Prefs.sp(ctx).getString("wp_onboarded", null) != null
     fun finish(ctx: Context) = Prefs.put(ctx, "wp_onboarded", "1")
 
     fun route(ctx: Context, linkCode: String?): Route {
-        if (done(ctx)) return Route.Home
-        val joined = GroupStore.joined(ctx)
+        if (done(ctx) || GroupStore.joined(ctx)) return Route.Home
         val code = linkCode ?: Referrer.pendingCode(ctx)
-        return if (!joined && code != null) Route.Join(code) else Route.Steps(joined)
+        return if (code != null) Route.Join(code) else Route.Steps(CarStore.mine(ctx).isNotEmpty())
     }
 
     /** Car step end: stored, queued, and shared into every group I already belong to (nothing is created otherwise). */
@@ -77,15 +80,15 @@ object Onboarding {
 /** Car step inputs; the car id exists before saving so the Bluetooth link can be stored against it. */
 class CarStep(val carId: String) {
     var look by mutableStateOf(kr.dot.wherepark.ads.Unlocks.freeLook())
-    var car by mutableStateOf("")
+    var car by mutableStateOf(NAME)
     var plate by mutableStateOf("")
     var linked by mutableStateOf(false)
-    var packDownloading by mutableStateOf(false)
-    val ready get() = car.isNotBlank()
+    var packLoading by mutableStateOf(false)
+    companion object { const val NAME = "내 차" }
 }
 
-/** Practice step: what the practice sheet reported. [pack] null = not checked yet. */
-data class Practice(val mic: Boolean, val pack: Boolean?, val raw: String?, val spot: Spot?)
+/** Practice step: the voice pack and what the practice sheet reported. */
+data class Practice(val pack: Pack, val raw: String?, val spot: Spot?)
 
 @Composable
 private fun Head(text: String) = Text(text, Modifier.trimLine(31.2.sp), style = ts(26.sp, FontWeight.ExtraBold, lh = 1.2f, family = gro(800), ls = (-0.02).em))
@@ -101,28 +104,27 @@ private fun Caption(text: String, color: Color = Wp.MU, size: Float = 13f) =
 @Composable
 fun Step1(start: () -> Unit) = WScreen(null, gap = 18.dp, footer = {
     Btn("시작하기", BtnKind.ACC, onClick = start)
-    Caption("차에서 내리면 물어볼 수 있게 알림을 허용해 주세요", size = 12.5f)
-    Caption("음성팩이 없으면 한 번 받아요(약 38MB) · 지하에서도 알아들어요", size = 12.5f)
+    Caption("음성 파일이 없으면 한 번 받아요(약 38MB)", size = 12.5f)
 }) {
-    Steps(1)
     // centred while it fits, scrolls when the window is short
     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), Arrangement.Center, Alignment.CenterHorizontally) {
         Parade(Look.PARADE)
         Text("차를 대고\n말로 남기면", Modifier.padding(top = 22.dp).trimLine(31.2.sp, 2), style = ts(26.sp, FontWeight.ExtraBold, lh = 1.2f, family = gro(800), ls = (-0.02).em), textAlign = TextAlign.Center)
-        Para("가족 폰 위젯에도 바로 떠요.\n\"지하 2층 C37\" 한마디면 돼요.", Modifier.padding(top = 10.dp), center = true)
+        Para("홈 화면에 크게 떠요.\n가족 폰에도 같이 보여요.", Modifier.padding(top = 10.dp), center = true)
     }
 }
 
+/** Nothing to type and nothing locked: a nickname is filled in and only the four open shapes turn. */
 @Composable
 fun StepCar(s: CarStep, link: () -> Unit, skip: () -> Unit, next: () -> Unit) = WScreen(null, gap = 14.dp, scroll = true, footer = {
-    Btn("다음", BtnKind.ACC, enabled = s.ready && kr.dot.wherepark.ads.Unlocks.open(LocalContext.current, s.look.shape), onClick = next)
+    Btn("다음", BtnKind.ACC, onClick = next)
     Btn("다음에 하기", BtnKind.GHOST, onClick = skip)
     Caption("차는 나중에 더 넣을 수 있어요")
 }) {
-    Steps(3)
+    Steps(1)
     Head("어느 차예요?")
-    CarPicker(s.look, { s.look = it })
-    FieldCard("별명", s.car, { s.car = it.take(10) }, placeholder = "흰 차")
+    CarPicker(s.look, { s.look = it }, freeOnly = true)
+    FieldCard("별명", s.car, { s.car = it.take(10) }, placeholder = CarStep.NAME)
     FieldCard("차량번호 (선택)", s.plate, { s.plate = it.take(12) }, placeholder = "12가 3456", underline = false)
     WCard(onClick = link) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -133,65 +135,50 @@ fun StepCar(s: CarStep, link: () -> Unit, skip: () -> Unit, next: () -> Unit) = 
             }
         }
     }
-    if (s.packDownloading) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    if (s.packLoading) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(Modifier.size(10.dp).clip(CircleShape).background(Wp.OK))
-        Text("지하에서도 알아듣게 음성팩 받는 중", style = ts(13.sp, color = Wp.OK))
+        Text("지하에서도 알아듣게 음성 파일 받는 중", style = ts(13.sp, color = Wp.OK))
     }
 }
 
 @Composable
-private fun OkRow(ok: Boolean?, text: String, right: String, last: Boolean, fix: String? = null, onFix: () -> Unit = {}) =
-    Li(text, last = last, right = right, lead = {
-        if (ok == true) Ic("check", 18.dp, Wp.OK, stroke = 2.4f) else Box(Modifier.size(18.dp), Alignment.Center) { Box(Modifier.size(8.dp, 2.dp).background(Wp.MU)) }
-    }, trail = if (ok != true && fix != null) ({ Chip(fix, onFix) }) else null)
-
-@Composable
-fun StepPractice(p: Practice, speak: () -> Unit, pin: () -> Unit, next: () -> Unit, askMic: () -> Unit = {}, getPack: () -> Unit = {}) = WScreen(null, gap = 12.dp, scroll = true, footer = {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(Modifier.size(60.dp).shadow(3.dp, CircleShape).clip(CircleShape).background(Wp.ACC).clickable(onClick = speak)
-            .semantics { contentDescription = "말해 보기" }, Alignment.Center) { Ic("micw", 24.dp, Color.White) }
-        Text(if (p.raw == null) "말해 보기" else "다시 말해 보기", style = ts(13.5.sp, color = Wp.MU))
-    }
-    Btn("위젯 놓고 끝내기", BtnKind.ACC, onClick = pin)
-    Btn("끝내기", BtnKind.GHOST, onClick = next)
-}) {
-    Steps(4)
-    Head("한번 말해 보세요")
-    Para("주차장에 가기 전에 여기서 한 번만요. \"지하 2층 C37\"처럼 말하면 돼요.")
-    WList {
-        OkRow(p.mic, "마이크 권한", if (p.mic) "허용됨" else "아직이에요", false, "허용", askMic)
-        OkRow(p.pack, "한국어 음성팩", when (p.pack) { true -> "받았어요"; false -> "없어요"; null -> "확인 전" }, true, "지금 받기", getPack)
-    }
-    if (p.raw != null) WCard {
-        Text("이렇게 들렸어요 · \"${p.raw}\"", style = ts(13.sp, color = Wp.MU))
-        val sp = p.spot
-        if (sp != null) {
-            val (a, b) = sp.big()
-            SpotLine(a, b)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Ic("check", 16.dp, Wp.OK, stroke = 2.4f)
-                Text("잘 들려요. 지하에서도 이렇게 돼요", style = ts(14.sp, FontWeight.SemiBold, Wp.OK))
-            }
-        } else Text("잘 못 알아들었어요. 층과 칸을 또박또박 말해 보세요", style = ts(14.sp, FontWeight.SemiBold))
-    }
-    Text("말소리는 폰 안에서 글자로 바꿔요. 음성팩을 못 받았거나 잘 안 들리면 층·구역을 손으로 골라 넣을 수 있어요.", style = ts(13.sp, color = Wp.MU))
-}
-
-private val SKY = Brush.linearGradient(listOf(Color(0xFFA9CDE6), Color(0xFFCFE3F2), Color(0xFFE7D2B4), Color(0xFFD8A978)))
-
-/** "같이 볼까요?": nothing is created unless a button is used; [나중에] (or [다음] once in a group) moves on. */
-@Composable
-fun StepGroups(joined: Boolean, create: () -> Unit, join: () -> Unit, ask: () -> Unit, next: () -> Unit) {
-    var noInvite by remember { mutableStateOf(false) }
-    WScreen(null, gap = 14.dp, scroll = true, footer = {
-        Btn("그룹 만들기", BtnKind.ACC, onClick = create)
-        Btn("초대 코드로 들어가기", BtnKind.GHOST, onClick = join)
-        if (noInvite) Btn("그룹에게 요청하기", BtnKind.GHOST, onClick = ask)
-        else Btn("초대를 못 받았어요", BtnKind.GHOST, onClick = { noInvite = true })
-        Btn(if (joined) "다음" else "나중에", BtnKind.GHOST, onClick = next)
+fun StepPractice(p: Practice, speak: () -> Unit, save: () -> Unit, next: () -> Unit, getPack: () -> Unit = {}) {
+    val placed = p.spot?.placed == true
+    WScreen(null, gap = 12.dp, scroll = true, footer = {
+        if (placed) Btn("저장하고 시작", BtnKind.ACC, onClick = save)
+        Btn(if (placed) "그냥 시작" else "건너뛰기", BtnKind.GHOST, onClick = next)
+        Caption("말소리는 폰 밖으로 나가지 않아요")
     }) {
         Steps(2)
-        Head("같이 볼까요?")
-        Para("누가 차를 댔든 내 위젯에 떠요.")
+        Head("한번 말해 보세요")
+        Para("\"지하 2층 C37\"처럼 말하면 돼요.")
+        if (p.raw != null) WCard {
+            Text("이렇게 들렸어요 · \"${p.raw}\"", style = ts(13.sp, color = Wp.MU))
+            if (p.spot != null && placed) {
+                val (a, b) = p.spot.big()
+                SpotLine(a, b)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Ic("check", 16.dp, Wp.OK, stroke = 2.4f)
+                    Text("잘 들려요", style = ts(14.sp, FontWeight.SemiBold, Wp.OK))
+                }
+            } else {
+                Text("층도 같이 말해 보세요", style = ts(14.5.sp, FontWeight.SemiBold))
+                Text("예: 지하 2층 C 37", style = ts(13.sp, color = Wp.MU))
+            }
+        }
+        Column(Modifier.fillMaxWidth().padding(vertical = 28.dp), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
+            val on = p.pack == Pack.READY || p.pack == Pack.UNKNOWN
+            Box((if (on) Modifier.shadow(5.dp, CircleShape) else Modifier).size(84.dp).clip(CircleShape).background(if (on) Wp.ACC else Wp.LN)
+                .clickable(enabled = on, onClick = speak).semantics { contentDescription = "말해 보기" }, Alignment.Center) { Ic("micw", 30.dp, if (on) Color.White else Wp.MU) }
+            val (title, sub) = when (p.pack) {
+                Pack.LOADING -> "음성 파일 받는 중이에요" to "다 받으면 바로 말할 수 있어요"
+                Pack.MISSING -> "음성 파일이 필요해요" to "한 번만 받으면 지하에서도 알아들어요"
+                Pack.NO_RECOGNIZER -> "이 폰에선 말로 저장할 수 없어요" to "층과 번호를 골라서 넣을 수 있어요"
+                else -> (if (p.raw == null) "말해 보기" else "다시 말해 보기") to null
+            }
+            Text(title, Modifier.padding(top = 8.dp), style = if (p.raw != null && on) ts(13.5.sp, color = Wp.MU) else ts(14.5.sp, FontWeight.SemiBold), textAlign = TextAlign.Center)
+            if (sub != null) Text(sub, style = ts(13.sp, color = Wp.MU), textAlign = TextAlign.Center)
+            if (p.pack == Pack.MISSING) Box(Modifier.padding(top = 8.dp)) { Choice("지금 받기(38MB)", false, getPack) }
+        }
     }
 }

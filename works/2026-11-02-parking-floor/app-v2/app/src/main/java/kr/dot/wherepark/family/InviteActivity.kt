@@ -51,13 +51,14 @@ import kr.dot.wherepark.ui.ts
 
 /** 그룹 초대 (mockup section 6, sender side): KakaoTalk, other apps, QR, code with [복사]. */
 @Composable
-internal fun InviteScreen(group: String, inv: Invite?, failed: Boolean, back: () -> Unit, kakao: (Invite) -> Unit, other: (Invite) -> Unit, copy: (Invite) -> Unit, renew: () -> Unit = {}) =
+internal fun InviteScreen(group: String, inv: Invite?, failed: Boolean, back: () -> Unit, kakao: (Invite) -> Unit, other: (Invite) -> Unit, copy: (Invite) -> Unit, renew: () -> Unit = {}, paid: Boolean = false) =
     WScreen("그룹 초대", onBack = back) {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("'$group'에 부를 사람에게 보내요", style = ts(22.sp, FontWeight.ExtraBold, lh = 1.2f, family = gro(800), ls = (-0.02).em))
             Text("받은 사람은 링크만 누르면 돼요. 가입은 없어요.", style = ts(15.sp, color = Wp.MU))
+            Text("안드로이드 13 이상 폰에서 돼요. 아이폰은 아직 안 돼요.", style = ts(13.sp, color = Wp.MU))
             if (inv == null) {
-                Text(if (failed) "초대를 만들지 못했어요. 인터넷 연결을 확인하고 다시 열어 주세요" else "초대를 만드는 중이에요", style = ts(14.sp, color = Wp.MU))
+                Text(if (failed) "초대를 만들지 못했어요. 인터넷 연결을 확인하고 다시 열어 주세요" + (if (paid) ". 광고는 이미 봤어요" else "") else "초대를 만드는 중이에요", style = ts(14.sp, color = Wp.MU))
             } else {
                 Btn("카카오톡으로 보내기", BtnKind.KAKAO) { kakao(inv) }
                 Btn("다른 앱으로 보내기", BtnKind.GHOST) { other(inv) }
@@ -76,7 +77,7 @@ internal fun InviteScreen(group: String, inv: Invite?, failed: Boolean, back: ()
                         Column(Modifier.weight(1f)) {
                             Text("초대 코드", style = ts(13.sp, color = Wp.MU))
                             Text(inv.code, style = ts(17.sp, FontWeight.ExtraBold, family = gro(800), ls = .02.em), maxLines = 1)
-                            Text("24시간 · 한 번 쓸 수 있어요", style = ts(12.sp, color = Wp.MU))
+                            Text("24시간 동안 쓸 수 있어요 · 새 코드를 만들면 이 코드는 끝나요", style = ts(12.sp, color = Wp.MU))
                         }
                         Btn(if (copied) "복사됨" else "복사", BtnKind.NT, Modifier.width(84.dp), h = 44.dp, size = 14.sp, lead = { Ic("copy", 17.dp) }) { copy(inv); copied = true }
                     }
@@ -99,11 +100,11 @@ class InviteActivity : ComponentActivity() {
         val members = kr.dot.wherepark.data.GroupStore.group(this, gid)?.members?.size ?: 0
         val c = kr.dot.wherepark.data.Prefs.obj(this, "wp_invite")
         val cached = c.optString("member").endsWith("|$gid") && c.optLong("expiresAt") > System.currentTimeMillis() + 60_000
-        if (members >= 2 && !cached) gate.ask = kr.dot.wherepark.ads.AdAsk.invite(cancel = { finish() }) { load(false) } else load(false)
+        if (members >= 2 && !cached) gate.request(this, kr.dot.wherepark.ads.AdAsk.invite(gid, cancel = { finish() }) { load(false) }) else load(false)
         setContent {
             WpTheme(AppPrefs.bigText(this)) {
                 kr.dot.wherepark.ads.AdSheet(gate)
-                InviteScreen(groupName(), invite, failed, back = { finish() }, kakao = { InviteShare.sendKakao(this, it.link, InviteShare.message(it.link, groupName())) },
+                InviteScreen(groupName(), invite, failed, paid = failed && kr.dot.wherepark.ads.AdTicket.has(this, kr.dot.wherepark.ads.AdAsk.inviteKey(gid)), back = { finish() }, kakao = { InviteShare.sendKakao(this, it.link, InviteShare.message(it.link, groupName())) },
                     other = { InviteShare.sendOther(this, it.link, InviteShare.message(it.link, groupName())) }, copy = { InviteShare.copyCode(this, it.code) }, renew = { load(true) })
             }
         }
@@ -120,6 +121,7 @@ class InviteActivity : ComponentActivity() {
             val result = cached.getOrNull()?.takeIf { !fresh }?.let {
                 if ((Api.peek(it.code).exceptionOrNull() as? ApiException)?.status == 404) Api.invite(app, groupId, fresh = true, revoke = false) else cached
             } ?: cached
+            if (result.isSuccess) kr.dot.wherepark.ads.AdTicket.use(app, kr.dot.wherepark.ads.AdAsk.inviteKey(groupId))
             runOnUiThread { if (!isFinishing && !isDestroyed) result.fold({ invite = it }, { failed = true }) }
         }.start()
     }

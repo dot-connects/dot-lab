@@ -20,12 +20,16 @@ data class Park(
 )
 
 object CarResolver {
-    /** Order: explicit id, bluetooth id, spoken name, last used, first by order. Unknown ids are skipped. */
+    /**
+     * Order: explicit id, bluetooth id, spoken name, last used on this phone, my first car, any visible car. Unknown ids are skipped.
+     * The one rule for the home label and the listen sheet (r61 W1): both pass every visible car.
+     */
     fun resolve(explicitCarId: String?, btCarId: String?, spokenCarName: String?, cars: List<Car>, lastUsedCarId: String?, meId: String? = null): Car? =
         cars.firstOrNull { it.id == explicitCarId }
             ?: cars.firstOrNull { it.id == btCarId }
             ?: spokenCarName?.let { n -> cars.filter { it.name == n }.sortedByDescending { it.isMine(meId) }.firstOrNull() }
             ?: cars.firstOrNull { it.id == lastUsedCarId }
+            ?: cars.filter { it.isMine(meId) }.minByOrNull { it.order }
             ?: cars.minByOrNull { it.order }
 }
 

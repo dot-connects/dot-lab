@@ -74,8 +74,9 @@ class AppShots {
     private val now = ZonedDateTime.of(2026, 11, 20, 16, 36, 0, 0, zone).toInstant().toEpochMilli()
     private fun at(day: Int, h: Int, m: Int) = ZonedDateTime.of(2026, 11, day, h, m, 0, 0, zone).toInstant().toEpochMilli()
 
-    private val white = Car("w", "흰 차", 0xFFF4F1EA.toInt(), "12가 3456", 0)
-    private val grey = Car("g", "회색 차", 0xFF8E9399.toInt(), null, 1)
+    private fun look(shape: String, paint: String) = kr.dot.wherepark.core.Look.SHAPES.indexOf(shape).let { kr.dot.wherepark.core.Look(it, kr.dot.wherepark.core.Look.PAINTS_OF[it].indexOf(paint)).id }
+    private val white = Car("w", "흰 차", look("sedan", "white"), "12가 3456", 0)
+    private val grey = Car("g", "회색 차", look("suv", "grey"), null, 1)
     private val wPark = Park(at(20, 14, 32), "w", Spot(Floor.Under(2), "C", 37, null, "엘리베이터 옆, 3번 출구 쪽"), at(20, 14, 32), "m1", "아빠", null, false, ParkState.PARKED)
     private val gPark = Park(at(19, 19, 5), "g", Spot(Floor.Under(4), "A", 12, null, null), at(19, 19, 5), "m2", "엄마", null, false, ParkState.DRIVING, "엄마")
 
@@ -132,6 +133,34 @@ class AppShots {
     /** Accessibility check: 200 % font, the chips must wrap and nothing may be cut. */
     @Test fun homeFont200() = phone("home-font200", qualifiers = "w326dp-h736dp-port-xhdpi", scale = 2f) { HomeScreen(homeData(), AppActions()) }
 
+    /** First home: the widget offer, and the one Bluetooth question on my first car. */
+    private fun asking(): HomeData { CarLinkStore.set(ctx, "g", null); return homeData().copy(askWidget = true) }
+    @Test fun homeAsks() = asking().let { d -> phone("home-asks", qualifiers = "w326dp-h736dp-port-xhdpi") { HomeScreen(d, AppActions()) } }
+    @Test fun homeAsksFont200() = asking().let { d -> phone("home-asks-font200", qualifiers = "w326dp-h736dp-port-xhdpi", scale = 2f) { HomeScreen(d.copy(askWidget = false), AppActions()) } }
+    @Test fun homeAsksGroup() = asking().let { d -> phone("home-asks-group", qualifiers = "w326dp-h736dp-port-xhdpi") { HomeScreen(d.copy(askWidget = false, askGroup = true), AppActions()) } }
+
+    @Test fun detailTook() = phone("detail-took") { DetailScreen(white, wPark.copy(state = ParkState.DRIVING, drivingBy = "아빠"), null, now, DetailActions(), iDrive = true) }
+
+    @Test fun carEditNotifOff() = phone("caredit-notif-off", qualifiers = "w326dp-h1400dp-port-xhdpi") {
+        CarEditScreen(CarDraft(white), white.copy(groups = listOf("g1")), isNew = false, linked = true, notifOn = false, a = EditActions())
+    }
+
+    // the ad sheet's body where the bottom sheet puts it
+    private fun ad(name: String, a: kr.dot.wherepark.ads.AdAsk, busy: Boolean, none: Boolean) = homeData().let { d ->
+        phone(name) {
+            Box(Modifier.fillMaxSize()) {
+                HomeScreen(d, AppActions())
+                Box(Modifier.fillMaxSize().background(Color(0x52000000)))
+                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Wp.SF, androidx.compose.foundation.shape.RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).padding(top = 24.dp)) {
+                    kr.dot.wherepark.ads.AdSheetBody(a, busy, none, {}, {}, {})
+                }
+            }
+        }
+    }
+    @Test fun adAsk() = ad("ad-ask", kr.dot.wherepark.ads.AdAsk.car2 {}, busy = false, none = false)
+    @Test fun adBusy() = ad("ad-busy", kr.dot.wherepark.ads.AdAsk.car2 {}, busy = true, none = false)
+    @Test fun adNone() = ad("ad-none", kr.dot.wherepark.ads.AdAsk.shape(kr.dot.wherepark.core.Look(0, 0), "럭셔리") {}, busy = false, none = true)
+
     @Test fun detail() = phone("detail") { DetailScreen(white, wPark, null, now, DetailActions()) }
 
     @Test fun plate() = phone("plate", bar = Color.White) { PlateScreen(white, false) {} }
@@ -148,14 +177,17 @@ class AppShots {
     @Test fun onboarding1() = phone("ob1") { Step1 {} }
 
     @Test fun onboarding2() = phone("ob2") {
-        StepCar(CarStep("new").apply { car = "흰 차"; packDownloading = true }, {}, {}, next = {})
+        StepCar(CarStep("new").apply { look = kr.dot.wherepark.core.Look(kr.dot.wherepark.core.Look.SHAPES.indexOf("sedan"), 0); packLoading = true }, {}, {}, next = {})
     }
 
     @Test fun onboarding3() = phone("ob3-practice") {
-        StepPractice(Practice(mic = true, pack = true, raw = "지하 2층 C37", spot = SpotParser.parse("지하 2층 C37").spot), {}, {}, {})
+        StepPractice(Practice(Pack.READY, raw = "지하 2층 C 37", spot = SpotParser.parse("지하 2층 C 37").spot), {}, {}, {})
     }
+    @Test fun onboarding3Loading() = phone("ob3-loading") { StepPractice(Practice(Pack.LOADING, null, null), {}, {}, {}) }
+    @Test fun onboarding3Missing() = phone("ob3-missing") { StepPractice(Practice(Pack.MISSING, null, null), {}, {}, {}) }
+    @Test fun onboarding3NoFloor() = phone("ob3-nofloor") { StepPractice(Practice(Pack.READY, "안녕하세요", SpotParser.parse("안녕하세요").spot), {}, {}, {}) }
 
-    @Test fun onboarding4() = phone("ob4-groups") { StepGroups(false, {}, {}, {}, {}) }
+    @Test fun widgetPage() = phone("join-widget") { kr.dot.wherepark.family.WidgetPage(listOf("흰 차", "회색 차"), Pack.LOADING, {}, {}, {}) }
 
     @Test fun invite() = phone("invite") {
         InviteScreen("민지네 가족", Invite("K7QM-28XP-4HDA", 0, "https://dot-lab-parking.dotconnects.workers.dev/j#K7QM-28XP-4HDA"), false, {}, {}, {}, {})
@@ -164,6 +196,7 @@ class AppShots {
     @Test fun join() {
         kr.dot.wherepark.data.Api.transport = FakeNet().apply { handler = { _, _, _, _ -> 200 to """{"groupName":"민지네 가족","count":3}""" } }
         val m = JoinModel(ctx, bg = { it() }, main = { it() }).apply { useCode("K7QM-28XP-4HDA"); name = "엄마" }
+        GroupStore.leave(ctx)   // a new phone picks its name
         phone("join") { JoinScreen(m, null) {} }
     }
 
@@ -171,7 +204,7 @@ class AppShots {
         val day = 24 * 3600_000L
         val ms = listOf(Member("m1", "아빠", true, true, now), Member("m2", "엄마", false, false, now - 2 * 3600_000L),
             Member("m3", "민지", false, false, now - 3 * day), Member("m4", "옛날 폰 (민지)", false, false, now - 41 * day))
-        phone("group") { GroupScreen(Group("g1", "민지네 가족", true, ms), emptyList(), listOf(Group("g1", "민지네 가족", true, ms)), "m1", now, null, GroupActions()) }
+        phone("group") { GroupScreen(Group("g1", "민지네 가족", true, ms), listOf(white.copy(groups = listOf("g1")), grey.copy(groups = listOf("g1"), ownerId = "m2", ownerName = "엄마")), listOf(Group("g1", "민지네 가족", true, ms)), "m1", now, null, GroupActions()) }
     }
 
     // home card states (mockup section 2, the 300 px state grid: 44/24 numerals, no chips)

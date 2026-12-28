@@ -60,6 +60,7 @@ import kr.dot.wherepark.core.Look
 import kr.dot.wherepark.ads.AdAsk
 import kr.dot.wherepark.ads.AdGate
 import kr.dot.wherepark.ads.AdSheet
+import kr.dot.wherepark.ads.AdTicket
 import kr.dot.wherepark.ads.SHAPE_NAMES
 import kr.dot.wherepark.ads.Unlocks
 import kr.dot.wherepark.ads.shapeName
@@ -109,8 +110,9 @@ private fun chip(paint: String): Brush {
  * plan-v5: shapes outside [Unlocks.FREE] are locked until one rewarded ad; a locked shape is shown dimmed with a badge and
  * an orange "광고 보고 이 모양 열기" button under the card. The "잠긴 차 숨기기" chip takes locked shapes out of the pager and the dice.
  */
+/** [freeOnly] = first run: only the shapes that are open from the start, no locks and no ads (r61 W4). */
 @Composable
-fun CarPicker(look: Look, onChange: (Look) -> Unit, modifier: Modifier = Modifier) {
+fun CarPicker(look: Look, onChange: (Look) -> Unit, modifier: Modifier = Modifier, freeOnly: Boolean = false) {
     val ctx = LocalContext.current
     val n = Look.SHAPES.size
     // paint chosen per shape while browsing, so sliding back keeps it
@@ -120,16 +122,17 @@ fun CarPicker(look: Look, onChange: (Look) -> Unit, modifier: Modifier = Modifie
     val gate = remember { AdGate() }
     val hide = Unlocks.hide(ctx)
     val open = Unlocks.openSet(ctx)
-    val anyLocked = open.size < Look.SHAPES.size
-    val vis = Look.SHAPES.indices.filter { !hide || it in open }
+    val anyLocked = !freeOnly && open.size < Look.SHAPES.size
+    val vis = Look.SHAPES.indices.filter { if (freeOnly) Look.SHAPES[it] in Unlocks.FREE else !hide || it in open }
     val locked = look.shape !in open
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         WCard(pad = 0.dp) {
-            key(vis) { PickerBody(look, onChange, vis, open, paints, recent, ctx, hide, anyLocked) }
+            key(vis) { PickerBody(look, onChange, vis, open, paints, recent, ctx, hide && !freeOnly, anyLocked) }
         }
         if (locked) {
             Btn("광고 보고 이 모양 열기", BtnKind.ACC, lead = { Ic("play", 16.dp, Wp.ON_ACC, stroke = 2.2f) }) {
-                gate.ask = AdAsk.shape(look, shapeName(look.shape)) { Unlocks.unlock(ctx, look.shape) }
+                val s = look.shape
+                gate.request(ctx, AdAsk.shape(look, shapeName(s)) { Unlocks.unlock(ctx, s); AdTicket.use(ctx, "shape:$s") })
             }
             Text("${Unlocks.FREE.joinToString("·") { SHAPE_NAMES[it] ?: it }}은 바로 쓸 수 있어요", Modifier.fillMaxWidth(),
                 style = ts(13.sp, color = Wp.MU), textAlign = TextAlign.Center)

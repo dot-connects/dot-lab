@@ -79,10 +79,10 @@ object WidgetRenderer {
         return if (d >= 2) "${d}일 전" else null
     }
 
-    /** A park still unsent after this long reads as 실패 (the queue keeps retrying; no upload error is kept). */
+    /** A park still unsent after this long reads as 아직 못 보냄: it is safe on this phone and the queue keeps trying. */
     const val FAIL_AFTER_MS = 30 * 60_000L
 
-    /** When to redraw so a still-unsent park flips to 실패 (nothing else triggers a refresh then); null = nothing to wait for. */
+    /** When to redraw so a still-unsent park flips to 아직 못 보냄 (nothing else triggers a refresh then); null = nothing to wait for. */
     internal fun failAlarmAt(pendingParks: List<Park>, now: Long): Long? =
         pendingParks.map { it.atMs + FAIL_AFTER_MS + 1 }.filter { it > now }.minOrNull()
 
@@ -250,13 +250,13 @@ object WidgetRenderer {
         if (mm == 0) "${h}시" else "${h}시 ${mm}분"
     }
 
-    /** "흰 차 지하 2층 C구역 37번, 엘리베이터 옆, 아빠 14시 32분" (spec 8.1) + the chip the widget shows (저장 중 / 저장 실패 / N일 전). */
+    /** "흰 차 지하 2층 C구역 37번, 엘리베이터 옆, 아빠 14시 32분" (spec 8.1) + the chip the widget shows (저장 중 / 아직 못 보냄 / N일 전). */
     fun describe(car: Car, park: Park?, pending: Boolean, now: Long, leftAt: Long? = null): String = when {
         park == null -> "${car.name} 기록 없음"
         park.state == ParkState.LEFT -> "${car.name} 내림, 위치 입력 전"
         park.state == ParkState.DRIVING -> "${car.name} 운행 중, ${park.drivingBy ?: park.byName} 출발"
         else -> listOfNotNull("${car.name} ${spotWords(park.spot)}", park.spot.memo?.trim()?.takeIf { it.isNotEmpty() },
             "${park.byName} ${timeWords(ParkRules.whenLabel(park.atMs, now))}".trim(),
-            when { failed(park, pending, now) -> "저장 실패"; pending -> "저장 중"; else -> staleLabel(park.atMs, now) }).joinToString(", ")
+            when { failed(park, pending, now) -> "아직 못 보냄"; pending -> "저장 중"; else -> staleLabel(park.atMs, now) }).joinToString(", ")
     }
 }

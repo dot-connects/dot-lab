@@ -41,6 +41,9 @@ fun floorOfWire(s: String?): Floor? {
 /** [memo] = the spoken sentence, cleaned (1.1.1); older records hold only the leftover words. */
 data class Spot(val floor: Floor?, val zone: String?, val number: Int?, val pillar: String?, val memo: String?)
 
+/** Anything that says where: a memo alone does not count. */
+val Spot.placed: Boolean get() = floor != null || zone != null || number != null || pillar != null
+
 /** Zone/number chip next to the floor: "C 37", "A-7" (as said), "3-12", "37번", "G7 기둥"; null = none. */
 fun Spot.chip(): String? {
     val zn = when {

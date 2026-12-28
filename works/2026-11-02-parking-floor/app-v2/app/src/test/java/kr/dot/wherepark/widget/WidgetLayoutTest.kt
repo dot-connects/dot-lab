@@ -254,13 +254,19 @@ class WidgetLayoutTest {
         assertTrue(k.drop(2).any { it < 1f })
     }
 
+    // r61: 5 visible cars, mine are the 4th and 5th: each drawn row keeps its own tap slot
+    @Test fun rowsOfLateCarsDoNotShareASlot() {
+        val r = RectF(0f, 0f, 1f, 1f)
+        assertEquals(mapOf("c3" to 0, "c4" to 1), WidgetReceiver.rows(listOf(Hit("c3", r, "ROW"), Hit("c3", r, "MIC"), Hit("c4", r, "ROW"), Hit("c4", r, "MIC"))))
+    }
+
     @Test fun talkback() {
         val p = parks.getValue("c0").copy(atMs = 1_763_616_720_000L, spot = Spot(Floor.Under(2), "C", 37, null, null))   // 2025-11-20 14:32 KST
         assertEquals("흰 차 지하 2층 C구역 37번, 아빠 14시 32분", WidgetRenderer.describe(cars[0], p, false, p.atMs + 60_000))
         assertEquals("흰 차 기록 없음", WidgetRenderer.describe(cars[0], null, false, now))
         assertEquals("흰 차 운행 중, 엄마 출발", WidgetRenderer.describe(cars[0], p.copy(state = ParkState.DRIVING, drivingBy = "엄마"), false, now))
         assertTrue(WidgetRenderer.describe(cars[0], p, true, p.atMs).endsWith(", 저장 중"))
-        assertTrue(WidgetRenderer.describe(cars[0], p, true, p.atMs + WidgetRenderer.FAIL_AFTER_MS + 1).endsWith(", 저장 실패"))
+        assertTrue(WidgetRenderer.describe(cars[0], p, true, p.atMs + WidgetRenderer.FAIL_AFTER_MS + 1).endsWith(", 아직 못 보냄"))
         assertEquals("흰 차 지하 2층 C구역 37번, 엘리베이터 옆, 아빠 14시 32분",
             WidgetRenderer.describe(cars[0], p.copy(spot = p.spot.copy(memo = "엘리베이터 옆")), false, p.atMs + 60_000))
         assertTrue(WidgetRenderer.describe(cars[0], p, false, p.atMs + 3 * 86_400_000L).endsWith(", 3일 전"))

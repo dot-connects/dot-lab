@@ -33,12 +33,14 @@ import org.robolectric.annotation.Config
 class PushTest {
     private lateinit var ctx: Context
     private lateinit var net: FakeNet
-    private val posted = mutableListOf<Pair<String, String>>()
+    private val posted = mutableListOf<Notice>()
+    private val withdrawn = mutableListOf<Int>()
 
     @Before fun setUp() {
         net = FakeNet(); ctx = Kit.reset(net, mutableListOf())
-        posted.clear()
-        Push.post = { _, ch, _, text, _ -> posted += ch to text }
+        posted.clear(); withdrawn.clear()
+        Push.post = { _, n -> posted += n }
+        Push.withdraw = { _, id -> withdrawn += id }
     }
 
     private fun serverState(parkId: Long, memberNames: List<String> = listOf("나"), byOther: Boolean = false, memo: String? = null): String = JSONObject()
@@ -61,21 +63,16 @@ class PushTest {
         Push.pullAndNotify(ctx)
         assertEquals(100L, ParkStore.latest(ctx, "a")?.id)  // merged
         assertEquals(1, posted.size)
-        assertEquals(Push.CH_PARK, posted[0].first)
-        assertTrue(posted[0].second.startsWith("아빠가 차 a를 댔어요 · "))
-        assertTrue(posted[0].second.contains("B2 · C 37"))
-        assertTrue(posted[0].second.endsWith("엘리베이터 옆"))
+        assertEquals(Push.CH_PARK, posted[0].channel)
+        assertEquals("B2 C 37 · 차 a", posted[0].title)          // the spot first: what a big font cuts off is the car
+        assertEquals("아빠가 댔어요 · 엘리베이터 옆", posted[0].text)
+        assertFalse(posted[0].silent)
     }
 
     @Test fun josaFollowsTheLastSyllable() {
-        assertEquals("남편이 운행을 시작했어요", Push.driveText(false, "남편", "SUV"))     // final consonant: 이
-        assertEquals("아들이 운행을 시작했어요", Push.driveText(false, "아들", "SUV"))
-        assertEquals("엄마가 운행을 시작했어요", Push.driveText(false, "엄마", "SUV"))     // vowel: 가
-        assertEquals("다른 그룹에서 흰 차를 가져갔어요", Push.driveText(true, "", "흰 차"))
-        assertEquals("다른 그룹에서 SUV를 가져갔어요", Push.driveText(true, "", "SUV"))
-        assertEquals("아들이 SUV를 댔어요", Push.parkText(false, "아들", "SUV"))
-        assertEquals("엄마가 검은 밴을 댔어요", Push.parkText(false, "엄마", "검은 밴"))
-        assertEquals("다른 그룹에서 흰 차를 댔어요", Push.parkText(true, "", "흰 차"))
+        assertEquals("남편이 가져갔어요", Push.whoText(false, "남편", "가져갔어요"))     // final consonant: 이
+        assertEquals("엄마가 가져갔어요", Push.whoText(false, "엄마", "가져갔어요"))     // vowel: 가
+        assertEquals("다른 그룹에서 댔어요", Push.whoText(true, "", "댔어요"))
     }
 
     @Test fun parkMessageSilentWhenDisabled() {
@@ -96,7 +93,7 @@ class PushTest {
     @Test fun membersMessageNotifiesNewMemberOnly() {
         serve(serverState(100, listOf("나", "민지")))
         Push.pullAndNotify(ctx)
-        assertEquals(listOf(Push.CH_JOIN to "민지가 '우리' 그룹에 들어왔어요"), posted.filter { it.first == Push.CH_JOIN })
+        assertEquals(listOf("민지가 '우리' 그룹에 들어왔어요"), posted.filter { it.channel == Push.CH_JOIN }.map { it.text })
     }
 
     @Test fun firstPullWithNoKnownMembersDoesNotNotify() {
@@ -104,7 +101,7 @@ class PushTest {
         Prefs.sp(ctx).edit().clear().commit()  // nothing known locally yet, but still joined below
         GroupStore.save(ctx, "m1", "s1", null, emptyList())
         Push.pullAndNotify(ctx)
-        assertTrue(posted.none { it.first == Push.CH_JOIN })
+        assertTrue(posted.none { it.channel == Push.CH_JOIN })
     }
 
 
@@ -118,7 +115,7 @@ class PushTest {
         Push.setEnabled(ctx, "drive:a", true)
         ParkStore.clearCar(ctx, "a")  // the first pull already stored it; a new drive must look new
         Push.pullAndNotify(ctx)
-        assertEquals(listOf(Push.CH_DRIVE to "아빠가 운행을 시작했어요"), posted)
+        assertEquals(listOf(Triple(Push.CH_DRIVE, "나갔어요 · 차 a", "아빠가 가져갔어요")), posted.map { Triple(it.channel, it.title, it.text) })
     }
 
     @Test fun everyAlarmDefaultsOn() {
@@ -129,13 +126,13 @@ class PushTest {
         serve(serverState(100, byOther = true))
         Push.pullAndNotify(ctx)
         assertEquals(1, posted.size)
-        assertTrue(posted[0].second.startsWith("다른 그룹에서 차 a를 댔어요 · B2 · C 37"))
+        assertEquals("B2 C 37 · 차 a", posted[0].title); assertEquals("다른 그룹에서 댔어요", posted[0].text)
         posted.clear()
         val driving = JSONObject(serverState(101))
         driving.getJSONObject("parks").put("a", JSONObject(Kit.serverPark(park("a", 101, state = ParkState.DRIVING), "아빠")).put("drivingOther", true))
         serve(driving.toString())
         Push.pullAndNotify(ctx)
-        assertEquals(listOf(Push.CH_DRIVE to "다른 그룹에서 차 a를 가져갔어요"), posted)
+        assertEquals(listOf("나갔어요 · 차 a" to "다른 그룹에서 가져갔어요"), posted.map { it.title to it.text })
     }
 
     @Test fun familyParkOfMyOwnCarNotifiesAndAnswersMyExitQuestion() {
@@ -146,7 +143,7 @@ class PushTest {
         serve(st.toString())
         Push.pullAndNotify(ctx)
         assertEquals(1, posted.size)
-        assertTrue(posted[0].second.startsWith("아빠가 차 a를 댔어요"))
+        assertEquals("아빠가 댔어요", posted[0].text)
         assertEquals(listOf("a"), cancelled)
         kr.dot.wherepark.car.ExitNotifier.cancel = kr.dot.wherepark.car.ExitNotifier::cancelNotice
     }
@@ -165,7 +162,7 @@ class PushTest {
         serve(serverState(100))
         kr.dot.wherepark.data.SyncEngine.pull(ctx)
         assertEquals(1, posted.size)
-        assertTrue(posted[0].second.startsWith("아빠가 차 a를 댔어요"))
+        assertEquals("아빠가 댔어요", posted[0].text)
         Push.pullAndNotify(ctx)  // the push pull that lands after it has nothing new
         assertEquals(1, posted.size)
     }
@@ -196,10 +193,74 @@ class PushTest {
     }
 
     @Test fun realPostSkipsSilentlyWithoutPermission() {
-        Push.post = { c, ch, id, t, carId -> Push.postNotification(c, ch, id, t, carId) }
+        Push.post = Push::postNotification
         shadowOf(RuntimeEnvironment.getApplication()).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
         serve(serverState(100))
         Push.pullAndNotify(ctx)
         assertEquals(0, shadowOf(ctx.getSystemService(android.app.NotificationManager::class.java)).size())
+    }
+
+    // r61 W2: a notice already on the family's lock screen follows an undo or a fix. dad = m2, me = m1.
+
+    /** The state with car a's park replaced; null = no park at all. */
+    private fun with(p: kr.dot.wherepark.core.Park?, by: String = "아빠", byId: String = "m2"): String = JSONObject(serverState(100)).also { s ->
+        s.getJSONObject("parks").put("a", p?.let { JSONObject(Kit.serverPark(it, by)).put("byId", byId) } ?: JSONObject.NULL)
+    }.toString()
+    private val parkNotice get() = "pa".hashCode()
+    private val driveNotice get() = "da".hashCode()
+    private fun pull(body: String) { serve(body); Push.pullAndNotify(ctx) }
+
+    @Test fun undoToAnOlderSpotOfSomeoneElseWithdrawsTheNotice() {
+        pull(with(park("a", 100))); pull(with(park("a", 200, floor = 3)))
+        posted.clear(); withdrawn.clear()
+        pull(with(park("a", 100)))                       // dad undid: yesterday's spot is back on the server
+        assertTrue(posted.isEmpty()); assertEquals(listOf(parkNotice), withdrawn)
+        assertEquals(100L, ParkStore.latest(ctx, "a")!!.id)
+    }
+
+    @Test fun undoToMyOwnOlderSpotWithdrawsTheNotice() {
+        pull(with(park("a", 100), "나", "m1")); pull(with(park("a", 200)))
+        assertEquals(1, posted.size); posted.clear(); withdrawn.clear()
+        pull(with(park("a", 100), "나", "m1"))
+        assertTrue(posted.isEmpty()); assertEquals(listOf(parkNotice), withdrawn)
+    }
+
+    @Test fun undoOfTheOnlySpotWithdrawsTheNotice() {
+        pull(with(park("a", 100))); posted.clear(); withdrawn.clear()
+        pull(with(null))
+        assertTrue(posted.isEmpty()); assertEquals(listOf(parkNotice), withdrawn)
+        withdrawn.clear(); pull(with(null))              // nothing known any more: nothing to withdraw
+        assertTrue(withdrawn.isEmpty())
+    }
+
+    @Test fun aFixChangesTheSameNoticeWithoutASound() {
+        pull(with(park("a", 100))); pull(with(park("a", 100, floor = 3)))
+        assertEquals(2, posted.size)
+        assertEquals(posted[0].id, posted[1].id)
+        assertEquals("B3 C 37 · 차 a", posted[1].title); assertTrue(posted[1].silent)
+        pull(with(park("a", 100, floor = 3)))
+        assertEquals(2, posted.size)
+    }
+
+    @Test fun aFixStaysQuietWhenTheAlarmIsOffOrTheSpotIsMine() {
+        Push.setEnabled(ctx, "park:a", false)
+        pull(with(park("a", 100))); pull(with(park("a", 100, floor = 3)))
+        Push.setEnabled(ctx, "park:a", true)
+        pull(with(park("a", 200), "나", "m1")); pull(with(park("a", 200, floor = 3), "나", "m1"))
+        assertTrue(posted.isEmpty())
+    }
+
+    @Test fun takingBackADriveWithdrawsTheDriveNoticeAndSaysNothing() {
+        val drive = JSONObject(with(park("a", 100, state = ParkState.DRIVING))).also { it.getJSONObject("parks").getJSONObject("a").put("drivingBy", "아빠").put("drivingById", "m2") }.toString()
+        pull(with(park("a", 100))); pull(drive)
+        posted.clear(); withdrawn.clear()
+        pull(with(park("a", 100)))
+        assertTrue(posted.isEmpty()); assertEquals(listOf(driveNotice), withdrawn)
+    }
+
+    @Test fun memoOnlySpotIsTheTitle() {
+        val p = park("a", 100).let { it.copy(spot = kr.dot.wherepark.core.Spot(null, null, null, null, "정문 앞 길가")) }
+        pull(with(p))
+        assertEquals("정문 앞 길가 · 차 a", posted[0].title); assertEquals("아빠가 댔어요", posted[0].text)
     }
 }

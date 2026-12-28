@@ -1,11 +1,13 @@
 package kr.dot.wherepark.data
 
 import android.content.Context
+import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequest
 import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.WorkManager
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 import kr.dot.wherepark.core.isMine
 import kr.dot.wherepark.core.Car
@@ -167,15 +169,15 @@ object SyncQueue {
         write(ctx, list)
     }
 
-    fun kick(ctx: Context) {
-        try {
-            WorkManager.getInstance(ctx).enqueueUniqueWork(
-                "wp-sync", ExistingWorkPolicy.APPEND_OR_REPLACE,
-                OneTimeWorkRequestBuilder<SyncWorker>()
-                    .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build(),
-            )
-        } catch (_: IllegalStateException) {
-            // WorkManager not initialised (plain unit tests)
-        }
-    }
+    /** A failed send waits 30 s, 60 s, 90 s…, not the default doubling: a weak signal would hold a spot back for half an hour. */
+    internal fun request(): OneTimeWorkRequest = OneTimeWorkRequestBuilder<SyncWorker>()
+        .setBackoffCriteria(BackoffPolicy.LINEAR, 30, TimeUnit.SECONDS)
+        .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build()
+
+    fun kick(ctx: Context) = enqueue(ctx, ExistingWorkPolicy.APPEND_OR_REPLACE)
+
+    /** App opened: whatever is unsent goes now instead of after the retry's wait. */
+    fun flush(ctx: Context) { if (ops(ctx).isNotEmpty()) enqueue(ctx, ExistingWorkPolicy.REPLACE) }
+
+    private fun enqueue(ctx: Context, policy: ExistingWorkPolicy) = Works.enqueue(ctx, "wp-sync", policy, request())
 }

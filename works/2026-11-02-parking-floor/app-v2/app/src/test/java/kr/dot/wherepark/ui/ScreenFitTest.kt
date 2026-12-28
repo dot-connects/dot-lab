@@ -41,9 +41,9 @@ class ScreenFitTest {
 
     @Config(qualifiers = "w360dp-h640dp-port")
     @Test fun practiceResultKeepsTheFinishButtonsOnScreen() {
-        rule.setContent { WpTheme(bigText = true) { StepPractice(Practice(mic = true, pack = true, raw = "지하 2층 C 37", spot = c37), {}, {}, {}) } }
-        rule.onNodeWithText("위젯 놓고 끝내기").assertIsDisplayed()
-        rule.onNodeWithText("끝내기").assertIsDisplayed()
+        rule.setContent { WpTheme(bigText = true) { StepPractice(Practice(Pack.READY, raw = "지하 2층 C 37", spot = c37), {}, {}, {}) } }
+        rule.onNodeWithText("저장하고 시작").assertIsDisplayed()
+        rule.onNodeWithText("그냥 시작").assertIsDisplayed()
     }
 
     @Config(qualifiers = "w360dp-h640dp-port")
@@ -56,11 +56,11 @@ class ScreenFitTest {
     }
 
     @Config(qualifiers = "w640dp-h360dp-land")
-    @Test fun landscapeGroupStepReachesEveryButton() {
+    @Test fun landscapePracticeStepReachesEveryButton() {
         // short window: the buttons join the page scroll instead of being cut off
-        rule.setContent { StepGroups(joined = false, create = {}, join = {}, ask = {}, next = {}) }
-        rule.onNodeWithText("그룹 만들기").assert(hasAnyAncestor(hasScrollAction()))
-        rule.onNodeWithText("나중에").assert(hasAnyAncestor(hasScrollAction()))
+        rule.setContent { StepPractice(Practice(Pack.READY, raw = "지하 2층 C 37", spot = c37), {}, {}, {}) }
+        rule.onNodeWithText("저장하고 시작").assert(hasAnyAncestor(hasScrollAction()))
+        rule.onNodeWithText("그냥 시작").assert(hasAnyAncestor(hasScrollAction()))
     }
 
     @Config(qualifiers = "w360dp-h640dp-port")

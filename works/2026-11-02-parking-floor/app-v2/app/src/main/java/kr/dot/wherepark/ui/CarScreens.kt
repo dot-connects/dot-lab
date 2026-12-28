@@ -61,16 +61,18 @@ import kr.dot.wherepark.core.ParkState
 /** 차 상세 (mockup section 5): spot with [고치기], who/when/elapsed, memo, photo, plate + photo buttons, 내 기록, [가져갔어요]. */
 class DetailActions(
     val back: () -> Unit = {}, val edit: () -> Unit = {}, val fix: () -> Unit = {}, val speak: () -> Unit = {}, val plate: () -> Unit = {},
-    val photo: () -> Unit = {}, val history: () -> Unit = {}, val took: () -> Unit = {}, val openPhoto: () -> Unit = {},
+    val photo: () -> Unit = {}, val history: () -> Unit = {}, val took: () -> Unit = {}, val untook: () -> Unit = {}, val openPhoto: () -> Unit = {},
 )
 
 @Composable
-fun DetailScreen(car: Car, park: Park?, photo: File?, now: Long, a: DetailActions, driver: Boolean = true) =
+fun DetailScreen(car: Car, park: Park?, photo: File?, now: Long, a: DetailActions, driver: Boolean = true, iDrive: Boolean = false) =
     WScreen(car.name, onBack = a.back, scroll = true, footer = {
         Btn("새 자리 말하기", BtnKind.DARK, onClick = a.speak)
         if (park != null && park.state != ParkState.LEFT) {   // LEFT: [새 자리 말하기] already answers "어디 댔어요"
             val driving = park.state == ParkState.DRIVING
-            Btn(if (driving) "운행 중이에요" else "가져갔어요", BtnKind.GHOST, enabled = !driving, onClick = a.took)
+            // pressed by mistake, or a wrong Bluetooth: the one who has the car can take it back
+            if (iDrive) Btn("가져갔어요 되돌리기", BtnKind.GHOST, onClick = a.untook)
+            else Btn(if (driving) "운행 중이에요" else "가져갔어요", BtnKind.GHOST, enabled = !driving, onClick = a.took)
         }
     }) {
         CarTabs(spot = true, toSpot = {}, toCar = a.edit)
@@ -179,7 +181,7 @@ fun HistoryScreen(car: Car, history: List<Park>, now: Long, back: () -> Unit) = 
 }
 
 /** 차 편집 (spec 5.6): mine = edit + 알림 + 그룹 switches + delete; someone else's = read-only + 알림 + Bluetooth. Saved when leaving. */
-class EditActions(val save: () -> Unit = {}, val back: () -> Unit = {}, val cancel: () -> Unit = {}, val spot: () -> Unit = {}, val link: () -> Unit = {}, val unlink: () -> Unit = {}, val delete: () -> Unit = {}, val share: (String, Boolean) -> Unit = { _, _ -> })
+class EditActions(val save: () -> Unit = {}, val back: () -> Unit = {}, val cancel: () -> Unit = {}, val spot: () -> Unit = {}, val link: () -> Unit = {}, val unlink: () -> Unit = {}, val delete: () -> Unit = {}, val share: (String, Boolean) -> Unit = { _, _ -> }, val turnOnNotif: () -> Unit = {})
 
 class CarDraft(car: Car, overrideNow: Int? = null) {
     var name by mutableStateOf(car.name)
@@ -188,12 +190,14 @@ class CarDraft(car: Car, overrideNow: Int? = null) {
     /** Someone else's car: this phone's own look, applied only on 저장 (v13). */
     var override by mutableStateOf(overrideNow)
     private val start = listOf(car.name, car.color, car.plate.orEmpty(), overrideNow)
+    /** Edited since it was opened: leaving asks first. A new car with its filled-in name untouched does not. */
+    fun changed(): Boolean = listOf(name, color, plate, override) != start
     /** Something to save; a car with no name cannot be saved. */
-    fun dirty(isNew: Boolean): Boolean = name.isNotBlank() && (isNew || listOf(name, color, plate, override) != start)
+    fun dirty(isNew: Boolean): Boolean = name.isNotBlank() && (isNew || changed())
 }
 
 @Composable
-fun CarEditScreen(draft: CarDraft, car: Car, isNew: Boolean, linked: Boolean, a: EditActions) {
+fun CarEditScreen(draft: CarDraft, car: Car, isNew: Boolean, linked: Boolean, notifOn: Boolean = true, a: EditActions) {
     val ctx = LocalContext.current
     var confirm by remember { mutableStateOf(false) }
     var v by remember { mutableIntStateOf(0) }   // bumped by each alarm switch so the rows re-read Push
@@ -238,6 +242,7 @@ fun CarEditScreen(draft: CarDraft, car: Car, isNew: Boolean, linked: Boolean, a:
         }
         if (alarms.isNotEmpty() && !isNew) {
             Sect("알림 · 이 폰에만")
+            if (!notifOn) WList { Li("알림이 꺼져 있어요", last = true, sub = "아래를 켜 둬도 알림이 안 와요", right = "켜기", rightColor = Wp.FG, rightBold = true, onClick = a.turnOnNotif) }
             WList { alarms.forEachIndexed { i, (label, key) -> ToggleLi(label, v >= 0 && Push.enabled(ctx, key), last = i == alarms.lastIndex) { Push.setEnabled(ctx, key, it); v++ } } }
         }
         if (mine && !isNew && groups.isNotEmpty()) {

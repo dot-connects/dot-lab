@@ -74,6 +74,31 @@ test("join and request pages say 그룹, not 가족", async () => {
   }
 });
 
+/** Runs a page's script like a browser would: the DOM it touches, one user agent. */
+function openPage(html, ua, hash) {
+  const els = {};
+  const el = id => els[id] ||= { style: {}, href: "", textContent: "", addEventListener() {} };
+  const script = html.match(/<script>([\s\S]*)<\/script>/)[1];
+  new Function("location", "document", "navigator", "URLSearchParams", script)(
+    { search: "", hash, origin: "https://x", pathname: "/r" }, { getElementById: el }, { userAgent: ua }, URLSearchParams);
+  return els;
+}
+
+// r61 W11: without the app the request link used to reopen itself, a dead end
+test("both pages lead to Play without the app and say so on phones that cannot run it", async () => {
+  for (const [path, hash] of [["/j", "#K7QM-28XP-4HDA"], ["/r", "#" + "a".repeat(64) + ".%EB%AF%BC%EC%A4%80"]]) {
+    const html = await (await handle(new Request(BASE + path), env, store)).text();
+    const ok = openPage(html, "Mozilla/5.0 (Linux; Android 14; SM-S911N)", hash);
+    assert.match(ok.open.href, /^intent:\/\/.*browser_fallback_url=https%3A%2F%2Fplay\.google\.com%2Fstore%2Fapps%2Fdetails%3Fid%3Dkr\.dot\.wherepark/);
+    assert.notEqual(ok.open.style.display, "none");
+    const iphone = openPage(html, "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X)", hash);
+    assert.equal(iphone.open.style.display, "none"); assert.match(iphone.need.textContent, /아이폰은 아직/);
+    const old = openPage(html, "Mozilla/5.0 (Linux; Android 12; SM-G981N)", hash);
+    assert.equal(old.open.style.display, "none"); assert.match(old.need.textContent, /안드로이드 12/);
+    assert.match(html, /og:image" content="https:\/\//);
+  }
+});
+
 test("v1 is closed with 410 update, authenticated or not", async () => {
   const mom = (await call("POST", "/v2/groups", { name: "엄마", groupName: "집" })).body;
   for (const [method, path, token] of [["POST", "/v1/groups"], ["POST", "/v1/join"], ["PUT", "/v1/park", mom.token], ["GET", "/v1/park", mom.token], ["DELETE", `/v1/members/${mom.memberId}`, mom.token]]) {

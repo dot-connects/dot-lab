@@ -1,7 +1,6 @@
 package kr.dot.wherepark.family
 
 import android.Manifest
-import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -9,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.util.Log
+import androidx.core.app.NotificationCompat
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
@@ -29,7 +29,9 @@ import kr.dot.wherepark.BuildConfig
 import kr.dot.wherepark.MainActivity
 import kr.dot.wherepark.R
 import kr.dot.wherepark.core.ParkState
-import kr.dot.wherepark.core.isMine
+import kr.dot.wherepark.core.Spot
+import kr.dot.wherepark.core.placed
+import kr.dot.wherepark.core.restAfterSpotWords
 import kr.dot.wherepark.data.CarStore
 import kr.dot.wherepark.data.Api
 import kr.dot.wherepark.data.ApiState
@@ -40,7 +42,10 @@ import kr.dot.wherepark.data.Prefs
 import kr.dot.wherepark.data.SyncEngine
 import kr.dot.wherepark.data.SyncQueue
 import kr.dot.wherepark.data.WidgetRefresh
-import kr.dot.wherepark.ui.short
+import kr.dot.wherepark.ui.big
+
+/** One notice about the group: [title] is the bold line, [silent] = change what is already there without a sound. */
+data class Notice(val channel: String, val id: Int, val title: String, val text: String, val carId: String?, val silent: Boolean = false)
 
 /**
  * Group push. Firebase is set up by hand from BuildConfig FB_* (gitignored firebase.properties), so without those values
@@ -55,7 +60,8 @@ object Push {
     private const val SENT_KEY = "wp_fcm_sent"
     private const val SENT_AT_KEY = "wp_fcm_sent_at"
 
-    @Volatile var post: (Context, String, Int, String, String?) -> Unit = ::postNotification
+    @Volatile var post: (Context, Notice) -> Unit = ::postNotification
+    @Volatile var withdraw: (Context, Int) -> Unit = { ctx, id -> ctx.getSystemService(NotificationManager::class.java).cancel(id) }
 
     private val configured: Boolean get() = BuildConfig.FB_APP_ID.isNotEmpty()
 
@@ -110,19 +116,16 @@ object Push {
         WorkManager.getInstance(ctx).enqueueUniquePeriodicWork(PULL_WORK, ExistingPeriodicWorkPolicy.UPDATE, req)
     }
 
-    /** Pushes within 3 s coalesce into one pull ([PushPullWorker]); the first one wins (KEEP). */
+    /**
+     * Pushes within 3 s coalesce into one pull ([PushPullWorker]); a newer one restarts the wait. Not KEEP: a push that lands while
+     * the pull is already reading the state would be dropped, and a fixed floor would stay wrong here until the 3-hour pull.
+     */
     fun handle(ctx: Context, data: Map<String, String>) {
         val type = data["type"] ?: return
         if (type != "park" && type != "cars" && type != "members") return
-        try {
-            WorkManager.getInstance(ctx).enqueueUniqueWork(
-                "wp-pushpull", ExistingWorkPolicy.KEEP,
-                OneTimeWorkRequestBuilder<PushPullWorker>().setInitialDelay(3, TimeUnit.SECONDS)
-                    .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build(),
-            )
-        } catch (_: IllegalStateException) {
-            // WorkManager not initialised (plain unit tests)
-        }
+        kr.dot.wherepark.data.Works.enqueue(ctx, "wp-pushpull", ExistingWorkPolicy.REPLACE,
+            OneTimeWorkRequestBuilder<PushPullWorker>().setInitialDelay(3, TimeUnit.SECONDS)
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build())
     }
 
     /** One generation-guarded pull, then widget refresh; Merge.state posts the notices. false = retry. */
@@ -151,31 +154,53 @@ object Push {
         // every car, my own too (operator 12-03: a family member saved where MY car was and I heard nothing); only what this
         // phone did itself stays silent
         st.cars.forEach { car ->
-            val p = st.parks[car.id] ?: return@forEach
+            val p = st.parks[car.id]
             val old = oldParks[car.id]
-            if (old?.id == p.id && old.state == p.state) return@forEach  // an undo or a repeat: nothing new
+            val parkId = "p${car.id}".hashCode(); val driveId = "d${car.id}".hashCode()
+            // undone: no record left, or an older one is back (the server refuses a new record older than the last). Whoever saved
+            // the older one, what this phone was told about the undone record is wrong now.
+            if (p == null || (old != null && old.id != p.id && p.atMs < old.atMs)) {
+                if (old != null) { withdraw(ctx, parkId); if (old.state == ParkState.DRIVING) withdraw(ctx, driveId) }
+                return@forEach
+            }
+            if (old?.id == p.id && old.state == ParkState.DRIVING && p.state == ParkState.PARKED) return@forEach withdraw(ctx, driveId)  // [가져갔어요] taken back
             val byMe = meId != null && (if (p.state == ParkState.DRIVING) (p.drivingById ?: p.byId) else p.byId) == meId
             if (byMe) return@forEach
+            if (old?.id == p.id && old.state == p.state) {
+                // a repeat, or the same record with the spot fixed: the notice follows without a sound. No name: the server keeps
+                // who saved it, not who fixed it.
+                if (p.state == ParkState.PARKED && old.spot != p.spot && enabled(ctx, "park:${car.id}"))
+                    post(ctx, Notice(CH_PARK, parkId, parkTitle(p.spot, car.name), parkLine("자리를 고쳤어요", p.spot), car.id, silent = true))
+                return@forEach
+            }
             // someone else saved where the car is: this phone's own "어디 댔어요?" question for it is answered
             if (p.state == ParkState.PARKED) kr.dot.wherepark.car.ExitNotifier.cancel(ctx, car.id)
             when (p.state) {
                 ParkState.DRIVING -> if (enabled(ctx, "drive:${car.id}"))
-                    post(ctx, CH_DRIVE, "d${car.id}".hashCode(), driveText(p.drivingOther, p.drivingBy ?: p.byName, car.name), car.id)
+                    post(ctx, Notice(CH_DRIVE, driveId, "나갔어요 · ${car.name}", whoText(p.drivingOther, p.drivingBy ?: p.byName, "가져갔어요"), car.id))
                 ParkState.PARKED -> if (enabled(ctx, "park:${car.id}"))
-                    post(ctx, CH_PARK, "p${car.id}".hashCode(), listOf(parkText(p.byOther, p.byName, car.name), p.spot.short(), p.spot.memo.orEmpty()).filter { it.isNotBlank() }.joinToString(" · "), car.id)
+                    post(ctx, Notice(CH_PARK, parkId, parkTitle(p.spot, car.name), parkLine(whoText(p.byOther, p.byName, "댔어요"), p.spot), car.id))
                 ParkState.LEFT -> {}
             }
         }
         if (enabled(ctx, "join")) st.groups.forEach { g ->
-            g.members.filter { it.id !in oldMembers && !it.me }.forEach { post(ctx, CH_JOIN, "j${it.id}".hashCode(), "${josa(it.name, "이", "가")} '${g.name}' 그룹에 들어왔어요", null) }
+            g.members.filter { it.id !in oldMembers && !it.me }.forEach {
+                post(ctx, Notice(CH_JOIN, "j${it.id}".hashCode(), "어디댔어", "${josa(it.name, "이", "가")} '${g.name}' 그룹에 들어왔어요", null)) }
         }
     }
 
-    internal fun driveText(other: Boolean, who: String, car: String) =
-        if (other) "다른 그룹에서 ${josa(car, "을", "를")} 가져갔어요" else "${josa(who, "이", "가")} 운행을 시작했어요"
+    /** The bold line: the spot first, so a big font cuts the car name and not the spot. A memo alone stands in for the spot. */
+    private fun parkTitle(spot: Spot, car: String): String {
+        val (a, b) = spot.big()
+        val where = "$a $b".trim().ifEmpty { spot.memo.orEmpty() }
+        return listOf(where, car).filter { it.isNotBlank() }.joinToString(" · ")
+    }
 
-    internal fun parkText(other: Boolean, who: String, car: String) =
-        if (other) "다른 그룹에서 ${josa(car, "을", "를")} 댔어요" else "${josa(who, "이", "가")} ${josa(car, "을", "를")} 댔어요"
+    /** "아빠가 댔어요 · 엘리베이터 옆": the memo without the words the bold line already says. */
+    private fun parkLine(what: String, spot: Spot): String =
+        listOf(what, if (spot.placed) spot.restAfterSpotWords() else "").filter { it.isNotBlank() }.joinToString(" · ")
+
+    internal fun whoText(other: Boolean, who: String, did: String) = if (other) "다른 그룹에서 $did" else "${josa(who, "이", "가")} $did"
 
     /** Called once from App.onCreate. */
     fun createChannels(ctx: Context) {
@@ -186,17 +211,17 @@ object Push {
         nm.createNotificationChannel(NotificationChannel(CH_JOIN, "그룹 참여", NotificationManager.IMPORTANCE_DEFAULT))
     }
 
-    internal fun postNotification(ctx: Context, channel: String, id: Int, text: String, carId: String?) {
+    internal fun postNotification(ctx: Context, n: Notice) {
         if (ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         try {
             val nm = ctx.getSystemService(NotificationManager::class.java)
-            val notification = Notification.Builder(ctx, channel).setSmallIcon(R.drawable.ic_car)
-                .setContentTitle("어디댔어").setContentText(text).setStyle(Notification.BigTextStyle().bigText(text)).setAutoCancel(true)
-            if (carId != null) notification.setContentIntent(PendingIntent.getActivity(
-                ctx, id, Intent(ctx, MainActivity::class.java).setAction(Intent.ACTION_VIEW).putExtra("car_id", carId),
+            val notification = NotificationCompat.Builder(ctx, n.channel).setSmallIcon(R.drawable.ic_car)
+                .setContentTitle(n.title).setContentText(n.text).setStyle(NotificationCompat.BigTextStyle().bigText(n.text)).setAutoCancel(true).setSilent(n.silent)
+            if (n.carId != null) notification.setContentIntent(PendingIntent.getActivity(
+                ctx, n.id, Intent(ctx, MainActivity::class.java).setAction(Intent.ACTION_VIEW).putExtra("car_id", n.carId),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             ))
-            nm.notify(id, notification.build())
+            nm.notify(n.id, notification.build())
         } catch (e: RuntimeException) {
             Log.w("wp-push", "notify failed: $e")
         }

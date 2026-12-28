@@ -51,15 +51,16 @@ class WidgetShots {
     private val samples = dune.toList()
     private val whiteWall = intArrayOf(0xFFF8F9FB.toInt(), 0xFFEEF1F5.toInt(), 0xFFFFFFFF.toInt(), 0xFFDDE5EE.toInt(), 0xFFE4E9EF.toInt())
 
+    private fun look(shape: String, paint: String) = kr.dot.wherepark.core.Look.SHAPES.indexOf(shape).let { kr.dot.wherepark.core.Look(it, kr.dot.wherepark.core.Look.PAINTS_OF[it].indexOf(paint)).id }
     private val cars = listOf(
-        Car("p", "펠리", 0xFF2F6FDE.toInt(), null, 0), Car("w", "흰 차", 0xFFF4F4F2.toInt(), null, 1),
+        Car("p", "흰 차", look("sedan", "white"), null, 0), Car("w", "회색 차", look("suv", "grey"), null, 1),
         Car("d", "아빠 차", 0xFF3D4148.toInt(), null, 2), Car("n", "새 차", 0xFFD8402F.toInt(), null, 3),
     )
     private fun park(car: String, spot: Spot, by: String, at: Long, state: ParkState = ParkState.PARKED) =
         Park(at, car, spot, at, "m", by, null, false, state)
     private val parks: Map<String, Park?> = mapOf(
-        "p" to park("p", Spot(Floor.Under(4), "C", 156, null, "엘리베이터 옆"), "동찬", day + (17 * 60 + 15) * 60_000L),
-        "w" to park("w", Spot(Floor.Under(2), "A", 12, null, null), "엄마", day - (2 * 60 + 57) * 60_000L),
+        "p" to park("p", Spot(Floor.Under(2), "C", 37, null, "엘리베이터 옆"), "아빠", day + (14 * 60 + 32) * 60_000L),
+        "w" to park("w", Spot(Floor.Under(1), "A", 12, null, null), "엄마", day - (2 * 60 + 57) * 60_000L),
         "d" to park("d", Spot(Floor.Under(1), "B", 3, null, null), "아빠", day + 3_600_000L, ParkState.DRIVING),
         "n" to null,
     )
@@ -82,7 +83,7 @@ class WidgetShots {
         c.drawPaint(Paint().apply { shader = LinearGradient(0f, 0f, shot.width * .3f, shot.height.toFloat(), wall, null, Shader.TileMode.CLAMP) })
         c.drawBitmap(bmp, m.toFloat(), m.toFloat(), null)
         val f = File("../shots/widget/$name.png").apply { parentFile?.mkdirs() }
-        if (name == "a-4x2-2car-100") File("../shots/widget-preview.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }  // res previewImage
+        if (name == "preview") File("../shots/widget-preview.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }  // res previewImage
         f.outputStream().use { shot.compress(Bitmap.CompressFormat.PNG, 100, it) }
         fun box(l: Float, t: Float, r: Float, b: Float) = JSONArray(listOf(l, t, r, b).map { (it * 2 + m).toDouble() })
         val boxes = JSONArray(out.texts.map { t -> JSONObject().put("text", t.text).put("base", (t.base * 2 + m).toDouble()).put("box", box(t.rect.left, t.rect.top, t.rect.right, t.rect.bottom)) })
@@ -92,6 +93,9 @@ class WidgetShots {
 
     private fun spec(d: Design, strength: Int, text: String = "auto") = WidgetSpec(1, Shape.ROW, null, strength, Palette.default(Shape.ROW), null, text, d)
     private val Design.key get() = if (this == Design.TILE) "a" else "c"
+
+    /** The picture in the launcher's widget list and on the invited person's last page (res/drawable-nodpi/widget_preview.png): the light card. */
+    @Test fun preview() = save("preview", spec(Design.TILE, 100), 2, 4, 2, wall = whiteWall, night = false)
 
     /** Both designs (a = 층 타일, c = 한 문장) x 6 cell sizes x 1/2/3 cars x strength 100/0. */
     @Test fun designs() {
@@ -127,7 +131,7 @@ class WidgetShots {
             save("st-fail-$k", s, 2, cw, ch, with(p.copy(atMs = now - WidgetRenderer.FAIL_AFTER_MS - 60_000)), pending = setOf("p"))
             save("st-stale-$k", s, 2, cw, ch, with(p.copy(atMs = day - 3 * 86_400_000L + 10 * 3_600_000L)))
             save("st-drive-$k", s, 2, cw, ch, with(p.copy(state = ParkState.DRIVING, drivingBy = "엄마")))
-            save("st-left-$k", s, 2, cw, ch, with(p.copy(state = ParkState.DRIVING, drivingBy = "동찬")), left = mapOf("p" to now - 20 * 60_000L))
+            save("st-left-$k", s, 2, cw, ch, with(p.copy(state = ParkState.DRIVING, drivingBy = "아빠")), left = mapOf("p" to now - 20 * 60_000L))
             save("st-none-$k", s, 1, cw, ch, with(null))
             // v6: a park with no floor and no zone, only "집 앞": the memo takes the big spot
             save("st-place-$k", s, 1, cw, ch, with(p.copy(spot = Spot(null, null, null, null, "집 앞"))))
@@ -150,7 +154,7 @@ class WidgetShots {
 
     /** Both cars without a spot (운행 중 + 기록 없음, the 11-21 phone): 4x2, the config preview size (328x200) and ~0.6x of 380x262. */
     @Test fun twoCarNoSpot() {
-        val q = parks + ("p" to parks.getValue("p")!!.copy(state = ParkState.DRIVING, drivingBy = "동찬")) + ("w" to null)
+        val q = parks + ("p" to parks.getValue("p")!!.copy(state = ParkState.DRIVING, drivingBy = "아빠")) + ("w" to null)
         for (d in Design.values()) for (st in listOf(0, 100)) {
             save("st-gonenone-${d.key}-4x2-$st", spec(d, st), 2, 4, 2, q)
             saveAt("st-gonenone-${d.key}-228x157-$st", spec(d, st), 2, SizeF(228f, 157f), q)

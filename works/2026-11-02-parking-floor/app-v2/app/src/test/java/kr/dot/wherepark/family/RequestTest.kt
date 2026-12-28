@@ -199,4 +199,43 @@ class RequestTest {
         assertEquals("민준을", JoinRequest.objectOf("민준"))
         assertEquals("Sam를", JoinRequest.objectOf("Sam"))
     }
+
+    // r61 W11: she asked first, then got a real invite link; the link wins
+
+    @Test fun inviteLinkWhileWaitingShowsTheInviteAndDropsTheRequest() {
+        val m = model()
+        m.request("민준") {}
+        m.useCode(code)
+        assertEquals("민지네 가족" to 3, m.peek); assertEquals(code, m.code)
+        assertNull(m.waiting); assertFalse(m.fromRequest)      // the invite screen, not "[받기]를 누르면 바로 들어가요"
+        assertNull(JoinRequest.pending(ctx)); assertEquals(1, net.cancels)
+        assertEquals("민준", m.name)                            // typed once is enough
+        m.join()
+        assertTrue(m.finished); assertEquals(1, joins.size)
+    }
+
+    @Test fun aDeadLinkWhileWaitingKeepsTheRequest() {
+        peekAnswer = 404 to """{"error":"code"}"""
+        val m = model()
+        m.request("민준") {}
+        val hash = m.waiting!!.hash
+        m.useCode(code)
+        assertNotNull(m.waiting); assertNull(m.code); assertEquals(0, net.cancels)
+        assertEquals("코드가 만료됐거나 잘못됐어요", m.error)
+        peekAnswer = 200 to """{"groupName":"민지네 가족","count":3}"""
+        net.requests[hash] = code
+        m.poll()                                               // and it still gets in when the group accepts
+        assertTrue(m.fromRequest); assertNotNull(m.peek)
+    }
+
+    @Test fun inviteLinkOverAnAcceptedRequestWins() {
+        val m = model()
+        m.request("민준") {}
+        net.requests[m.waiting!!.hash] = code
+        m.poll()
+        assertTrue(m.fromRequest)
+        peekAnswer = 200 to """{"groupName":"회사 주차","count":5}"""
+        m.useCode("AAAA-BBBB-CCCC")
+        assertFalse(m.fromRequest); assertNull(m.waiting); assertEquals("회사 주차" to 5, m.peek)
+    }
 }

@@ -29,6 +29,23 @@ val upload = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 
+// AdMob ids. Real ones live in one place, app-v2/gradle.properties (or -P), and go into release only: tapping a real ad on our own
+// phones counts as invalid traffic, so debug and dev always use Google's sample ids. checkAdIds stops a release without real ids.
+val sampleAdApp = "ca-app-pub-3940256099942544~3347511713"
+val sampleAdUnit = "ca-app-pub-3940256099942544/5224354917"
+val adApp = (findProperty("wherepark.admob.app") as String?).orEmpty().trim()
+val adUnit = (findProperty("wherepark.admob.rewarded") as String?).orEmpty().trim()
+val checkAdIds = tasks.register("checkAdIds") {
+    val app = adApp; val unit = adUnit
+    doLast {
+        fun bad(v: String, sep: String) = !Regex("ca-app-pub-\\d{16}$sep\\d{10}").matches(v) || "3940256099942544" in v
+        if (bad(app, "~") || bad(unit, "/")) throw GradleException("release needs the real AdMob ids: set wherepark.admob.app (ca-app-pub-…~…) and " +
+            "wherepark.admob.rewarded (ca-app-pub-…/…) in app-v2/gradle.properties. Now: '$app', '$unit'")
+        if (app.substringBefore('~') != unit.substringBefore('/')) throw GradleException("the AdMob app and ad unit are from different accounts")
+    }
+}
+tasks.matching { it.name == "preReleaseBuild" }.configureEach { dependsOn(checkAdIds) }
+
 android {
     namespace = "kr.dot.wherepark"
     compileSdk = 36
@@ -36,8 +53,10 @@ android {
         applicationId = "kr.dot.wherepark"
         minSdk = 33
         targetSdk = 36
-        versionCode = 22
-        versionName = "1.5.1"
+        versionCode = 23
+        versionName = "1.6.0"
+        manifestPlaceholders["admobApp"] = sampleAdApp
+        buildConfigField("String", "AD_REWARDED", "\"$sampleAdUnit\"")
         buildConfigField("String", "GIT_SHA", "\"$gitSha\"")
         buildConfigField("String", "SYNC_URL", "\"https://dot-lab-parking.dotconnects.workers.dev\"")
         buildConfigField("String", "FB_API_KEY", fb("apiKey"))
@@ -56,6 +75,8 @@ android {
     buildFeatures { compose = true; buildConfig = true }
     buildTypes {
         release {
+            manifestPlaceholders["admobApp"] = adApp
+            buildConfigField("String", "AD_REWARDED", "\"$adUnit\"")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -65,6 +86,8 @@ android {
         // Play build; debug key, so App Links and push stay with the Play build
         create("dev") {
             initWith(getByName("release"))
+            manifestPlaceholders["admobApp"] = sampleAdApp
+            buildConfigField("String", "AD_REWARDED", "\"$sampleAdUnit\"")
             applicationIdSuffix = ".dev"
             versionNameSuffix = "-dev"
             signingConfig = signingConfigs.getByName("debug")

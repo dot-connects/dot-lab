@@ -1,11 +1,14 @@
 package kr.dot.wherepark.family
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
@@ -19,6 +22,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import kr.dot.wherepark.ads.AdAsk
+import kr.dot.wherepark.ads.AdTicket
 import kr.dot.wherepark.core.Car
 import kr.dot.wherepark.data.Api
 import kr.dot.wherepark.data.ApiException
@@ -81,14 +86,14 @@ internal fun CarPicker(cars: List<Car>, on: Set<String>, toggle: (String) -> Uni
 
 /** 새 그룹 만들기 (spec 5.4 / D8): group name (+ my name only without a device) + my cars, all on. */
 @Composable
-internal fun CreateGroupScreen(needName: Boolean, cars: List<Car>, busy: Boolean, error: String?, back: () -> Unit, create: (String, String, Set<String>) -> Unit) {
-    var group by remember { mutableStateOf("") }
+internal fun CreateGroupScreen(needName: Boolean, cars: List<Car>, busy: Boolean, error: String?, back: () -> Unit, name: String = "", create: (String, String, Set<String>) -> Unit) {
+    var group by remember { mutableStateOf(name) }
     val ctx = androidx.compose.ui.platform.LocalContext.current
     var me by remember { mutableStateOf(AppPrefs.myName(ctx).orEmpty()) }
     var on by remember { mutableStateOf(cars.map { it.id }.toSet()) }
     WScreen("새 그룹 만들기", onBack = back, scroll = true) {
         FieldCard("그룹 이름", group, { group = it.take(40) }, placeholder = "회사 주차", size = 18.sp, underline = false)
-        if (needName) FieldCard("그룹에 보일 내 이름", me, { me = it.take(12) }, placeholder = "아빠", size = 18.sp, underline = false)
+        if (needName) NamePicker(me) { me = it }
         if (cars.isNotEmpty()) {
             CarPicker(cars, on) { id -> on = if (id in on) on - id else on + id }
             Text("내 차는 나중에 차 화면에서 넣고 뺄 수 있어요", Modifier.padding(horizontal = 4.dp), style = ts(13.sp, color = Wp.MU))
@@ -115,6 +120,17 @@ class AddGroupActivity : ComponentActivity() {
     private var error by mutableStateOf<String?>(null)
     private var count by mutableStateOf(0)
     private val gate = kr.dot.wherepark.ads.AdGate()
+    private var afterNotif: (() -> Unit)? = null
+    private val notifAsk = registerForActivityResult(ActivityResultContracts.RequestPermission()) { afterNotif.also { afterNotif = null }?.invoke() }
+
+    /** In a group now, so the group's notices are worth asking for. Goes on either way. */
+    private fun withNotif(then: () -> Unit) {
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return then()
+        afterNotif = then
+        notifAsk.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    companion object { const val CREATE = "create" }
 
     override fun onResume() { super.onResume(); count = GroupStore.groups(this).size }
 
@@ -122,10 +138,13 @@ class AddGroupActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         count = GroupStore.groups(this).size
+        val direct = intent.getBooleanExtra(CREATE, false)   // from the home band: straight to the form
+        if (direct && savedInstanceState == null) creating = true
         setContent {
             WpTheme(AppPrefs.bigText(this)) {
                 kr.dot.wherepark.ads.AdSheet(gate)
-                if (creating) CreateGroupScreen(!GroupStore.joined(this), CarStore.mine(this), busy, error, back = { creating = false }, create = ::create)
+                if (creating) CreateGroupScreen(!GroupStore.joined(this), CarStore.mine(this), busy, error, back = { if (direct) finish() else creating = false },
+                    name = if (GroupStore.groups(this).isEmpty()) kr.dot.wherepark.data.Wire.NO_GROUP_NAME else "", create = ::create)
                 else AddGroupSheet(count, back = { finish() }, create = { error = null; creating = true },
                     join = { startActivity(Intent(this, JoinActivity::class.java)); finish() },
                     ask = { startActivity(Intent(this, JoinActivity::class.java).putExtra(JoinActivity.ASK, true)); finish() })
@@ -136,7 +155,7 @@ class AddGroupActivity : ComponentActivity() {
     /** plan-v5: the first group is free, every further one after a rewarded ad (joining is always free). */
     private fun create(group: String, me: String, on: Set<String>) {
         if (busy) return
-        if (GroupStore.groups(this).isNotEmpty()) gate.ask = kr.dot.wherepark.ads.AdAsk.group { make(group, me, on) } else make(group, me, on)
+        if (GroupStore.groups(this).isNotEmpty()) gate.request(this, kr.dot.wherepark.ads.AdAsk.group { make(group, me, on) }) else make(group, me, on)
     }
 
     private fun make(group: String, me: String, on: Set<String>) {
@@ -147,6 +166,7 @@ class AddGroupActivity : ComponentActivity() {
         Thread {
             val r = Api.createGroup(app, group, if (needName) me else null)
             r.onSuccess { gid ->
+                AdTicket.use(app, AdAsk.GROUP)
                 if (needName) AppPrefs.setMyName(app, me)
                 AddGroupCopy.share(app, on, gid)
                 JoinFlow.startPush(app)
@@ -154,7 +174,8 @@ class AddGroupActivity : ComponentActivity() {
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 busy = false
-                r.fold({ gid -> startActivity(Intent(this, InviteActivity::class.java).putExtra("groupId", gid)); finish() }, { error = AddGroupCopy.error(it) })
+                r.fold({ gid -> withNotif { startActivity(Intent(this, InviteActivity::class.java).putExtra("groupId", gid)); finish() } },
+                    { error = AddGroupCopy.error(it) + if (AdTicket.has(this, AdAsk.GROUP)) ". 광고는 이미 봤어요. 다시 하면 바로 돼요" else "" })
             }
         }.start()
     }

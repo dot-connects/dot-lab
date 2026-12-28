@@ -69,6 +69,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.Placeholder
@@ -81,6 +82,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
@@ -95,6 +97,7 @@ import kr.dot.wherepark.core.Floor
 import kr.dot.wherepark.core.Spot
 import kr.dot.wherepark.core.chip
 import kr.dot.wherepark.core.label
+import kr.dot.wherepark.core.placed
 
 // Colours: plan-v2 global constraints (mockups/v2/final --app-*)
 private val BG = Color(0xFFE9E7E3)
@@ -199,13 +202,13 @@ private fun BigButton(text: String, onClick: () -> Unit, primary: Boolean, modif
 }
 
 @Composable
-private fun CarTo(m: ListenModel) {
+private fun RowScope.CarTo(m: ListenModel) {
     val c = m.car
     CarImage(c?.let { CarArt.lookOf(LocalContext.current, it) } ?: Look.DEFAULT, Modifier.width(30.dp).height(19.dp))
     Text(buildAnnotatedString {
         withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(c?.name ?: "내 차") }
         append("에 저장")
-    }, style = ts(14.sp))
+    }, Modifier.weight(1f), style = ts(14.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
 @Composable
@@ -227,8 +230,8 @@ private fun Listening(m: ListenModel, s: Sheet.Listening, f: Faces) = Body(gap =
     LaunchedEffect(Unit) { while (true) { delay(100); m.tick() } }
     Header {
         CarTo(m)
-        Spacer(Modifier.weight(1f))
-        Text("%d:%02d".format(sec / 60, sec % 60), style = ts(13.sp, FontWeight.SemiBold, MU, family = f.gro8))
+        if (!bigFont()) Text("%d:%02d".format(sec / 60, sec % 60), style = ts(13.sp, FontWeight.SemiBold, MU, family = f.gro8))
+        Pill("취소", m::cancel)
     }
     Text(
         buildAnnotatedString {
@@ -287,7 +290,6 @@ private fun Listening(m: ListenModel, s: Sheet.Listening, f: Faces) = Body(gap =
 private fun AskMic(m: ListenModel, s: Sheet.AskMic, acts: SheetActions) = Body {
     Header {
         CarTo(m)
-        Spacer(Modifier.weight(1f))
         Pill("취소", m.close)
     }
     Text("마이크를 켜 주세요", style = ts(18.sp, FontWeight.Bold))
@@ -319,32 +321,25 @@ private fun fsplit(t: String, f: Faces, size: TextUnit): AnnotatedString = build
 
 @Composable
 private fun Saved(m: ListenModel, s: Sheet.Saved, f: Faces, acts: SheetActions) {
-    var left by remember(s.park.id) { mutableLongStateOf(ListenModel.UNDO_MS) }
-    LaunchedEffect(s.park.id) {
-        while (left > 0) { delay(250); left -= 250; m.refreshSent() }
+    val placed = s.park.spot.placed   // false = only a memo was heard: the sheet stays, asks for the floor and keeps [되돌리기]
+    var left by remember(s.park.id, placed) { mutableLongStateOf(ListenModel.UNDO_MS) }
+    LaunchedEffect(s.park.id, placed) {
+        while (left > 0 || !placed) { delay(250); left -= 250; m.refreshSent() }
         m.timeout(s.park.id)
     }
 
     Body {
         Header {
             Ic(R.drawable.ic_check, 20.dp, OK)
-            Text("저장했어요", style = ts(17.sp, FontWeight.Bold))
+            Text(if (placed) "저장했어요" else "메모로 저장했어요", style = ts(17.sp, FontWeight.Bold))
             val cars = m.cars
             // right-aligned; with many or long car names the pills scroll sideways instead of squeezing
-            if (cars.size >= 2) Box(Modifier.weight(1f), Alignment.CenterEnd) {
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    cars.forEach { c ->
-                        val on = c.id == s.park.carId
-                        Box(Modifier.heightIn(min = 36.dp).clip(CircleShape).background(if (on) FG else SF).clickable { m.switchCar(c.id) }.padding(horizontal = 12.dp),
-                            contentAlignment = Alignment.Center) {
-                            Text(c.name, style = ts(13.sp, if (on) FontWeight.SemiBold else FontWeight.Normal, if (on) SF else MU), maxLines = 1)
-                        }
-                    }
-                }
-            }
+            if (cars.size >= 2 && !bigFont()) Box(Modifier.weight(1f), Alignment.CenterEnd) { CarPills(m, s) }
         }
+        if (m.cars.size >= 2 && bigFont()) CarPills(m, s)   // beside the title they would be cut off
         if (s.park.spot.big().first.isNotEmpty()) BigSpot(s.park.spot, f)
-        s.park.spot.memo?.let { Text(it, style = ts(16.sp, FontWeight.Medium, lh = 1.4f)) }
+        s.park.spot.memo?.let { Text(it, style = if (placed) ts(16.sp, FontWeight.Medium, lh = 1.4f) else ts(20.sp, FontWeight.Bold, lh = 1.35f)) }
+        if (!placed) FloorAsk(m)
         if (s.ask != Ask.NONE) AskRow(m, s)
         s.sent?.let { line ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -352,7 +347,13 @@ private fun Saved(m: ListenModel, s: Sheet.Saved, f: Faces, acts: SheetActions) 
                 Text(line, style = ts(14.sp, color = if (line == ListenModel.SENT) FG else MU))
             }
         }
-        if (left > 0 && !m.held) Column(
+        if (!placed) Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(SF).clickable(onClick = m::undo).heightIn(min = 44.dp).padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text("되돌리기", Modifier.weight(1f), style = ts(14.5.sp, FontWeight.Bold))
+            if (!bigFont()) Text("앞 자리로 돌아가요", style = ts(13.5.sp, color = MU))
+        } else if (left > 0 && !m.held) Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(SF).clickable(onClick = m::undo).padding(start = 14.dp, end = 14.dp, bottom = 10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -364,13 +365,45 @@ private fun Saved(m: ListenModel, s: Sheet.Saved, f: Faces, acts: SheetActions) 
                 Box(Modifier.fillMaxWidth(left / ListenModel.UNDO_MS.toFloat()).fillMaxHeight().background(f.acc))
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ActButton("고치기", R.drawable.ic_pen, 17.dp, m::fix, Modifier.weight(1f))
-            ActButton(if (s.photo) "사진 다시" else "사진", R.drawable.ic_cam, 18.dp, { m.hold(); acts.photo() }, Modifier.weight(1f))
-            ActButton("확인", R.drawable.ic_check_s, 17.dp, m.close, Modifier.weight(1f))
+        val first: @Composable (Modifier) -> Unit = { if (placed) ActButton("고치기", R.drawable.ic_pen, 17.dp, m::fix, it) else ActButton("다시 말하기", R.drawable.ic_mic, 17.dp, m::redo, it) }
+        val photo: @Composable (Modifier) -> Unit = { ActButton(if (s.photo) "사진 다시" else "사진", R.drawable.ic_cam, 18.dp, { m.hold(); acts.photo() }, it) }
+        val ok: @Composable (Modifier) -> Unit = { ActButton("확인", R.drawable.ic_check_s, 17.dp, m.close, it) }
+        if (bigFont()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { first(Modifier.weight(1f)); photo(Modifier.weight(1f)) }
+            ok(Modifier.fillMaxWidth())
+        } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { first(Modifier.weight(if (placed) 1f else 1.35f)); photo(Modifier.weight(1f)); ok(Modifier.weight(1f)) }
+    }
+}
+
+/** Which car it was saved to; another pill moves the record there. */
+@Composable
+private fun CarPills(m: ListenModel, s: Sheet.Saved) = Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    m.cars.forEach { c ->
+        val on = c.id == s.park.carId
+        Box(Modifier.heightIn(min = 36.dp).clip(CircleShape).background(if (on) FG else SF).clickable { m.switchCar(c.id) }.padding(horizontal = 12.dp),
+            contentAlignment = Alignment.Center) {
+            Text(c.name, style = ts(13.sp, if (on) FontWeight.SemiBold else FontWeight.Normal, if (on) SF else MU), maxLines = 1)
         }
     }
 }
+
+/** "어느 층이에요?" under a memo-only record: floors this car used first, then the common ones; [다른 층] = the edit form. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun FloorAsk(m: ListenModel) = Column(
+    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(SF).padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+) {
+    Text("어느 층이에요?", style = ts(14.5.sp, FontWeight.Bold))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        (m.usedFloors().take(3) + COMMON_FLOORS).distinct().forEach { fl -> Pill(fl.label(), { m.floor(fl) }, bg = BG) }
+        Pill("다른 층", m::fix, bg = BG)
+    }
+}
+private val COMMON_FLOORS: List<Floor> = (1..4).map { Floor.Under(it) } + Floor.Above(1)
+
+/** From here three buttons in a row and the timer no longer fit side by side. */
+@Composable
+private fun bigFont(): Boolean = LocalDensity.current.fontScale > 1.3f
 
 /** One gentle question about the saved default (brief 2): one-tap answers, never blocks. */
 @Composable
@@ -397,10 +430,10 @@ private fun AskRow(m: ListenModel, s: Sheet.Saved) {
 
 @Composable
 private fun ActButton(text: String, @DrawableRes icon: Int, iconSize: Dp, onClick: () -> Unit, modifier: Modifier) {
-    Row(modifier.height(48.dp).shadow(1.dp, CircleShape).clip(CircleShape).background(SF).clickable(onClick = onClick),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
-        Ic(icon, iconSize, FG)
-        Text(text, style = ts(14.5.sp, FontWeight.SemiBold))
+    Row(modifier.heightIn(min = 48.dp).shadow(1.dp, CircleShape).clip(CircleShape).background(SF).clickable(onClick = onClick).padding(horizontal = 6.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
+        if (!bigFont()) Ic(icon, iconSize, FG)
+        Text(text, style = ts(14.5.sp, FontWeight.SemiBold), textAlign = TextAlign.Center)
     }
 }
 
@@ -516,15 +549,18 @@ private fun Fx(label: String, modifier: Modifier, focused: Boolean, value: @Comp
 @Composable
 private fun Practice(m: ListenModel, s: Sheet.Practice, f: Faces) = Body {
     Header {
-        Text("연습이에요 · 저장하지 않아요", style = ts(14.sp, color = MU))
+        Text("연습이에요 · 아직 저장 안 했어요", style = ts(14.sp, color = MU))
         Spacer(Modifier.weight(1f))
         Pill("닫기", m.close)
     }
     if (s.raw.isNotEmpty()) Text("\"${s.raw}\"", style = ts(14.sp, color = MU))
     val spot = s.result.spot
-    if (spot != null) {
+    if (spot != null && spot.placed) {
         BigSpot(spot, f)
         Text("이렇게 말하면 돼요", style = ts(14.sp))
+    } else if (spot != null) {
+        Text("층도 같이 말해 보세요", style = ts(22.sp, FontWeight.Bold))
+        Text("예: 지하 2층 C 37", style = ts(14.sp, color = MU))
     } else {
         Text("잘 안 들렸어요", style = ts(22.sp, FontWeight.Bold))
         Text("\"지하 2층 C37\"처럼 층과 칸을 말해 보세요", style = ts(14.sp, color = MU))

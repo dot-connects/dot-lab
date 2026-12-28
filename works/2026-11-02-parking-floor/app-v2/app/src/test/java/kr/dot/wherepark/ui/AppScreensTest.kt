@@ -52,12 +52,21 @@ class AppScreensTest {
 
     @Test fun linkCodeGoesStraightToJoin() = assertEquals(Route.Join("AAAA-BBBB-CCCC"), Onboarding.route(ctx, "AAAA-BBBB-CCCC"))
 
-    @Test fun noCodeRunsTheFourSteps() = assertEquals(Route.Steps(joined = false), Onboarding.route(ctx, null))
+    @Test fun noCodeRunsTheSteps() = assertEquals(Route.Steps(hasCar = false), Onboarding.route(ctx, null))
 
-    @Test fun afterAJoinTheCarStepIsSkippedAndCodesIgnored() {
+    // r61: closed right after the car step, opened again: no second car
+    @Test fun aSavedCarIsNotAskedForAgain() {
+        Onboarding.saveCar(ctx, Kit.car("c_00000001"))
+        assertEquals(Route.Steps(hasCar = true), Onboarding.route(ctx, null))
+        assertEquals("내 차", CarStore.freshName(ctx))
+        CarStore.addMine(ctx, Kit.car("c_00000002").copy(name = "내 차"))
+        assertEquals("내 차 2", CarStore.freshName(ctx))
+    }
+
+    @Test fun someoneInAGroupSkipsTheStepsAndCodesAreIgnored() {
         GroupStore.save(ctx, "m1", "s1", Kit.me, listOf(kr.dot.wherepark.data.Group("g1", "우리", true, listOf(Kit.me))))
         Prefs.put(ctx, "wp_referrer_code", "K7QM-28XP-4HDA")
-        assertEquals(Route.Steps(joined = true), Onboarding.route(ctx, null))
+        assertEquals(Route.Home, Onboarding.route(ctx, null))
     }
 
     @Test fun finishedOnboardingIsHome() {
@@ -118,6 +127,15 @@ class AppScreensTest {
         val c = HomeCards.of(park(at(20, 14, 32)), false, micReady = false, linked = false, nowMs = now)
         assertEquals(CardLine.NOMIC, c.line); assertEquals(HomeCards.NOMIC, c.lineText)
         assertEquals(CardLine.NOMIC, HomeCards.of(null, false, false, false, now).line)
+    }
+
+    // r61: "받는 중" is believed for a minute after asking, longer only while the system lists it
+    @Test fun voicePackStates() {
+        assertEquals(Pack.READY, VoicePack.of(installed = true, pending = false, askedAt = 0, now = 9))
+        assertEquals(Pack.LOADING, VoicePack.of(false, pending = true, askedAt = 0, now = 9))
+        assertEquals(Pack.LOADING, VoicePack.of(false, false, askedAt = 1_000, now = 30_000))
+        assertEquals(Pack.MISSING, VoicePack.of(false, false, askedAt = 1_000, now = 1_000 + VoicePack.BELIEVE_MS))
+        assertEquals(Pack.MISSING, VoicePack.of(false, false, askedAt = 0, now = 9))
     }
 
     // settings toggles persist in the stores the notifiers read

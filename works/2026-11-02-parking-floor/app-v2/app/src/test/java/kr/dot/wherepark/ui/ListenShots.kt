@@ -33,9 +33,25 @@ class ListenShots {
 
     @Before fun setUp() {
         Kit.reset(FakeNet(), mutableListOf())
-        CarStore.upsert(ctx, Kit.car("w", 0).copy(name = "흰 차", color = 0xFFF4F1EA.toInt()))
-        CarStore.upsert(ctx, Kit.car("g", 1).copy(name = "회색 차", color = 0xFF8A8C8E.toInt()))
+        CarStore.upsert(ctx, Kit.car("w", 0).copy(name = "흰 차", color = look("sedan", "white")))
+        CarStore.upsert(ctx, Kit.car("g", 1).copy(name = "회색 차", color = look("suv", "grey")))
     }
+
+    private fun look(shape: String, paint: String) = kr.dot.wherepark.core.Look.SHAPES.indexOf(shape).let { kr.dot.wherepark.core.Look(it, kr.dot.wherepark.core.Look.PAINTS_OF[it].indexOf(paint)).id }
+
+    /** For the store: the same sheet over the home screen it opens from. */
+    private fun overHome(name: String, m: ListenModel) {
+        val now = 1_798_436_160_000L
+        listOf(Kit.park("w", now - 7_440_000).copy(byName = "아빠"), Kit.park("g", now - 70_000_000, floor = 4).copy(byName = "엄마", spot = Spot(Floor.Under(4), "A", 12, null, null)))
+            .forEach { kr.dot.wherepark.data.ParkStore.setFromServer(ctx, it.carId, it) }
+        kr.dot.wherepark.data.CarLinkStore.set(ctx, "w", "AA:BB")
+        val d = HomeData.load(ctx, now, micReady = true).copy(soloGroup = null)
+        rule.shot("listen", name, Device.MOCK_PHONE) {
+            ListenSheet(m, SheetActions()) { Box(Modifier.fillMaxSize().background(Color(0xFFE9E7E3))) { HomeScreen(d, AppActions()) } }
+        }
+    }
+    @Test fun storeListening() = overHome("store-listening", model().apply { state = Sheet.Listening("엘리베이터 옆", rms = 10f, heard = "지하 2층 C 37") })
+    @Test fun storeSaved() = overHome("store-saved", model().apply { state = Sheet.Saved(Park(1, "w", b2c37, 1, "m1", "나", null, false, ParkState.PARKED), ListenModel.SENT) })
 
     private fun model(from: String = "widget") = ListenModel(ctx, "w", null, from)
 
@@ -62,6 +78,17 @@ class ListenShots {
     @Test fun savedAskFloors() = render("2d-saved-ask-floors", model().apply { result("1층이랑 2층 사이 계단"); stop() })
 
     @Test fun savedSentenceOnly() = render("2e-saved-sentence", model().apply { result("엘베 내려서 바로 앞"); stop() })
+
+    /** r61 W5 at 200 % font: three buttons wrap, the timer goes, nothing is cut. */
+    private fun big(name: String, m: ListenModel) = rule.shot("listen", name, Device.MOCK_PHONE) {
+        val d = androidx.compose.ui.platform.LocalDensity.current
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, 2f)) {
+            ListenSheet(m, SheetActions()) { Box(Modifier.fillMaxSize().background(Color(0xFFE9E7E3))) }
+        }
+    }
+    @Test fun listeningFont200() = big("1-listening-font200", model().apply { state = Sheet.Listening("엘리베이터", rms = 10f, heard = "지하 2층 C 37") })
+    @Test fun savedFont200() = big("2-saved-font200", model().apply { state = Sheet.Saved(Park(1, "w", b2c37, 1, "m1", "나", null, false, ParkState.PARKED), ListenModel.SENT) })
+    @Test fun memoFont200() = big("2e-saved-sentence-font200", model().apply { result("엘리베이터 옆에 댔어"); stop() })
 
     @Test fun manual() = render("3-manual", model().apply {
         state = Sheet.Manual(ManualWhy.FAILED, b2c37.copy(memo = null), listOf(Floor.Under(2), Floor.Under(3)))

@@ -16,14 +16,18 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,6 +37,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
 import com.google.android.gms.ads.AdError
 import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.FullScreenContentCallback
@@ -40,6 +46,8 @@ import com.google.android.gms.ads.LoadAdError
 import com.google.android.gms.ads.MobileAds
 import com.google.android.gms.ads.rewarded.RewardedAd
 import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback
+import kotlinx.coroutines.delay
+import kr.dot.wherepark.BuildConfig
 import kr.dot.wherepark.core.Look
 import kr.dot.wherepark.data.CarStore
 import kr.dot.wherepark.data.Prefs
@@ -96,45 +104,110 @@ object Unlocks {
     fun setHide(ctx: Context, on: Boolean) { Prefs.put(ctx, HIDE, if (on) "1" else null); version++ }
 }
 
-/** One rewarded ad, loaded on demand. Callbacks come on the main thread. */
-object Rewarded {
-    // ACT test period: Google's sample rewarded unit only (plan-v5). The real AdMob unit goes in before production.
-    private const val UNIT = "ca-app-pub-3940256099942544/5224354917"
+/** A loaded rewarded ad. [show] calls [earned] when the reward is due, then [closed]; [failed] = it could not be shown at all. */
+interface Ad { fun show(act: Activity, earned: () -> Unit, closed: () -> Unit, failed: () -> Unit) }
 
-    fun show(act: Activity, onReward: () -> Unit, onFail: (String) -> Unit) {
+/** One rewarded ad, loaded on demand. Callbacks come on the main thread. The unit id is per build type (app/build.gradle.kts). */
+object Rewarded {
+    /** [answer] gets the ad, or null when there is none (no fill, offline, the new account still under review). */
+    fun load(act: Activity, answer: (Ad?) -> Unit) {
         MobileAds.initialize(act) {}
-        RewardedAd.load(act, UNIT, AdRequest.Builder().build(), object : RewardedAdLoadCallback() {
-            override fun onAdLoaded(ad: RewardedAd) {
-                var earned = false
-                ad.fullScreenContentCallback = object : FullScreenContentCallback() {
-                    override fun onAdDismissedFullScreenContent() { if (earned) onReward() else onFail("광고를 끝까지 보면 열려요") }
-                    override fun onAdFailedToShowFullScreenContent(e: AdError) { onFail("광고를 띄우지 못했어요. 잠시 뒤 다시 해 주세요") }
+        RewardedAd.load(act, BuildConfig.AD_REWARDED, AdRequest.Builder().build(), object : RewardedAdLoadCallback() {
+            override fun onAdLoaded(ad: RewardedAd) = answer(object : Ad {
+                override fun show(act: Activity, earned: () -> Unit, closed: () -> Unit, failed: () -> Unit) {
+                    ad.fullScreenContentCallback = object : FullScreenContentCallback() {
+                        override fun onAdDismissedFullScreenContent() = closed()
+                        override fun onAdFailedToShowFullScreenContent(e: AdError) = failed()
+                    }
+                    ad.show(act) { earned() }
                 }
-                if (act.isFinishing || act.isDestroyed) return
-                ad.show(act) { earned = true }
-            }
-            override fun onAdFailedToLoad(e: LoadAdError) { onFail("광고를 불러오지 못했어요. 인터넷 연결을 확인해 주세요") }
+            })
+            override fun onAdFailedToLoad(e: LoadAdError) = answer(null)
         })
     }
 }
 
-/** What the confirm sheet says before an ad, and what happens after it. [look] = a car picture instead of [icon]. */
-class AdAsk(val title: String, val body: String, val ok: String, val icon: String = "car", val look: Look? = null,
+/** An ad watched to the end pays for one job until that job is done: going back or failing offline must not cost a second ad. */
+object AdTicket {
+    private const val KEY = "wp_ad_ticket"
+    private fun all(ctx: Context): Set<String> = Prefs.sp(ctx).getString(KEY, null)?.split(',')?.filter { it.isNotEmpty() }?.toSet().orEmpty()
+    private fun write(ctx: Context, s: Set<String>) = Prefs.put(ctx, KEY, s.joinToString(",").ifEmpty { null }, sync = true)
+    fun has(ctx: Context, key: String) = key in all(ctx)
+    fun add(ctx: Context, key: String) = write(ctx, all(ctx) + key)
+    fun use(ctx: Context, key: String) { if (has(ctx, key)) write(ctx, all(ctx) - key) }
+}
+
+/**
+ * What the confirm sheet says before an ad, and what happens after it. [look] = a car picture instead of [icon].
+ * [key] = the job the ad pays for ([AdTicket]); [pass] = the job goes on without an ad when none can be loaded.
+ */
+class AdAsk(val key: String, val title: String, val body: String, val ok: String, val icon: String = "car", val look: Look? = null, val pass: Boolean = true,
             val cancel: () -> Unit = {}, val reward: () -> Unit) {
     companion object {
+        const val CAR = "car"
+        const val GROUP = "group"
+        fun inviteKey(groupId: String) = "invite:$groupId"
+
         fun shape(look: Look, name: String, reward: () -> Unit) =
-            AdAsk("$name 모양을 열까요?", "짧은 광고 하나 보면 이 모양을 계속 쓸 수 있어요.", "광고 보고 열기", look = look, reward = reward)
-        fun car2(reward: () -> Unit) = AdAsk("두 번째 차를 추가할까요?", "짧은 광고 하나 보면 바로 추가돼요.", "광고 보고 추가", "car", reward = reward)
-        fun invite(cancel: () -> Unit, reward: () -> Unit) =
-            AdAsk("가족을 한 명 더 초대할까요?", "짧은 광고 하나 보면 초대 링크가 만들어져요.", "광고 보고 초대", "person", cancel = cancel, reward = reward)
-        fun group(reward: () -> Unit) = AdAsk("새 그룹을 만들까요?", "짧은 광고 하나 보면 바로 만들어져요.", "광고 보고 만들기", "group", reward = reward)
+            AdAsk("shape:${look.shape}", "$name 모양을 열까요?", "짧은 광고 하나 보면 이 모양을 계속 쓸 수 있어요.", "광고 보고 열기", look = look, pass = false, reward = reward)
+        fun car2(reward: () -> Unit) = AdAsk(CAR, "두 번째 차를 추가할까요?", "짧은 광고 하나 보면 추가할 수 있어요.", "광고 보고 추가", "car", reward = reward)
+        fun invite(groupId: String, cancel: () -> Unit, reward: () -> Unit) =
+            AdAsk(inviteKey(groupId), "가족을 한 명 더 초대할까요?", "짧은 광고 하나 보면 초대 링크가 만들어져요.", "광고 보고 초대", "person", cancel = cancel, reward = reward)
+        fun group(reward: () -> Unit) = AdAsk(GROUP, "새 그룹을 만들까요?", "짧은 광고 하나 보면 만들 수 있어요.", "광고 보고 만들기", "group", reward = reward)
     }
 }
 
-/** Holds the open ask of one screen; [AdSheet] draws it. */
-class AdGate {
-    var ask by mutableStateOf<AdAsk?>(null)
-    var busy by mutableStateOf(false)
+/** Only over the screen that asked: an ad that arrives after the user went elsewhere is dropped. */
+private fun inFront(act: Activity) = (act as? LifecycleOwner)?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) ?: !act.isFinishing
+
+/** Holds the open ask of one screen and runs its ad; [AdSheet] draws it. Main thread only. */
+class AdGate(private val load: (Activity, (Ad?) -> Unit) -> Unit = Rewarded::load, private val visible: (Activity) -> Boolean = ::inFront) {
+    var ask by mutableStateOf<AdAsk?>(null); private set
+    var busy by mutableStateOf(false); private set
+    /** No ad right now for something that stays locked: the sheet says so and offers another try. */
+    var none by mutableStateOf(false); private set
+    var say: (String) -> Unit = {}
+    private var run = 0   // answers of an older run are ignored
+
+    /** Opens the sheet, or does the job at once when its ad was already watched. */
+    fun request(ctx: Context, a: AdAsk) { if (AdTicket.has(ctx, a.key)) a.reward() else { ask = a; busy = false; none = false } }
+
+    fun start(act: Activity) {
+        val a = ask ?: return
+        if (busy) return
+        busy = true; none = false
+        val mine = ++run
+        load(act) answer@{ ad ->
+            if (mine != run) return@answer
+            when {
+                ad == null -> noAd()
+                !visible(act) -> { run++; busy = false }
+                else -> {
+                    var earned = false
+                    ad.show(act, earned = { earned = true; AdTicket.add(act, a.key) },
+                        closed = { if (mine == run) { end(); if (earned) a.reward() else { a.cancel(); say("광고를 끝까지 보면 열려요") } } },
+                        failed = { if (mine == run) noAd() })
+                }
+            }
+        }
+    }
+
+    fun cancel() { val a = ask ?: return; end(); a.cancel() }
+
+    /** Waited long enough: the same as no ad. */
+    fun giveUp() { if (busy) noAd() }
+
+    private fun end() { run++; ask = null; busy = false; none = false }
+    private fun noAd() {
+        val a = ask ?: return
+        if (a.pass) { end(); say(PASSED); a.reward() } else { run++; busy = false; none = true }
+    }
+
+    companion object {
+        const val PASSED = "이번엔 광고 없이 열었어요"
+        const val SLOW_MS = 8_000L
+        const val GIVE_UP_MS = 20_000L
+    }
 }
 
 /** Shape names on the sheet (Look keeps keys only). */
@@ -146,31 +219,35 @@ val SHAPE_NAMES = mapOf("luxury" to "럭셔리", "supercar" to "슈퍼카", "off
 
 fun shapeName(shape: Int): String = Look.SHAPES.getOrNull(shape)?.let { SHAPE_NAMES[it] ?: it } ?: "이"
 
-/** Confirm sheet (mockup A): picture, title, one line, the orange ad button, 취소. Plays the ad and runs the reward. */
+/** Confirm sheet (mockup A): picture, title, one line, the orange ad button, 취소 (works while the ad loads too). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AdSheet(gate: AdGate) {
     val a = gate.ask ?: return
     val ctx = LocalContext.current
     val act = ctx as? Activity ?: return
-    fun close() { if (!gate.busy) { gate.ask = null; a.cancel() } }
-    ModalBottomSheet(onDismissRequest = ::close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    LaunchedEffect(gate) { gate.say = { Toast.makeText(ctx, it, Toast.LENGTH_SHORT).show() } }
+    ModalBottomSheet(onDismissRequest = gate::cancel, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = Wp.SF, dragHandle = { Box(Modifier.padding(top = 10.dp).size(40.dp, 5.dp).clip(CircleShape).background(Wp.LN)) }) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (a.look != null) CarImage(a.look, Modifier.width(200.dp).height(125.dp))
-            else Box(Modifier.size(64.dp).clip(CircleShape).background(Wp.BG), Alignment.Center) { Ic(a.icon, 32.dp) }
-            Text(a.title, style = ts(20.sp, FontWeight.ExtraBold), textAlign = TextAlign.Center)
-            Text(a.body, style = ts(15.sp, color = Wp.MU), textAlign = TextAlign.Center)
-            Btn(if (gate.busy) "광고 불러오는 중…" else a.ok, BtnKind.ACC, Modifier.padding(top = 6.dp), enabled = !gate.busy,
-                lead = if (gate.busy) null else ({ Ic("play", 16.dp, Wp.ON_ACC, stroke = 2.2f) })) {
-                gate.busy = true
-                Rewarded.show(act, onReward = { gate.busy = false; gate.ask = null; a.reward() },
-                    onFail = { msg -> gate.busy = false; gate.ask = null; a.cancel(); Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show() })
-            }
-            Box(Modifier.heightIn(min = 44.dp).clip(CircleShape).clickable(enabled = !gate.busy, onClick = ::close).padding(horizontal = 20.dp), Alignment.Center) {
-                Text("취소", style = ts(15.sp, FontWeight.Medium, Wp.MU))
-            }
+        AdSheetBody(a, gate.busy, gate.none, start = { gate.start(act) }, giveUp = gate::giveUp, cancel = gate::cancel)
+    }
+}
+
+@Composable
+internal fun AdSheetBody(a: AdAsk, busy: Boolean, none: Boolean, start: () -> Unit, giveUp: () -> Unit = {}, cancel: () -> Unit) {
+    var slow by remember(busy) { mutableStateOf(false) }
+    if (busy) LaunchedEffect(Unit) { delay(AdGate.SLOW_MS); slow = true; delay(AdGate.GIVE_UP_MS - AdGate.SLOW_MS); giveUp() }
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (a.look != null) CarImage(a.look, Modifier.width(200.dp).height(125.dp))
+        else Box(Modifier.size(64.dp).clip(CircleShape).background(Wp.BG), Alignment.Center) { Ic(a.icon, 32.dp) }
+        Text(a.title, style = ts(20.sp, FontWeight.ExtraBold), textAlign = TextAlign.Center)
+        Text(when { none -> "지금은 광고가 없어요.\n잠시 뒤에 다시 해 주세요."; slow -> "인터넷이 느려요.\n더 기다리거나 취소할 수 있어요."; else -> a.body },
+            style = ts(15.sp, color = Wp.MU), textAlign = TextAlign.Center)
+        Btn(when { busy -> "광고 불러오는 중…"; none -> "다시 해 보기"; else -> a.ok }, BtnKind.ACC, Modifier.padding(top = 6.dp), enabled = !busy,
+            lead = if (busy) null else ({ Ic("play", 16.dp, Wp.ON_ACC, stroke = 2.2f) }), onClick = start)
+        Box(Modifier.heightIn(min = 44.dp).clip(CircleShape).clickable(onClick = cancel).padding(horizontal = 20.dp), Alignment.Center) {
+            Text("취소", style = ts(15.sp, FontWeight.Medium, Wp.MU))
         }
     }
 }

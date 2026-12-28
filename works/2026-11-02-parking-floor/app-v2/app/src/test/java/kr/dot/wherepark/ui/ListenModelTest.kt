@@ -4,6 +4,7 @@ import android.content.Context
 import android.speech.SpeechRecognizer
 import kr.dot.wherepark.core.Ask
 import kr.dot.wherepark.core.Floor
+import kr.dot.wherepark.core.placed
 import kr.dot.wherepark.data.CarStore
 import kr.dot.wherepark.data.FakeNet
 import kr.dot.wherepark.data.Kit
@@ -84,6 +85,59 @@ class ListenModelTest {
         assertEquals(1, halted)
         val s = m.state as Sheet.Saved
         assertEquals("지하 2층 C 37", s.park.spot.memo); assertEquals("C", s.park.spot.zone); assertEquals("지하 2층 C 37", s.park.raw)
+    }
+
+    // r61 W1: what the home writes under the big mic is where a sentence without a car name lands
+    @Test fun homeLabelIsTheCarThatGetsSaved() {
+        CarStore.replaceFromServer(ctx, listOf(car("c", 0).copy(name = "엄마 차", ownerId = "m2"), car("a", 0).copy(name = "흰 차", ownerId = "m1")))
+        fun label() = HomeData.load(ctx, 0L, true).sayTo!!.id
+        fun saved() = model().also { it.say("지하 2층 C 1") }.let { (it.state as Sheet.Saved).park.carId }
+        assertEquals("a", label()); assertEquals("a", saved())                 // a new member's first save: my car, not the family's
+        model("c").say("지하 3층 A 2")                                          // drove 엄마 차 yesterday
+        assertEquals("c", label()); assertEquals("c", saved())
+    }
+
+    // r61 W5: 취소 while listening keeps nothing, also when the Activity stops right after
+    @Test fun cancelWhileListeningSavesNothing() {
+        val m = model("a")
+        m.result("지하 2층"); m.partial("C 3")
+        m.cancel()
+        assertEquals(1, closed); assertTrue(halted > 0)
+        m.dismiss(); m.stop(); m.partial("늦은 말"); m.result("늦은 말")
+        assertNull(ParkStore.latest(ctx, "a")); assertTrue(parkOps().isEmpty())
+    }
+
+    // r61 W5: no floor, zone or number heard: saved at once, stays open, a floor chip fixes the same record
+    @Test fun memoOnlyIsSavedStaysOpenAndTakesAFloor() {
+        val m = model("a")
+        m.say("엘리베이터 옆에 댔어")
+        val s = m.state as Sheet.Saved
+        assertFalse(s.park.spot.placed); assertEquals(s.park.id, ParkStore.latest(ctx, "a")!!.id)
+        m.timeout(s.park.id)
+        assertEquals(0, closed)
+        m.floor(Floor.Under(2))
+        val n = m.state as Sheet.Saved
+        assertEquals(s.park.id, n.park.id); assertEquals(Floor.Under(2), n.park.spot.floor); assertEquals(s.park.spot.memo, n.park.spot.memo)
+        assertEquals(Floor.Under(2), parkOps().single().park.spot.floor)
+        m.timeout(n.park.id)
+        assertEquals(1, closed)
+    }
+
+    @Test fun sayAgainDropsTheMemoRecordAndListens() {
+        ParkStore.save(ctx, Kit.park("a", 1))
+        val m = model("a")
+        m.say("엘리베이터 옆에 댔어")
+        m.redo()
+        assertTrue(m.state is Sheet.Listening)
+        assertEquals(1L, ParkStore.latest(ctx, "a")!!.id)
+    }
+
+    // the "어디에 댔어요?" notice now stays 3 hours: saving any other way has to answer it
+    @Test fun savingAnswersTheExitQuestion() {
+        val cancelled = mutableListOf<String>()
+        kr.dot.wherepark.car.ExitNotifier.cancel = { _, id -> cancelled += id }
+        try { model("a").say("지하 2층 C 1") } finally { kr.dot.wherepark.car.ExitNotifier.cancel = kr.dot.wherepark.car.ExitNotifier::cancelNotice }
+        assertEquals(listOf("a"), cancelled)
     }
 
     private var clock = 0L

@@ -266,4 +266,20 @@ class ExitNotifierTest {
         ExitNotifier.onAppeared(c, "AA:AA")
         assertEquals(ParkState.DRIVING, ParkStore.latest(c, "a")!!.state)
     }
+
+    // r61: [가져갔어요] by mistake
+    @Test fun takingADriveBackParksTheSameRecordEverywhere() {
+        val p = Kit.park("a", 1); ParkStore.save(c, p)
+        ExitNotifier.took(c, p)
+        assertEquals(ParkState.DRIVING, ParkStore.latest(c, "a")!!.state)
+        ExitNotifier.untook(c, "a")
+        val now = ParkStore.latest(c, "a")!!
+        assertEquals(p, now)
+        val op = SyncQueue.ops(c).filterIsInstance<Op.State>().single()
+        assertEquals(ParkState.PARKED, op.state); assertEquals(1L, op.parkId)
+        ExitNotifier.onDisappeared(c, "AA:AA")                      // a later Bluetooth drop must not turn it into "내림"
+        assertEquals(ParkState.PARKED, ParkStore.latest(c, "a")!!.state)
+        ExitNotifier.untook(c, "a")                                 // not driving: nothing to take back
+        assertEquals(1, SyncQueue.ops(c).size)
+    }
 }

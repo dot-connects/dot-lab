@@ -220,12 +220,25 @@ class GroupScreensTest {
 
     // U6 onboarding and requests
 
-    @Test fun groupStepOffersFourWays() {
-        rule.setContent { StepGroups(joined = false, create = {}, join = {}, ask = {}, next = {}) }
-        listOf("같이 볼까요?", "그룹 만들기", "초대 코드로 들어가기", "초대를 못 받았어요", "나중에").forEach { rule.onNodeWithText(it).assertExists() }
-        rule.onNodeWithText("그룹에게 요청하기").assertDoesNotExist()   // folded until "초대를 못 받았어요"
-        rule.onNodeWithText("초대를 못 받았어요").performClick()
-        rule.onNodeWithText("그룹에게 요청하기").assertExists()
+    @Test fun homeOffersOneThingAtATimeAndRemembersTheAnswer() {
+        GroupStore.leave(ctx)
+        CarStore.upsert(ctx, mine("a", "흰 차"))
+        fun data() = HomeData.load(ctx, 0L, true)
+        assertTrue(data().askGroup); assertEquals("a", data().askBt)
+        rule.setContent { HomeScreen(data().copy(askWidget = true), AppActions()) }
+        rule.onNodeWithText("홈 화면에 놓을까요?").assertExists()
+        rule.onNodeWithText("가족 폰에도 띄울까요?").assertDoesNotExist()
+        kr.dot.wherepark.data.Prefs.put(ctx, HomeData.ASK_GROUP, "1"); kr.dot.wherepark.data.Prefs.put(ctx, HomeData.ASK_BT, "1")
+        assertFalse(data().askGroup); assertNull(data().askBt)
+    }
+
+    @Test fun onlyMyCarAsksAboutBluetoothAndOnlyWhileNoneIsLinked() {
+        CarStore.upsert(ctx, theirs("b", "엄마 차", "엄마", "g1"))
+        assertNull(HomeData.load(ctx, 0L, true).askBt)
+        CarStore.upsert(ctx, mine("a", "흰 차", "g1").copy(ownerId = me.id))
+        assertEquals("a", HomeData.load(ctx, 0L, true).askBt)
+        kr.dot.wherepark.data.CarLinkStore.set(ctx, "a", "AA:BB")
+        assertNull(HomeData.load(ctx, 0L, true).askBt)
     }
 
     @Test fun carStepCanBeSkippedAndAsksNoName() {

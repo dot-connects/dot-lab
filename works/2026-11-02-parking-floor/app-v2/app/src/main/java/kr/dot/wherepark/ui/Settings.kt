@@ -53,6 +53,7 @@ import kr.dot.wherepark.widget.widgetThumb
 
 object AppPrefs {
     const val PRIVACY_URL = "https://dot-connects.github.io/dot-lab/works/2026-11-02-parking-floor/privacy.html"
+    const val MAIL = "dotconnects.lab@gmail.com"
 
     fun bigText(ctx: Context): Boolean = Prefs.sp(ctx).getString("wp_big_text", null) != null
     fun setBigText(ctx: Context, on: Boolean) = Prefs.put(ctx, "wp_big_text", if (on) "1" else null)
@@ -80,7 +81,7 @@ object AppPrefs {
 
 class SettingsActions(
     val back: () -> Unit = {}, val editCar: (String?) -> Unit = {}, val testNotice: () -> Unit = {}, val group: (String) -> Unit = {},
-    val addGroup: () -> Unit = {}, val privacy: () -> Unit = {}, val deleteAll: () -> Unit = {}, val bigText: (Boolean) -> Unit = {}, val widget: (Int) -> Unit = {},   // appWidgetId to reconfigure, or INVALID_APPWIDGET_ID = pin a new one
+    val addGroup: () -> Unit = {}, val privacy: () -> Unit = {}, val contact: () -> Unit = {}, val deleteAll: () -> Unit = {}, val bigText: (Boolean) -> Unit = {}, val widget: (Int) -> Unit = {},   // appWidgetId to reconfigure, or INVALID_APPWIDGET_ID = pin a new one
 
 )
 
@@ -137,6 +138,7 @@ fun SettingsScreen(a: SettingsActions) {
         Sect("정보")
         WList {
             Li("개인정보 처리방침", right = "›", onClick = a.privacy)
+            Li("문의하기", right = "›", onClick = a.contact)
             Li("내 데이터 지우기", right = "›", onClick = { askDelete = true })
             Li("버전", last = true, right = "${BuildConfig.VERSION_NAME} · ${BuildConfig.GIT_SHA}")
         }
@@ -167,7 +169,7 @@ fun SettingsScreen(a: SettingsActions) {
     }
     if (askDelete) AlertDialog(
         onDismissRequest = { askDelete = false },
-        text = { Text("이 폰의 차·기록·그룹 정보를 모두 지우고 모든 그룹에서 나갈까요? 되돌릴 수 없어요.") },
+        text = { Text("이 폰과 서버에 있는 내 차·기록·사진을 모두 지우고 그룹에서 나가요. 광고로 연 차 모양도 사라져요. 되돌릴 수 없어요.") },
         confirmButton = { TextButton({ askDelete = false; a.deleteAll() }) { Text("모두 지우기", color = Wp.DANGER) } },
         dismissButton = { TextButton({ askDelete = false }) { Text("취소", color = Wp.FG) } },
         containerColor = Wp.SF,

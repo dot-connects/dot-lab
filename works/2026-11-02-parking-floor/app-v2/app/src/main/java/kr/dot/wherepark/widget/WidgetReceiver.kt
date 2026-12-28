@@ -132,8 +132,7 @@ class WidgetReceiver : AppWidgetProvider() {
         /** One draw at a time, spec read inside: a late draw can never post an older spec over a newer one. */
         private val drawLock = Any()
 
-        /** Same value at every size so each size's slot opens the same PendingIntent. */
-        fun requestCode(appWidgetId: Int, carIndex: Int, kind: String): Int = appWidgetId * 16 + carIndex * 2 + (if (kind == "MIC") 0 else 1)
+        fun requestCode(appWidgetId: Int, row: Int, kind: String): Int = appWidgetId * 16 + row * 2 + (if (kind == "MIC") 0 else 1)
 
         fun ids(ctx: Context): IntArray = AppWidgetManager.getInstance(ctx).getAppWidgetIds(ComponentName(ctx, WidgetReceiver::class.java))
 
@@ -258,7 +257,10 @@ class WidgetReceiver : AppWidgetProvider() {
             lastDrawn[id] = key
         }
 
-        /** Slots and request codes follow the car's place in the car list, so every size sends the same car through the same PendingIntent. */
+        /** The row a car is drawn in, top first. Slots follow this, not the car list: with 5+ visible cars two rows could share a slot. */
+        internal fun rows(hits: List<Hit>): Map<String, Int> = hits.map { it.carId }.distinct().withIndex().associate { (i, id) -> id to minOf(i, 3) }
+
+        /** Sizes may draw different cars in the same row, so the car is part of the PendingIntent's identity (the intent's data). */
         private fun views(ctx: Context, id: Int, size: SizeF, r: Rendered, cars: List<kr.dot.wherepark.core.Car>, describe: (kr.dot.wherepark.core.Car) -> String): RemoteViews {
             val v = RemoteViews(ctx.packageName, R.layout.w_root)
             // the box is exactly the size the bitmap was laid out for (centred in the launcher's cell): no stretch, slots on the drawing
@@ -266,8 +268,9 @@ class WidgetReceiver : AppWidgetProvider() {
             v.setViewLayoutHeight(R.id.w_box, size.height, TypedValue.COMPLEX_UNIT_DIP)
             v.setImageViewBitmap(R.id.w_img, r.bitmap)
             (MIC_SLOTS + ROW_SLOTS).forEach { v.setViewVisibility(it, android.view.View.GONE) }
+            val byRow = rows(r.hits)
             r.hits.forEach { h ->
-                val idx = cars.indexOfFirst { it.id == h.carId }.coerceIn(0, 3)
+                val idx = byRow.getValue(h.carId)
                 val shownCar = cars.firstOrNull { it.id == h.carId } ?: WidgetRenderer.NO_CAR
                 val slot = if (h.kind == "MIC") MIC_SLOTS[idx] else ROW_SLOTS[idx]
                 v.setViewVisibility(slot, android.view.View.VISIBLE)
@@ -278,7 +281,7 @@ class WidgetReceiver : AppWidgetProvider() {
                 val car = h.carId.takeIf { it.isNotEmpty() }
                 val intent = if (h.kind == "MIC") Intent(ctx, ListenActivity::class.java).putExtra("from", "widget")
                 else Intent(ctx, MainActivity::class.java)
-                car?.let { intent.putExtra("car_id", it) }
+                car?.let { intent.putExtra("car_id", it).setData(android.net.Uri.parse("wherepark:$it")) }
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                 v.setOnClickPendingIntent(slot, PendingIntent.getActivity(ctx, requestCode(id, idx, h.kind), intent,
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
@@ -296,7 +299,7 @@ class WidgetReceiver : AppWidgetProvider() {
             am.setAndAllowWhileIdle(AlarmManager.RTC, at, pi)
         }
 
-        /** One inexact refresh when the oldest unsent park turns 실패; replaced or cancelled by every refresh. */
+        /** One inexact refresh when the oldest unsent park turns 아직 못 보냄; replaced or cancelled by every refresh. */
         fun armFail(ctx: Context) {
             val am = ctx.getSystemService(AlarmManager::class.java) ?: return
             val pi = PendingIntent.getBroadcast(ctx, 2, Intent(ctx, WidgetReceiver::class.java).setAction(ACTION_MIDNIGHT).putExtra(TOKEN, token(ctx)),

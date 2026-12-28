@@ -21,6 +21,7 @@ import kr.dot.wherepark.core.ParkState
 import kr.dot.wherepark.core.Shape
 import kr.dot.wherepark.core.Spot
 import kr.dot.wherepark.core.SpotParser
+import kr.dot.wherepark.core.placed
 import kr.dot.wherepark.core.withEditedMemo
 import kr.dot.wherepark.core.Style
 import kr.dot.wherepark.data.CarStore
@@ -85,13 +86,14 @@ class ListenModel(
     val cars: List<Car> get() = CarStore.cars(ctx)
     val style: Style get() = car?.let { styleOf(ctx, it.id) } ?: Palette.default(Shape.ROW)
 
-    private fun resolve(spoken: String?): Car? = CarResolver.resolve(carId, btCarId, spoken, CarStore.cars(ctx), ParkStore.lastUsedCarId(ctx))
+    private fun resolve(spoken: String?): Car? = CarResolver.resolve(carId, btCarId, spoken, CarStore.cars(ctx), ParkStore.lastUsedCarId(ctx), GroupStore.me(ctx)?.id)
 
     // recognizer events
 
     /** A recognizer session (re)started: what was heard so far stays. */
     fun listening() { state = (state as? Sheet.Listening)?.copy(partial = "") ?: Sheet.Listening() }
     fun partial(text: String?) {
+        if (over) return
         val s = state as? Sheet.Listening ?: return
         val t = text.orEmpty()
         if (t.isNotBlank() && t != s.partial) voice(join(s.heard, t))
@@ -114,6 +116,7 @@ class ListenModel(
 
     /** The on-device recognizer ends on silence: keep its text and start the next session at once (listen until 정지). */
     fun result(raw: String) {
+        if (over) return
         val s = state as? Sheet.Listening ?: return
         fails = 0
         if (raw.isNotBlank() && raw.trim() != s.partial.trim()) voice(join(s.heard, raw))
@@ -123,11 +126,17 @@ class ListenModel(
 
     /** 정지 (or 60 s): parse everything heard, save at once; the default is saved even when a question follows. */
     fun stop() {
+        if (over) return
         val s = state as? Sheet.Listening ?: return
         halt()
         finish(join(s.heard, s.partial))
     }
 
+    /** [취소] while listening: nothing is kept. [over] stops the Activity's onStop (which saves what was heard) and late results. */
+    fun cancel() { over = true; halt(); close() }
+    private var over = false
+
+    /** Outside tap, back or leaving the sheet: what was heard is saved; only [취소] throws it away. */
     fun dismiss() {
         val s = state as? Sheet.Listening
         if (s != null && (s.heard.isNotBlank() || s.partial.isNotBlank())) stop() else close()
@@ -177,6 +186,24 @@ class ListenModel(
         if (ParkStore.latest(ctx, s.park.carId)?.id == s.park.id) commit(s.park.copy(spot = spot), s.photo)
         if (undoOver && !held) close()
     }
+
+    /** A floor chip on "메모로 저장했어요": the same record gets the floor, with a fresh undo window. */
+    fun floor(f: Floor) {
+        val s = state as? Sheet.Saved ?: return
+        if (ParkStore.latest(ctx, s.park.carId)?.id != s.park.id) return
+        undoOver = false; held = false
+        commit(s.park.copy(spot = s.park.spot.copy(floor = f)), s.photo)
+    }
+
+    /** [다시 말하기] on "메모로 저장했어요": that record goes, then listen again for the same car. */
+    fun redo() {
+        val s = state as? Sheet.Saved ?: return
+        undoPark(s.park)
+        again()
+    }
+
+    /** Floors this car used, newest first. */
+    fun usedFloors(): List<Floor> = floors()
 
     /** [아니요]: the saved default was right. */
     fun keep() {
@@ -253,7 +280,7 @@ class ListenModel(
         val s = state as? Sheet.Saved ?: return
         if (s.park.id != parkId) return
         undoOver = true
-        if (!held && s.ask == Ask.NONE) close()
+        if (!held && s.ask == Ask.NONE && s.park.spot.placed) close()   // a memo alone stays up until it is answered
     }
 
     fun hold() { held = true }
@@ -274,6 +301,7 @@ class ListenModel(
             SyncQueue.add(ctx, Op.PutPark(p))
         }
         SyncQueue.kick(ctx)
+        kr.dot.wherepark.car.ExitNotifier.cancel(ctx, p.carId)   // "어디에 댔어요?" is answered however it was saved
         WidgetRefresh.request(ctx)
         state = Sheet.Saved(p, sentLine(p), photo)
     }

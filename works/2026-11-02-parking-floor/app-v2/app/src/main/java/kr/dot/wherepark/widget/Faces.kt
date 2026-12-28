@@ -234,7 +234,7 @@ internal class Faces(
     private fun shown(l: Line) = l.st == St.OK || l.st == St.PEND || l.st == St.FAIL
 
     private fun chipOf(l: Line): String? = when {
-        l.st == St.PEND -> "저장 중"; l.st == St.FAIL -> "실패"; l.st == St.OK && l.stale != null -> l.stale; else -> null
+        l.st == St.PEND -> "저장 중"; l.st == St.FAIL -> "아직 못 보냄"; l.st == St.OK && l.stale != null -> l.stale; else -> null
     }
 
     private fun nameMore(l: Line, more: Int) = l.car.name + if (more > 0) " 외 ${more}대" else ""
@@ -271,9 +271,8 @@ internal class Faces(
             val cw = measure(chip, zs, KO600) + zs * 1.1f
             if (right - x0 >= cw + (if (cands.isEmpty()) 0f else 24f)) {
                 val r = RectF(right - cw, top + lh / 2 - ch / 2, right, top + lh / 2 + ch / 2)
-                val (bg, tc) = if (l.st == St.FAIL) 0xFFC4281C.toInt() to 0xFFFFFFFF.toInt() else quiet to t.fg
-                c.drawRoundRect(r, ch / 2, ch / 2, fill(bg)); blocks += RectF(r)
-                text(chip, r.left + zs * .55f, midBase(r.top, ch, zs, KO600), zs, KO600, tc, halo = false)
+                c.drawRoundRect(r, ch / 2, ch / 2, fill(quiet)); blocks += RectF(r)
+                text(chip, r.left + zs * .55f, midBase(r.top, ch, zs, KO600), zs, KO600, t.fg, halo = false)
                 right = r.left - 6f
             }
         }
@@ -681,7 +680,7 @@ internal class Faces(
         ))
     }
 
-    /** One car on a two-row cell: "펠리는 지금" / the floor in words on a band / zone + memo / "동찬이 13:37에 댔어요", mic bottom-right. */
+    /** One car on a two-row cell: "흰 차는 지금" / the floor in words on a band / zone + memo / "아빠가 13:37에 댔어요", mic bottom-right. */
     private fun sentenceBig(cl: Cell) {
         val r = cl.r; val rh = r.height(); val l = cl.l
         val narrow = r.width() < NARROW

@@ -1,5 +1,6 @@
 package kr.dot.wherepark.ui
 
+import android.appwidget.AppWidgetManager
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -12,8 +13,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.Text
@@ -21,11 +24,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
@@ -56,6 +61,8 @@ import kr.dot.wherepark.data.CarStore
 import kr.dot.wherepark.data.GroupStore
 import kr.dot.wherepark.data.Op
 import kr.dot.wherepark.data.ParkStore
+import kr.dot.wherepark.data.Prefs
+import kr.dot.wherepark.widget.WidgetReceiver
 import kr.dot.wherepark.data.SyncQueue
 
 enum class CardKind { NONE, PENDING, OK, DRIVING, LEFT, OLD }
@@ -131,6 +138,9 @@ object HomeCards {
 /** On the driver's phone (the one that saw the car leave) a LEFT card asks "어디 댔는지"; elsewhere it only says the spot is unknown. */
 fun Park.iAmDriver(meId: String?) = state == ParkState.LEFT && !drivingOther && (drivingById == null || drivingById == meId)
 
+/** This phone's user has the car now, so they may take [가져갔어요] back. */
+fun Park.iDrive(meId: String?) = state == ParkState.DRIVING && !drivingOther && (drivingById == null || drivingById == meId)
+
 object HomeOrder {
     /** (my cars by order, others' cars by latest park desc with parkless last in server order, each with its "{owner}님 차 · {group}" label). */
     fun arrange(cars: List<Car>, parks: Map<String, Park?>, groups: List<Group>, meId: String?): Pair<List<Car>, List<Pair<Car, String>>> {
@@ -151,8 +161,15 @@ data class HomeData(
     val others: List<Pair<Car, String>> = emptyList(), val meId: String? = null,
     /** A group of mine with nobody else in it yet (the "아직 혼자예요" band). */
     val soloGroup: Group? = null,
+    /** Offers made once, one at a time, gone when answered: put the widget out, show it to the family; [askBt] = the one car that asks about Bluetooth. */
+    val askWidget: Boolean = false, val askGroup: Boolean = false, val askBt: String? = null,
 ) {
     companion object {
+        const val ASK_WIDGET = "wp_ask_widget"
+        const val ASK_GROUP = "wp_ask_group"
+        const val ASK_BT = "wp_ask_bt"
+        private fun open(ctx: Context, key: String) = Prefs.sp(ctx).getString(key, null) == null
+
         fun load(ctx: Context, now: Long, micReady: Boolean): HomeData {
             val all = CarStore.cars(ctx)
             val me = GroupStore.me(ctx)?.id
@@ -162,8 +179,11 @@ data class HomeData(
                 SyncQueue.ops(ctx).filterIsInstance<Op.PutPark>().map { it.carId }.toSet() else emptySet()
             return HomeData(
                 mine, parks, pend, all.filter { CarLinkStore.address(ctx, it.id) != null }.map { it.id }.toSet(), micReady, now,
-                GroupStore.removed(ctx), CarResolver.resolve(null, null, null, mine, ParkStore.lastUsedCarId(ctx), me), others, me,
+                GroupStore.removed(ctx), CarResolver.resolve(null, null, null, all, ParkStore.lastUsedCarId(ctx), me), others, me,
                 GroupStore.groups(ctx).firstOrNull { it.members.size <= 1 },
+                askWidget = all.isNotEmpty() && open(ctx, ASK_WIDGET) && AppWidgetManager.getInstance(ctx).isRequestPinAppWidgetSupported && WidgetReceiver.realIds(ctx).isEmpty(),
+                askGroup = all.isNotEmpty() && open(ctx, ASK_GROUP) && GroupStore.groups(ctx).isEmpty(),
+                askBt = mine.firstOrNull()?.id?.takeIf { open(ctx, ASK_BT) && mine.none { CarLinkStore.address(ctx, it.id) != null } },
             )
         }
     }
@@ -180,6 +200,12 @@ class AppActions(
     val addCar: () -> Unit = {},
     val invite: (String) -> Unit = {},
     val linkBt: (String) -> Unit = {},
+    /** An offer was turned down ([HomeData.ASK_WIDGET]…): it does not come back. */
+    val answered: (String) -> Unit = {},
+    val placeWidget: () -> Unit = {},
+    val makeGroup: () -> Unit = {},
+    val haveInvite: () -> Unit = {},
+    val closeRemoved: () -> Unit = {},
 )
 
 /** Compose keeps a line as tall as the font; CSS line-height under 1 (.spot .f .95) trims it. */
@@ -212,7 +238,7 @@ fun WhoLine(who: String?, whenText: String?) = Text(buildAnnotatedString {
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun HomeCard(car: Car, park: Park?, ui: CardUi, acts: AppActions, big: Boolean = true, chips: Boolean = true, label: String? = null, linked: Boolean = true) {
+fun HomeCard(car: Car, park: Park?, ui: CardUi, acts: AppActions, big: Boolean = true, chips: Boolean = true, label: String? = null, askBt: Boolean = false) {
     WCard(onClick = { acts.openCar(car.id) }) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(label ?: car.name, Modifier.weight(1f), style = ts(13.5.sp, color = Wp.MU), maxLines = 1)
@@ -233,13 +259,11 @@ fun HomeCard(car: Car, park: Park?, ui: CardUi, acts: AppActions, big: Boolean =
         }
         ui.line?.let { l ->
             val icon = when (l) { CardLine.PENDING -> "up"; CardLine.BT -> "bt"; CardLine.NOMIC, CardLine.LEFT -> "mic"; CardLine.MEMO -> "note" }
-            MemoLine(icon, ui.lineText.orEmpty(), trail = if (l == CardLine.NOMIC) ({
-                Text("켜기", Modifier.clickable(onClick = acts.fixMic).padding(horizontal = 4.dp), style = ts(13.5.sp, FontWeight.Bold))
+            MemoLine(icon, ui.lineText.orEmpty(), onClick = if (l == CardLine.NOMIC) acts.fixMic else null, trail = if (l == CardLine.NOMIC) ({
+                Text("켜기", Modifier.padding(horizontal = 4.dp), style = ts(13.5.sp, FontWeight.Bold))
             }) else null)
         }
-        if (!linked) MemoLine("bt", "이 폰은 블루투스 미연결", trail = {
-            Text("연결", Modifier.clickable { acts.linkBt(car.id) }.padding(horizontal = 4.dp), style = ts(13.5.sp, FontWeight.Bold))
-        })
+        if (askBt) BtAsk(link = { acts.linkBt(car.id) }, no = { acts.answered(HomeData.ASK_BT) })
         if (chips) FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Chip(null, { acts.speak(car.id) }, label = "${car.name} 자리 말하기", icon = "mic")
             if (!car.plate.isNullOrBlank()) Chip(car.plate, { acts.plate(car.id) }, label = "차량번호 크게", icon = "car", iconTint = Wp.FG)
@@ -247,14 +271,35 @@ fun HomeCard(car: Car, park: Park?, ui: CardUi, acts: AppActions, big: Boolean =
     }
 }
 
+/** "내릴 때 물어봐 드릴까요?" on one car of mine until it is answered; with a big font the answers get their own line. */
+@Composable
+private fun BtAsk(link: () -> Unit, no: () -> Unit) {
+    val answers: @Composable () -> Unit = {
+        Row {
+            Box(Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = link).padding(horizontal = 10.dp), Alignment.Center) { Text("연결", style = ts(13.5.sp, FontWeight.Bold)) }
+            Box(Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = no).padding(horizontal = 8.dp), Alignment.Center) { Text("괜찮아요", style = ts(13.5.sp, color = Wp.MU)) }
+        }
+    }
+    val big = LocalDensity.current.fontScale > 1.15f
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(10.dp)).background(Wp.BG).padding(start = 10.dp)) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Ic("bt", 16.dp, Wp.MU)
+            Text("내릴 때 물어봐 드릴까요?", Modifier.weight(1f), style = ts(13.5.sp))
+            if (!big) answers()
+        }
+        if (big) Box(Modifier.align(Alignment.End)) { answers() }
+    }
+}
+
 /** A top band (mockup has none; contracts section 3 asks for it): text + up to two actions. */
 @Composable
-fun Band(text: String, sub: String?, actions: List<Pair<String, () -> Unit>>) = WCard {
+fun Band(text: String, sub: String?, actions: List<Pair<String, () -> Unit>>, quiet: Pair<String, () -> Unit>? = null) = WCard {
     Text(text, style = ts(15.sp, FontWeight.Bold))
     if (sub != null) Text(sub, style = ts(13.sp, color = Wp.MU))
     Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         actions.forEachIndexed { i, (t, f) -> Btn(t, if (i == 0) BtnKind.DARK else BtnKind.GHOST, Modifier.weight(1f), h = 44.dp, size = 13.5.sp, onClick = f) }
     }
+    quiet?.let { (t, f) -> Quiet(t, Modifier.align(Alignment.CenterHorizontally), f) }
 }
 
 /** Mockup section 3 "홈 (확정 · 카드 목록)": one card per car, a big orange mic, "흰 차에 저장" under it. */
@@ -270,14 +315,19 @@ fun HomeScreen(d: HomeData, acts: AppActions) = WScreen(null, gap = 10.dp, foote
     Row(Modifier.align(Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(buildAnnotatedString {
             withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(to?.name ?: "내 차") }
-            append(" 에 저장")
+            append("에 저장")
         }, style = ts(13.5.sp))
     }
 }) {
     TopBar("어디댔어", null, action = { RoundIcon("gear", "설정", onClick = acts.settings) }, lead = { Brand(34.dp, 10.dp) })
     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (d.removed) Band("그룹에서 나가게 됐어요", "내 차와 기록은 이 폰에 남아 있어요", listOf("그룹 추가" to acts.addGroup))
-        d.soloGroup?.let { g -> Band("아직 혼자예요", "'${g.name}' 그룹에 가족을 불러 보세요", listOf("초대하기" to { acts.invite(g.id) })) }
+        when {   // one at a time
+            d.removed -> Band("그룹에서 나가게 됐어요", "내 차와 기록은 이 폰에 남아 있어요", listOf("그룹 추가" to acts.addGroup, "알겠어요" to acts.closeRemoved))
+            d.askWidget -> Band("홈 화면에 놓을까요?", "앱을 안 열어도 자리가 보여요", listOf("놓기" to acts.placeWidget, "나중에" to { acts.answered(HomeData.ASK_WIDGET) }))
+            d.askGroup -> Band("가족 폰에도 띄울까요?", "링크만 보내면 돼요. 가입은 없어요", listOf("초대하기" to acts.makeGroup, "초대받았어요" to acts.haveInvite),
+                quiet = "괜찮아요" to { acts.answered(HomeData.ASK_GROUP) })
+            d.soloGroup != null -> Band("아직 혼자예요", "'${d.soloGroup.name}' 그룹에 가족을 불러 보세요", listOf("초대하기" to { acts.invite(d.soloGroup.id) }))
+        }
         if (d.cars.isEmpty() && d.others.isEmpty()) WCard(onClick = acts.addCar) {
             Text("차를 넣어 주세요", style = ts(15.sp, FontWeight.Bold))
             Text("차를 하나 넣으면 어디 댔는지 말로 남길 수 있어요", style = ts(13.sp, color = Wp.MU))
@@ -285,12 +335,12 @@ fun HomeScreen(d: HomeData, acts: AppActions) = WScreen(null, gap = 10.dp, foote
         }
         d.cars.forEach { c ->
             val p = d.parks[c.id]
-            HomeCard(c, p, HomeCards.of(p, c.id in d.pending, d.micReady, c.id in d.linked, d.now, p?.iAmDriver(d.meId) ?: true), acts, linked = c.id in d.linked)
+            HomeCard(c, p, HomeCards.of(p, c.id in d.pending, d.micReady, c.id in d.linked, d.now, p?.iAmDriver(d.meId) ?: true), acts, askBt = c.id == d.askBt)
         }
         var all by remember { mutableStateOf(false) }
         (if (all) d.others else d.others.take(3)).forEach { (c, label) ->
             val p = d.parks[c.id]
-            HomeCard(c, p, HomeCards.of(p, c.id in d.pending, d.micReady, c.id in d.linked, d.now, false), acts, label = label, linked = c.id in d.linked)
+            HomeCard(c, p, HomeCards.of(p, c.id in d.pending, d.micReady, c.id in d.linked, d.now, false), acts, label = label)
         }
         if (!all && d.others.size > 3) Btn("${d.others.size - 3}대 더 보기", BtnKind.GHOST, h = 44.dp, size = 14.sp, onClick = { all = true })
     }

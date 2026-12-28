@@ -168,7 +168,7 @@ class RequestActivity : ComponentActivity() {
                 val (id, name) = req ?: return@WpTheme
                 AcceptScreen(name, GroupStore.groups(this), JoinRequest.pending(this)?.hash == id, state, accept = { g ->
                     // plan-v5: letting someone in counts as inviting; a group of 2+ asks for one rewarded ad first
-                    if ((GroupStore.group(this, g)?.members?.size ?: 0) >= 2) gate.ask = kr.dot.wherepark.ads.AdAsk.invite(cancel = {}) { accept(id, g) }
+                    if ((GroupStore.group(this, g)?.members?.size ?: 0) >= 2) gate.request(this, kr.dot.wherepark.ads.AdAsk.invite(g, cancel = {}) { accept(id, g) })
                     else accept(id, g)
                 }, no = { finish() }, create = {
                     startActivity(Intent(this, AddGroupActivity::class.java))
@@ -189,6 +189,7 @@ class RequestActivity : ComponentActivity() {
         val app = applicationContext
         Thread {
             val r = JoinRequest.accept(app, id, groupId)
+            if (r.isSuccess) kr.dot.wherepark.ads.AdTicket.use(app, kr.dot.wherepark.ads.AdAsk.inviteKey(groupId))
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 state = r.fold({ AcceptState.SENT }, { if ((it as? ApiException)?.status == 409) AcceptState.TAKEN else AcceptState.FAILED })

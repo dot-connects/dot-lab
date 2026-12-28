@@ -52,6 +52,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
@@ -311,8 +312,9 @@ fun Swatch(color: Int, size: Dp = 12.dp) =
 
 /** Mockup .memo: icon + line on the page colour inside a card. */
 @Composable
-fun MemoLine(icon: String, text: String, modifier: Modifier = Modifier, trail: (@Composable () -> Unit)? = null) {
-    Row(modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(10.dp)).background(Wp.BG).padding(horizontal = 10.dp, vertical = 6.dp),
+fun MemoLine(icon: String, text: String, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, trail: (@Composable () -> Unit)? = null) {
+    Row(modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(10.dp)).background(Wp.BG)
+        .then(if (onClick != null) Modifier.heightIn(min = 48.dp).clickable(onClick = onClick) else Modifier).padding(horizontal = 10.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         Ic(icon, 16.dp, Wp.MU)
         Text(text, Modifier.weight(1f), style = ts(13.5.sp))
@@ -344,6 +346,21 @@ fun Chip(text: String?, onClick: () -> Unit, label: String? = null, icon: String
     }
 }
 
+/** One of a few answers: 44 dp pill, ink when picked. */
+@Composable
+fun Choice(text: String, on: Boolean, onClick: () -> Unit) =
+    Box(Modifier.heightIn(min = 44.dp).clip(CircleShape).background(if (on) Wp.FG else Wp.SF).clickable(onClick = onClick)
+        .semantics { role = Role.RadioButton; selected = on }.padding(horizontal = 14.dp), Alignment.Center) {
+        Text(text, style = ts(14.sp, FontWeight.SemiBold, if (on) Wp.SF else Wp.FG))
+    }
+
+/** Text-only way out of a card or a page: small and grey, 44 dp to hit. */
+@Composable
+fun Quiet(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) =
+    Box(modifier.heightIn(min = 44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp), Alignment.Center) {
+        Text(text, style = ts(13.sp, color = Wp.MU), textAlign = TextAlign.Center)
+    }
+
 /** Card with a small label and a text input, value underlined (mockup onboarding .card fields). */
 @Composable
 fun FieldCard(label: String, value: String, onChange: (String) -> Unit, placeholder: String = "", size: TextUnit = 20.sp,
@@ -361,10 +378,10 @@ fun FieldCard(label: String, value: String, onChange: (String) -> Unit, placehol
     }
 }
 
-/** Mockup .steps: 4 bars, done ones in ink. */
+/** Mockup .steps: [of] bars, done ones in ink. */
 @Composable
-fun Steps(n: Int) = Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-    repeat(4) { i -> Box(Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(if (i < n) Wp.FG else Wp.LN)) }
+fun Steps(n: Int, of: Int = 2) = Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    repeat(of) { i -> Box(Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(if (i < n) Wp.FG else Wp.LN)) }
 }
 
 /** The brand tile (mockups ic-min-braun.jpg). */
