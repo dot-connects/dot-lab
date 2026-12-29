@@ -247,6 +247,26 @@ class SyncQueueTest {
         assertEquals(1L, ParkStore.latest(ctx, "a")!!.id)
     }
 
+    // 12-29 review: the garage had no signal, so the server never saw park 1; undoing park 2 after it went out lost park 1
+    @Test fun undoAfterSendPutsTheSpotTheServerNeverHadBack() {
+        val id = "c_0000000a"; CarStore.upsert(ctx, car(id))
+        for (sent in listOf(true, false)) {
+            unsent(park(id, 1)); unsent(park(id, 2))
+            net.handler = { m, _, _, _ -> if (m == "GET") 500 to null else if (sent) 200 to "{}" else 503 to null }
+            SyncEngine.run(ctx)
+            assertEquals(1L, ParkStore.undo(ctx, id)!!.id)
+            assertEquals(listOf("undo:$id:2", "park:$id"), keys())
+            // an undo of a spot that never arrived answers "moved" with the older spot: it must not replace park 1 here
+            val old = Wire.parkJson(park(id, 0), true).toString()
+            net.calls.clear()
+            net.handler = { m, p, _, _ -> if (m == "GET") 500 to null else if ("undo" in p && !sent) 409 to """{"error":"moved","park":$old}""" else 200 to "{}" }
+            SyncEngine.run(ctx)
+            assertEquals(1L, ParkStore.latest(ctx, id)!!.id); assertTrue(SyncQueue.ops(ctx).isEmpty())
+            assertEquals(2, net.calls.count { !it.startsWith("GET") })
+            assertNull(ParkStore.undo(ctx, id).also { SyncQueue.dropKey(ctx, "undo:$id:1") })
+        }
+    }
+
     // row: queue lock - two threads add, nothing lost
     @Test fun concurrentAddsLoseNothing() {
         val t = (0..1).map { w -> Thread { repeat(100) { SyncQueue.add(ctx, Op.PutPark(park("car$w-$it", 1))) } } }

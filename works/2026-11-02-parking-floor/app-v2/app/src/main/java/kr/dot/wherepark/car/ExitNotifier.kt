@@ -130,6 +130,7 @@ object ExitNotifier {
         val p = ParkStore.latest(ctx, carId)?.takeIf { it.state != ParkState.PARKED } ?: return@synchronized
         ParkStore.save(ctx, p.copy(state = ParkState.PARKED, drivingBy = null, drivingById = null, leftAt = null))
         SyncQueue.add(ctx, Op.State(carId, ParkState.PARKED, parkId = p.id))
+        putSlot(ctx, carId, slot(ctx, carId).also { it.remove("gone") })   // or driving off within 2 minutes reads as a flicker and is lost
         cancel(ctx, carId)   // "어디에 댔어요?" is answered
     }
 

@@ -60,8 +60,8 @@ android {
         applicationId = "kr.dot.wherepark"
         minSdk = 33
         targetSdk = 36
-        versionCode = 23
-        versionName = "1.6.0"
+        versionCode = 24
+        versionName = "1.6.1"
         manifestPlaceholders["admobApp"] = sampleAdApp
         buildConfigField("String", "AD_REWARDED", "\"$sampleAdUnit\"")
         buildConfigField("String", "GIT_SHA", "\"$gitSha\"")

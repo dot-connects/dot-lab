@@ -107,6 +107,23 @@ object SyncQueue {
         gen.incrementAndGet()
     }
 
+    private const val OVER = "wp_over"
+
+    /** Called when [op] goes out: what it pushed aside must outlive the queue, or undoing it later would lose a spot the server never had. */
+    internal fun keepOver(ctx: Context, op: Op.PutPark) = synchronized(this) {
+        val over = op.over ?: return@synchronized
+        Prefs.put(ctx, OVER, Prefs.obj(ctx, OVER).put(op.carId, JSONObject().put("id", op.park.id).put("op", over.toJson())), sync = true)
+    }
+
+    /** The unsent op that saving [parkId] pushed aside, sent or not; asked once, by the undo. */
+    internal fun takeOver(ctx: Context, carId: String, parkId: Long): Op? = synchronized(this) {
+        read(ctx).firstNotNullOfOrNull { op -> (op as? Op.PutPark)?.takeIf { it.park.carId == carId && it.park.id == parkId }?.over }?.let { return@synchronized it }
+        val all = Prefs.obj(ctx, OVER)
+        val kept = all.optJSONObject(carId)?.takeIf { it.optLong("id") == parkId } ?: return@synchronized null
+        all.remove(carId); Prefs.put(ctx, OVER, all)
+        opOf(kept.getJSONObject("op"))
+    }
+
     fun ops(ctx: Context): List<Op> = synchronized(this) { read(ctx).sortedWith(compareBy({ it.kind() }, { it.seq })) }
 
     /** Cars whose spot was changed here and not sent yet: the server's copy of it is behind. */
