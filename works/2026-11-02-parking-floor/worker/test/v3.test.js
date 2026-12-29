@@ -482,10 +482,14 @@ test("the same park sent again while someone else has the car fixes the spot but
   await state("LEFT", my, { atMs: 150 });
   await call("PUT", `/v3/cars/${C}/park`, pk(100), mx.token);
   assert.equal((await seen()).state, "LEFT"); assert.equal((await seen()).leftAt, 150); assert.equal((await seen()).drivingBy, "MY");
-  // whoever has the car may say it stands there; so may anyone with the explicit state call, and a new park always counts
+  // only whoever has the car may say it stands there; a new park always counts
   assert.equal((await call("PUT", `/v3/cars/${C}/park`, pk(100), my.token)).body.park.state, "PARKED");
   assert.equal((await seen()).leftAt, undefined); assert.equal((await seen()).drivingBy, null);
-  await state("DRIVING", my); await state("PARKED", mx);
+  await state("LEFT", mx, { atMs: 160 }); await state("DRIVING", my);
+  const late = await state("PARKED", mx);   // MX's old [그대로 있어요], tapped or sent after MY drove off
+  assert.equal(late.status, 409); assert.equal(late.body.park.state, "DRIVING"); assert.equal(late.body.park.drivingOther, true);
+  assert.equal((await seen()).state, "DRIVING"); assert.equal((await seen()).drivingBy, "MY");
+  await state("PARKED", my);
   assert.equal((await seen()).state, "PARKED");
   await state("DRIVING", my); await call("PUT", `/v3/cars/${C}/park`, pk(200), mx.token);
   assert.equal((await seen()).state, "PARKED"); assert.equal((await seen()).drivingBy, null);

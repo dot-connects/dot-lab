@@ -173,6 +173,8 @@ export async function setState(env, store, me, car, state, parkId, atMs, view, n
     const cur = await store.park3(id);
     if (!cur) return fail(404, "park");
     if (cur.park.id !== parkId) return moved(view, cur);
+    // "it still stands there" is for whoever has the car: a late tap must not wipe someone else's drive (the app offers it to nobody else)
+    if (state === "PARKED" && cur.park.state !== "PARKED" && cur.drivingById && cur.drivingById !== me.id) return moved(view, cur);
     const { leftAt, ...park } = cur.park;
     const next = { ...cur, park: state === "LEFT" ? { ...park, state, leftAt: atMs } : { ...park, state }, ...driver(state, me), updated: now };
     if (await store.casPark3(id, cur, next, me.id)) return json({ park: view(next) });
