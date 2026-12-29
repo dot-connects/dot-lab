@@ -65,6 +65,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kr.dot.catchpet.R
 import kr.dot.catchpet.ai.AiWork
@@ -259,7 +260,12 @@ internal fun Capsule(modifier: Modifier, content: @Composable () -> Unit) {
 internal fun rememberPose(e: Dex.Entry, pose: String): ImageBitmap? {
     val ctx = LocalContext.current
     val v by produceState<ImageBitmap?>(null, e.id, pose) {
-        value = withContext(Dispatchers.IO) { posePicture(ctx, e, pose)?.asImageBitmap() }
+        // a read that failed (low memory) would leave the tile empty until the screen is opened again: three more tries
+        for (i in 0..3) {
+            delay(500L * i)
+            value = withContext(Dispatchers.IO) { posePicture(ctx, e, pose)?.asImageBitmap() } ?: continue
+            break
+        }
     }
     return v
 }
