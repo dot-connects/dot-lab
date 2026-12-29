@@ -53,7 +53,7 @@ export const stuckRefunds = async env =>
 
 /** Cron: a row left at 'refunding' (a line or a Worker lost half-way, or refused for good) is set to what Google says. */
 export async function settleRefunds(env) {
-  const rows = (await env.DB.prepare("SELECT * FROM purchases WHERE state = 'refunding' ORDER BY ts LIMIT ?1").bind(20).all()).results;
+  const rows = (await env.DB.prepare("SELECT * FROM purchases WHERE state = 'refunding' ORDER BY reason IS NOT NULL, ts LIMIT ?1").bind(20).all()).results;
   for (const row of rows) {
     try {
       const state = await orderState(env, row.order_id);
@@ -72,13 +72,16 @@ async function refundClaimed(env, b, row) {
     const r = await google(env, `orders/${encodeURIComponent(row.order_id)}:refund?revoke=false`, { method: "POST" });
     if (!r.ok) {
       const state = await orderState(env, row.order_id).catch(() => null);
-      const forGood = r.status >= 400 && r.status < 500 && ![401, 408, 429].includes(r.status);
+      const forGood = r.status >= 400 && r.status < 500 && ![401, 408, 409, 429].includes(r.status);
       if (!GIVEN_BACK.includes(state)) {
-        console.log(JSON.stringify({ route: "/purchase/refund", httpStatus: r.status, orderState: state, forGood }));
+        console.log(JSON.stringify({ route: "/purchase/refund", order: row.order_id, httpStatus: r.status, orderState: state, forGood }));
         if (!forGood) throw new Error("refund");
-        // asked again it would fail again, and a waiting refund blocks the phone's next purchase: the operator takes over
-        await env.DB.prepare("UPDATE purchases SET reason = ?2 WHERE token = ?1 AND state = 'refunding'").bind(b.token, `stuck:${b.reason}`).run();
-        return json({ error: "manual" }, 409);
+        // asked again it would fail again, and a waiting refund blocks the phone's next purchase: the operator gives the
+        // money back by hand. 200 so the installed apps take the book back too (a 409 left the person both book and money).
+        // 'paid' too: the cron may have put the row back while Google was deciding
+        const parked = await env.DB.prepare("UPDATE purchases SET state = 'refunding', reason = ?2 WHERE token = ?1 AND state IN ('refunding', 'paid') AND confirmed = 0")
+          .bind(b.token, `stuck:${b.reason}`).run();
+        return parked.meta?.changes ? json({ ok: true, manual: true }) : json({ error: "confirmed" }, 409);
       }
     }
     await markRefunded(env, b.token, b.reason);
@@ -109,7 +112,7 @@ export async function handlePurchase(req, env, path, hashDevice, ctx) {
   if (path === "/purchase/refund") {
     if (!row || row.book !== b.book || row.dev !== dev) return json({ error: "used" }, 409);
     if (row.state === "refunded") return json({ ok: true });
-    if (stuck(row)) return json({ error: "manual" }, 409);
+    if (stuck(row)) return json({ ok: true, manual: true });
     if (row.confirmed) return json({ error: "confirmed" }, 409);
     const month = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 7);
     if (b.reason === "user") {

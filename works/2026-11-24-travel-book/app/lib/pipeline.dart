@@ -652,8 +652,9 @@ class Pipeline {
     var r = await ai.result(b.pickJob!);
     final live = await store.load(b.id);
     if (live != null && (live.unlocked || !live.aiPickPending)) return false; // received or settled meanwhile
-    if (r is AiFailed && (r.why == 'none' || r.terminal && restartablePick(r))) {
-      if (r.why != 'none') b.pickJob = _jobName();
+    // AiOff: that job ended while the AI was refusing; asked again under its own name it would answer the same for a day
+    if (r is AiOff || r is AiFailed && (r.why == 'none' || r.terminal && restartablePick(r))) {
+      if (r is AiOff || r is AiFailed && r.why != 'none') b.pickJob = _jobName();
       await _save(b);
       final images = <AiImage>[];
       for (final c in sent) {

@@ -90,10 +90,10 @@ void main() {
   late App app;
   late FakeBilling billing;
   late FakeApi api;
-  var usage = '{}'; // GET /usage
+  var usage = ''; // GET /usage
 
   setUp(() {
-    usage = '{}';
+    usage = '{"capHit":false}';
     dir = Directory.systemTemp.createTempSync('billing-test-');
     billing = FakeBilling();
     api = FakeApi();
@@ -129,6 +129,16 @@ void main() {
     await app.store.save(b);
     expect((await app.store.load('bookA'))!.purchaseToken, 'play.token');
     expect(giftJson(b).containsKey('purchaseToken'), false);
+  });
+
+  test('no payment starts when the Worker does not answer', () async {
+    usage = 'bad gateway';
+    expect(await app.chargeForBook(free: false, book: 'bookA'), false);
+    expect((billing.buys, api.verified.length), (0, 0));
+    expect(app.paymentMessage, contains('결제하지 않았어요'));
+    usage = '{"capHit":false}';
+    expect(await app.chargeForBook(free: false, book: 'bookA'), true);
+    expect(billing.buys, 1);
   });
 
   test('no room for a new book: refused before Play asks for money', () async {

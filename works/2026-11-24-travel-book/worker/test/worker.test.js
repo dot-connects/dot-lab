@@ -886,9 +886,10 @@ test("a refund Google already made counts as done; one it refuses for good goes 
   assert.equal((await giveBack(d, "br2", "r2", "auto")).status, 503);            // a passing failure: asked again later
   assert.equal(purchaseRow("r2").state, "paid");
   Object.assign(g, { status: 403, state: null });
-  assert.deepEqual(await giveBack(d, "br3", "r3", "auto").then(r => [r.status, r.body.error]), [409, "manual"]);
+  assert.deepEqual(await giveBack(d, "br3", "r3", "auto").then(r => [r.status, r.body]), [200, { ok: true, manual: true }]);
   const n = g.refunds;
-  assert.equal((await giveBack(d, "br3", "r3", "auto")).status, 409);
+  assert.deepEqual((await giveBack(d, "br3", "r3", "auto")).body, { ok: true, manual: true });
+  assert.equal((await call({ device: d, book: "br3", token: "r3" }, { path: "/purchase/confirm" })).status, 409);
   assert.equal(g.refunds, n);                                                     // not asked again
   const usage = async () => (await handle(new Request("https://w/usage"), env, {}, counts)).json();
   assert.equal((await usage()).refundStuck, 1);
@@ -899,6 +900,21 @@ test("a refund Google already made counts as done; one it refuses for good goes 
   await cron(env, counts, 600_000);
   assert.deepEqual({ ...purchaseRow("r3") }, { state: "refunded", reason: "auto" });
   assert.equal((await usage()).refundStuck, 0);
+});
+
+test("the cron putting a row back while Google decides does not lose a refused refund", async () => {
+  env.GOOGLE_SA_JSON = JSON.stringify((await googleKey()).sa); env.PACKAGE = "kr.dot.tripbook";
+  const g = fakeGoogle(), d = "abcdef0123456703";
+  await buy(d, "bz1", "z1");
+  refusingGoogle(g);
+  Object.assign(g, { status: 400, state: "PROCESSED" });
+  const google = env.fetchGoogle;
+  env.fetchGoogle = async (url, init) => {
+    if (url.includes(":refund")) await cron(env, counts, 600_000);
+    return google(url, init);
+  };
+  assert.equal((await giveBack(d, "bz1", "z1", "auto")).status, 200);
+  assert.deepEqual({ ...purchaseRow("z1") }, { state: "refunding", reason: "stuck:auto" });
 });
 
 test("a row left at refunding is set right by the cron", async () => {
