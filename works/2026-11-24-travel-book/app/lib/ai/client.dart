@@ -143,8 +143,8 @@ class AiClient {
   Future<AiResult> rewrite(List<AiImage> images, Map<String, String> page, String shape, {List<Map<String, String?>> notes = const []}) =>
       _post('/rewrite', {'images': images, 'page': page, 'notes': notes, 'shape': shape});
 
-  /// The month's AI money ceiling is reached (Worker GET /usage, aggregates only): new books cannot be made. Null when the
-  /// Worker cannot be asked (the app then lets the person try).
+  /// New books cannot be made now (Worker GET /usage, aggregates only: the month's or day's room, or the AI refusing). Null
+  /// when the Worker cannot be asked: no payment is started then (App.chargeForBook).
   Future<bool?> capHit() async {
     if (!configured) return null;
     try {

@@ -8,7 +8,7 @@
 import { MemoryCounts, D1Counts } from "./counts.js";
 import { handleMap } from "./map.js";
 import { handleGift, giftCron } from "./gift.js";
-import { handlePurchase } from "./purchase.js";
+import { handlePurchase, settleRefunds, stuckRefunds } from "./purchase.js";
 import { SYSTEM_PICK, SYSTEM_SCOUT, SCOUT_SCHEMA, systemWrite, systemRewrite, PICK_SCHEMA, WRITE_SCHEMA, REWRITE_SCHEMA,
   THEMES, systemLayout, LAYOUT_SCHEMA } from "./prompt.js";
 
@@ -178,6 +178,13 @@ async function finishJob(env, counts, row, out, knownBilling) {
   if (won && knownBilling) await counts.settle(row.month, -row.reserved);
 }
 
+/** OpenAI refuses every request until the operator acts (no balance, a spend limit, a bad key), unlike a passing rate limit. */
+export const aiRefuses = (status, detail) => status === 401 || status === 429 &&
+  (detail.type === "insufficient_quota" || /quota|credit_balance|(spend|usage)_limit_exceeded/.test(detail.code || ""));
+const downKey = (ms = Date.now()) => `x|${kst(ms).slice(0, 13)}`;
+/** Seen refusing in this clock hour or the last one: no new book is sold meanwhile, and selling opens again by itself. */
+const aiDown = async counts => await counts.get(downKey()) > 0 || await counts.get(downKey(Date.now() - 3600_000)) > 0;
+
 /** Queue consumer: retry transient failures under the same paid job. */
 export async function runJob(env, counts, job) {
   const claimed = await env.DB.prepare("UPDATE jobs SET status = 'running' WHERE job = ?1 AND status = 'queued' RETURNING job")
@@ -207,11 +214,15 @@ export async function runJob(env, counts, job) {
       httpStatus = r.status;
       if (!r.ok) {
         let detail = {};
-        if (r.status >= 400 && r.status < 500 && r.status !== 429) {
+        if (r.status >= 400 && r.status < 500) {
           try { const j = await r.json(); detail = { type: clean(j.error?.type, 40), code: clean(j.error?.code, 40) }; } catch {}
         }
         out = { error: "upstream", reason: `http_${r.status}${detail.type ? `:${detail.type}` : ""}${detail.code ? `:${detail.code}` : ""}` };
         usage = { input_tokens: 0, output_tokens: 0 };
+        if (aiRefuses(r.status, detail)) {   // "off" = the app takes the unconfirmed book back and refunds it
+          out = { error: "off", reason: `ai_${out.reason}` };
+          await counts.settle(downKey(), 1);
+        }
       } else {
         const data = await r.json();
         usage = data.usage || null;
@@ -236,7 +247,7 @@ export async function runJob(env, counts, job) {
       console.log(JSON.stringify({ route: `/${route}`, job: logId(job), imageCount, requestBytes: new TextEncoder().encode(request).length,
         httpStatus, responseStatus, incompleteDetails, usage, elapsedMs: Date.now() - started, attempt, reason: out.reason }));
     }
-    if (!out.error) break;
+    if (!out.error || out.error === "off") break;
     const transient = out.error === "upstream" && (httpStatus === null || httpStatus === 429 || httpStatus >= 500);
     if (responseStatus === "incomplete" && out.reason === "max_output_tokens") {
       if (route !== "pick" || attempt !== 1) break;
@@ -263,6 +274,7 @@ export async function runJob(env, counts, job) {
 /** Cron: expired gifts (gift.js), drop rows older than a day, time out jobs stuck over 30 min (reservation kept). */
 export async function cron(env, counts, now = Date.now()) {
   await giftCron(env, now);
+  if (Math.floor(now / 60_000) % 10 === 0) await settleRefunds(env);
   await env.DB.prepare("DELETE FROM jobs WHERE created < ?1").bind(now - JOB_KEEP_MS).run();
   const expired = await env.DB.prepare("UPDATE jobs SET status = 'failed', body = ?2 WHERE status IN ('queued', 'running') AND created < ?1 RETURNING job, created")
     .bind(now - JOB_MAX_MS, JSON.stringify({ error: "timeout", reason: "job_expired" })).all();
@@ -328,7 +340,9 @@ export async function handle(req, env, ctx, counts) {
     const capCents = num(env.MONTH_CENTS, 1000), day = now.slice(0, 10);
     const dayFull = await counts.get(`dp|${day}`) >= num(env.DAY_BOOKS, 20) || await counts.get(`dw|${day}`) >= num(env.WRITE_DAY, 60);
     // capHit = no new book now, from today's numbers only: a refusal seen earlier must not shut the shop for the month
-    return json({ month, spentCents: Math.round(mills / 10), capCents, dayFull, capHit: dayFull || mills + BOOK_ROOM > capCents * 10,
+    const down = await aiDown(counts);
+    return json({ month, spentCents: Math.round(mills / 10), capCents, dayFull, capHit: down || dayFull || mills + BOOK_ROOM > capCents * 10,
+      aiDown: down, refundStuck: await stuckRefunds(env),
       offToday: await counts.get(`of|${now.slice(0, 10)}`) });
   }
   const route = ROUTES[url.pathname], result = url.pathname === "/result", made = url.pathname === "/made", map = url.pathname === "/map", names = url.pathname === "/names";

@@ -74,7 +74,7 @@ test("/usage: capHit follows today's numbers, so raising the ceiling or a new da
   const usage = async () => { const r = await handle(new Request("https://w/usage"), env, {}, counts); return { status: r.status, body: await r.json() }; };
   const before = await usage();
   assert.equal(before.status, 200);
-  assert.deepEqual(Object.keys(before.body).sort(), ["capCents", "capHit", "dayFull", "month", "offToday", "spentCents"]);
+  assert.deepEqual(Object.keys(before.body).sort(), ["aiDown", "capCents", "capHit", "dayFull", "month", "offToday", "refundStuck", "spentCents"]);
   assert.equal(before.body.capHit, false);
   env.MONTH_CENTS = "1";
   await call({ images: imgs(5) });
@@ -837,4 +837,83 @@ test("purchase refunds: a user refund is counted by the server even without /ref
   assert.ok(both.some(r => r.status === 200) && both.every(r => r.status === 200 || r.status === 503));   // the late one is either "already refunded" or "busy" (asked again later)
   assert.equal(g.refunds, 2);
   delete env.REFUND_MONTH;
+});
+
+test("OpenAI out of money or with a bad key: the job answers off (the app refunds) and the shop closes; a rate limit does not", async () => {
+  const usage = async () => (await handle(new Request("https://w/usage"), env, {}, counts)).json();
+  const refuse = (status, error) => async (url, init) => { calls.push(init); return Response.json({ error }, { status }); };
+  env.fetchModel = refuse(429, { type: "rate_limit_error", code: "rate_limit_exceeded" });
+  await call(layoutBody(), { path: "/layout" });
+  await work();
+  assert.equal(calls.length, 3);
+  assert.equal((await result()).body.error, "upstream");
+  assert.equal((await usage()).capHit, false);
+  for (const [status, error] of [[429, { type: "insufficient_quota", code: "credit_balance_exhausted" }],
+    [429, { type: "x", code: "project_spend_limit_exceeded" }], [401, { type: "invalid_request_error", code: "invalid_api_key" }]]) {
+    db.exec("DELETE FROM jobs; DELETE FROM counts");
+    calls.length = 0;
+    env.fetchModel = refuse(status, error);
+    await call(layoutBody(), { path: "/layout" });
+    await work();
+    assert.equal(calls.length, 1);          // asked again it would refuse again
+    assert.equal((await result()).body.error, "off");
+    const u = await usage();
+    assert.deepEqual([u.capHit, u.aiDown, u.dayFull], [true, true, false]);
+    assert.equal(month(), 0);
+  }
+});
+
+/** Google refusing the refund with [status]; orders.get says [state] (null = it refuses that too). */
+function refusingGoogle(g) {
+  const was = env.fetchGoogle;
+  env.fetchGoogle = async (url, init) => {
+    if (url.includes(":refund")) { g.refunds++; return new Response("{}", { status: g.status }); }
+    if (/\/orders\/[^/:]+$/.test(url)) return g.state ? Response.json({ state: g.state }) : new Response("{}", { status: 403 });
+    return was(url, init);
+  };
+}
+const purchaseRow = token => db.prepare("SELECT state, reason FROM purchases WHERE token = ?").get(token);
+
+test("a refund Google already made counts as done; one it refuses for good goes to the operator and frees the phone", async () => {
+  env.GOOGLE_SA_JSON = JSON.stringify((await googleKey()).sa); env.PACKAGE = "kr.dot.tripbook";
+  const g = fakeGoogle(), d = "abcdef0123456701";
+  for (const t of ["r1", "r2", "r3"]) assert.equal((await buy(d, "b" + t, t)).status, 200);
+  refusingGoogle(g);
+  Object.assign(g, { status: 400, state: "REFUNDED" });
+  assert.equal((await giveBack(d, "br1", "r1", "auto")).status, 200);
+  assert.deepEqual({ ...purchaseRow("r1") }, { state: "refunded", reason: "auto" });
+  Object.assign(g, { status: 503, state: "PROCESSED" });
+  assert.equal((await giveBack(d, "br2", "r2", "auto")).status, 503);            // a passing failure: asked again later
+  assert.equal(purchaseRow("r2").state, "paid");
+  Object.assign(g, { status: 403, state: null });
+  assert.deepEqual(await giveBack(d, "br3", "r3", "auto").then(r => [r.status, r.body.error]), [409, "manual"]);
+  const n = g.refunds;
+  assert.equal((await giveBack(d, "br3", "r3", "auto")).status, 409);
+  assert.equal(g.refunds, n);                                                     // not asked again
+  const usage = async () => (await handle(new Request("https://w/usage"), env, {}, counts)).json();
+  assert.equal((await usage()).refundStuck, 1);
+  g.state = "PROCESSED";
+  await cron(env, counts, 600_000);
+  assert.equal((await usage()).refundStuck, 1);                                   // still the operator's
+  g.state = "REFUNDED";                                                           // given back by hand in Play Console
+  await cron(env, counts, 600_000);
+  assert.deepEqual({ ...purchaseRow("r3") }, { state: "refunded", reason: "auto" });
+  assert.equal((await usage()).refundStuck, 0);
+});
+
+test("a row left at refunding is set right by the cron", async () => {
+  env.GOOGLE_SA_JSON = JSON.stringify((await googleKey()).sa); env.PACKAGE = "kr.dot.tripbook";
+  const g = fakeGoogle(), d = "abcdef0123456702";
+  for (const t of ["q1", "q2"]) await buy(d, "b" + t, t);
+  refusingGoogle(g);
+  db.exec("UPDATE purchases SET state = 'refunding'");
+  g.state = "PROCESSED";
+  db.exec("UPDATE purchases SET state = 'refunded' WHERE token = 'q2'");
+  await cron(env, counts, 600_000);
+  assert.equal(purchaseRow("q1").state, "paid");
+  db.exec("UPDATE purchases SET state = 'refunding', reason = NULL WHERE token = 'q2'");
+  g.state = "REFUNDED";
+  await cron(env, counts, 600_000);
+  assert.equal(purchaseRow("q2").state, "refunded");
+  assert.equal(purchaseRow("q1").state, "paid");
 });

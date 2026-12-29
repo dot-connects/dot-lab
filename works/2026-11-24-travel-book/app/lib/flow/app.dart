@@ -44,13 +44,14 @@ class App {
   final capHit = ValueNotifier(false);
   DateTime? _capChecked;
 
-  /// Asks the Worker (GET /usage) at most every 5 minutes; an unreachable Worker changes nothing.
-  Future<void> checkCap({bool force = false}) async {
+  /// Asks the Worker (GET /usage) at most every 5 minutes; an unreachable Worker changes nothing. False = asked, no answer.
+  Future<bool> checkCap({bool force = false}) async {
     final at = _capChecked;
-    if (!force && at != null && DateTime.now().difference(at) < const Duration(minutes: 5)) return;
+    if (!force && at != null && DateTime.now().difference(at) < const Duration(minutes: 5)) return true;
     _capChecked = DateTime.now();
     final c = await pipe.ai.capHit();
     if (c != null) capHit.value = c;
+    return c != null;
   }
 
   Future<void>? _billingStarted;
@@ -118,7 +119,11 @@ class App {
     try { await startBilling(); } catch (e) { debugPrint('billing start failed: $e'); }
     final device = (await billingDeviceId())?.toLowerCase();
     if (device == null) return false;
-    await checkCap(force: true); // the day's or month's room, asked right before the money moves
+    // the day's or month's room, asked right before the money moves; a Worker that does not answer could not make the book either
+    if (!await checkCap(force: true) && pipe.ai.configured) {
+      paymentMessage = '지금은 연결이 안 돼요. 결제하지 않았어요. 잠시 뒤에 다시 해 주세요';
+      return false;
+    }
     if (capHit.value) {
       paymentMessage = '지금은 새 책을 만들 수 없어요. 결제하지 않았어요. 나중에 다시 해 주세요';
       return false;

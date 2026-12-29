@@ -21,6 +21,7 @@ async function accessToken(env) {
   const sa = JSON.parse(env.GOOGLE_SA_JSON);
   const r = await (env.fetchGoogle || fetch)("https://oauth2.googleapis.com/token", {
     method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
+    signal: AbortSignal.timeout(20_000),
     body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: await serviceJwt(sa) }),
   });
   if (!r.ok) throw new Error("oauth");
@@ -34,7 +35,33 @@ const AUTO_MONTH = 10;   // default for env.AUTO_MONTH: refunds the app makes on
 const kstMonthStart = () => Date.parse(new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 7) + "-01T00:00:00Z") - 9 * 3600_000;
 const google = (env, path, init = {}) => accessToken(env).then(auth => (env.fetchGoogle || fetch)(
   `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${encodeURIComponent(env.PACKAGE)}/${path}`,
-  { ...init, headers: { authorization: `Bearer ${auth}` } }));
+  { signal: AbortSignal.timeout(20_000), ...init, headers: { authorization: `Bearer ${auth}` } }));
+
+/** What Google says about the order (orders.get), or null when it will not say. */
+async function orderState(env, order) {
+  const r = await google(env, `orders/${encodeURIComponent(order)}`);
+  return r.ok ? (await r.json()).state || null : null;
+}
+const GIVEN_BACK = ["REFUNDED", "PENDING_REFUND", "CANCELED"];
+const stuck = row => row.state === "refunding" && String(row.reason || "").startsWith("stuck:");
+const markRefunded = (env, token, reason) => env.DB.prepare(
+  "UPDATE purchases SET state = 'refunded', reason = ?2 WHERE token = ?1 AND state IN ('refunding', 'paid')").bind(token, reason).run();
+
+/** Refunds Google refuses for good: the operator gives these back by hand in Play Console (GET /usage -> refundStuck). */
+export const stuckRefunds = async env =>
+  (await env.DB.prepare("SELECT COUNT(*) AS n FROM purchases WHERE state = 'refunding' AND reason LIKE ?1").bind("stuck:%").first()).n;
+
+/** Cron: a row left at 'refunding' (a line or a Worker lost half-way, or refused for good) is set to what Google says. */
+export async function settleRefunds(env) {
+  const rows = (await env.DB.prepare("SELECT * FROM purchases WHERE state = 'refunding' ORDER BY ts LIMIT ?1").bind(20).all()).results;
+  for (const row of rows) {
+    try {
+      const state = await orderState(env, row.order_id);
+      if (GIVEN_BACK.includes(state)) await markRefunded(env, row.token, String(row.reason || "auto").replace("stuck:", ""));
+      else if (state && !stuck(row)) await env.DB.prepare("UPDATE purchases SET state = 'paid' WHERE token = ?1 AND state = 'refunding' AND reason IS NULL").bind(row.token).run();
+    } catch { console.log("settle refund failed"); }
+  }
+}
 
 /** Refund one paid row. 503 busy = another refund of it is running: the app keeps its request and asks again (a 409 would
  *  read as "nothing to refund"). */
@@ -43,8 +70,18 @@ async function refundClaimed(env, b, row) {
   if (!claim.meta?.changes) return json({ error: "busy" }, 503);
   try {
     const r = await google(env, `orders/${encodeURIComponent(row.order_id)}:refund?revoke=false`, { method: "POST" });
-    if (!r.ok) throw new Error("refund");
-    await env.DB.prepare("UPDATE purchases SET state = 'refunded', reason = ?2 WHERE token = ?1 AND state = 'refunding'").bind(b.token, b.reason).run();
+    if (!r.ok) {
+      const state = await orderState(env, row.order_id).catch(() => null);
+      const forGood = r.status >= 400 && r.status < 500 && ![401, 408, 429].includes(r.status);
+      if (!GIVEN_BACK.includes(state)) {
+        console.log(JSON.stringify({ route: "/purchase/refund", httpStatus: r.status, orderState: state, forGood }));
+        if (!forGood) throw new Error("refund");
+        // asked again it would fail again, and a waiting refund blocks the phone's next purchase: the operator takes over
+        await env.DB.prepare("UPDATE purchases SET reason = ?2 WHERE token = ?1 AND state = 'refunding'").bind(b.token, `stuck:${b.reason}`).run();
+        return json({ error: "manual" }, 409);
+      }
+    }
+    await markRefunded(env, b.token, b.reason);
     return json({ ok: true });
   } catch {
     await env.DB.prepare("UPDATE purchases SET state = 'paid' WHERE token = ?1 AND state = 'refunding'").bind(b.token).run();
@@ -72,6 +109,7 @@ export async function handlePurchase(req, env, path, hashDevice, ctx) {
   if (path === "/purchase/refund") {
     if (!row || row.book !== b.book || row.dev !== dev) return json({ error: "used" }, 409);
     if (row.state === "refunded") return json({ ok: true });
+    if (stuck(row)) return json({ error: "manual" }, 409);
     if (row.confirmed) return json({ error: "confirmed" }, 409);
     const month = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 7);
     if (b.reason === "user") {
