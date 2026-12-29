@@ -403,7 +403,7 @@ async function integrity(req, env, path, b, text) {
     const v = await google(env).decodeIntegrity(env, tok);
     const want = await requestHash(path, b.device, text);
     const r = integrityVerdict(v, { pkg: env.PKG || "kr.dot.catchpet", certHex: certHex(env.CERT_SHA256), requestHash: want, now: Date.now() });
-    if (r !== "ok") console.log("integrity", r);
+    if (r !== "ok") console.log("integrity", r, v?.appIntegrity?.appRecognitionVerdict, v?.deviceIntegrity?.deviceRecognitionVerdict);   // Google leaves the names empty for a phone it does not trust: "pkg" alone does not say which
     // a phone frozen between the token and the upload: the app asks again with a new token, a 403 would end its purchase
     return r === "old" ? "busy" : r;
   } catch (e) {
