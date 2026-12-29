@@ -31,6 +31,10 @@ CARD_ALL_DAY = "300"
 CARD_MONTH_CENTS = "300"
 CERT_SHA256 = "C1:FC:F5:DC:B6:0F:73:0D:92:52:F2:8C:92:A4:ED:15:CB:09:5F:DE:D5:01:A4:C0:92:04:A5:D9:32:00:85:1C"
 
+# 04:00 KST: day counters older than 3 days are deleted (they hold network addresses, operator 12-29)
+[triggers]
+crons = ["0 19 * * *"]
+
 [[d1_databases]]
 binding = "DB"
 database_name = "dot-lab-catch"

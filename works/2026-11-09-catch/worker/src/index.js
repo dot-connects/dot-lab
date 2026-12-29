@@ -228,7 +228,7 @@ export class MemoryCounts {
   async add(k, n, limit) { const t = (this.m.get(k) || 0) + n; if (t > limit) return 0; this.m.set(k, t); return t; }
   async get(k) { return this.m.get(k) || 0; }
 }
-// ponytail: one row per key per day, never pruned; a few hundred rows a day, prune if it ever matters
+// one row per key per day; the day rows (they hold network addresses) go after 3 days (prune, daily cron)
 export class D1Counts {
   constructor(db) { this.db = db; }
   async take(k, limit) {
@@ -243,6 +243,8 @@ export class D1Counts {
     return r ? r.n : 0;
   }
   async get(k) { const r = await this.db.prepare("SELECT n FROM counts WHERE k = ?1").bind(k).first(); return r ? r.n : 0; }
+  /** Drops the rows of days before `day`. Only keys that start with a date: usd|, pv: and the rest live on. */
+  async prune(day) { await this.db.prepare("DELETE FROM counts WHERE k GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]|*' AND k < ?1").bind(day).run(); }
 }
 
 // one IPv6 user holds a whole /64: count per network, not per address (security review)
@@ -655,5 +657,8 @@ export default {
     const res = handle(req, env, new D1Counts(env.DB), { ledger: new Ledger(env.DB) });
     ctx?.waitUntil(res.catch(() => {}));   // the app left: up to 30 s more to finish and store what is nearly drawn
     return res;
+  },
+  async scheduled(event, env) {   // daily, 04:00 KST: today and the 3 days before it stay
+    await new D1Counts(env.DB).prune(new Date(event.scheduledTime + 9 * 3600e3 - 3 * 86400e3).toISOString().slice(0, 10));
   },
 };

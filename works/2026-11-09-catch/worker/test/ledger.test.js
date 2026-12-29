@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { Ledger } from "../src/ledger.js";
+import worker from "../src/index.js";
 
 let sqlite, led;
 const d1 = db => ({ prepare: sql => ({ bind: (...a) => ({
@@ -107,4 +108,12 @@ test("a refused token stays refused; a beat keeps a short-stale draw alive; drop
   await led.beat("F", 999_999);
   await led.drop("F");
   assert.deepEqual(await led.claim("F", "free_both", "dev-a", 1_000_000), { go: "new" });
+});
+
+test("the daily cron deletes day counters older than 3 days and nothing else", async () => {
+  const keep = ["2026-12-29|all", "2026-12-26|ip:1.2.3.4", "usd|2026-11", "paidusd|2026-11", "pv:dev-a", "sheet|dev-a|e6", "sheetday|dev-a|2026-11-15"];
+  const gone = ["2026-12-25|ip:1.2.3.4", "2026-12-25|freeip:1.2.3.4", "2026-11-15|dev-a"];
+  for (const k of [...keep, ...gone]) sqlite.prepare("INSERT INTO counts (k, n) VALUES (?, 1)").run(k);
+  await worker.scheduled({ scheduledTime: Date.parse("2026-12-28T19:00:00Z") }, { DB: d1(sqlite) });   // 04:00 KST on 12-29
+  assert.deepEqual(sqlite.prepare("SELECT k FROM counts").all().map(r => r.k).sort(), keep.sort());
 });
