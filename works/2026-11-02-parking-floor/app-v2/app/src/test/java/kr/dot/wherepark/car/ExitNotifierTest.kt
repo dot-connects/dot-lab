@@ -296,4 +296,13 @@ class ExitNotifierTest {
         assertEquals(ParkState.PARKED, op.state); assertEquals(1L, op.parkId); assertNull(op.atMs)
         assertEquals(listOf("a"), cancelled)
     }
+
+    // 12-29 review: driving off right after that button was read as a Bluetooth flicker, and the family saw the old spot all the way
+    @Test fun drivingOffRightAfterTheButtonIsADrive() {
+        ParkStore.save(c, Kit.park("a", 1, atMs = t - 600_000))
+        ExitNotifier.onAppeared(c, "AA:AA"); min(5); ExitNotifier.onDisappeared(c, "AA:AA")
+        ExitNotifier.untook(c, "a"); min(1)
+        ExitNotifier.onAppeared(c, "AA:AA")
+        assertEquals(ParkState.DRIVING, ParkStore.latest(c, "a")!!.state)
+    }
 }

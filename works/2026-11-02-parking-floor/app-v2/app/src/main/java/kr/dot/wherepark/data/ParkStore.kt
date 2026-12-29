@@ -57,13 +57,10 @@ object ParkStore {
         kr.dot.wherepark.family.Push.withdrawAll(ctx, carId)
         // The earlier record goes out again only if it was still waiting when this one took its place. The server has it otherwise, and
         // someone may have driven off or fixed it since.
-        val over = SyncQueue.ops(ctx).firstNotNullOfOrNull { op -> (op as? Op.PutPark)?.takeIf { it.park.carId == carId && it.park.id == undone.id }?.over }
+        val over = SyncQueue.takeOver(ctx, carId, undone.id)
         SyncQueue.dropKey(ctx, "park:$carId")
-        if (!sendStarted(ctx, undone.id)) {
-            over?.let { SyncQueue.add(ctx, it) }
-        } else {
-            SyncQueue.add(ctx, Op.Undo(carId, undone.id))
-        }
+        if (sendStarted(ctx, undone.id)) SyncQueue.add(ctx, Op.Undo(carId, undone.id))   // the queue sends an undo before a spot
+        over?.let { SyncQueue.add(ctx, it) }
         prev
     }
 

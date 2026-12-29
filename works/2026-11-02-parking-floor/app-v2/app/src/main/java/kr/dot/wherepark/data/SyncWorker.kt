@@ -29,7 +29,7 @@ object SyncEngine {
             val op = SyncQueue.ops(ctx).firstOrNull() ?: break
             val auth = GroupStore.auth(ctx) ?: break
             // pick and mark under one lock: an undo that lands first replaces the op and we skip this one
-            if (op is Op.PutPark && SyncQueue.ifCurrent(ctx, op) { ParkStore.markSendStarted(ctx, op.park.id); true } == null) continue
+            if (op is Op.PutPark && SyncQueue.ifCurrent(ctx, op) { ParkStore.markSendStarted(ctx, op.park.id); SyncQueue.keepOver(ctx, op); true } == null) continue
             SyncQueue.inFlight = op.key to op.seq
             val (status, body) = try { Api.exec(ctx, op, auth) } finally { SyncQueue.inFlight = null }
             if (!settle(ctx, op, auth, status, body)) return false
@@ -62,6 +62,8 @@ object SyncEngine {
                 } else if (op is Op.PutCar && body?.str("error") == "id") {
                     CarStore.setLocalOnly(ctx, CarStore.localOnly(ctx) + op.carId)
                     notice = "그룹과 나누지 못한 차가 있어요 (${op.car.name}). 이 폰에만 남아 있어요"
+                } else if (op is Op.Undo && op.carId in SyncQueue.pendingParks(ctx)) {
+                    // the undone spot never reached the server, and an earlier one goes out next: the server's older one must not replace it
                 } else {
                     body?.optJSONObject("park")?.let {
                         val p = Wire.park(it, op.carId)
