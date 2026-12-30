@@ -88,7 +88,7 @@ void main() {
       ..about = '기념일 여행';
     b.pool.addAll([
       Candidate(Shot(id: 'gone', utc: DateTime.utc(2026, 6, 12, 2), lat: 33.123456, lng: 126.123456, relPath: 'DCIM/Secret/'), sharp: 1, luma: 1, dhash: 1, local: DateTime(2026, 6, 12, 11)),
-      Candidate(Shot(id: 'p3', utc: DateTime.utc(2026, 6, 12, 3), lat: 33.654321, lng: 126.654321, relPath: 'DCIM/Secret/'), sharp: 1, luma: 1, dhash: 1, local: DateTime(2026, 6, 12, 12)),
+      Candidate(Shot(id: 'p3', utc: DateTime.utc(2026, 6, 12, 3), lat: 33.654321, lng: 126.654321, relPath: 'DCIM/Secret/'), sharp: 1, luma: 1, dhash: 1, place: '우리 동네', local: DateTime(2026, 6, 12, 12)),
     ]);
     b.pages.last.ids.add('p3');
     b.cover = 'gone'; // the cover photo was swapped
@@ -101,9 +101,11 @@ void main() {
     expect([for (final f in r.media) f.name], ['img/p1.jpg', 'img/p2.jpg', 'img/p3.jpg', 'img/v1.jpg', 'vid/v1.mp4']);
     expect(r.book.cover, 'p1');
     final raw = jsonEncode(giftJson(b));
-    for (final s in ['gone', 'Secret', '33.', '126.', '뺀 사진 글', '일기', '기념일', '연인']) {
+    for (final s in ['gone', 'Secret', '33.', '126.', '뺀 사진 글', '일기', '기념일', '연인', '우리 동네']) {
       expect(raw.contains(s), isFalse, reason: s);
     }
+    b.pages.last.text['cap'] = '우리 동네 저녁'; // the page prints it: the name may travel
+    expect(jsonEncode(giftJson(b)['pool']).contains('우리 동네'), isTrue);
     // a book with a 다닌 길 page shows the route: its places travel, still only for photos the book has
     b.pages = [b.pages.first, PageSpec('a/route', b.pages.last.ids)];
     final shown = jsonEncode(giftJson(b));

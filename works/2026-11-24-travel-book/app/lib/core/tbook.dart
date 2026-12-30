@@ -103,9 +103,13 @@ Map<String, dynamic> giftJson(Book b, {String? giver}) {
   // where the photos were taken travels only when the book itself shows it (a 다닌 길 page draws the route and its pins)
   final route = b.pages.any((p) => p.layout.contains('/route'));
   if (!route) j.remove('map');
+  final printed = jsonEncode([for (final p in b.pages) p.text]);
   for (final p in j['pool'] as List) {
     final shot = (p as Map<String, dynamic>)['shot'] as Map<String, dynamic>;
-    if (!route) shot['lat'] = shot['lng'] = null;
+    if (!route) {
+      shot['lat'] = shot['lng'] = null;
+      if (p['place'] is String && !printed.contains((p['place'] as String).trim())) p['place'] = null; // a neighbourhood no page names
+    }
     shot['rel'] = ''; // the folder on the giver's phone
     final l = len[shot['id']];
     if (l != null) shot['dur'] = l;
