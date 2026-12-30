@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta property="og:title" content="한반도를 그릴 수 있나? · D:OT lab">
 <meta property="og:description" content="지도 안 보고 손가락으로 그리면 진짜 지도랑 겹쳐서 채점해 준다.">
-<meta property="og:image" content="https://dot-connects.github.io/dot-lab/works/2026-10-21-draw-korea/out/card.png">
+<meta property="og:image" content="https://lab.dotconnects.kr/works/2026-10-21-draw-korea/out/card.png">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
 <title>한반도 그리기</title>
@@ -533,7 +533,7 @@ $("lang").onclick = () => { const next = EN ? "ko" : "en", u = new URL(location.
 
 // ---- share card ----
 let cardBlob = null;
-const SITE = "https://dot-connects.github.io/dot-lab/works/2026-10-21-draw-korea/site/";
+const SITE = "https://lab.dotconnects.kr/works/2026-10-21-draw-korea/site/";
 const challengeUrl = () => `${SITE}?s=${res.pct}&d=${res.code}`;
 async function card() {
   const W = 1080, H = 1350, c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d");
@@ -555,7 +555,7 @@ async function card() {
   fit(`${EN ? "Weak:" : "약한 곳"} ${srt.slice(0, 2).map(r => r.name + " " + r.pct).join(", ")}`, 1200);
   fit(`${EN ? "Strong:" : "강한 곳"} ${srt[srt.length - 1].name} ${srt[srt.length - 1].pct} · ${EN ? "Islands" : "섬"} ` + (ISLES.filter(i => res.got[i.id]).map(i => i.name + "✓").join(" ") || _("없음")) + (res.friend ? (EN ? " · green = friend" : " · 초록 = 친구") : ""), 1245);
   g.font = '600 32px "IBM Plex Sans KR", sans-serif';
-  g.fillStyle = "#1d2733"; g.fillText((EN ? "Your turn" : "너도 그려 봐") + " → dot-connects.github.io/dot-lab", 60, 1290);   // apps that drop the text still carry the address
+  g.fillStyle = "#1d2733"; g.fillText((EN ? "Your turn" : "너도 그려 봐") + " → lab.dotconnects.kr", 60, 1290);   // apps that drop the text still carry the address
   return new Promise(ok => c.toBlob(ok, "image/png"));
 }
 const shareText = () => EN ? `I drew Korea from memory: ${res.pct}% — "${label(res.pct)}". Can you beat that?\n${challengeUrl()}` : `한반도 그리기 ${res.pct}% — 「${label(res.pct)}」 이길 수 있나?\n${challengeUrl()}`;

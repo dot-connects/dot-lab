@@ -11,7 +11,7 @@
     perfect: "불맛 터짐!", perfectSub: ["어? 너 좀 하네?", "주방 들어와!", "+불맛"], good: "괜찮은데?", early: "아직 아니야", earlySub: "설익음", late: "눌었다…", lateSub: ["누룽지 서비스냐?", "손 놀지 마라"], tooHard: "너무 세!", goodChip: "고슬",
     finale: "불기둥 피날레!", finaleSub: "사장님이 박수 침", finaleWeak: "마지막이 약했다", finaleCue: "마지막 한 방!", finaleCueSub: "제일 높게 휙",
     sideTable: "옆 테이블 서비스!", sideTableSub: "손님: 이거 안 시켰는데요", memoSpill: "그 밥값 네 월급에서 깐다",
-    url: "https://dot-connects.github.io/dot-lab/works/2026-10-23-kimchi-fried-rice/site/", urlShort: "dot-connects.github.io/dot-lab · 김치볶음밥 한 그릇", copied: "복사됨!",
+    url: "https://lab.dotconnects.kr/works/2026-10-23-kimchi-fried-rice/site/", urlShort: "lab.dotconnects.kr · 김치볶음밥 한 그릇", copied: "복사됨!",
     loading: "불 올리는 중…", openInBrowser: "Safari·Chrome에서 열면 폰을 흔들어서 할 수 있어요", credit: "00반점 · D:OT lab · three.js (MIT) · Google Fonts (OFL)",
     cardVer: "v1", copyLink: "링크 복사",
     shareText: (n, t) => `00반점 김치볶음밥 ${n}점 「${t}」 나왔다. 이겨 볼 사람?`,

@@ -12,7 +12,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 VER = "v1"
-BASE = "https://dot-connects.github.io/dot-lab/works/2026-10-23-kimchi-fried-rice/site/"
+BASE = "https://lab.dotconnects.kr/works/2026-10-23-kimchi-fried-rice/site/"
 HERE = Path(__file__).parent
 SITE = HERE / "site"
 FONT = r"C:\Windows\Fonts\malgunbd.ttf"

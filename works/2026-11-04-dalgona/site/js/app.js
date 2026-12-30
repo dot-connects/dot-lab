@@ -547,7 +547,7 @@ async function makeCard(faceOff, g0, m, lick, candy, geom, W) {
   g.fillStyle = g0.ok ? "#FFC23D" : "#FF6B81";
   g.fillText(g0.ok ? `${starText(stars(g0))}  ${g0.t.toFixed(1)}초` : loseLine(g0), 56, CH - 128);
   g.fillStyle = "rgba(255,255,255,.6)"; g.font = '28px "IBM Plex Sans KR", sans-serif';
-  g.fillText("dot-connects.github.io/dot-lab · 달고나", 56, CH - 64);
+  g.fillText("lab.dotconnects.kr · 달고나", 56, CH - 64);
   return c;
 }
 
