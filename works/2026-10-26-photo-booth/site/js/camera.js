@@ -8,8 +8,10 @@ export async function startCam(video, facing = "user") {
   stream = null;
   const req = navigator.mediaDevices.getUserMedia({ audio: false,
     video: { facingMode: { ideal: facing }, aspectRatio: { ideal: 4 / 3 }, width: { ideal: 1280 }, frameRate: { ideal: 30, max: 30 } } });   // clips are 30 fps: a 60 fps camera only heats the phone
+  // a first visitor still has the permission question on screen: 5 s only once the camera is allowed, else time to read and tap
+  const allowed = await Promise.race([navigator.permissions?.query({ name: "camera" }).then(p => p.state === "granted").catch(() => false) ?? false, new Promise(r => setTimeout(r, 300, false))]);
   let timer, timedOut = false;
-  const stall = new Promise((_, rej) => { timer = setTimeout(() => rej(new Error("stall")), 5000); });
+  const stall = new Promise((_, rej) => { timer = setTimeout(() => rej(new Error("stall")), allowed ? 5000 : 45000); });
   // a late answer after the stall must not leave the camera on
   req.then(s => { if (timedOut) s.getTracks().forEach(t => t.stop()); }, () => {});
   try { stream = await Promise.race([req, stall]); }
