@@ -26,7 +26,7 @@ body{font-family:Pre;letter-spacing:-.025em;color:#16181d;word-break:keep-all}
 #wid img{width:704px;display:block;clip-path:inset(20px 18px 20px 18px round 56px)}
 #ring{position:absolute;left:34px;top:34px;width:520px;height:176px;border:9px solid #ff6a13;border-radius:44px}
 .ic{position:absolute;width:112px;height:112px;border-radius:32px;background:rgba(255,255,255,.28)}
-#note{left:90px;right:90px;top:1350px;background:#ff6a13;color:#1d1206;border-radius:48px;padding:36px 30px;text-align:center;font-size:60px;font-weight:800;line-height:1.28;box-shadow:0 20px 40px rgba(0,0,0,.35)}
+#note{left:60px;right:60px;top:1350px;background:#ff6a13;color:#1d1206;border-radius:48px;padding:36px 30px;text-align:center;font-size:60px;font-weight:800;line-height:1.28;box-shadow:0 20px 40px rgba(0,0,0,.35)}
 #end{inset:0;background:#e7e6e2}
 #end>*{position:absolute;left:0;right:0;text-align:center}
 #end img{left:390px;right:auto;top:500px;width:300px;border-radius:70px;box-shadow:0 26px 50px rgba(60,40,20,.22)}
@@ -38,7 +38,7 @@ body{font-family:Pre;letter-spacing:-.025em;color:#16181d;word-break:keep-all}
 <div id="bubs" style="inset:0"></div>
 <div id="head">안 물어보고<br>그냥 나감</div>
 <div id="phone"><div id="scr"><div class="clk">6:20</div><div id="wid"><img src="widget.png"><div id="ring"></div></div></div></div>
-<div id="note">내릴 때 "지하 2층 C 37"<br>한마디 해 둔 덕분</div>
+<div id="note">말 한마디로 저장만 해 두면<br>가족끼리 주차 위치가 공유돼요</div>
 <div id="end"><img src="icon.png"><b>어디댔어</b><p>말로 남기는 주차 위치,<br>가족과 공유</p><i>이제 Play 스토어에 나왔어요</i></div></div>
 <script>
 const $=i=>document.getElementById(i),E=p=>p<0?0:p>1?1:p,L=(t,a,b)=>E((t-a)/(b-a)),oc=p=>1-Math.pow(1-E(p),3),back=p=>{p=E(p);const c=1.9;return 1+(c+1)*Math.pow(p-1,3)+c*Math.pow(p-1,2)};
@@ -68,8 +68,8 @@ window.seek=t=>{
  const z=L(t,11.95,12.4);$('wid').style.transform=`scale(${1+.035*back(z)*(z>0?1:0)})`;
  const r=L(t,12.35,12.7);$('ring').style.opacity=r;$('ring').style.transform=`scale(${1.18-.18*oc(r)})`;
  const n=L(t,12.9,13.2);$('note').style.opacity=E(n*2);$('note').style.transform=`translateY(${(1-oc(n))*80}px) scale(${.92+.08*back(n)})`;
- const e=L(t,15.2,15.55);$('end').style.clipPath=`circle(${oc(e)*2300}px at 540px 1390px)`;$('end').style.visibility=e>0?'visible':'hidden';
- [...$('end').children].forEach((x,i)=>{const q=oc((t-15.4-i*.13)/.4);x.style.opacity=q;x.style.translate=`0 ${(1-q)*50}px`});
+ const e=L(t,15.5,15.85);$('end').style.clipPath=`circle(${oc(e)*2300}px at 540px 1390px)`;$('end').style.visibility=e>0?'visible':'hidden';
+ [...$('end').children].forEach((x,i)=>{const q=oc((t-15.7-i*.13)/.4);x.style.opacity=q;x.style.translate=`0 ${(1-q)*50}px`});
 };
 Promise.all([document.fonts.load('800 40px Pre','월'),...[...document.images].map(i=>i.decode())]).then(()=>{seek(+(new URLSearchParams(location.search).get('t')||0));window.READY=1});
 </script></html>

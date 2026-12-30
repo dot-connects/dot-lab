@@ -9,7 +9,7 @@ HERE = Path(__file__).resolve().parent; WORKS = HERE.parents[2]; OLD = HERE.pare
 FPS, SEC, SR = 30, 18, 48000
 BUB = [.02, 1.35, 3.3, 4.15, 5.75, 6.35, 6.95, 8.15, 8.75]
 SFX = [(t, OLD / "sfx/mixkit-2580.mp3", .55) for t in BUB] + [(t - .08, TB / "paper.wav", .8) for t in (3, 5.5, 8, 9.9)] + [
-    (12.0, OLD / "sfx/mixkit-2354.mp3", .8), (12.9, OLD / "sfx/mixkit-2358.mp3", .45), (15.3, OLD / "sfx/mixkit-2867.mp3", .35)]
+    (12.0, OLD / "sfx/mixkit-2354.mp3", .8), (12.9, OLD / "sfx/mixkit-2358.mp3", .45), (15.6, OLD / "sfx/mixkit-2867.mp3", .35)]
 MUSIC = OLD / "music/mixkit-497.mp3"
 
 def frames(ns, scale, out):
