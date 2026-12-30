@@ -139,6 +139,8 @@
     <string name="more_about_title">정보</string>
     <string name="more_about_footer">알림 내용은 폰 밖으로 나가지 않아요.</string>
     <string name="more_privacy">개인정보 처리방침</string>
+    <string name="more_weather_source">날씨 자료: Open-Meteo</string>
+    <string name="more_rate">Play에서 평가하기</string>
     <string name="more_version">버전</string>
     <string name="more_fonts_title">글꼴 라이선스</string>
     <string name="more_fonts_footer">스탠드 스크린은 아래 공개 글꼴을 써요. 누르면 라이선스 전문이 열려요.</string>

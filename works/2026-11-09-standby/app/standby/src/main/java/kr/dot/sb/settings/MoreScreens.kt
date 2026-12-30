@@ -747,6 +747,9 @@ fun AboutScreen(config: AppConfig, nav: Nav, env: SettingsEnv, back: () -> Unit)
         Section(null, footer = stringResource(R.string.more_about_footer)) {
             item { NavRow(stringResource(R.string.more_perms_title), { nav.push(Routes.PERMS) }, badge = if (missing.isEmpty()) stringResource(R.string.more_perms_badge_ok) else pluralStringResource(R.plurals.more_perms_needed, missing.size, missing.size), badgeOk = missing.isEmpty()) }
             item { val uri = androidx.compose.ui.platform.LocalUriHandler.current; NavRow(stringResource(R.string.more_privacy), { runCatching { uri.openUri(PRIVACY_URL) } }) }
+            // Open-Meteo's licence (CC BY 4.0) asks for a visible link next to the data's use
+            item { val uri = androidx.compose.ui.platform.LocalUriHandler.current; NavRow(stringResource(R.string.more_weather_source), { runCatching { uri.openUri("https://open-meteo.com/") } }) }
+            item { val uri = androidx.compose.ui.platform.LocalUriHandler.current; NavRow(stringResource(R.string.more_rate), { runCatching { uri.openUri("https://play.google.com/store/apps/details?id=kr.dot.standscreen") } }) }
             item { Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) { T(stringResource(R.string.more_version), 16.sp, 500, SK.text, Modifier.weight(1f)); T(env.versionName, 16.sp, 500, SK.muted) } }
         }
         // r14 B8: the trail is for the operator (no adb); the public build writes it but does not show it
