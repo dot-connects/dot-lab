@@ -3,7 +3,8 @@
 Drafted 2026-11-18, rewritten 2026-12-28 for the public release (r61). Lab copy rules: no "AI" word in the first line, no "무료" line, no participation hooks.
 
 ## 앱 이름 (≤ 30자)
-리얼뽑기
+리얼뽑기 - 우리 집 고양이가 홈 화면 펫으로
+(12-30 운영자 확정. Play 에는 공개된 뒤에 넣는다 — 그 전에 바꾸면 심사가 처음부터)
 
 ## 간단한 설명 (≤ 80자)
 우리 집 고양이를 집게로 뽑아 털뭉치 펫으로 만들어요. 홈 화면을 걸어 다녀요.
