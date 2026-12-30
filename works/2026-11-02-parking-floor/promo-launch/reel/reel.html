@@ -1,0 +1,75 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><title>launch reel</title>
+<style>
+@font-face{font-family:Pre;src:url(/2026-11-24-travel-book/app/assets/book/fonts/PretendardVariable.ttf);font-weight:100 900}
+*{box-sizing:border-box;margin:0}html,body{width:1080px;height:1920px;overflow:hidden;background:#000}
+body{font-family:Pre;letter-spacing:-.025em;color:#16181d;word-break:keep-all}
+#st{position:relative;width:1080px;height:1920px;overflow:hidden}
+#st>*{position:absolute}
+/* wall calendar */
+#cal{left:290px;top:270px;width:500px;height:560px;zoom:1;filter:drop-shadow(0 26px 30px rgba(60,30,10,.28))}
+#cal .hang{position:absolute;left:50%;top:-34px;width:20px;height:20px;margin-left:-10px;border-radius:50%;background:#3a3d44}
+#cal .bar{position:absolute;inset:0 0 auto;height:74px;background:#2a2d34;border-radius:16px 16px 0 0;z-index:9}
+#cal .bar i{position:absolute;top:26px;width:22px;height:22px;border-radius:50%;background:#0f1114}
+.pg{position:absolute;left:0;right:0;top:60px;height:500px;background:#fffdf8;border-radius:0 0 16px 16px;display:flex;flex-direction:column;align-items:center;justify-content:center;transform-origin:50% 0}
+.pg b{font-size:300px;line-height:1;font-weight:800;letter-spacing:-.05em}.pg span{font-size:52px;font-weight:600;color:#6a6258;margin-top:14px}
+.pg.fri b{color:#ff6a13}
+.stack{position:absolute;left:8px;right:8px;top:80px;height:494px;background:#e9e3d6;border-radius:0 0 16px 16px}
+.bub{position:absolute;padding:34px 46px;border-radius:52px;font-size:78px;font-weight:700;line-height:1.2;white-space:nowrap;box-shadow:0 14px 26px rgba(70,30,0,.16)}
+.q{left:70px;background:#fff;border-bottom-left-radius:14px;transform-origin:0 100%}
+.a{right:70px;background:#16181d;color:#fff;border-bottom-right-radius:14px;transform-origin:100% 100%}
+.a.dim{color:#c9ccd3}
+#head{left:0;right:0;top:215px;text-align:center;color:#fff;font-size:118px;font-weight:800;line-height:1.16}
+#phone{left:150px;top:590px;width:780px;height:1500px;border-radius:96px;background:#0c0e12;padding:20px;box-shadow:0 40px 90px rgba(0,0,0,.55)}
+#scr{position:relative;width:100%;height:100%;border-radius:78px;overflow:hidden;background:linear-gradient(170deg,#2c5563,#7b9aa0 38%,#cbb094)}
+#scr .clk{position:absolute;left:0;right:0;top:64px;text-align:center;color:#fff;font-size:130px;font-weight:300;letter-spacing:-.03em;text-shadow:0 4px 18px rgba(0,0,0,.25)}
+#wid{position:absolute;left:18px;top:250px;width:704px;transform-origin:50% 40%}
+#wid img{width:704px;display:block;clip-path:inset(20px 18px 20px 18px round 56px)}
+#ring{position:absolute;left:34px;top:34px;width:520px;height:176px;border:9px solid #ff6a13;border-radius:44px}
+.ic{position:absolute;width:112px;height:112px;border-radius:32px;background:rgba(255,255,255,.28)}
+#note{left:90px;right:90px;top:1350px;background:#ff6a13;color:#1d1206;border-radius:48px;padding:36px 30px;text-align:center;font-size:60px;font-weight:800;line-height:1.28;box-shadow:0 20px 40px rgba(0,0,0,.35)}
+#end{inset:0;background:#e7e6e2}
+#end>*{position:absolute;left:0;right:0;text-align:center}
+#end img{left:390px;right:auto;top:500px;width:300px;border-radius:70px;box-shadow:0 26px 50px rgba(60,40,20,.22)}
+#end b{top:860px;font-size:170px;font-weight:800;line-height:1.1}
+#end p{top:1080px;font-size:62px;font-weight:600;line-height:1.36;color:#3d4148}
+#end i{left:130px;right:130px;top:1310px;font-style:normal;background:#ff6a13;color:#1d1206;border-radius:99px;padding:32px 0;font-size:58px;font-weight:800}
+</style>
+<div id="st"><div id="bg" style="inset:0"></div><div id="cal"><div class="hang"></div><div class="stack"></div><div id="pages"></div><div class="bar"><i style="left:120px"></i><i style="right:120px"></i></div></div>
+<div id="bubs" style="inset:0"></div>
+<div id="head">안 물어보고<br>그냥 나감</div>
+<div id="phone"><div id="scr"><div class="clk">6:20</div><div id="wid"><img src="widget.png"><div id="ring"></div></div></div></div>
+<div id="note">내릴 때 "지하 2층 C 37"<br>한마디 해 둔 덕분</div>
+<div id="end"><img src="icon.png"><b>어디댔어</b><p>말로 남기는 주차 위치,<br>가족과 공유</p><i>이제 Play 스토어에 나왔어요</i></div></div>
+<script>
+const $=i=>document.getElementById(i),E=p=>p<0?0:p>1?1:p,L=(t,a,b)=>E((t-a)/(b-a)),oc=p=>1-Math.pow(1-E(p),3),back=p=>{p=E(p);const c=1.9;return 1+(c+1)*Math.pow(p-1,3)+c*Math.pow(p-1,2)};
+const mix=(a,b,p)=>'rgb('+a.map((v,i)=>Math.round(v+(b[i]-v)*p)).join()+')';
+// day, start, wall colour: the wall heats up as the same question comes back
+const DAYS=[['월',0,[231,230,226]],['화',3,[246,221,200]],['수',5.5,[255,199,156]],['목',8,[255,150,84]],['금',9.9,[30,37,49]]];
+// day index, side, text, in, top
+const B=[[0,'q','여보, 차 어디 댔어?',-.3,1030],[0,'a','지하 2층',1.35,1225],
+ [1,'q','여보, 차 어디 댔어?',3.3,1030],[1,'a','지하 3층이었나',4.15,1225],
+ [2,'q','여보, 차 어디 댔어?',5.75,1030],[2,'a dim','어제 거기 아닌가',6.35,1225],[2,'q','어제는 어디였는데',6.95,1420],
+ [3,'q','여보, 차 어디 댔어?',8.15,1030],[3,'a dim','…기둥 옆',8.75,1225]];
+DAYS.slice().reverse().forEach(([d])=>{const p=document.createElement('div');p.className='pg'+(d=='금'?' fri':'');p.innerHTML=`<b>${d}</b><span>요일</span>`;$('pages').append(p)});
+const pg=[...$('pages').children].reverse();
+const bs=B.map(([d,c,x,at,top])=>{const e=document.createElement('div');e.className='bub '+c;e.textContent=x;e.style.top=top+'px';$('bubs').append(e);return e});
+for(let r=0;r<2;r++)for(let c=0;c<4;c++){const i=document.createElement('div');i.className='ic';i.style.left=62+c*170+'px';i.style.top=790+r*170+'px';$('scr').append(i)}
+window.seek=t=>{
+ let k=0;DAYS.forEach((d,i)=>{if(t>=d[1])k=i});
+ const p=k?oc((t-DAYS[k][1])/.35):1;$('bg').style.background=mix(k?DAYS[k-1][2]:DAYS[0][2],DAYS[k][2],p);
+ pg.forEach((e,i)=>{const at=i<4?DAYS[i+1][1]:99,q=L(t,at-.08,at+.5);const s=i%2?1:-1;   // the torn page swings and falls
+  e.style.transform=`translate(${s*q*260}px,${q*q*1500}px) rotate(${s*q*38}deg)`;e.style.opacity=q>=1?0:1;e.style.zIndex=q>0?20-i:5-i});
+ bs.forEach((e,i)=>{const [d,,,at]=B[i],end=d<4?DAYS[d+1][1]:99,a=(t-at)/.26,o=L(t,end-.1,end+.08);
+  e.style.opacity=t<at?0:1-o;e.style.transform=`translateY(${-o*70}px) scale(${.6+.4*back(a)}) rotate(${t>=8.15&&d==3&&t<8.5?Math.sin(t*70)*1.6:0}deg)`});
+ // a tiny sway so the calendar never freezes
+ const f=L(t,10.75,11.2),cs=oc(f);$('cal').style.transform=`rotate(${Math.sin(t*2.1)*.9}deg) translateY(${-cs*1200}px) scale(1.18)`;$('cal').style.transformOrigin='50% -30px';
+ const h=oc(L(t,11,11.4));$('head').style.opacity=h;$('head').style.transform=`translateY(${(1-h)*60}px)`;
+ const u=oc(L(t,11.05,11.75));$('phone').style.transform=`translateY(${(1-u)*1500}px) rotate(${(1-u)*6}deg) scale(${1+.03*L(t,11.7,15)})`;$('phone').style.visibility=t<11?'hidden':'visible';
+ const z=L(t,11.95,12.4);$('wid').style.transform=`scale(${1+.035*back(z)*(z>0?1:0)})`;
+ const r=L(t,12.35,12.7);$('ring').style.opacity=r;$('ring').style.transform=`scale(${1.18-.18*oc(r)})`;
+ const n=L(t,12.9,13.2);$('note').style.opacity=E(n*2);$('note').style.transform=`translateY(${(1-oc(n))*80}px) scale(${.92+.08*back(n)})`;
+ const e=L(t,15.2,15.55);$('end').style.clipPath=`circle(${oc(e)*2300}px at 540px 1390px)`;$('end').style.visibility=e>0?'visible':'hidden';
+ [...$('end').children].forEach((x,i)=>{const q=oc((t-15.4-i*.13)/.4);x.style.opacity=q;x.style.translate=`0 ${(1-q)*50}px`});
+};
+Promise.all([document.fonts.load('800 40px Pre','월'),...[...document.images].map(i=>i.decode())]).then(()=>{seek(+(new URLSearchParams(location.search).get('t')||0));window.READY=1});
+</script></html>
