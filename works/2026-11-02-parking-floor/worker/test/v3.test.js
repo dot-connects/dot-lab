@@ -561,6 +561,28 @@ test("photos use the car key, fall back to the legacy key, and every delete path
   assert.deepEqual([...h.objects.keys()], ["c/c_00000009/1.jpg"], "delete");
 });
 
+test("a phone silent for a year is forgotten with its cars and photos; the others stay", async () => {
+  const { o, mx } = await world();   // o owns the car C
+  await call("PUT", `/v3/cars/${C}/park`, pk(100), mx.token);
+  h.objects.set(`c/${C}/100.jpg`, "x");
+  const now = Date.now(), { scheduled } = await import("../src/index.js"), id = t => t.split(".")[0];
+  const names = () => db.prepare("SELECT id FROM devices ORDER BY id").all();
+  await db.prepare("UPDATE devices SET last_seen=? WHERE id=?").bind(now - 364 * DAY, id(o.token)).run();
+  const before = (await names()).results.length;
+  await scheduled({ scheduledTime: now }, env, null, store);
+  assert.equal((await names()).results.length, before, "364 days: kept");
+  await db.prepare("UPDATE devices SET last_seen=? WHERE id=?").bind(now - 366 * DAY, id(o.token)).run();
+  await scheduled({ scheduledTime: now }, env, null, store);
+  assert.ok(await store.device(id(o.token)), "the family still parks its car: kept");
+  await db.prepare("UPDATE parks3 SET updated=?").bind(now - 366 * DAY).run();
+  await scheduled({ scheduledTime: now }, env, null, store);
+  assert.equal(await store.device(id(o.token)), null);
+  assert.equal(await store.park3(C), null);
+  assert.equal(h.objects.has(`c/${C}/100.jpg`), false);
+  assert.ok(await store.device(id(mx.token)), "the other phone stays");
+  assert.ok((await call("GET", "/v3/state", null, mx.token)).body.groups[0].members.some(m => m.me && m.owner), "and takes over the group");
+});
+
 test("a fresh invite (새 코드 만들기) revokes the group's earlier codes but keeps request-held ones", async () => {
   const a = await create(), old = await invite(a), secret = "b".repeat(32);
   await call("PUT", "/v3/requests", { req: await sha256(secret), groupId: a.groupId }, a.token);

@@ -61,6 +61,8 @@ export async function handle(req, env, store, ctx) {
   return fail(404, "route");
 }
 
+const SILENT_DAYS = 365;
+
 export async function scheduled(event, env, ctx, store) {
   if (env.MAINTENANCE === "1") return;
   if (!store) { const { D1Store } = await import("./store.js"); store = new D1Store(env.DB); }
@@ -71,6 +73,16 @@ export async function scheduled(event, env, ctx, store) {
     if (k.legacyGroup && k.legacyCarId) await env.PHOTOS?.delete(`g/${k.legacyGroup}/${k.legacyCarId}/${k.parkId}.jpg`);
   }
   await store.expirePhotos3(cutoff);
+  // the app was removed without "내 데이터 지우기": a phone silent for a year leaves its groups, and its cars and name go (privacy.html)
+  const { dropCarPhotos, leaveGroup } = await import("./core.js");
+  for (const id of await store.silentDevices((event.scheduledTime || Date.now()) - SILENT_DAYS * 86400_000)) {
+    try {
+      // photos first: once the rows are gone nothing would find them again
+      for (const c of await store.visibleCars(id)) if (c.ownerId === id) await dropCarPhotos(env, c);
+      for (const g of await store.memberships(id)) await leaveGroup(env, store, g.groupId, id);
+      await store.dropDevice(id);
+    } catch (e) { console.error("silent device", e?.message); }   // one bad row must not stop the rest; tried again tomorrow
+  }
   await store.expireRequests(event.scheduledTime || Date.now());  // their invite rows expire on their own
 }
 

@@ -10,6 +10,16 @@ export class D1Store {
   async touchDevice(id, now, v2 = false) {
     await this.db.prepare("UPDATE devices SET last_seen=?, v2_seen=CASE WHEN ? THEN ? ELSE v2_seen END WHERE id=?").bind(now, v2 ? 1 : 0, now, id).run();
   }
+  /**
+   * Phones not heard from since [cutoff], a few a night (each leave is several queries). Not one whose car the family still
+   * parks: a changed phone is a new device here, and its old one keeps owning the car. Random order: a failing row blocks nobody.
+   */
+  async silentDevices(cutoff) {
+    return (await this.db.prepare(`SELECT id FROM devices d WHERE COALESCE(last_seen, created) < ?1 AND NOT EXISTS(
+      SELECT 1 FROM cars3 c JOIN parks3 p ON p.car_id=c.id WHERE c.owner_id=d.id AND p.updated >= ?1) ORDER BY RANDOM() LIMIT 20`).bind(cutoff).all()).results.map(r => r.id);
+  }
+  /** A phone in no group (leaving the last one already drops it): nothing else hangs on it. */
+  async dropDevice(id) { await this.db.prepare("DELETE FROM devices WHERE id=? AND NOT EXISTS(SELECT 1 FROM memberships WHERE device_id=?)").bind(id, id).run(); }
   async memberships(me) {
     const { results } = await this.db.prepare("SELECT m.group_id, g.name, m.owner, m.joined FROM memberships m JOIN groups g ON g.id=m.group_id WHERE m.device_id=? ORDER BY m.joined, m.group_id").bind(me).all();
     return results.map(r => ({ groupId: r.group_id, name: r.name, owner: !!r.owner, joined: r.joined }));
