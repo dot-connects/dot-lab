@@ -1002,7 +1002,7 @@ test("/quota says when the month's free pictures are gone; /usage gives the oper
   counts.m.set("2026-11-11|ours", 3);
   const u = await call(null, { method: "GET", path: "/usage", headers: {} });
   assert.equal(u.status, 200, "no app header: ai-hub's poller reads it");
-  assert.deepEqual(u.body, { month: "2026-11", day: "2026-11-11", spentCents: 16, capCents: 20, capHit: true, paidCents: 0, paidCapCents: 50, cardCents: 0, cardCapCents: 300, openaiTrouble: 3, integrityToday: 1, google429: 0, reportsToday: 0 });
+  assert.deepEqual(u.body, { month: "2026-11", day: "2026-11-11", spentCents: 16, capCents: 20, capHit: true, paidCents: 0, paidCapCents: 50, cardCents: 0, cardCapCents: 300, openaiTrouble: 3, integrityToday: 1, google429: 0, reportsToday: 0, reportsYesterday: 0 });
 });
 
 test("/report takes the card line too", async () => {

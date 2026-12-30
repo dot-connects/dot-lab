@@ -606,11 +606,11 @@ export async function handle(req, env, counts, { day = new Date(Date.now() + 9 *
   if (req.method === "GET" && new URL(req.url).pathname === "/usage") {   // aggregates only, no app header (ai-hub's poller)
     if (await slow(req, env)) return json({ error: "slow down" }, 429);
     const month = day.slice(0, 7), cap = num(env.MONTH_CENTS, 500);
-    const [spent, paid, cards, ours, checks, refused, reports] = await Promise.all([`usd|${month}`, `paidusd|${month}`, `cardusd|${month}`, `${day}|ours`,
-      `${day}|integrity`, `${day}|google429`, `${day}|reportall`].map(k => counts.get(k)));
+    const [spent, paid, cards, ours, checks, refused, reports, reportsBefore] = await Promise.all([`usd|${month}`, `paidusd|${month}`, `cardusd|${month}`, `${day}|ours`,
+      `${day}|integrity`, `${day}|google429`, `${day}|reportall`, `${new Date(Date.parse(day) - 86400e3).toISOString().slice(0, 10)}|reportall`].map(k => counts.get(k)));
     return json({ month, day, spentCents: spent, capCents: cap, capHit: !roomLeft(spent, cap), paidCents: paid, paidCapCents: num(env.PAID_MONTH_CENTS, 5000),
                   cardCents: cards, cardCapCents: num(env.CARD_MONTH_CENTS, 300), openaiTrouble: ours,
-                  integrityToday: checks, google429: refused, reportsToday: reports });
+                  integrityToday: checks, google429: refused, reportsToday: reports, reportsYesterday: reportsBefore });
   }
   const origin = req.headers.get("origin"), app = req.headers.get("x-app") === "catchpet";
   const dbg = secret(env.DEBUG_PURCHASE), given = req.headers.get("x-purchase") || "";
