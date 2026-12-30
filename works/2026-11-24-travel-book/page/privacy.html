@@ -67,7 +67,7 @@ a{color:var(--blue)}
   <li><b>취소할 때 적은 의견 (적었을 때만)</b>: 책을 취소하면서 고른 이유와 적은 글을 책 번호와 함께 저장합니다. 기기 번호는 의견에 적지 않지만,
     같은 책 번호가 있는 환불 기록과 견주면 이어질 수 있습니다. 1년 뒤에 지웁니다.</li>
   <li><b>문제 신고 (보냈을 때만)</b>: 고른 이유와 적은 글, 보낸 시각만 저장하고 1년 뒤에 지웁니다. 책과 기기 번호는 보내지 않습니다.</li>
-  <li><b>접속 기록</b>: 요청이 너무 몰리지 않게 막으려고 서버가 IP 주소를 봅니다. 서버 운영 기록(Cloudflare)에는 처리 결과와 숫자, 요청 주소,
+  <li><b>접속 기록</b>: 요청이 너무 몰리지 않게 막으려고 서버가 IP 주소를 봅니다. 문제 신고는 한곳에서 하루에 보낼 수 있는 횟수를 세려고, 알아볼 수 없게 바꾼 주소를 길어도 이틀 동안 둡니다. 서버 운영 기록(Cloudflare)에는 처리 결과와 숫자, 요청 주소,
     IP 주소 같은 접속 정보가 길어도 7일 동안 남습니다. 선물 받은 책을 내려받을 때는 요청 주소에 선물 코드가 들어 있고, 환불이 실패하면
     Google 주문 번호도 남습니다. 사진이나 글은 남기지 않습니다.</li>
 </ul>
@@ -140,7 +140,7 @@ There is no sign-up, no ads and no analytics. This is everything the app handles
   <li><b>Feedback when cancelling (only if you give it)</b>: the reasons you tap and the note you write are stored with the book ID.
     The device ID is not stored with them, but the same book ID also appears in the refund record, so the two could be matched. Deleted after a year.</li>
   <li><b>Problem reports (only if you send one)</b>: only the reason you pick, the note you write and the time are stored, and deleted after a year. The book and the device ID are not sent.</li>
-  <li><b>Access records</b>: the server looks at IP addresses to limit bursts of requests. Operational logs (Cloudflare) keep statuses, counts,
+  <li><b>Access records</b>: the server looks at IP addresses to limit bursts of requests. To cap problem reports per network a day, a hashed form of the address is kept for up to two days. Operational logs (Cloudflare) keep statuses, counts,
     request addresses and connection details such as the IP address for up to 7 days. When a gifted book is downloaded, the request address
     contains the gift code; if a refund fails, the Google order ID is kept too. Photos and text are never logged.</li>
 </ul>
