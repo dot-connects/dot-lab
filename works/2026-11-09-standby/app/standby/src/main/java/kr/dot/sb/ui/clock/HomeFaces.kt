@@ -575,7 +575,9 @@ internal fun ModularFace(
     val ui = rememberUi(600)
     val second = rememberSecond()
     val today = d.now.toLocalDate()
-    val lead = today.withDayOfMonth(1).dayOfWeek.value % 7
+    val ws = kr.dot.sb.data.rememberWeekStart()
+    val sunCol = kr.dot.sb.data.Region.column(java.time.DayOfWeek.SUNDAY, ws)
+    val lead = kr.dot.sb.data.Region.column(today.withDayOfMonth(1).dayOfWeek, ws)
     val days = today.lengthOfMonth()
     val weeks = (lead + days + 6) / 7
     val inkC = tk.ink; val accC = tk.acc
@@ -648,7 +650,7 @@ internal fun ModularFace(
                     drawText(d.monthText, b.l + (cell - fs) / 2, y + grid.capRatio() * grid.textSize, grid)
                     grid.textSize = fs; y += 1.3f * rowH
                 }
-                for ((i, s) in ctx.resources.getStringArray(R.array.card_dow_narrow).let { a -> List(7) { a[(it + 6) % 7] } }.withIndex()) {
+                for ((i, s) in kr.dot.sb.data.Region.weekNames(ctx.resources.getStringArray(R.array.card_dow_narrow), ws).withIndex()) {
                     ui.color = tk.dim
                     drawText(s, b.l + cell * i + (cell - ui.measureText(s)) / 2, y + (rowH + uiCap) / 2, ui)
                 }
@@ -660,7 +662,7 @@ internal fun ModularFace(
                     if (n == d.day) {
                         drawCircle(cx, cy, min(rowH, cell) * 0.45f, disc)
                         grid.color = tk.cap; grid.isFakeBoldText = true
-                    } else { grid.color = if (col == 0) tk.dim else inkC; grid.isFakeBoldText = false }
+                    } else { grid.color = if (col == sunCol) tk.dim else inkC; grid.isFakeBoldText = false }
                     drawText(t, cx - grid.measureText(t) / 2, cy + cap / 2, grid)
                 }
                 grid.isFakeBoldText = false

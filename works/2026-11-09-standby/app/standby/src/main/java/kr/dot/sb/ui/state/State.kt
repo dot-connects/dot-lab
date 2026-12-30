@@ -153,6 +153,7 @@ enum class WeatherCondition(@StringRes val label: Int) {
     SNOW(R.string.model_wx_snow), FOG(R.string.model_wx_fog), THUNDER(R.string.model_wx_thunder), NIGHT_CLEAR(R.string.model_wx_night_clear)
 }
 
+/** Weather temperatures (here and below, `…C` names) are in the phone region's unit: °C, or °F in the US (see Region). */
 @Immutable
 data class HourTemp(val hour: Int, val tempC: Int, val condition: WeatherCondition)
 

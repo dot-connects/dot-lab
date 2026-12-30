@@ -552,11 +552,12 @@ object Presets {
 
     /**
      * A new install: 기본 페이지 (시계와 달력), 시계, 작업 책상, 잠자리, all full without a single grant. [AppConfig]'s own
-     * defaults keep every page on: they are what an older save's missing fields read as.
+     * defaults keep every page on: they are what an older save's missing fields read as. The weather city follows the
+     * phone's time [zone] (Seoul in Korea).
      */
-    fun fresh(): AppConfig = AppConfig(
+    fun fresh(zone: String = java.time.ZoneId.systemDefault().id): AppConfig = AppConfig(
         boards = boards().map { if (it.id in WAITING) it.copy(on = false) else it }, pagesOff = setOf(PAGE_PHOTOS), pagesWaiting = WAITING,
-    )
+    ).let { c -> kr.dot.sb.settings.Cities.forZone(zone)?.let { c.copy(city = it) } ?: c }
 }
 
 /** A [빠른 알람] choice: [minutes] from now, or the next [at] (the "직접 정하기" time). */

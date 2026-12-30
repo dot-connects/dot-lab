@@ -1423,7 +1423,7 @@ private fun CalendarCard(e: Env, state: StandbyState, actions: StandbyActions) {
                 Spacer(Modifier.width(p))
                 Column(Modifier.weight(1f).fillMaxHeight()) {
                     val n = if (ih >= 170.dp) 2 else 1
-                    DayGrid(e, e.today.minusDays((e.today.dayOfWeek.value % 7).toLong()), 1, events, Modifier.fillMaxWidth().weight(1f))
+                    DayGrid(e, e.today.minusDays(kr.dot.sb.data.Region.column(e.today.dayOfWeek, kr.dot.sb.data.rememberWeekStart()).toLong()), 1, events, Modifier.fillMaxWidth().weight(1f))
                     Spacer(Modifier.height(LG))
                     EventList(e, events, n, denied)
                 }
@@ -1548,11 +1548,11 @@ private fun whenKo(ctx: android.content.Context, e: Env, ev: AgendaItem): String
     return "${d.monthValue}/${d.dayOfMonth} (${ctx.dowShort(d)})" + if (ev.start != ctx.getString(R.string.sys_all_day)) " ${ev.start}" else ""
 }
 
-/** This month, Sunday first, inside its own box. */
+/** This month, from the region's first weekday, inside its own box. */
 @Composable
 private fun MonthGrid(e: Env, events: List<AgendaItem>, modifier: Modifier) {
     val first = e.today.withDayOfMonth(1)
-    val lead = first.dayOfWeek.value % 7
+    val lead = kr.dot.sb.data.Region.column(first.dayOfWeek, kr.dot.sb.data.rememberWeekStart())
     DayGrid(e, first.minusDays(lead.toLong()), (lead + e.today.lengthOfMonth() + 6) / 7, events, modifier, month = e.today.monthValue)
 }
 
@@ -1560,13 +1560,13 @@ private fun MonthGrid(e: Env, events: List<AgendaItem>, modifier: Modifier) {
 private val Env.onAcc: Color get() = ink.onAcc
 
 /**
- * [weeks] rows of days from [start] (a Sunday) under a weekday header: today on an accent disc, Sundays in the red
+ * [weeks] rows of days from [start] (the week's first day) under a weekday header: today on an accent disc, Sundays in the red
  * role, a dot in the event colour under days with events. [month] blanks days outside it. Numbers fit the cell.
  */
 @Composable
 private fun DayGrid(e: Env, start: LocalDate, weeks: Int, events: List<AgendaItem>, modifier: Modifier, month: Int? = null) {
-    // Sunday first: the Monday-first narrow names rotated
-    val dowSun = LocalContext.current.resources.getStringArray(R.array.card_dow_narrow).let { a -> List(7) { a[(it + 6) % 7] } }
+    val names = kr.dot.sb.data.Region.weekNames(LocalContext.current.resources.getStringArray(R.array.card_dow_narrow), start.dayOfWeek)
+    val sunCol = kr.dot.sb.data.Region.column(java.time.DayOfWeek.SUNDAY, start.dayOfWeek)
     val dots = remember(events, e.ink) { events.filter { it.date != null }.groupBy { it.date!! }.mapValues { eventInk(e, it.value.first().color) } }
     val onAcc = e.onAcc
     BoxWithConstraints(modifier) {
@@ -1576,9 +1576,9 @@ private fun DayGrid(e: Env, start: LocalDate, weeks: Int, events: List<AgendaIte
         val fs = (d * 0.5f).coerceIn(11.dp, 20.dp)
         Column(Modifier.fillMaxWidth().align(Alignment.Center)) {
             Row(Modifier.fillMaxWidth().height(rowH * 0.8f), verticalAlignment = Alignment.CenterVertically) {
-                dowSun.forEachIndexed { i, s ->
+                names.forEachIndexed { i, s ->
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                        Txt(s, fs * 0.85f, if (i == 0) e.ink.weekday else e.readInk2, weight = 600) // weekday header = a label
+                        Txt(s, fs * 0.85f, if (i == sunCol) e.ink.weekday else e.readInk2, weight = 600) // weekday header = a label
                     }
                 }
             }
@@ -1590,7 +1590,7 @@ private fun DayGrid(e: Env, start: LocalDate, weeks: Int, events: List<AgendaIte
                         val today = day == e.today
                         if (today) Box(Modifier.size(d).clip(CircleShape).background(e.ink.acc))
                         Txt(
-                            "${day.dayOfMonth}", fs, if (today) onAcc else if (dw == 0) e.ink.weekday else e.ink.ink,
+                            "${day.dayOfMonth}", fs, if (today) onAcc else if (dw == sunCol) e.ink.weekday else e.ink.ink,
                             weight = if (today) 700 else 500, family = e.num, cap = e.numCap, tnum = true,
                         )
                         val dot = dots[day]

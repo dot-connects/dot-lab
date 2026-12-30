@@ -24,10 +24,12 @@ object Wmo {
 }
 
 object WeatherParser {
-    fun url(lat: Double, lon: Double) =
+    /** [fahrenheit]: the server answers in °F, under the same keys. */
+    fun url(lat: Double, lon: Double, fahrenheit: Boolean = false) =
         "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon" +
             "&current=temperature_2m,weather_code,is_day&hourly=temperature_2m,weather_code,is_day" +
-            "&daily=temperature_2m_max,temperature_2m_min,weather_code,sunrise,sunset&timezone=auto&forecast_days=6"
+            "&daily=temperature_2m_max,temperature_2m_min,weather_code,sunrise,sunset&timezone=auto&forecast_days=6" +
+            if (fahrenheit) "&temperature_unit=fahrenheit" else ""
 
     fun parse(body: String, city: String, fetchedAtSec: Long): WeatherInfo {
         val j = JSONObject(body)

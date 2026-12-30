@@ -690,7 +690,7 @@ class StandbyStateHolder(
         if (!Feeds.online(ctx)) { markWeatherOffline(FeedError.NO_NETWORK); return false }
         val city = cfg.city
         return try {
-            val w = withContext(Dispatchers.IO) { WeatherParser.parse(Feeds.weatherText(city.lat, city.lon), city.name, System.currentTimeMillis() / 1000) }
+            val w = withContext(Dispatchers.IO) { WeatherParser.parse(Feeds.weatherText(city.lat, city.lon, Region.fahrenheit(Region.locale(ctx))), city.name, System.currentTimeMillis() / 1000) }
             lastWeatherAt = System.currentTimeMillis()
             _state.update { it.weatherLoaded(w) }
             true

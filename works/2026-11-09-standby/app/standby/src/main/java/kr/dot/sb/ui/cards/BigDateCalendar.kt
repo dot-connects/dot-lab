@@ -13,6 +13,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
+import kr.dot.sb.data.Region
+import kr.dot.sb.data.rememberWeekStart
 import kr.dot.sb.model.FontId
 import kr.dot.sb.ui.clock.FaceCanvas
 import kr.dot.sb.ui.clock.capRatio
@@ -21,6 +23,7 @@ import kr.dot.sb.ui.clock.rememberUi
 import kr.dot.sb.ui.clock.uiPaint
 import kr.dot.sb.ui.state.StandbyState
 import kr.dot.sb.ui.theme.Hsl
+import java.time.DayOfWeek
 import kotlin.math.max
 import kotlin.math.min
 
@@ -29,7 +32,7 @@ internal fun bigDateGrid(w: Float, h: Float, weeks: Int): Boolean = w / 7 >= 19.
 
 /**
  * 달력 · 큰 날짜 (mockups/homeview-faces.src.html `.cal4`, 11-30): on the card's own plate (or an optional pale paper one), the day as a huge tinted number
- * behind this month's grid (Sundays red, Saturdays blue, the neighbouring months' days grey, today on a red disc), a
+ * behind this month's grid (from the region's first weekday; Sundays red, Saturdays blue, the neighbouring months' days grey, today on a red disc), a
  * dot under days with events. Head: "11월 2026" and the weekday. A slot too small for 12 dp digits keeps the head and
  * the big number (a wide one adds this week beside it). Night: the theme's night plate, everything in the night ink.
  */
@@ -47,10 +50,11 @@ internal fun BigDateCalendar(e: Env, state: StandbyState, accent: Long? = null, 
     val ui = rememberUi(700)
     val today = e.today
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    // Sunday first: the Monday-first narrow names rotated
-    val DOW = ctx.resources.getStringArray(R.array.card_dow_narrow).let { a -> List(7) { a[(it + 6) % 7] } }
+    val ws = rememberWeekStart()
+    val DOW = Region.weekNames(ctx.resources.getStringArray(R.array.card_dow_narrow), ws)
+    val sunCol = Region.column(DayOfWeek.SUNDAY, ws); val satCol = Region.column(DayOfWeek.SATURDAY, ws)
     val first = today.withDayOfMonth(1)
-    val lead = first.dayOfWeek.value % 7
+    val lead = Region.column(first.dayOfWeek, ws)
     val days = today.lengthOfMonth()
     val weeks = (lead + days + 6) / 7
     val prevDays = first.minusDays(1).dayOfMonth
@@ -129,17 +133,17 @@ internal fun BigDateCalendar(e: Env, state: StandbyState, accent: Long? = null, 
                     val sf = min(sc * 0.56f, 0.3f * bigCap)
                     val sr = sf * 1.7f
                     val sy = bigBase - bigCap / 2 - sr * 0.9f
-                    val start = today.minusDays((today.dayOfWeek.value % 7).toLong())
+                    val start = today.minusDays(Region.column(today.dayOfWeek, ws).toLong())
                     num.textSize = sf; ui.textSize = sf * 0.72f
                     val nc = num.capRatio() * sf; val lc = ui.capRatio() * ui.textSize
                     for (i in 0 until 7) {
                         val d = start.plusDays(i.toLong()); val cx = sx + sc * i + sc / 2
-                        ui.color = if (i == 0) red else if (i == 6) sat else grey
+                        ui.color = if (i == sunCol) red else if (i == satCol) sat else grey
                         drawText(DOW[i], cx - ui.measureText(DOW[i]) / 2, sy + (0.8f * sr + lc) / 2, ui)
                         val cy = sy + 0.8f * sr + sr / 2
                         val s = d.dayOfMonth.toString()
                         if (d == today) { drawCircle(cx, cy, min(sr, sc) * 0.46f, disc); num.color = onDisc; num.isFakeBoldText = true }
-                        else { num.isFakeBoldText = false; num.color = if (d.month != today.month) other else if (i == 0) red else if (i == 6) sat else ink }
+                        else { num.isFakeBoldText = false; num.color = if (d.month != today.month) other else if (i == sunCol) red else if (i == satCol) sat else ink }
                         drawText(s, cx - num.measureText(s) / 2, cy + nc / 2, num)
                     }
                     num.isFakeBoldText = false
@@ -157,7 +161,7 @@ internal fun BigDateCalendar(e: Env, state: StandbyState, accent: Long? = null, 
             val letterCap = ui.capRatio() * ui.textSize
             val ly = gy + 1.25f * rowH
             for ((i, s) in DOW.withIndex()) {
-                ui.color = if (i == 0) red else if (i == 6) sat else grey
+                ui.color = if (i == sunCol) red else if (i == satCol) sat else grey
                 drawText(s, gx + cell * i + (cell - ui.measureText(s)) / 2, ly + (0.85f * rowH + letterCap) / 2, ui)
             }
             // days, with the neighbouring months filling the first and last week
@@ -175,11 +179,11 @@ internal fun BigDateCalendar(e: Env, state: StandbyState, accent: Long? = null, 
                     num.color = onDisc; num.isFakeBoldText = true
                 } else {
                     num.isFakeBoldText = false
-                    num.color = if (!inMonth) other else if (col == 0) red else if (col == 6) sat else ink
+                    num.color = if (!inMonth) other else if (col == sunCol) red else if (col == satCol) sat else ink
                 }
                 drawText(t, cx - num.measureText(t) / 2, cy + cap / 2, num)
                 if (inMonth && d != today.dayOfMonth && d in marked) {
-                    dot.color = if (col == 0) red else sat
+                    dot.color = if (col == sunCol) red else sat
                     drawCircle(cx, cy + cap / 2 + max(2.5f * dp, 0.16f * fs), max(1.5f * dp, 0.07f * fs), dot)
                 }
             }

@@ -3,6 +3,9 @@ package kr.dot.sb.settings
 import kr.dot.sb.model.City
 import org.json.JSONObject
 import java.net.URLEncoder
+import java.time.Instant
+import java.time.ZoneId
+import kotlin.math.abs
 
 /**
  * Built-in cities: the offline list and the suggestions shown before typing. Each has its Korean and English name and
@@ -38,6 +41,25 @@ object Cities {
         Entry("호놀룰루", "Honolulu", 21.3069, -157.8583, "Pacific/Honolulu"), Entry("시드니", "Sydney", -33.8688, 151.2093, "Australia/Sydney"),
     )
     private val ALL = KOREA + WORLD
+
+    /**
+     * The built-in city for a phone in [zone] (a new install's weather city), Korean-named like every default until
+     * `NewNames.relocalize`: the zone's own city, else the closest clock within 3 h, the same continent first. null =
+     * Seoul's zone or nothing fits: the default Seoul stays.
+     * ponytail: the clock is a rough stand-in for distance (Chicago gets New York); more built-in cities make it finer.
+     */
+    fun forZone(zone: String): City? {
+        fun hours(id: String) = runCatching { ZoneId.of(id).rules.getOffset(JANUARY).totalSeconds / 3600.0 }.getOrNull()
+        val here = hours(zone) ?: return null
+        val all = listOf(KOREA.first()) + WORLD
+        val near = all.filter { abs(hours(it.zone)!! - here) <= 3 }
+        val e = all.firstOrNull { it.zone == zone }
+            ?: near.minWithOrNull(compareBy({ it.zone.substringBefore('/') != zone.substringBefore('/') }, { abs(hours(it.zone)!! - here) }))
+        return e?.takeIf { it.zone != SEOUL_ZONE }?.city("ko")
+    }
+
+    /** Offsets are compared on one fixed northern-winter day, so the answer does not change with the season. */
+    private val JANUARY = Instant.parse("2026-01-15T00:00:00Z")
 
     /** Before typing. Korean: the same eight as before i18n; other languages lead with the world cities. */
     fun suggest(lang: String, limit: Int = 8): List<City> =

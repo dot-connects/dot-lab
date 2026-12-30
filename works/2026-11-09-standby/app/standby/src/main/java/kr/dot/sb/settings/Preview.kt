@@ -149,6 +149,10 @@ object Sample {
     // original literal, anything else gets the English one.
     private fun loc(ko: String, en: String) = if (java.util.Locale.getDefault().language == "ko") ko else en
 
+    /** Sample weather in °F: set from the phone's region when the settings open (no Context here). */
+    @Volatile var fahrenheit = false
+    private fun t(c: Int) = if (fahrenheit) Math.round(c * 1.8f + 32) else c
+
     private val now: LocalDateTime = LocalDateTime.of(2026, 11, 9, 21, 41)
 
     private fun gradient(w: Int, h: Int, top: Int, bottom: Int, ridge: Int) = run {
@@ -177,10 +181,10 @@ object Sample {
         media = MediaInfo("YouTube Music", "com.google.android.apps.youtube.music", MediaKind.MUSIC, "Ditto", "NewJeans", art, true, 72_000, 186_000),
         usage = UsageInfo(UsageWindow(20, 1794230400), UsageWindow(49, 1794308400), UsageWindow(0, 1794192419), UsageWindow(9, 1794574925), 1794228000),
         weather = WeatherInfo(
-            c.city.name, 7, WeatherCondition.CLOUDY, 11, 2,
-            listOf(HourTemp(22, 6, WeatherCondition.CLOUDY), HourTemp(23, 5, WeatherCondition.CLOUDY), HourTemp(0, 5, WeatherCondition.NIGHT_CLEAR), HourTemp(1, 4, WeatherCondition.NIGHT_CLEAR), HourTemp(2, 4, WeatherCondition.FOG)),
+            c.city.name, t(7), WeatherCondition.CLOUDY, t(11), t(2),
+            listOf(HourTemp(22, t(6), WeatherCondition.CLOUDY), HourTemp(23, t(5), WeatherCondition.CLOUDY), HourTemp(0, t(5), WeatherCondition.NIGHT_CLEAR), HourTemp(1, t(4), WeatherCondition.NIGHT_CLEAR), HourTemp(2, t(4), WeatherCondition.FOG)),
             1794228000,
-            days = listOf(kr.dot.sb.ui.state.DayTemp(now.toLocalDate().plusDays(2), 8, 3, WeatherCondition.RAIN)),
+            days = listOf(kr.dot.sb.ui.state.DayTemp(now.toLocalDate().plusDays(2), t(8), t(3), WeatherCondition.RAIN)),
             sunrise = java.time.LocalTime.of(7, 5), sunset = java.time.LocalTime.of(17, 25),
         ),
         agenda = listOf(AgendaItem("09:30", loc("팀 회의", "Team meeting"), 0xFF4D9BEF), AgendaItem("13:00", loc("병원 예약", "Doctor appointment"), 0xFFFF9C56), AgendaItem("19:00", loc("헬스", "Gym"), 0xFF6FDC86)),

@@ -63,6 +63,7 @@ class SettingsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         kr.dot.sb.model.NewNames.load(this)
+        Sample.fahrenheit = kr.dot.sb.data.Region.let { it.fahrenheit(it.locale(this)) }
         kr.dot.sb.settings.ConfigStore.update(this) { kr.dot.sb.model.NewNames.relocalize(this, it) }
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT), navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT))
         granted.value = Perms.granted(this)
