@@ -555,9 +555,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun contact() {
-        val i = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:${AppPrefs.MAIL}")).putExtra(Intent.EXTRA_SUBJECT, "어디댔어 ${BuildConfig.VERSION_NAME} 문의")
-            // names repeat ("엄마"): a clue to the group, not proof of who writes, and never an earlier install's number
-            .apply { GroupStore.auth(this@MainActivity)?.substringBefore('.')?.let { putExtra(Intent.EXTRA_TEXT, "\n\n지금 이 폰의 기기 번호: $it") } }
+        // names repeat ("엄마"): a clue to the group, not proof of who writes, and never an earlier install's number
+        val body = GroupStore.auth(this)?.substringBefore('.')?.let { "\n\n지금 이 폰의 기기 번호: $it" }.orEmpty()
+        // in the address itself: Gmail drops EXTRA_SUBJECT and EXTRA_TEXT of a mailto (seen 12-31)
+        val i = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:${AppPrefs.MAIL}?subject=${Uri.encode("어디댔어 ${BuildConfig.VERSION_NAME} 문의")}&body=${Uri.encode(body)}"))
         try { startActivity(i) } catch (_: android.content.ActivityNotFoundException) { copy("mail", AppPrefs.MAIL); Toast.makeText(this, "메일 앱이 없어 주소를 복사했어요. ${AppPrefs.MAIL}", Toast.LENGTH_LONG).show() }
     }
 
