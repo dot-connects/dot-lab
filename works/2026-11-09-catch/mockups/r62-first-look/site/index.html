@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>앱의 첫인상 시안</title>
+<meta name="claude:search" content="앱 네 개의 스토어 글과 첫 화면을 바꾸기 전후로 비교하는 시안 페이지. 항목마다 하나를 고르고 맨 아래에서 답을 복사한다. 실제 앱 화면 그림과 스토어 목록 모양이 들어 있다.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#14161a);--ink:light-dark(#16181d,#f1f2f4);--sub:light-dark(#5a606b,#a9afba);--line:light-dark(#dfe2e7,#343941);--on:light-dark(#0b57d0,#8ab4f8);--onbg:light-dark(#eaf1fe,#1c2a42)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Pretendard,"Noto Sans KR",system-ui,sans-serif;overflow-x:clip;word-break:keep-all;overflow-wrap:anywhere}
+main{max-width:720px;margin:auto;padding:28px 16px 60px}
+h1{font-size:32px;line-height:1.15;margin:0 0 8px;letter-spacing:-.02em}
+h2{font-size:22px;line-height:1.3;margin:0 0 6px;letter-spacing:-.01em}
+p{margin:0 0 14px}.sub{color:var(--sub)}
+section{border-top:1px solid var(--line);padding:30px 0 34px}
+.opt{display:block;width:100%;text-align:left;font:inherit;color:inherit;background:none;border:2px solid var(--line);border-radius:16px;padding:14px;margin:0 0 10px;cursor:pointer}
+.opt[aria-pressed=true]{border-color:var(--on);background:var(--onbg)}
+.opt:focus-visible,#copy:focus-visible{outline:3px solid var(--on);outline-offset:2px}
+.tag{display:block;font-size:14px;font-weight:700;color:var(--sub);margin-bottom:8px}.opt[aria-pressed=true] .tag{color:var(--on)}
+.app{display:flex;gap:14px;align-items:center}.app img{width:60px;height:60px;border-radius:14px;flex:none}
+.app b{display:block;font-size:16px;font-weight:600;line-height:1.35}.app span{font-size:14px;color:var(--sub)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0 0 16px}
+figure{margin:0}figure img{width:100%;display:block;border-radius:16px;border:1px solid var(--line)}figcaption{font-size:14px;font-weight:700;margin-bottom:6px}
+.txt{border-left:0;margin:0 0 14px}.txt b{font-size:14px;color:var(--sub);display:block}
+.yn{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.yn .opt{margin:0;text-align:center;font-weight:700;min-height:50px}
+textarea{width:100%;font:16px/1.5 inherit;font-family:inherit;color:inherit;background:none;border:1px solid var(--line);border-radius:12px;padding:12px;min-height:84px}
+#copy{width:100%;min-height:54px;border:0;border-radius:14px;background:var(--on);color:var(--bg);font:700 17px/1 inherit;font-family:inherit;margin-top:12px;cursor:pointer}
+#out{white-space:pre-wrap;font-size:15px;margin-top:14px}
+</style></head><body><main>
+<h1>앱의 첫인상 시안</h1>
+<p class="sub">추천안을 미리 골라 뒀어요. 바꿀 것만 누르고 맨 아래에서 답을 복사해 주세요.</p>
+<section><h2>어디댔어 이름</h2><p class="sub">지금 이름에는 "주차 위치"라는 말이 없어요.</p><div data-q="1. 어디댔어 이름" data-icon="where" data-def="1"></div></section>
+<section><h2>리얼뽑기 이름</h2><p class="sub">이름만 보고는 무슨 앱인지 알기 어려워요. 방금 게임이 아닌 앱으로 바꿨으니 "인형뽑기 게임" 같은 말은 뺐어요.</p><div data-q="2. 리얼뽑기 이름" data-icon="catch" data-def="1"></div></section>
+<section><h2>어디댔어 스토어 글</h2>
+<div class="txt"><b>짧은 설명, 지금</b>"지하 2층 C 37" 한마디면 저장, 홈 화면에 크게. 가족 폰에도 바로 떠요.</div>
+<div class="txt"><b>짧은 설명, 바꾸면</b>차 몇 층에 댔더라? "지하 2층 C 37" 한마디로 주차 위치를 저장하고, 가족 폰에서도 봐요.</div>
+<div class="txt"><b>긴 설명 첫 문단, 바꾸면</b>주차 위치를 말 한마디로 남기는 앱이에요. 지하 몇 층, 어느 구역, 몇 번인지 큰 글씨로 남아서 돌아올 때는 홈 화면만 보면 돼요. 혼자 써도 돼요. 가입도 그룹도 필요 없어요.</div>
+<div class="yn" data-q="3. 어디댔어 스토어 글"></div></section>
+<section><h2>여행 한 권 스토어 글</h2>
+<div class="txt"><b>짧은 설명, 지금</b>여행 날짜만 고르면 폰에 쌓인 사진에서 잘 나온 것만 골라, 넘겨 보는 책 한 권으로 만들어요.</div>
+<div class="txt"><b>짧은 설명, 바꾸면</b>여행 날짜만 고르면 폰에 쌓인 사진에서 잘 나온 것만 골라, 여행 기록이 담긴 사진책 한 권으로 만들어요.</div>
+<div class="txt"><b>긴 설명, 바꾸면</b>아래쪽에 있던 가격 설명(한 권 1,500원, 환불은 한 달에 3번까지)을 첫 문단 바로 아래로 올려요. 내용은 그대로예요.</div>
+<div class="yn" data-q="4. 여행 한 권 스토어 글"></div></section>
+<section><h2>스탠드 스크린 스토어 글</h2><p class="sub">심사를 통과해 공개된 뒤에 바꿔요.</p>
+<div class="txt"><b>긴 설명 첫 문단에 한 문장 더하기</b>세워 두면 시계가 켜지는 스탠바이 모드를 안드로이드 폰에서 써 보세요.</div>
+<div class="yn" data-q="5. 스탠드 스크린 스토어 글"></div></section>
+<section><h2>여행 한 권, 가격을 먼저 알려 주기</h2><p class="sub">지금은 가격이 결제 버튼에서 처음 나와요. 빈 책장에 두 줄을 더해요.</p>
+<div class="two"><figure><figcaption>지금</figcaption><img src="shelf-now.jpg" alt="빈 책장, 가격 안내 없음"></figure><figure><figcaption>바꾸면</figcaption><img src="shelf-new.jpg" alt="빈 책장 아래에 가격과 환불 안내 두 줄"></figure></div>
+<p class="sub">소개 마지막 장에도 한 줄을 더해요.</p>
+<div class="two"><figure><figcaption>지금</figcaption><img src="intro-now.jpg" alt="소개 셋째 장, 가격 안내 없음"></figure><figure><figcaption>바꾸면</figcaption><img src="intro-new.jpg" alt="소개 셋째 장, 버튼 위에 가격 한 줄"></figure></div>
+<div class="yn" data-q="6. 여행 한 권 가격 안내"></div></section>
+<section><h2>어디댔어, 가족 초대로 깔았을 때</h2><p class="sub">초대 링크로 앱을 깔고 처음 열면 혼자 쓰는 소개가 나와요. 이미 있는 초대 화면을 먼저 보여 줘요.</p>
+<div class="two"><figure><figcaption>지금</figcaption><img src="invite-now.jpg" alt="혼자 쓰는 첫 소개 화면"></figure><figure><figcaption>바꾸면</figcaption><img src="invite-new.jpg" alt="그룹 초대를 받았어요 화면과 들어가기 버튼"></figure></div>
+<div class="yn" data-q="7. 어디댔어 초대 첫 화면"></div></section>
+<section><h2>평점 부탁</h2><p>어디댔어는 가족의 주차 자리를 처음 받았거나 5번째로 저장한 뒤, 다음에 앱을 열 때 Google Play 평점 창을 한 번만 띄워요. 창 모양은 Google이 정하고, 안 뜰 때도 있어요.</p><p>네 앱 모두 설정 맨 아래에 "Play에서 평가하기"를 한 줄 넣어요. 누를 때만 스토어가 열려요.</p>
+<div class="yn" data-q="8. 평점 부탁"></div></section>
+<section><h2>답 보내기</h2><label for="memo" class="sub">더 할 말이 있으면 적어 주세요</label><textarea id="memo"></textarea><button id="copy" type="button">답 복사하기</button><div id="out" aria-live="polite"></div></section>
+</main><script>{
+const N={where:['어디댔어 - 말하면 가족 폰에 주차 자리가 떠요','어디댔어 - 주차 위치 저장, 가족과 공유','어디댔어 - 지하 몇 층? 말로 남기는 주차 위치'],catch:['리얼뽑기','리얼뽑기 - 우리 집 고양이가 홈 화면 펫으로','리얼뽑기 - 사진 속 반려동물로 만드는 펫']};
+const T=['지금 그대로','A (추천)','B'],pick={},qs=[...document.querySelectorAll('[data-q]')];
+let saved={};try{saved=JSON.parse(localStorage.r62||'{}')}catch(e){}
+const memo=document.getElementById('memo'),out=document.getElementById('out');
+const keep=()=>{try{localStorage.r62=JSON.stringify({pick,memo:memo.value})}catch(e){}};
+for(const q of qs){const k=q.dataset.q,ic=q.dataset.icon;
+ const v=ic?N[ic].map((n,i)=>[T[i]+': '+n,`<span class="tag">${T[i]}</span><span class="app"><img src="icon-${ic}.png" alt=""><span><b>${n}</b><span>디오트</span></span></span>`]):[['바꾸기','바꾸기 (추천)'],['그대로','그대로']];
+ q.innerHTML=v.map((x,i)=>`<button type="button" class="opt" data-i="${i}">${x[1]}</button>`).join('');
+ const set=i=>{pick[k]=i;q.dataset.a=v[i][0];q.querySelectorAll('.opt').forEach((b,j)=>b.setAttribute('aria-pressed',j===i))};
+ const s=saved.pick&&saved.pick[k];set(v[s]?s:+(q.dataset.def||0));
+ q.addEventListener('click',e=>{const b=e.target.closest('.opt');if(b){set(+b.dataset.i);keep()}})}
+memo.value=saved.memo||'';memo.addEventListener('input',keep);
+document.getElementById('copy').addEventListener('click',async()=>{const t=qs.map(q=>q.dataset.q+' = '+q.dataset.a).join('\n')+(memo.value.trim()?'\n메모: '+memo.value.trim():'');
+ try{await navigator.clipboard.writeText(t);out.textContent='복사했어요. 대화창에 붙여 넣어 주세요.\n\n'+t}catch(e){out.textContent='아래 글을 길게 눌러 복사해 주세요.\n\n'+t}});
+}</script></body></html>
