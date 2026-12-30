@@ -61,9 +61,9 @@ object FamilyRules {
     /** No lastSeen = never stale here: the server counts from the join time (coalesce(last_seen, created)), which we do not have. */
     fun stale(m: Member, nowMs: Long): Boolean = !m.me && m.lastSeenMs != null && m.lastSeenMs < nowMs - STALE_MS
 
-    /** Anyone may remove a member idle 30+ days; the owner may remove anyone but themself. */
+    /** Anyone but the owner may be removed by anyone after 30+ idle days; the owner may remove anyone but themself (the server's rule). */
     fun canRemove(viewer: Member?, m: Member, nowMs: Long): Boolean =
-        !m.me && viewer != null && (viewer.owner || stale(m, nowMs))
+        !m.me && viewer != null && (viewer.owner || stale(m, nowMs) && !m.owner)
 
     /** "방금" · "12분 전" · "2시간 전" · "3일 전". */
     fun ago(atMs: Long, nowMs: Long): String {
@@ -137,7 +137,7 @@ internal fun GroupScreen(group: Group, cars: List<Car>, groups: List<Group>, meI
             val shown = if (allMembers) members else members.take(3)
             shown.forEachIndexed { i, m ->
                 var menu by remember { mutableStateOf(false) }
-                val stale = FamilyRules.stale(m, now)
+                val stale = FamilyRules.stale(m, now) && FamilyRules.canRemove(me, m, now)
                 val owner = !stale && FamilyRules.canRemove(me, m, now)
                 Box {
                     Li(m.name, last = i == shown.lastIndex && (allMembers || members.size <= 3), lead = { Avatar(m.name) }, sub = FamilyRules.lastActive(m, now),
@@ -151,7 +151,7 @@ internal fun GroupScreen(group: Group, cars: List<Car>, groups: List<Group>, meI
             }
             if (!allMembers && members.size > 3) Li("${members.size - 3}명 더 보기", last = true, onClick = { allMembers = true })
         }
-        Text("30일 넘게 안 쓴 폰은 누구나 내보낼 수 있어요. 잃어버린 폰 정리용이에요.", Modifier.padding(horizontal = 4.dp), style = ts(13.sp, color = Wp.MU))
+        Text("30일 넘게 안 쓴 폰은 누구나 내보낼 수 있어요. 방장의 폰은 빼고요. 잃어버린 폰 정리용이에요.", Modifier.padding(horizontal = 4.dp), style = ts(13.sp, color = Wp.MU))
         Sect("이 그룹에 보이는 내 차")
         WList {
             if (mine.isEmpty()) Li("아직 없어요", last = true)

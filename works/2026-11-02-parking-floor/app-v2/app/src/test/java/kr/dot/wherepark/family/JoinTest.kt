@@ -78,6 +78,7 @@ class JoinTest {
         assertTrue(FamilyRules.canRemove(owner, fresh, now))
         assertFalse(FamilyRules.canRemove(plain, fresh, now))
         assertTrue(FamilyRules.canRemove(plain, old, now))
+        assertFalse(FamilyRules.canRemove(plain, old.copy(owner = true), now)) // the server refuses it: only the owner role moves on by leaving
         assertFalse(FamilyRules.canRemove(owner, owner, now))
     }
 
