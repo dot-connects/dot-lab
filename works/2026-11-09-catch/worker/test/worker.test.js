@@ -1002,10 +1002,16 @@ test("/quota says when the month's free pictures are gone; /usage gives the oper
   counts.m.set("2026-11-11|ours", 3);
   const u = await call(null, { method: "GET", path: "/usage", headers: {} });
   assert.equal(u.status, 200, "no app header: ai-hub's poller reads it");
-  assert.deepEqual(u.body, { month: "2026-11", day: "2026-11-11", spentCents: 16, capCents: 20, capHit: true, paidCents: 0, paidCapCents: 50, cardCents: 0, cardCapCents: 300, openaiTrouble: 3 });
+  assert.deepEqual(u.body, { month: "2026-11", day: "2026-11-11", spentCents: 16, capCents: 20, capHit: true, paidCents: 0, paidCapCents: 50, cardCents: 0, cardCapCents: 300, openaiTrouble: 3, integrityToday: 1, google429: 0, reportsToday: 0 });
 });
 
 test("/report takes the card line too", async () => {
   assert.equal((await call({ device: "dev-aaaaaaaa", entry: "e1-ab12c", kind: "cat", style: "card", reason: "odd" }, { path: "/report" })).status, 200);
   assert.equal((await call(ok({ style: "card" }))).status, 400, "not a picture style");
+});
+
+test("/report is capped per network, whatever device id is made up", async () => {
+  const st = [];
+  for (let i = 0; i < 31; i++) st.push((await call({ device: `dev-net${String(i).padStart(5, "0")}`, entry: "e1", kind: "cat", style: "fluff", reason: "odd" }, { path: "/report" })).status);
+  assert.deepEqual([st.filter(x => x === 200).length, st.at(-1)], [30, 429]);
 });

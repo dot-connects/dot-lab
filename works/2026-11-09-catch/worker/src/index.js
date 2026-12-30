@@ -364,7 +364,7 @@ async function card(b, req, env, counts, day, dev, text) {
   const job = { card: true, kind: b.kind, image: b.image };
   const answer = r => (r.off ? json({ error: "off" }, 503) : r.err ? json({ error: "model" }, 502) : json(r.img));
   if (dev) return answer(await paidCall(job, CENTS.card, env, counts, day, async () => {}, true));
-  const ig = await integrity(req, env, "/card", b, text);
+  const ig = await integrity(req, env, "/card", b, text, counts, day);
   if (ig === "off" || ig === "busy") return json({ error: ig }, 503);
   if (ig !== "ok") return json({ error: "integrity" }, 403);
   // a device id is app-made: one network is capped a day too, like the free sheets (security review 11-28)
@@ -397,10 +397,13 @@ const bytesB64 = u8 => { let s = ""; for (let i = 0; i < u8.length; i += 0x8000)
 const sha256hex = async t => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t))), x => x.toString(16).padStart(2, "0")).join("");
 
 /** "ok" | "off" (no service account: nothing can be checked) | a failure reason. Statuses only in logs. */
-async function integrity(req, env, path, b, text) {
+async function integrity(req, env, path, b, text, counts, day) {
   if (!env.google && !secret(env.GOOGLE_SA)) return "off";
   const tok = req.headers.get("x-integrity") || "";
   if (!tok) return "missing";
+  // Google allows about 10,000 of these a day for the app: /usage shows the number and ai-hub warns at 7,000. Counting only
+  const tally = k => counts.add(`${day}|${k}`, 1, 1e9).catch(() => {});
+  await tally("integrity");
   try {
     const v = await google(env).decodeIntegrity(env, tok);
     const want = await requestHash(path, b.device, text);
@@ -410,6 +413,7 @@ async function integrity(req, env, path, b, text) {
     return r === "old" ? "busy" : r;
   } catch (e) {
     console.log("integrity call", e?.status);
+    if (e?.status === 429) await tally("google429");
     return e?.status === 0 ? "off" : (e?.status === 400 ? "badtoken" : "busy");   // Google trouble is retryable (review M2)
   }
 }
@@ -450,7 +454,7 @@ async function sheet(b, req, env, counts, day, dev, ledger, text) {
     return json({ ...out(rs.map(r => r.img)), layout: layoutOf(b) });
   }
 
-  const ig = await integrity(req, env, "/sheet", b, text);
+  const ig = await integrity(req, env, "/sheet", b, text, counts, day);
   if (ig === "off" || ig === "busy") return json({ error: ig }, 503);
   if (ig !== "ok") return json({ error: "integrity" }, 403);
 
@@ -602,9 +606,11 @@ export async function handle(req, env, counts, { day = new Date(Date.now() + 9 *
   if (req.method === "GET" && new URL(req.url).pathname === "/usage") {   // aggregates only, no app header (ai-hub's poller)
     if (await slow(req, env)) return json({ error: "slow down" }, 429);
     const month = day.slice(0, 7), cap = num(env.MONTH_CENTS, 500);
-    const [spent, paid, cards, ours] = await Promise.all([`usd|${month}`, `paidusd|${month}`, `cardusd|${month}`, `${day}|ours`].map(k => counts.get(k)));
+    const [spent, paid, cards, ours, checks, refused, reports] = await Promise.all([`usd|${month}`, `paidusd|${month}`, `cardusd|${month}`, `${day}|ours`,
+      `${day}|integrity`, `${day}|google429`, `${day}|reportall`].map(k => counts.get(k)));
     return json({ month, day, spentCents: spent, capCents: cap, capHit: !roomLeft(spent, cap), paidCents: paid, paidCapCents: num(env.PAID_MONTH_CENTS, 5000),
-                  cardCents: cards, cardCapCents: num(env.CARD_MONTH_CENTS, 300), openaiTrouble: ours });
+                  cardCents: cards, cardCapCents: num(env.CARD_MONTH_CENTS, 300), openaiTrouble: ours,
+                  integrityToday: checks, google429: refused, reportsToday: reports });
   }
   const origin = req.headers.get("origin"), app = req.headers.get("x-app") === "catchpet";
   const dbg = secret(env.DEBUG_PURCHASE), given = req.headers.get("x-purchase") || "";
@@ -636,7 +642,10 @@ export async function handle(req, env, counts, { day = new Date(Date.now() + 9 *
   if (path === "/report") {
     if (!goodDevice(b.device) || !/^[A-Za-z0-9_-]{1,64}$/.test(b.entry || "") || !validKind(b.kind) || ![...STYLES, "card"].includes(b.style) || !REASONS.includes(b.reason)) return json({ error: "bad request" }, 400);
     if (env.LIMIT) { const { success } = await env.LIMIT.limit({ key: req.headers.get("cf-connecting-ip") || "?" }); if (!success) return json({ error: "slow down" }, 429); }
-    if (!(await counts.take(`${day}|report:${b.device}`, 20))) return json({ error: "slow down" }, 429);   // review L2
+    // a report needs no app check, so one network and the whole day are capped too, not only the (app-made) device id
+    for (const [k, lim] of [[`report:${b.device}`, 20], [`reportip:${ipKey(req.headers.get("cf-connecting-ip"))}`, 30], ["reportall", 500]]) {
+      if (!(await counts.take(`${day}|${k}`, lim))) return json({ error: "slow down" }, 429);   // review L2
+    }
     await ledger.report(b, Date.now());
     return json({ ok: true });
   }
@@ -645,7 +654,7 @@ export async function handle(req, env, counts, { day = new Date(Date.now() + 9 *
   if (path === "/card") return card(b, req, env, counts, day, dev, text);
   if (!dev) {
     if (!STYLES.includes(b.style) || !validKind(b.kind) || !goodDevice(b.device) || !goodImage(b.image)) return json({ error: "bad request" }, 400);
-    const ig = await integrity(req, env, "/transform", b, text);
+    const ig = await integrity(req, env, "/transform", b, text, counts, day);
     if (ig === "off" || ig === "busy") return json({ error: ig }, 503);
     if (ig !== "ok") return json({ error: "integrity" }, 403);
   }
