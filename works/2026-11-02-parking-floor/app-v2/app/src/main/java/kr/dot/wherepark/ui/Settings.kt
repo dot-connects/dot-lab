@@ -81,7 +81,7 @@ object AppPrefs {
 
 class SettingsActions(
     val back: () -> Unit = {}, val editCar: (String?) -> Unit = {}, val testNotice: () -> Unit = {}, val group: (String) -> Unit = {},
-    val addGroup: () -> Unit = {}, val privacy: () -> Unit = {}, val contact: () -> Unit = {}, val deleteAll: () -> Unit = {}, val bigText: (Boolean) -> Unit = {}, val widget: (Int) -> Unit = {},   // appWidgetId to reconfigure, or INVALID_APPWIDGET_ID = pin a new one
+    val addGroup: () -> Unit = {}, val privacy: () -> Unit = {}, val contact: () -> Unit = {}, val rate: () -> Unit = {}, val deleteAll: () -> Unit = {}, val bigText: (Boolean) -> Unit = {}, val widget: (Int) -> Unit = {},   // appWidgetId to reconfigure, or INVALID_APPWIDGET_ID = pin a new one
 
 )
 
@@ -139,6 +139,7 @@ fun SettingsScreen(a: SettingsActions) {
         WList {
             Li("개인정보 처리방침", right = "›", onClick = a.privacy)
             Li("문의하기", right = "›", onClick = a.contact)
+            Li("Play에서 평가하기", right = "›", onClick = a.rate)
             Li("내 데이터 지우기", right = "›", onClick = { askDelete = true })
             Li("버전", last = true, right = "${BuildConfig.VERSION_NAME} · ${BuildConfig.GIT_SHA}")
         }

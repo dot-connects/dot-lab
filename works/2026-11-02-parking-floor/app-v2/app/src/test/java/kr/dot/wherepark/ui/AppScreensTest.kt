@@ -27,6 +27,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import kr.dot.wherepark.family.Referrer
+import kr.dot.wherepark.data.ParkStore
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -72,6 +74,45 @@ class AppScreensTest {
     @Test fun finishedOnboardingIsHome() {
         Onboarding.finish(ctx)
         assertEquals(Route.Home, Onboarding.route(ctx, "AAAA-BBBB-CCCC"))
+    }
+
+    // 1.6.2: Play hands the invite over a moment after the first screen
+    @Test fun aLateInviteTellsTheOpenScreen() {
+        var heard = 0
+        Referrer.arrived = { heard++ }
+        try {
+            Referrer.store(ctx, "utm_source=google-play&utm_medium=organic")
+            assertEquals(0, heard)
+            Referrer.store(ctx, "utm_source=invite&code=K7QM28XP4HDA")
+            assertEquals(1, heard)
+            assertEquals(Route.Join("K7QM-28XP-4HDA"), Onboarding.route(ctx, null))
+        } finally { Referrer.arrived = null }
+    }
+
+    @Test fun anInviteAfterTheStepsIsOfferedOnce() {
+        Onboarding.finish(ctx)
+        Prefs.put(ctx, "wp_referrer_code", "K7QM-28XP-4HDA")
+        assertEquals(Route.Join("K7QM-28XP-4HDA"), Onboarding.route(ctx, null))
+        Referrer.markOffered(ctx)
+        assertEquals(Route.Home, Onboarding.route(ctx, null))
+        assertEquals("K7QM-28XP-4HDA", Referrer.pendingCode(ctx))   // [초대 받았어요] still fills it in
+    }
+
+    // 1.6.2 rating card
+    @Test fun ratingWaitsForTheFifthSaveAndALaterDay() {
+        for (i in 1L..4L) ParkStore.save(ctx, Kit.park("c1", i))
+        assertFalse(Rate.due(ctx, 100)); assertFalse(Rate.due(ctx, 101))
+        ParkStore.save(ctx, Kit.park("c2", 5))
+        assertFalse(Rate.due(ctx, 102)); assertFalse(Rate.due(ctx, 102))
+        assertTrue(Rate.due(ctx, 103))
+        Prefs.put(ctx, "wp_rate", "asked")
+        assertFalse(Rate.due(ctx, 104))
+    }
+
+    @Test fun aFamilySpotEarnsTheRatingToo() {
+        GroupStore.save(ctx, "m1", "s1", Kit.me, listOf(kr.dot.wherepark.data.Group("g1", "우리", true, listOf(Kit.me))))
+        ParkStore.setFromServer(ctx, "c1", Kit.park("c1", 1).copy(byId = "m2"))
+        assertFalse(Rate.due(ctx, 100)); assertTrue(Rate.due(ctx, 101))
     }
 
     @Test fun carStepStaysSoloUntilExplicitGroupCreation() {

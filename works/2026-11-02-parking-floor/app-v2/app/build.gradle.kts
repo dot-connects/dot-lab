@@ -60,8 +60,8 @@ android {
         applicationId = "kr.dot.wherepark"
         minSdk = 33
         targetSdk = 36
-        versionCode = 24
-        versionName = "1.6.1"
+        versionCode = 25
+        versionName = "1.6.2"
         manifestPlaceholders["admobApp"] = sampleAdApp
         buildConfigField("String", "AD_REWARDED", "\"$sampleAdUnit\"")
         buildConfigField("String", "GIT_SHA", "\"$gitSha\"")
@@ -136,6 +136,7 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.9.1")
     implementation("com.google.firebase:firebase-messaging:25.1.3")
     implementation("com.android.installreferrer:installreferrer:2.2")
+    implementation("com.google.android.play:review:2.0.2")
     implementation("com.google.zxing:core:3.5.3")
     // lite: the ad code lives in Play services, not the APK (review 12-09: full SDK kept ~99% of its classes through R8, +2 MB download).
     // 25.x needs Kotlin 2.3 metadata; this app is on 2.0.21

@@ -10,10 +10,25 @@ import kr.dot.wherepark.data.Prefs
 object Referrer {
     private const val DONE = "wp_referrer_done"
     private const val CODE = "wp_referrer_code"
+    private const val OFFERED = "wp_referrer_offered"
+
+    /** Play answers a moment after the first screen is up: the open screen hears about it here (main thread). */
+    var arrived: (() -> Unit)? = null
 
     /** Onboarding (Task 10) reads this; null when there is none or it was already used. */
     fun pendingCode(ctx: Context): String? = Prefs.sp(ctx).getString(CODE, null)
     fun consume(ctx: Context) = Prefs.put(ctx, CODE, null)
+
+    /** The join screen opened with this code once: someone who said no and went on alone is not asked at every launch. */
+    fun offered(ctx: Context): Boolean = Prefs.sp(ctx).getString(OFFERED, null) != null
+    fun markOffered(ctx: Context) = Prefs.put(ctx, OFFERED, "1")
+
+    internal fun store(ctx: Context, referrer: String?) {
+        val code = parse(referrer)
+        Prefs.put(ctx, CODE, code)
+        Prefs.put(ctx, DONE, "1")
+        if (code != null) arrived?.invoke()
+    }
 
     fun parse(referrer: String?): String? =
         JoinCode.fromText(Uri.parse("?" + (referrer ?: "")).getQueryParameter("code"))
@@ -26,8 +41,7 @@ object Referrer {
                 override fun onInstallReferrerSetupFinished(responseCode: Int) {
                     try {
                         if (responseCode == InstallReferrerClient.InstallReferrerResponse.OK) {
-                            Prefs.put(ctx, CODE, parse(client.installReferrer.installReferrer))
-                            Prefs.put(ctx, DONE, "1")
+                            store(ctx, client.installReferrer.installReferrer)
                         } else if (responseCode == InstallReferrerClient.InstallReferrerResponse.FEATURE_NOT_SUPPORTED) {
                             Prefs.put(ctx, DONE, "1")  // no Play: never ask again; other errors retry next launch
                         }

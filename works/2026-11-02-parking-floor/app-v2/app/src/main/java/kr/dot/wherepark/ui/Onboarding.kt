@@ -69,7 +69,11 @@ object Onboarding {
     fun finish(ctx: Context) = Prefs.put(ctx, "wp_onboarded", "1")
 
     fun route(ctx: Context, linkCode: String?): Route {
-        if (done(ctx) || GroupStore.joined(ctx)) return Route.Home
+        if (GroupStore.joined(ctx)) return Route.Home
+        if (done(ctx)) {   // Play's answer can come after the steps are over: still ask, once
+            val late = Referrer.pendingCode(ctx)
+            return if (linkCode == null && late != null && !Referrer.offered(ctx)) Route.Join(late) else Route.Home
+        }
         val code = linkCode ?: Referrer.pendingCode(ctx)
         return if (code != null) Route.Join(code) else Route.Steps(CarStore.mine(ctx).isNotEmpty())
     }

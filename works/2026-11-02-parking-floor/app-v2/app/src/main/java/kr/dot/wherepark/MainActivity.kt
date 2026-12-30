@@ -39,6 +39,8 @@ import kr.dot.wherepark.car.CarLink
 import kr.dot.wherepark.car.ExitNotifier
 import kr.dot.wherepark.core.Car
 import kr.dot.wherepark.ui.iAmDriver
+import kr.dot.wherepark.ui.Rate
+import kr.dot.wherepark.family.Referrer
 import kr.dot.wherepark.ui.iDrive
 import kr.dot.wherepark.family.GroupActivity
 import kr.dot.wherepark.family.AddGroupActivity
@@ -166,6 +168,8 @@ class MainActivity : ComponentActivity() {
         bigText = AppPrefs.bigText(this)
         route()
         openCar(intent)
+        Referrer.arrived = { if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) route() }   // otherwise onResume does it
+        if (savedInstanceState == null && top == Nav.Home && Rate.due(this, java.time.LocalDate.now().toEpochDay())) Rate.ask(this)
         setContent { WpTheme(bigText) { App(); BtPicker(); LinkAskDialog(); kr.dot.wherepark.ads.AdSheet(adGate) } }
     }
 
@@ -191,9 +195,10 @@ class MainActivity : ComponentActivity() {
         when (val r = Onboarding.route(this, null)) {
             Route.Home -> { if (!Onboarding.done(this)) Onboarding.finish(this); if (top is Nav.Onb) reset(Nav.Home) }
             is Route.Join -> {
-                if (top !is Nav.Onb) reset(Nav.Onb(1))
+                if (top !is Nav.Onb && !Onboarding.done(this)) reset(Nav.Onb(1))
                 if (!joinLaunched) {
                     joinLaunched = true
+                    Referrer.markOffered(this)
                     startActivity(Intent(this, JoinActivity::class.java).setData(Uri.parse("https://dot-lab-parking.dotconnects.workers.dev/j#${r.code}")))
                 }
             }
@@ -236,6 +241,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         pack.close()
+        if (isFinishing) Referrer.arrived = null
         super.onDestroy()
     }
 
@@ -515,6 +521,7 @@ class MainActivity : ComponentActivity() {
         addGroup = { startActivity(Intent(this, AddGroupActivity::class.java)) },
         privacy = { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(AppPrefs.PRIVACY_URL))) } },
         contact = ::contact,
+        rate = { Rate.openStore(this) },
         bigText = { bigText = it },
         widget = { id -> startActivity(Intent(this, kr.dot.wherepark.widget.WidgetConfigActivity::class.java).putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID, id)) },
         deleteAll = ::deleteAll,
