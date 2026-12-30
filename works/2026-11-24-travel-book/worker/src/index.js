@@ -48,6 +48,8 @@ const KEEPALIVE_MS = 10_000;
 const OPENAI_URL = "https://api.openai.com/v1/responses";
 const JOB = /^[A-Za-z0-9_-]{23,64}$/;   // the app sends 128 random bits: the name is the only key to a result
 const MADE_CAP = 200;
+const REPORT_REASONS = ["harmful", "wrong", "photo", "other"];   // 문제 신고 in the app's settings
+const JOBS_A_BOOK = 20;
 const FEEDBACK_CHIPS = ["photos", "text", "design", "pages", "other"];   // the refund popup's quick chips
 const DEVICE = /^[0-9a-f]{8,32}$/, BOOK = /^[A-Za-z0-9_-]{1,64}$/;   // ANDROID_ID is 16 hex
 const JOB_MAX_MS = 30 * 60_000, JOB_KEEP_MS = 24 * 3600_000;
@@ -276,6 +278,7 @@ export async function cron(env, counts, now = Date.now()) {
   await giftCron(env, now);
   if (Math.floor(now / 60_000) % 10 === 0) await settleRefunds(env);
   await env.DB.prepare("DELETE FROM jobs WHERE created < ?1").bind(now - JOB_KEEP_MS).run();
+  if (Math.floor(now / 60_000) % 1440 === 0) await env.DB.prepare("DELETE FROM feedback WHERE ts < ?1").bind(now - 365 * 86400_000).run();   // the policy: a year
   const expired = await env.DB.prepare("UPDATE jobs SET status = 'failed', body = ?2 WHERE status IN ('queued', 'running') AND created < ?1 RETURNING job, created")
     .bind(now - JOB_MAX_MS, JSON.stringify({ error: "timeout", reason: "job_expired" })).all();
   for (const row of expired.results) {
@@ -343,13 +346,13 @@ export async function handle(req, env, ctx, counts) {
     const down = await aiDown(counts);
     return json({ month, spentCents: Math.round(mills / 10), capCents, dayFull, capHit: down || dayFull || mills + BOOK_ROOM > capCents * 10,
       aiDown: down, refundStuck: await stuckRefunds(env),
-      offToday: await counts.get(`of|${now.slice(0, 10)}`) });
+      offToday: await counts.get(`of|${now.slice(0, 10)}`), reportsToday: await counts.get(`rp|${now.slice(0, 10)}`) });
   }
   const route = ROUTES[url.pathname], result = url.pathname === "/result", made = url.pathname === "/made", map = url.pathname === "/map", names = url.pathname === "/names";
-  const refunds = url.pathname === "/refunds", refund = url.pathname === "/refund";
+  const refunds = url.pathname === "/refunds", refund = url.pathname === "/refund", report = url.pathname === "/report";
   const gift = url.pathname.startsWith("/gift/");   // 선물 코드 (gift.js): GET and PUT too, so before the POST-only check
   const purchase = ["/purchase", "/purchase/refund", "/purchase/confirm", "/purchase/open"].includes(url.pathname);
-  if (!gift && (req.method !== "POST" || !(route || result || made || map || names || refunds || refund || purchase))) return json({ error: "not found" }, 404);
+  if (!gift && (req.method !== "POST" || !(route || result || made || map || names || refunds || refund || report || purchase))) return json({ error: "not found" }, 404);
   if (!env.APP_TOKEN || req.headers.get("x-app-token") !== env.APP_TOKEN) return json({ error: "token" }, 401);
   if (gift) return handleGift(req, env, url);
   if (purchase) return handlePurchase(req, env, url.pathname, hashDevice, ctx);
@@ -395,6 +398,16 @@ export async function handle(req, env, ctx, counts) {
     if (!BOOK.test(b.book) || chips.length > 6 || !chips.every(c => typeof c === "string" && FEEDBACK_CHIPS.includes(c)) || text.length > 300) return json({ error: "body" }, 400);
     return json({ refunds: await recordRefund(env.DB, b.device, month, b.book, chips, text.trim()), limit });
   }
+  if (report) {   // 문제 신고: a reason and a note, nothing about the phone; read by the operator (feedback table)
+    if (env.LIMIT && !(await env.LIMIT.limit({ key: `report|${req.headers.get("cf-connecting-ip") || "?"}` })).success) return json({ error: "slow" }, 429);
+    let b;
+    try { b = await req.json(); } catch { return json({ error: "body" }, 400); }
+    const text = typeof b?.text === "string" ? b.text.trim() : "";
+    if (!REPORT_REASONS.includes(b?.reason) || text.length > 1000) return json({ error: "body" }, 400);
+    if (!(await counts.take(`rp|${kst().slice(0, 10)}`, 200))) return json({ error: "slow" }, 429);
+    await env.DB.prepare("INSERT INTO feedback (book, chips, text, ts) VALUES (NULL, ?1, ?2, ?3)").bind(`report:${b.reason}`, text, Date.now()).run();
+    return json({ ok: true });
+  }
   if (made) {   // the app's written books (idempotent) in, how many this phone has ever made out
     let b;
     try { b = await req.json(); } catch { return json({ error: "body" }, 400); }
@@ -425,8 +438,9 @@ export async function handle(req, env, ctx, counts) {
     body.catalog.length > MAX_CATALOG || JSON.stringify(body.prev ?? null).length > MAX_PREV)) return json({ error: "body" }, 400);
   if (!env.OPENAI_KEY) return json({ error: "off" }, 503);
   // off until the apps without the header (vc9 and older) are gone; then "1" = the two dear calls answer paid books only.
-  // Before turning it on: cap the jobs per purchase too (one paid token would otherwise open any number of calls)
-  if (env.REQUIRE_PAID === "1" && (kind === "pick" || kind === "layout") && !(await isPaid(env, req.headers.get("x-paid")))) return json({ error: "unpaid" }, 402);
+  // One purchase opens [JOBS_A_BOOK] calls: a book needs 2-4, retries included. Before turning it on: give the count back on a 503 below
+  if (env.REQUIRE_PAID === "1" && (kind === "pick" || kind === "layout") && !(await isPaid(env, req.headers.get("x-paid")) &&
+      (body.job !== undefined && await getJob(env.DB, body.job) || await counts.take(`pj|${await hashDevice(req.headers.get("x-paid"))}`, JOBS_A_BOOK)))) return json({ error: "unpaid" }, 402);
   if (asJob) {   // idempotent: the same job never calls the model twice
     const row = await getJob(env.DB, body.job);
     if (row) return json(await queuedState(env, counts, row));

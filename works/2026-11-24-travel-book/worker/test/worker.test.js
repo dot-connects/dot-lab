@@ -74,7 +74,7 @@ test("/usage: capHit follows today's numbers, so raising the ceiling or a new da
   const usage = async () => { const r = await handle(new Request("https://w/usage"), env, {}, counts); return { status: r.status, body: await r.json() }; };
   const before = await usage();
   assert.equal(before.status, 200);
-  assert.deepEqual(Object.keys(before.body).sort(), ["aiDown", "capCents", "capHit", "dayFull", "month", "offToday", "refundStuck", "spentCents"]);
+  assert.deepEqual(Object.keys(before.body).sort(), ["aiDown", "capCents", "capHit", "dayFull", "month", "offToday", "refundStuck", "reportsToday", "spentCents"]);
   assert.equal(before.body.capHit, false);
   env.MONTH_CENTS = "1";
   await call({ images: imgs(5) });
@@ -974,4 +974,27 @@ test("lost books are refunded on a monthly count of their own, by refund time, a
   const st = [];
   for (const t of ["m1", "m2", "m3", "m4"]) st.push((await giveBack(e, "same", t, "lost")).status);
   assert.deepEqual(st, [200, 200, 200, 429]);
+});
+
+test("/report keeps a reason and a note, nothing about the phone", async () => {
+  const rep = b => call(b, { path: "/report" }).then(r => r.status);
+  assert.equal(await rep({ reason: "harmful", text: " 이상한 문장 ", device: "a1b2c3d4e5f60718" }), 200);
+  assert.deepEqual({ ...db.prepare("SELECT book, chips, text FROM feedback ORDER BY id DESC LIMIT 1").get() }, { book: null, chips: "report:harmful", text: "이상한 문장" });
+  const DAY = 86400_000, midnight = Math.ceil(Date.now() / DAY) * DAY, n = () => db.prepare("SELECT COUNT(*) AS n FROM feedback WHERE chips = 'report:harmful'").get().n;
+  await cron(env, counts, midnight + 300 * DAY);
+  assert.equal(n(), 1);
+  await cron(env, counts, midnight + 366 * DAY);
+  assert.equal(n(), 0, "a year later it is gone");
+  assert.equal(await rep({ reason: "made-up", text: "" }), 400);
+  assert.equal(await rep({ reason: "other", text: "x".repeat(1001) }), 400);
+});
+
+test("a second purchase under a book already refunded by the person is not refunded again", async () => {
+  env.GOOGLE_SA_JSON = JSON.stringify((await googleKey()).sa); env.PACKAGE = "kr.dot.tripbook"; env.REFUND_MONTH = "3"; delete env.PURCHASE_LIMIT;
+  fakeGoogle();
+  const d = "00cc00cc00cc00cc";
+  for (const t of ["n1", "n2"]) assert.equal((await buy(d, "one", t)).status, 200);
+  assert.equal((await giveBack(d, "one", "n1", "user")).status, 200);
+  assert.equal((await giveBack(d, "one", "n1", "user")).status, 200);
+  assert.equal((await giveBack(d, "one", "n2", "user")).status, 429);
 });

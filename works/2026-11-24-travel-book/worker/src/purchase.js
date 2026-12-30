@@ -130,7 +130,9 @@ export async function handlePurchase(req, env, path, hashDevice, ctx) {
       // counted here, not trusted to the app: this refund is recorded (idempotent per book, the same row /refund writes), then the month counted
       await env.DB.prepare("INSERT OR IGNORE INTO refunds (month, dev, book, ts) VALUES (?1, ?2, ?3, ?4)").bind(month, dev, b.book, Date.now()).run();
       const n = (await env.DB.prepare("SELECT COUNT(*) AS n FROM refunds WHERE month = ?1 AND dev = ?2").bind(month, dev).first()).n;
-      if (n > Number(env.REFUND_MONTH ?? 3)) return json({ error: "limit" }, 429);
+      // the count is per book id, which the app picks: a second purchase under a book already refunded this way is refused
+      const again = await env.DB.prepare("SELECT 1 AS n FROM purchases WHERE dev = ?1 AND book = ?2 AND token != ?3 AND state = 'refunded' AND reason = 'user'").bind(dev, b.book, b.token).first();
+      if (n > Number(env.REFUND_MONTH ?? 3) || again) return json({ error: "limit" }, 429);
     } else if (b.reason === "lost") {
       // the book is gone from the phone (reinstalled, or an old version deleted it unrefunded): not one of the person's own
       // refunds, so a count of its own. Same table under "lost|<month>", by refund time and per order (not per
