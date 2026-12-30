@@ -186,8 +186,8 @@ async function finishJob(env, counts, row, out, knownBilling) {
   if (won && knownBilling) await counts.settle(row.month, -row.reserved);
 }
 
-/** OpenAI refuses every request until the operator acts (no balance, a spend limit, a bad key), unlike a passing rate limit. */
-export const aiRefuses = (status, detail) => status === 401 || status === 429 &&
+/** OpenAI refuses every request until the operator acts (no balance, a spend limit, a bad key, no access, a retired model), unlike a passing rate limit. */
+export const aiRefuses = (status, detail) => [401, 403, 404].includes(status) || status === 429 &&
   (detail.type === "insufficient_quota" || /quota|credit_balance|(spend|usage)_limit_exceeded/.test(detail.code || ""));
 const downKey = (ms = Date.now()) => `x|${kst(ms).slice(0, 13)}`;
 /** Seen refusing in this clock hour or the last one: no new book is sold meanwhile, and selling opens again by itself. */
@@ -354,7 +354,8 @@ export async function handle(req, env, ctx, counts) {
     const down = await aiDown(counts);
     return json({ month, spentCents: Math.round(mills / 10), capCents, dayFull, capHit: down || dayFull || mills + BOOK_ROOM > capCents * 10,
       aiDown: down, refundStuck: await stuckRefunds(env),
-      offToday: await counts.get(`of|${now.slice(0, 10)}`), reportsToday: await counts.get(`rp|${now.slice(0, 10)}`) });
+      offToday: await counts.get(`of|${now.slice(0, 10)}`), reportsToday: await counts.get(`rp|${day}`),
+      reportsYesterday: await counts.get(`rp|${kst(Date.now() - 86400_000).slice(0, 10)}`) });   // one sent just before midnight
   }
   if (req.method === "GET" && url.pathname === "/orders") {   // ?from&to (ms): sales counts for the operator's weekly summary, behind a key of its own
     if (env.LIMIT && !(await env.LIMIT.limit({ key: `orders|${req.headers.get("cf-connecting-ip") || "?"}` })).success) return json({ error: "slow" }, 429);

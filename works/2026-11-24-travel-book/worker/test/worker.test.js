@@ -74,7 +74,7 @@ test("/usage: capHit follows today's numbers, so raising the ceiling or a new da
   const usage = async () => { const r = await handle(new Request("https://w/usage"), env, {}, counts); return { status: r.status, body: await r.json() }; };
   const before = await usage();
   assert.equal(before.status, 200);
-  assert.deepEqual(Object.keys(before.body).sort(), ["aiDown", "capCents", "capHit", "dayFull", "month", "offToday", "refundStuck", "reportsToday", "spentCents"]);
+  assert.deepEqual(Object.keys(before.body).sort(), ["aiDown", "capCents", "capHit", "dayFull", "month", "offToday", "refundStuck", "reportsToday", "reportsYesterday", "spentCents"]);
   assert.equal(before.body.capHit, false);
   env.MONTH_CENTS = "1";
   await call({ images: imgs(5) });
@@ -849,7 +849,8 @@ test("OpenAI out of money or with a bad key: the job answers off (the app refund
   assert.equal((await result()).body.error, "upstream");
   assert.equal((await usage()).capHit, false);
   for (const [status, error] of [[429, { type: "insufficient_quota", code: "credit_balance_exhausted" }],
-    [429, { type: "x", code: "project_spend_limit_exceeded" }], [401, { type: "invalid_request_error", code: "invalid_api_key" }]]) {
+    [429, { type: "x", code: "project_spend_limit_exceeded" }], [401, { type: "invalid_request_error", code: "invalid_api_key" }],
+    [403, { type: "x", code: "unsupported_country_region_territory" }], [404, { type: "invalid_request_error", code: "model_not_found" }]]) {
     db.exec("DELETE FROM jobs; DELETE FROM counts");
     calls.length = 0;
     env.fetchModel = refuse(status, error);
