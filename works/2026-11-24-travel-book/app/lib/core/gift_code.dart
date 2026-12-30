@@ -4,6 +4,7 @@
 const giftAlphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0 O 1 I
 const giftCodeTemplate = 'K7Q-4MX'; // the faded shape in the empty field
 const reportUrl = 'mailto:dotconnects.lab@gmail.com?subject=%EC%97%AC%ED%96%89%20%ED%95%9C%20%EA%B6%8C%20%EB%AC%B8%EC%A0%9C%20%EC%8B%A0%EA%B3%A0';
+const storeUrl = 'https://play.google.com/store/apps/details?id=kr.dot.tripbook';
 const privacyUrl = 'https://dot-connects.github.io/dot-lab/works/2026-11-24-travel-book/page/privacy.html';
 const playUrl = 'https://play.google.com/store/apps/details?id=kr.dot.tripbook';
 

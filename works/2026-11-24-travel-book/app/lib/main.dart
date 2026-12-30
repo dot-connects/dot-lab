@@ -378,6 +378,7 @@ class _RootState extends State<_Root> with WidgetsBindingObserver {
           onBack: Navigator.of(c).pop,
           onAccess: g.openSettings,
           onTerms: () => openUrl(privacyUrl),
+          onRate: () => openUrl(storeUrl),
           onReport: () => openUrl(reportUrl),
           onLab: kLab ? _shareLab : null,
         ),

@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/library.dart';
 import 'gift_arrival.dart';
+import 'price_sheet.dart' show priceHint;
 import 'tokens.dart';
 
 /// The mode button walks these in order: 진열 -> 연도 -> 한 권씩 -> 진열.
@@ -371,7 +372,7 @@ class _ShelfState extends State<Shelf> {
       );
 
   static Widget _hint({TextAlign align = TextAlign.start}) =>
-      Text(freeBooks > 0 ? '최근 여행을 먼저 찾아 보여 드려요.\n날짜를 직접 골라도 돼요.\n처음 $freeBooks권은 무료예요.' : '최근 여행을 먼저 찾아 보여 드려요.\n날짜를 직접 골라도 돼요.', textAlign: align, style: ui(13.5, color: C.body, h: 1.6));
+      Text(freeBooks > 0 ? '최근 여행을 먼저 찾아 보여 드려요.\n날짜를 직접 골라도 돼요.\n처음 $freeBooks권은 무료예요.' : '최근 여행을 먼저 찾아 보여 드려요.\n날짜를 직접 골라도 돼요.\n$priceHint', textAlign: align, style: ui(13.5, color: C.body, h: 1.6));
 
   Widget _empty() => LayoutBuilder(builder: (context, c) {
         final w = _shelfBook(c.maxWidth);
@@ -453,7 +454,7 @@ class _ShelfState extends State<Shelf> {
         ]),
         Padding(
           padding: const EdgeInsets.fromLTRB(22, 26, 22, 0),
-          child: Text(freeBooks > 0 ? '다녀온 순서대로 해마다 쌓여요.\n처음 $freeBooks권은 무료예요.' : '다녀온 순서대로 해마다 쌓여요.', style: ui(13.5, color: C.body, h: 1.6)),
+          child: Text(freeBooks > 0 ? '다녀온 순서대로 해마다 쌓여요.\n처음 $freeBooks권은 무료예요.' : '다녀온 순서대로 해마다 쌓여요.\n$priceHint', style: ui(13.5, color: C.body, h: 1.6)),
         ),
       ]);
 

@@ -7,6 +7,8 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../core/library.dart' show freeBooks;
+import 'price_sheet.dart' show priceLine;
 import 'tokens.dart';
 import 'widgets.dart';
 
@@ -195,6 +197,7 @@ class _OnboardingState extends State<Onboarding> with TickerProviderStateMixin {
                                   Text(c.$1, style: ui(25, w: FontWeight.w700, h: 1.28).copyWith(letterSpacing: -.5)),
                                   const SizedBox(height: 10),
                                   Text(kw(c.$2), style: ui(14, color: C.body, h: 1.6)),
+                                  if (k == 2 && freeBooks == 0) Padding(padding: const EdgeInsets.only(top: 10), child: Text(kw(priceLine), style: ui(13, w: FontWeight.w600, h: 1.5))),
                                 ]),
                               ),
                             ),

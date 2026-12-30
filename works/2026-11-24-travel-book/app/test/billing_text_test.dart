@@ -37,6 +37,8 @@ void main() {
         expect(find.textContaining('처음 $freeBooks권은 무료예요'), findsOneWidget);
       } else {
         expect(find.textContaining('무료'), findsNothing);
+        expect(find.textContaining('1권 1,500원이에요'), findsOneWidget);
+        expect(find.textContaining('한 달 3번까지'), findsOneWidget);
       }
     }
     if (freeBooks > 0) {

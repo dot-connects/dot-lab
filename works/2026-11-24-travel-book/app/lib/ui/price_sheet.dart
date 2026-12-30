@@ -7,6 +7,10 @@ import 'widgets.dart';
 
 const bookPrice = '1,500원';
 
+/// Said before anything is made (operator 12-30): the empty shelf and the last intro slide. 3 = the Worker's refunds a month.
+const priceHint = '1권 $bookPrice이에요.\n마음에 안 들면 전액 환불돼요(한 달 3번까지).';
+const priceLine = '1권 $bookPrice · 마음에 안 들면 전액 환불(한 달 3번까지)';
+
 /// Show with showSheet(context, (_) => PriceSheet(...)).
 class PriceSheet extends StatelessWidget {
   final String line; // "경주 10월 3–4일 · 약 16쪽"
