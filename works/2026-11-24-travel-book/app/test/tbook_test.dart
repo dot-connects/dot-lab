@@ -10,6 +10,7 @@ import 'package:tripbook/core/book.dart';
 import 'package:tripbook/core/edit.dart';
 import 'package:tripbook/core/library.dart';
 import 'package:tripbook/core/models.dart';
+import 'package:tripbook/core/plan_check.dart';
 import 'package:tripbook/core/tbook.dart';
 
 Candidate _c(String id, {bool video = false}) => Candidate(
@@ -73,7 +74,54 @@ void main() {
     }
     expect(Book.fromJson(jsonDecode(File('$dest/book.json').readAsStringSync()) as Map<String, dynamic>).gifted, isTrue);
     expect(Directory('${root.path}/recv9.incoming').existsSync(), isFalse);
-    expect(await tbookSize(d), 2000 * 3 + 3000);
+    expect(await tbookSize(b, d), 2000 * 3 + 3000);
+  });
+
+  test('privacy: a photo or video taken out of the book does not travel, and neither do places or the giver\'s notes', () async {
+    final b = _book()
+      ..map = {'pts': [[33.1, 126.1]]}
+      ..mustInclude = {'gone'}
+      ..texts = {'short': const WriteResult(['제주'], {'gone': '뺀 사진 글'}, {'2026-06-12': '첫날'}, '일기')}
+      ..clips = [const Clip('v1', 4000, 8000), const Clip('gone', 0, 3000)];
+    b.opts
+      ..who = '연인·부부'
+      ..about = '기념일 여행';
+    b.pool.addAll([
+      Candidate(Shot(id: 'gone', utc: DateTime.utc(2026, 6, 12, 2), lat: 33.123456, lng: 126.123456, relPath: 'DCIM/Secret/'), sharp: 1, luma: 1, dhash: 1, local: DateTime(2026, 6, 12, 11)),
+      Candidate(Shot(id: 'p3', utc: DateTime.utc(2026, 6, 12, 3), lat: 33.654321, lng: 126.654321, relPath: 'DCIM/Secret/'), sharp: 1, luma: 1, dhash: 1, local: DateTime(2026, 6, 12, 12)),
+    ]);
+    b.pages.last.ids.add('p3');
+    b.cover = 'gone'; // the cover photo was swapped
+    final d = await _dir(b);
+    for (final n in ['img/gone.jpg', 'vid/gone.mp4', 'img/p3.jpg']) {
+      await File('${d.path}/$n').create(recursive: true).then((f) => f.writeAsBytes(List.filled(50, 1)));
+    }
+    final r = readTbook(await packTbook(book: b, bookDir: d, out: File('${tmp.path}/p.tbook')));
+    await r.close();
+    expect([for (final f in r.media) f.name], ['img/p1.jpg', 'img/p2.jpg', 'img/p3.jpg', 'img/v1.jpg', 'vid/v1.mp4']);
+    expect(r.book.cover, 'p1');
+    final raw = jsonEncode(giftJson(b));
+    for (final s in ['gone', 'Secret', '33.', '126.', '뺀 사진 글', '일기', '기념일', '연인']) {
+      expect(raw.contains(s), isFalse, reason: s);
+    }
+    // a book with a 다닌 길 page shows the route: its places travel, still only for photos the book has
+    b.pages = [b.pages.first, PageSpec('a/route', b.pages.last.ids)];
+    final shown = jsonEncode(giftJson(b));
+    expect((shown.contains('33.654321'), shown.contains('33.123456'), shown.contains('"pts"')), (true, false, true));
+  });
+
+  test('privacy: the place inside a clip is blanked, the rest of the file stays', () async {
+    final place = ascii.encode('+33.4500+126.5600/');
+    List<int> box(List<int> type, List<int> body) => [...(ByteData(4)..setUint32(0, 8 + body.length)).buffer.asUint8List(), ...type, ...body];
+    final xyz = box([0xA9, 0x78, 0x79, 0x7A], [0, place.length, 0x15, 0xC7, ...place]);
+    final head = box(ascii.encode('ftyp'), ascii.encode('isom')), tail = box(ascii.encode('mdat'), [0xA9, 0x78, 0x79, 0x7A, 1, 2, 3, 4, 5, 6, 7, 8, 9, 9]);
+    final b = _book(), d = await _dir(b);
+    await File('${d.path}/vid/v1.mp4').writeAsBytes([...head, ...xyz, ...tail]);
+    final r = readTbook(await packTbook(book: b, bookDir: d, out: File('${tmp.path}/v.tbook')));
+    final got = r.media.firstWhere((f) => f.name == 'vid/v1.mp4').content;
+    await r.close();
+    expect(got, [...head, 0, 0, 0, xyz.length, ...ascii.encode('free'), ...List.filled(xyz.length - 8, 0), ...tail]);
+    expect(await File('${d.path}/vid/v1.mp4').readAsBytes(), [...head, ...xyz, ...tail], reason: 'the giver\'s own clip is untouched');
   });
 
   test('a locked preview or a gifted book cannot be gifted', () async {

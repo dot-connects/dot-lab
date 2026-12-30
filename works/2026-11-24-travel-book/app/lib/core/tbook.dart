@@ -4,6 +4,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:typed_data';
 
 import 'package:archive/archive_io.dart';
 import 'package:image/image.dart' as img;
@@ -40,8 +41,12 @@ class TbookError implements Exception {
 
 final _mediaName = RegExp(r'^(img/[\w-]{1,80}\.jpg|vid/[\w-]{1,80}\.mp4)$');
 
-/// The media files of [dir] that travel, as (name in the zip, file).
-Future<List<(String, File)>> tbookMedia(Directory dir, {Set<String>? ids}) async {
+/// The photos and videos the book's pages show. Swapped-out and removed ones stay in the book's folder, so a gift must pick.
+Set<String> shownIds(Book b) => {for (final p in b.pages) ...p.ids};
+
+/// The media files of [dir] that travel with [b], as (name in the zip, file): only what its pages show.
+Future<List<(String, File)>> tbookMedia(Book b, Directory dir) async {
+  final shown = {for (final id in shownIds(b)) fileIdOf(id)};
   final out = <(String, File)>[];
   for (final sub in const ['img', 'vid']) {
     final d = Directory('${dir.path}/$sub');
@@ -50,6 +55,7 @@ Future<List<(String, File)>> tbookMedia(Directory dir, {Set<String>? ids}) async
       if (e is! File) continue;
       final name = e.uri.pathSegments.last;
       if (name.endsWith('.orig.mp4') || name.endsWith('.part')) continue; // a gifted book's source clip stays home
+      if (!shown.contains(name.replaceFirst(RegExp(r'\.\w+$'), ''))) continue;
       out.add(('$sub/$name', e));
     }
   }
@@ -57,10 +63,26 @@ Future<List<(String, File)>> tbookMedia(Directory dir, {Set<String>? ids}) async
   return out;
 }
 
+/// Blanks the place a phone's camera wrote into an mp4 (the `©xyz` box, "+33.4500+126.5600/"; the cutter copies it into the
+/// clip). In place and the same length, so nothing else in the file moves. True when there was one.
+bool scrubPlace(Uint8List mp4) {
+  var found = false;
+  for (var i = 4; i + 12 < mp4.length; i++) {
+    if (mp4[i] != 0xA9 || mp4[i + 1] != 0x78 || mp4[i + 2] != 0x79 || mp4[i + 3] != 0x7A) continue;
+    final size = ByteData.sublistView(mp4, i - 4, i).getUint32(0), end = i - 4 + size;
+    final sign = mp4[i + 8]; // after the text's length and language, two bytes each
+    if (size < 16 || size > 128 || end > mp4.length || (sign != 0x2B && sign != 0x2D)) continue;
+    mp4.setAll(i, ascii.encode('free')); // a box every reader skips
+    mp4.fillRange(i + 4, end, 0);
+    found = true;
+  }
+  return found;
+}
+
 /// Bytes the gift would take as it is stored.
-Future<int> tbookSize(Directory dir) async {
+Future<int> tbookSize(Book b, Directory dir) async {
   var n = 0;
-  for (final (_, f) in await tbookMedia(dir)) {
+  for (final (_, f) in await tbookMedia(b, dir)) {
     n += await f.length();
   }
   return n;
@@ -71,19 +93,34 @@ Future<int> tbookSize(Directory dir) async {
 Map<String, dynamic> giftJson(Book b, {String? giver}) {
   final j = jsonDecode(jsonEncode(b.toJson())) as Map<String, dynamic>;
   // only the photos the book shows travel: the pool also holds the time and place of every other photo of the trip
-  final used = {for (final p in b.pages) ...p.ids};
+  final used = shownIds(b);
   j['pool'] = [for (final p in j['pool'] as List) if (used.contains(((p as Map)['shot'] as Map)['id'])) p];
   // nothing else may point at the photos left behind: the receiver's 처음대로 is the book as it was given
   j['original'] = j['pages'];
   j['spare'] = const <Object>[];
   if (j['picks'] is List) j['picks'] = [for (final p in j['picks'] as List) if (p is Map && used.contains(p['id'])) p];
-  final len = {for (final c in b.clips) c.id: c.endMs - c.startMs};
+  final len = {for (final c in b.clips) if (used.contains(c.id)) c.id: c.endMs - c.startMs};
+  // where the photos were taken travels only when the book itself shows it (a 다닌 길 page draws the route and its pins)
+  final route = b.pages.any((p) => p.layout.contains('/route'));
+  if (!route) j.remove('map');
   for (final p in j['pool'] as List) {
     final shot = (p as Map<String, dynamic>)['shot'] as Map<String, dynamic>;
+    if (!route) shot['lat'] = shot['lng'] = null;
+    shot['rel'] = ''; // the folder on the giver's phone
     final l = len[shot['id']];
     if (l != null) shot['dur'] = l;
   }
   j['clips'] = [for (final e in len.entries) {'id': e.key, 'startMs': 0, 'endMs': e.value, 'file': null}];
+  if (!used.contains(j['cover'])) j['cover'] = used.firstOrNull; // the shelf shows it until the cover page is drawn
+  // what the giver typed or the AI wrote for photos left out stays home; the pages carry their own text
+  j['texts'] = {for (final e in b.texts.entries) e.key: {'titles': e.value.titles, 'captions': const <String, String>{}, 'chapterLines': const <String, String>{}, 'essay': ''}};
+  j
+    ..['pickLines'] = const <String, String>{}
+    ..['must'] = const <String>[]
+    ..['groups'] = const <Object>[];
+  (j['opts'] as Map<String, dynamic>)
+    ..['who'] = null
+    ..['about'] = '';
   for (final k in ['job', 'pickJob', 'aiError', 'aiPicksReady', 'aiPagesReady', 'nextPendingAt', 'purchaseToken']) {
     j.remove(k);
   }
@@ -105,7 +142,7 @@ Map<String, dynamic> giftJson(Book b, {String? giver}) {
 Future<File> packTbook({required Book book, required Directory bookDir, required File out, String? giver, bool shrink = false}) async {
   if (!book.unlocked || !book.written) throw const TbookError('받은 책만 선물할 수 있어요');
   if (book.gifted) throw const TbookError('선물 받은 책은 다시 선물할 수 없어요');
-  final media = await tbookMedia(bookDir);
+  final media = await tbookMedia(book, bookDir);
   final tmp = shrink ? await Directory.systemTemp.createTemp('tbook') : null;
   final enc = ZipFileEncoder();
   try {
@@ -118,6 +155,13 @@ Future<File> packTbook({required Book book, required Directory bookDir, required
     // a smaller version: all the photos in one background isolate (one core for a while, never the UI thread)
     final small = shrink ? await _shrinkAll([for (final (n, f) in media) if (n.startsWith('img/')) (n, f.path)], tmp!.path) : const <String, String>{};
     for (final (name, f) in media) {
+      if (name.startsWith('vid/')) {
+        final clip = await f.readAsBytes();
+        if (scrubPlace(clip)) {
+          enc.addArchiveFile(ArchiveFile.bytes(name, clip)..compression = CompressionType.none);
+          continue;
+        }
+      }
       await enc.addFile(small[name] == null ? f : File(small[name]!), name, 0); // jpg and mp4 are compressed already: stored
     }
     await enc.close();

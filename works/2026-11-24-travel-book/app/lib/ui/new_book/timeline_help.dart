@@ -50,7 +50,7 @@ class TimelineHelpScreen extends StatelessWidget {
     return NbScaffold(
       onBack: onBack,
       title: '구글 타임라인 넣기',
-      lead: '다닌 길이 지도 쪽에 들어가요. 구글 지도에서 파일을 한 번 내보내야 해요.',
+      lead: '위치가 안 든 사진도 찍은 시각으로 장소를 찾아요. 구글 지도에서 파일을 한 번 내보내야 해요.',
       body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         step(menu(const ['소리', '위치', '배터리'], '위치'), 1, '폰 설정 → 위치 → 위치 서비스 → 타임라인'),
         step(menu(const ['자동 삭제', '내보내기', '백업'], '내보내기'), 2, '[타임라인 데이터 내보내기]를 누르고 저장할 곳을 골라요'),

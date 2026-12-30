@@ -534,7 +534,7 @@ class Pipeline {
     await pickJobs.writeAsString(jsonEncode(savedJobs), flush: true);
     final pickDeadline = DateTime.now().add(waitWindow);
     var notifiedRetry = false;
-    Future<AiResult> startPick() => ai.pick(images, [for (final c in sent) shot(c)], job: pickJob,
+    Future<AiResult> startPick() => ai.pick(images, [for (final c in sent) shot(c)], job: pickJob, paid: purchaseToken,
         notes: noteList, opts: opts.toJson(), mustInclude: [for (final c in mustC) c.id], target: target, highlights: highlights,
         onRetry: () {
           if (notifiedRetry) return;
@@ -668,7 +668,7 @@ class Pipeline {
           if (jpg != null) images.add(AiImage(c.id, jpg));
         }
       }
-      r = await ai.pick(images, [for (final c in sent) _aiShot(c)], job: b.pickJob!,
+      r = await ai.pick(images, [for (final c in sent) _aiShot(c)], job: b.pickJob!, paid: b.purchaseToken,
           opts: b.opts.toJson(), mustInclude: b.mustInclude.toList(), target: lengthTarget[b.opts.length] ?? 32);
     }
     if (r is! AiOk || r.body['status'] == 'pending' || r.body['picks'] is! List || (r.body['picks'] as List).length < 5) return false;
@@ -954,7 +954,7 @@ class Pipeline {
     Future<AiResult> run({List<String>? fix, Map<String, dynamic>? prev}) => _job(
         b,
         (job) async => ai.layout(await previews(), shots,
-            job: job, theme: theme, catalog: layoutCatalog(defs, notes: hasNotes, cover: coverId()), rules: rules.toJson(picked.length, b.opts.length), scenes: outlineJson(scenes), notes: _notes(notes),
+            job: job, paid: b.purchaseToken, theme: theme, catalog: layoutCatalog(defs, notes: hasNotes, cover: coverId()), rules: rules.toJson(picked.length, b.opts.length), scenes: outlineJson(scenes), notes: _notes(notes),
             opts: {...b.opts.toJson(), if (byId.containsKey(b.cover)) 'cover': b.cover}, mustInclude: [for (final id in b.mustInclude) if (byId.containsKey(id)) id], fix: fix, prev: prev));
     await previews();
     final readable = {for (final image in images!) image.id};

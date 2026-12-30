@@ -4,7 +4,7 @@ import 'package:tripbook/core/gift_code.dart';
 
 void main() {
   const msg = '여행 책 「캐나다」를 선물해요.\n선물 코드: K7Q-4MX\n여행 한 권 앱의 [선물 받기]에 코드를 넣어 주세요. (12월 11일까지)\n'
-      '앱이 없다면 여기서 받아 주세요.\nhttps://play.google.com/store/apps/details?id=kr.dot.tripbook';
+      '앱이 없다면 여기서 받아 주세요.\nhttps://play.google.com/store/apps/details?id=kr.dot.tripbook&referrer=utm_source%3Dgift';
 
   test('normalize: any case, dash or spaces; exactly 6 characters of the alphabet', () {
     expect(normalizeGiftCode('K7Q-4MX'), 'K7Q4MX');

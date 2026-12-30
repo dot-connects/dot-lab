@@ -89,7 +89,7 @@ class AiClient {
   bool get configured => url.isNotEmpty && token.isNotEmpty;
 
   Future<AiResult> pick(List<AiImage> images, List<AiShot> shots,
-          {required String job, List<Map<String, String?>> notes = const [],
+          {required String job, String? paid, List<Map<String, String?>> notes = const [],
           void Function()? onRetry,
           Map<String, Object?> opts = const {},
           List<String> mustInclude = const [],
@@ -99,7 +99,7 @@ class AiClient {
         'job': job,
         'images': images, 'shots': shots, 'notes': notes, 'opts': opts, 'mustInclude': mustInclude, if (target > 0) 'target': target,
         'highlights': ?highlights,
-      }, onRetry: onRetry);
+      }, onRetry: onRetry, paid: paid);
 
   /// The first, wide look: up to 100 small previews tagged by a small model ({tags: [{n, k, p, s, e}]}, n = index).
   Future<AiResult> scout(List<AiImage> images, List<AiShot> shots, {Map<String, Object?> opts = const {}}) =>
@@ -113,7 +113,7 @@ class AiClient {
   /// Starts a server job named [job] and answers at once ({status: pending}); the plan comes from [result].
   /// The same [job] twice never calls the model twice. [fix]/[prev] = one more try after checkLayout found problems.
   Future<AiResult> layout(List<AiImage> images, List<AiShot> shots,
-          {required String job,
+          {required String job, String? paid,
           required String theme,
           required List<Map<String, Object>> catalog,
           required Map<String, Object> rules,
@@ -129,7 +129,7 @@ class AiClient {
         if (scenes.isNotEmpty) 'scenes': scenes,
         if (mustInclude.isNotEmpty) 'mustInclude': mustInclude,
         'fix': ?fix, 'prev': ?prev,
-      });
+      }, paid: paid);
 
   /// The layout job's state: {status: pending} | the plan {title, plan, pages} | {error} (AiFailed).
   Future<AiResult> result(String job) => _post('/result', {'job': job});
@@ -166,6 +166,9 @@ class AiClient {
   Future<bool> refund(String device, String book, List<String> chips, String text) async =>
       await _post('/refund', {'device': device, 'book': book, 'chips': chips, 'text': text}) is AiOk;
 
+  /// 문제 신고: a reason key and a note, nothing about the phone or the book; false when it did not arrive.
+  Future<bool> report(String reason, String text) async => await _post('/report', {'reason': reason, 'text': text}) is AiOk;
+
   /// Tells the server this phone's written [books] (already-known ones change nothing) and returns how many books the
   /// phone has ever made, or null when the server cannot be reached. Free books are counted by this, so deleting a
   /// book or reinstalling the app never gives one back.
@@ -174,7 +177,8 @@ class AiClient {
     return r is AiOk && r.body['made'] is int ? r.body['made'] as int : null;
   }
 
-  Future<AiResult> _post(String path, Map<String, Object?> body, {void Function()? onRetry}) async {
+  /// [paid] = the purchase of the book being made: the Worker can then answer paid books only (REQUIRE_PAID).
+  Future<AiResult> _post(String path, Map<String, Object?> body, {void Function()? onRetry, String? paid}) async {
     if (!configured) return const AiFailed('not configured', notSent: true);
     // only the job calls wait out the full window; the rest give up after a minute so one offline step cannot stack waits
     final long = path == '/pick' || path == '/layout' || path == '/result';
@@ -192,7 +196,7 @@ class AiClient {
         final remaining = deadline.difference(DateTime.now());
         final r = await (own ?? _http).post(Uri.parse('$url$path'),
             headers: {'content-type': 'application/json', 'x-app-token': token,
-              if (path == '/pick' || path == '/layout') 'connection': 'close'}, body: payload)
+              if (path == '/pick' || path == '/layout') ...{'connection': 'close', 'x-paid': ?paid}}, body: payload)
           .timeout(remaining < const Duration(seconds: 300) ? remaining : const Duration(seconds: 300));
         Map<String, dynamic>? j;
         try {

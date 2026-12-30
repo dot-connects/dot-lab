@@ -86,6 +86,8 @@ class FakeSource implements Source {
 }
 
 class FakeAi implements AiClient {
+  @override
+  Future<bool> report(String reason, String text) async => true;
   AiResult Function(List<AiImage> images)? onPick;
   AiResult Function(List<AiImage> images, String shape)? onWrite;
   AiResult Function(List<AiImage> images)? onLayout;
@@ -96,7 +98,7 @@ class FakeAi implements AiClient {
 
   @override
   Future<AiResult> pick(List<AiImage> images, List<AiShot> shots,
-      {required String job, List<Map<String, String?>> notes = const [],
+      {required String job, String? paid, List<Map<String, String?>> notes = const [],
       void Function()? onRetry,
       Map<String, Object?> opts = const {},
       List<String> mustInclude = const [],
@@ -164,7 +166,7 @@ class FakeAi implements AiClient {
 
   @override
   Future<AiResult> layout(List<AiImage> images, List<AiShot> shots,
-      {required String job,
+      {required String job, String? paid,
       required String theme,
       required List<Map<String, Object>> catalog,
       required Map<String, Object> rules,

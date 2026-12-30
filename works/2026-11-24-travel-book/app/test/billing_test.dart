@@ -52,6 +52,9 @@ class FakeApi implements PurchaseApi {
   Future<int> refund(String device, String book, String token, String reason) async { refunded.add((device, book, token, reason)); return refundStatus; }
   @override
   Future<bool> confirm(String device, String book, String token) async { confirmed.add((book, token)); return confirmOk; }
+  List<({String book, String token})> openRows = [];
+  @override
+  Future<List<({String book, String token})>> open(String device) async => openRows;
 }
 
 class FakeSource implements PhoneSource {
@@ -72,6 +75,8 @@ class _PerBook implements PurchaseApi {
   }
   @override
   Future<bool> confirm(String device, String book, String token) => inner.confirm(device, book, token);
+  @override
+  Future<List<({String book, String token})>> open(String device) => inner.open(device);
 }
 
 PurchaseDetails _details(String product, PurchaseStatus status, [String token = '']) => PurchaseDetails(
@@ -117,6 +122,20 @@ void main() {
     expect(buyAnswer(_details('book_1', PurchaseStatus.error))?.status, BillingStatus.error);
     expect(buyAnswer(_details('book_1', PurchaseStatus.restored, 'old')), isNull);
     expect(buyAnswer(_details('other', PurchaseStatus.purchased, 'tok')), isNull);
+  });
+
+  test('installed again: the Worker\'s open purchases become a credit, or go back when their book is gone', () async {
+    final kept = Book(id: 'kept', from: DateTime(2026, 6, 12), to: DateTime(2026, 6, 14), opts: BookOptions(), theme: 'a', pool: [], picks: [], purchaseToken: 't.kept');
+    await app.store.save(kept);
+    await app.store.save(Book(id: 'open', from: DateTime(2026, 6, 12), to: DateTime(2026, 6, 14), opts: BookOptions(), theme: 'a', pool: [], picks: [], purchaseToken: 't.open', unlocked: true));
+    app.prefs.pendingConfirms.add({'book': 'told', 'token': 't.told'}); // confirmed on the phone, the Worker does not know yet
+    api.confirmOk = false;
+    api.openRows = [(book: 'credit', token: 't.credit'), (book: 'gone', token: 't.gone'), (book: 'kept', token: 't.kept'), (book: 'told', token: 't.told'), (book: 'open', token: 't.open')];
+    await app.startBilling();
+    expect(app.prefs.creditTokens, ['t.credit']);
+    expect(api.refunded, [('a1b2c3d4e5f60718', 'gone', 't.gone', 'lost')]); // not one of the person's own monthly refunds
+    expect(api.confirmed.contains(('open', 't.open')), isTrue); // unlocked here, the Worker had not heard
+    expect(api.confirmed.contains(('kept', 't.kept')), isFalse);
   });
 
   test('free skips billing; paid verifies, consumes and persists its book token', () async {

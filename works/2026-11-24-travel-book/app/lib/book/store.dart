@@ -23,6 +23,8 @@ class BookStore {
     await tmp.rename('${d.path}/book.json');
   }
 
+  bool has(String id) => File('${dir(id).path}/book.json').existsSync();
+
   Future<Book?> load(String id) async {
     final f = File('${dir(id).path}/book.json');
     if (!await f.exists()) return null;

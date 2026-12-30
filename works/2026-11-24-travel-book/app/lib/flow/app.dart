@@ -73,7 +73,37 @@ class App {
     }
     await retryRefunds();
     await retryConfirms();
+    await _recoverPurchases();
     await billing.restore();
+  }
+
+  /// The app was deleted and installed again (or its data cleared): the money is on the Worker but this phone forgot it.
+  /// A purchase waiting for a book is a credit again; one whose book is gone goes back
+  /// (reason "lost": a small monthly count of its own, as the Worker cannot tell a lost preview from a book confirmed offline).
+  Future<void> _recoverPurchases() async {
+    final device = (await billingDeviceId())?.toLowerCase();
+    if (device == null) return;
+    var refunds = false, confirms = false;
+    for (final o in await purchases.open(device)) {
+      final known = prefs.creditTokens.contains(o.token) || prefs.pendingCharges.containsValue(o.token) || _charged.containsValue(o.token) ||
+          prefs.pendingRefunds.any((r) => r['token'] == o.token) || prefs.pendingConfirms.any((r) => r['token'] == o.token);
+      if (known) continue;
+      if (o.book == 'credit') {
+        prefs.creditTokens.add(o.token);
+        prefs.save();
+      } else if (!store.has(o.book)) {
+        prefs.pendingRefunds.add({'book': o.book, 'token': o.token, 'reason': 'lost'});
+        prefs.save();
+        refunds = true;
+      } else if ((await store.load(o.book))?.unlocked ?? false) {
+        // confirmed, but the app died before that was queued: told now, or deleting the book later would refund it
+        prefs.pendingConfirms.add({'book': o.book, 'token': o.token});
+        prefs.save();
+        confirms = true;
+      }
+    }
+    if (refunds) await retryRefunds();
+    if (confirms) await retryConfirms();
   }
 
   Future<void> _restorePurchase(String token) async {
@@ -136,7 +166,6 @@ class App {
         return false;
       }
     }
-    // ponytail: credits live in prefs only (lost with the app's data); a server-side credit list (rows with book = credit) if that bites
     while (prefs.creditTokens.isNotEmpty) {
       final token = prefs.creditTokens.first;
       _holdCharge(book, token);

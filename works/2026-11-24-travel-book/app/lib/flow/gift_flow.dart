@@ -28,7 +28,7 @@ typedef _Made = ({String code, DateTime expires});
 Future<void> giftBook(BuildContext context, App app, Book b) async {
   if (!b.unlocked || !b.written) return toast(context, '받기를 마친 책만 선물할 수 있어요');
   if (b.gifted) return toast(context, '선물 받은 책은 다시 선물할 수 없어요');
-  final bytes = await tbookSize(app.store.dir(b.id));
+  final bytes = await tbookSize(b, app.store.dir(b.id));
   if (!context.mounted) return;
   final big = bytes > tbookWarnBytes, mb = (bytes / 1048576).ceil();
   final shelf = shelfOf(b, app.booksDir);

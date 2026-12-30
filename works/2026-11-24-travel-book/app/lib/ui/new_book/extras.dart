@@ -51,7 +51,7 @@ class ExtrasScreen extends StatelessWidget {
             draft.notes.isEmpty ? '글·파일·손글씨 사진. 넣으면 그 말투로 글을 써요' : '${draft.notes.length}개 넣었어요', draft.notes.isNotEmpty, onNotes),
         const SizedBox(height: 8),
         _row(Icons.route_outlined, '구글 타임라인',
-            draft.timeline == null ? '다닌 길을 지도 쪽에. 내보내는 법은 그림으로 안내' : '넣었어요 · 다닌 길을 지도 쪽에', draft.timeline != null, onTimeline),
+            draft.timeline == null ? '위치가 안 든 사진의 장소 찾기. 내보내는 법은 그림으로 안내' : '넣었어요 · 위치가 안 든 사진의 장소 찾기', draft.timeline != null, onTimeline),
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 14, 4, 0),
           child: Text(kw('사진 ${fmtInt(photos)}장에서 잘 나온 것을 골라 책을 만들어요. 다 되기까지 ${a + 2}~${b + 3}분쯤 걸리고, 나가 있어도 알려 드려요.'), style: ui(12, color: C.body, h: 1.55)),

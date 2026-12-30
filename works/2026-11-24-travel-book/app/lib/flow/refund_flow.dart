@@ -93,7 +93,7 @@ Future<void> _refund(BuildContext context, App app, Book b, ({List<String> chips
       builder: (c) => AlertDialog(
         backgroundColor: C.paper,
         title: Text('환불할 결제를 찾지 못했어요', style: ui(17, w: FontWeight.w800)),
-        content: Text('책을 지우면 환불받지 못해요. 설정의 문제 신고로 알려 주시면 확인해 드려요.', style: ui(13.5, color: C.body, h: 1.45)),
+        content: Text('책을 지우면 환불받지 못해요. 설정의 문제 신고에서 메일로 알려 주시면 확인해 드려요.', style: ui(13.5, color: C.body, h: 1.45)),
         actions: [
           TextButton(onPressed: () => Navigator.of(c).pop(false), child: const Text('책 그대로 두기')),
           TextButton(key: const ValueKey('delete-anyway'), onPressed: () => Navigator.of(c).pop(true), child: const Text('그래도 지우기')),

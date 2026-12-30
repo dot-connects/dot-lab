@@ -17,7 +17,7 @@ class SettingsScreen extends StatefulWidget {
   final VoidCallback onBack, onAccess;
   final VoidCallback? onTerms; // opens the privacy policy page
   final VoidCallback? onRate; // this app's Play page
-  final VoidCallback? onReport; // 문제 신고: an email about a wrong or harmful written line
+  final VoidCallback? onReport; // 문제 신고: a wrong or harmful written line (report_dialog.dart)
   final VoidCallback? onLab; // test builds only: share the last pick's previews and numbers
   const SettingsScreen({
     super.key,

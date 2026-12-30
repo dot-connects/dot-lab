@@ -32,6 +32,7 @@ import 'flow/refund_flow.dart' show deleteFromShelf;
 import 'pipeline.dart';
 import 'ui/gift_screens.dart' show askClipboardGift;
 import 'ui/onboarding.dart';
+import 'ui/report_dialog.dart';
 import 'ui/settings.dart';
 import 'ui/shelf.dart';
 import 'ui/tokens.dart';
@@ -379,7 +380,10 @@ class _RootState extends State<_Root> with WidgetsBindingObserver {
           onAccess: g.openSettings,
           onTerms: () => openUrl(privacyUrl),
           onRate: () => openUrl(storeUrl),
-          onReport: () => openUrl(reportUrl),
+          onReport: () async {
+            final sent = await showDialog<bool>(context: c, builder: (_) => ReportDialog(send: app.pipe.ai.report, onMail: () => openUrl(reportUrl)));
+            if (sent == true && c.mounted) toast(c, '알려 주셔서 고마워요. 확인할게요');
+          },
           onLab: kLab ? _shareLab : null,
         ),
       ));
