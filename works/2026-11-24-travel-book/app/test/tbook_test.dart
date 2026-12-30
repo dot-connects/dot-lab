@@ -108,6 +108,17 @@ void main() {
     expect(jsonEncode(giftJson(b)['pool']).contains('우리 동네'), isTrue);
     // a book with a 다닌 길 page shows the route: its places travel, still only for photos the book has
     b.pages = [b.pages.first, PageSpec('a/route', b.pages.last.ids)];
+    b.map = {
+      'pts': [[33.65432, 126.65432], [33.12346, 126.12346]], // p3's, and the one left out
+      'stops': [{'n': 1, 'lat': 33.6, 'lng': 126.6, 'label': 'x'}, {'n': 2, 'lat': 33.2, 'lng': 126.2, 'label': 'y'}],
+      'legs': [{'n': 1, 'pts': [[33.65432, 126.65432], [33.12346, 126.12346]]}, {'n': 2, 'pts': [[33.12346, 126.12346]]}],
+      'from': [37.56654, 126.97796],
+    };
+    final m = giftJson(b)['map'] as Map;
+    expect(m['pts'], [[33.6, 126.6], [33.2, 126.2]], reason: 'one shown photo is no line: the printed stops stand in');
+    expect([for (final l in m['legs'] as List) l['pts']], [[[33.65432, 126.65432]], [[33.2, 126.2]]]);
+    expect(m['from'], [38, 127], reason: 'home stays rough');
+    expect((b.map!['from'] as List).first, 37.56654, reason: "the giver's book is untouched");
     final shown = jsonEncode(giftJson(b));
     expect((shown.contains('33.654321'), shown.contains('33.123456'), shown.contains('"pts"')), (true, false, true));
   });

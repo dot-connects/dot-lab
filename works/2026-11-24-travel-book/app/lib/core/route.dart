@@ -73,7 +73,7 @@ Map<String, Object>? routeOf(List<Candidate> pool) {
   final step = math.max(1, (all.length / 300).ceil());
   List<List<double>> thin(List<(double, double)> ps, int max) {
     final st = math.max(1, (ps.length / max).ceil());
-    return [for (var i = 0; i < ps.length; i += st) [_r5(ps[i].$1), _r5(ps[i].$2)]];
+    return [for (var i = 0; i < ps.length; i += st) [r5(ps[i].$1), r5(ps[i].$2)]];
   }
 
   final named = [for (final (n, s) in stops.take(10).indexed) (n: n + 1, s: s)];
@@ -97,13 +97,13 @@ Map<String, Object>? routeOf(List<Candidate> pool) {
   }
 
   return {
-    'pts': [for (var i = 0; i < all.length; i += step) [_r5(all[i].$1), _r5(all[i].$2)]],
+    'pts': [for (var i = 0; i < all.length; i += step) [r5(all[i].$1), r5(all[i].$2)]],
     'stops': [
       for (final x in named)
-        {'lat': _r5(_centre(x.s.pts).$1), 'lng': _r5(_centre(x.s.pts).$2), 'n': x.n, 'label': x.s.label, 'sub': _days(x.s.days)},
+        {'lat': r5(_centre(x.s.pts).$1), 'lng': r5(_centre(x.s.pts).$2), 'n': x.n, 'label': x.s.label, 'sub': _days(x.s.days)},
     ],
     'visits': visits,
-    if (from != null && km(from, mid) > 300) 'from': [_r5(from.$1), _r5(from.$2)],
+    if (from != null && km(from, mid) > 300) 'from': [r5(from.$1), r5(from.$2)],
     'box': boxAround(all),
     'km': total.round(),
     'legs': [
@@ -137,7 +137,8 @@ String _days(Set<String> days) {
 (double, double) _centre(List<(double, double)> ps) =>
     (ps.map((p) => p.$1).reduce((a, b) => a + b) / ps.length, ps.map((p) => p.$2).reduce((a, b) => a + b) / ps.length);
 
-double _r5(double v) => (v * 1e5).roundToDouble() / 1e5;
+/// Five decimals, as the route keeps a position.
+double r5(double v) => (v * 1e5).roundToDouble() / 1e5;
 
 double _median(List<double> v) {
   final s = [...v]..sort();

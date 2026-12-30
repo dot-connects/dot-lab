@@ -10,6 +10,7 @@ import 'package:archive/archive_io.dart';
 import 'package:image/image.dart' as img;
 
 import 'book.dart';
+import 'route.dart' show r5;
 
 /// The newest gift file this app opens. A book with frames placed by hand (자유 다듬기) or a turned photo packs as 2:
 /// an older app cannot draw those and asks for an update; any other book stays 1.
@@ -88,6 +89,22 @@ Future<int> tbookSize(Book b, Directory dir) async {
   return n;
 }
 
+/// The route was drawn from every photo of the trip: the gift keeps the positions [shown] photos have, and the numbered
+/// stops the page prints. Where the trip started (often home) stays only as near as the small locator globe can show.
+void _giftMap(Map<String, dynamic> m, Set<(double, double)> shown) {
+  List kept(Object? pts) => [for (final p in pts as List? ?? const []) if (shown.contains(((p[0] as num).toDouble(), (p[1] as num).toDouble()))) p];
+  final at = {for (final s in m['stops'] as List? ?? const []) s['n']: [s['lat'], s['lng']]};
+  if (m['pts'] != null) {
+    final pts = kept(m['pts']);
+    m['pts'] = pts.length > 1 ? pts : at.values.toList(); // the page draws nothing with fewer than two
+  }
+  for (final l in m['legs'] as List? ?? const []) {
+    final pts = kept(l['pts']);
+    l['pts'] = pts.isEmpty ? [at[l['n']]] : pts;
+  }
+  if (m['from'] is List) m['from'] = [for (final v in m['from'] as List) (v as num).round()];
+}
+
 /// The book as the receiver gets it: unlocked, gifted, nothing of the giver's AI jobs, and each video reduced to the clip
 /// that travels (the original video is not in the file: its range is 0..clip length).
 Map<String, dynamic> giftJson(Book b, {String? giver}) {
@@ -103,6 +120,7 @@ Map<String, dynamic> giftJson(Book b, {String? giver}) {
   // where the photos were taken travels only when the book itself shows it (a 다닌 길 page draws the route and its pins)
   final route = b.pages.any((p) => p.layout.contains('/route'));
   if (!route) j.remove('map');
+  if (j['map'] case final Map<String, dynamic> m) _giftMap(m, {for (final c in b.pool) if (used.contains(c.id) && c.shot.lat != null && c.shot.lng != null) (r5(c.shot.lat!), r5(c.shot.lng!))});
   final printed = jsonEncode([for (final p in b.pages) p.text]);
   for (final p in j['pool'] as List) {
     final shot = (p as Map<String, dynamic>)['shot'] as Map<String, dynamic>;
