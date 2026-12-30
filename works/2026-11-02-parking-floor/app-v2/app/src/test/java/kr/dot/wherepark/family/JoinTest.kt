@@ -80,6 +80,8 @@ class JoinTest {
         assertTrue(FamilyRules.canRemove(plain, old, now))
         assertFalse(FamilyRules.canRemove(plain, old.copy(owner = true), now)) // the server refuses it: only the owner role moves on by leaving
         assertFalse(FamilyRules.canRemove(owner, owner, now))
+        assertTrue(FamilyRules.lastActive(old.copy(owner = true), now).endsWith(" · 방장")) // says why that idle row has no button
+        assertFalse("방장" in FamilyRules.lastActive(old, now))
     }
 
     private fun Prefs_clearFamily() { GroupStore.clear(ctx); assertFalse(GroupStore.joined(ctx)); Api.transport = net }

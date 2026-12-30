@@ -72,8 +72,7 @@ object FamilyRules {
     }
 
     fun lastActive(m: Member, nowMs: Long): String =
-        if (m.me) "이 폰" + (if (m.owner) " · 방장" else "")
-        else m.lastSeenMs?.let { "마지막 활동 " + ago(it, nowMs) } ?: "마지막 활동 모름"
+        (if (m.me) "이 폰" else m.lastSeenMs?.let { "마지막 활동 " + ago(it, nowMs) } ?: "마지막 활동 모름") + if (m.owner) " · 방장" else ""
 }
 
 /** Mockup .avatars span: 38 dp circle with the first two letters. */
