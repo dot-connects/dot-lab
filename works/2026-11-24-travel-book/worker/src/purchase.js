@@ -133,11 +133,12 @@ export async function handlePurchase(req, env, path, hashDevice, ctx) {
       if (n > Number(env.REFUND_MONTH ?? 3)) return json({ error: "limit" }, 429);
     } else if (b.reason === "lost") {
       // the book is gone from the phone (reinstalled, or an old version deleted it unrefunded): not one of the person's own
-      // refunds, so a count of its own. Same table under "lost|<month>", by refund time; the insert is the check (atomic)
+      // refunds, so a count of its own. Same table under "lost|<month>", by refund time and per order (not per
+      // book id, which the app picks); the insert is the check (atomic)
       const key = `lost|${month}`;
       await env.DB.prepare(`INSERT OR IGNORE INTO refunds (month, dev, book, ts) SELECT ?1, ?2, ?3, ?4
-        WHERE (SELECT COUNT(*) FROM refunds WHERE month = ?1 AND dev = ?2) < ?5`).bind(key, dev, b.book, Date.now(), Number(env.LOST_MONTH ?? 3)).run();
-      if (!await env.DB.prepare("SELECT 1 AS n FROM refunds WHERE month = ?1 AND dev = ?2 AND book = ?3").bind(key, dev, b.book).first()) return json({ error: "limit" }, 429);
+        WHERE (SELECT COUNT(*) FROM refunds WHERE month = ?1 AND dev = ?2) < ?5`).bind(key, dev, row.order_id, Date.now(), Number(env.LOST_MONTH ?? 3)).run();
+      if (!await env.DB.prepare("SELECT 1 AS n FROM refunds WHERE month = ?1 AND dev = ?2 AND book = ?3").bind(key, dev, row.order_id).first()) return json({ error: "limit" }, 429);
     } else {
       // ponytail: counted by purchase time (no refunded_at column), add one if the month edge ever matters
       const n = (await env.DB.prepare("SELECT COUNT(*) AS n FROM purchases WHERE dev = ?1 AND state = 'refunded' AND reason = 'auto' AND ts >= ?2")

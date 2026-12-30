@@ -968,4 +968,10 @@ test("lost books are refunded on a monthly count of their own, by refund time, a
   assert.equal(g.refunds, 3);
   assert.equal((await call({ device: d }, { path: "/refunds" })).body.refunds, 0);
   assert.equal(db.prepare("SELECT state FROM purchases WHERE token = 'l4'").get().state, "paid");
+  // several purchases under one book id use one place each
+  const e = "00bb00bb00bb00bb";
+  for (const t of ["m1", "m2", "m3", "m4"]) assert.equal((await buy(e, "same", t)).status, 200);
+  const st = [];
+  for (const t of ["m1", "m2", "m3", "m4"]) st.push((await giveBack(e, "same", t, "lost")).status);
+  assert.deepEqual(st, [200, 200, 200, 429]);
 });
