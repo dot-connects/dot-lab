@@ -424,8 +424,9 @@ export async function handle(req, env, ctx, counts) {
   if (kind === "layout" && ((asJob && !JOB.test(body.job)) || !Object.hasOwn(THEMES, body.theme) || !Array.isArray(body.catalog) || !body.catalog.length ||
     body.catalog.length > MAX_CATALOG || JSON.stringify(body.prev ?? null).length > MAX_PREV)) return json({ error: "body" }, 400);
   if (!env.OPENAI_KEY) return json({ error: "off" }, 503);
-  // off until the apps without the header (vc9 and older) are gone; then "1" = the two dear calls answer paid books only
-  if (env.REQUIRE_PAID === "1" && asJob && !(await isPaid(env, req.headers.get("x-paid")))) return json({ error: "unpaid" }, 402);
+  // off until the apps without the header (vc9 and older) are gone; then "1" = the two dear calls answer paid books only.
+  // Before turning it on: cap the jobs per purchase too (one paid token would otherwise open any number of calls)
+  if (env.REQUIRE_PAID === "1" && (kind === "pick" || kind === "layout") && !(await isPaid(env, req.headers.get("x-paid")))) return json({ error: "unpaid" }, 402);
   if (asJob) {   // idempotent: the same job never calls the model twice
     const row = await getJob(env.DB, body.job);
     if (row) return json(await queuedState(env, counts, row));

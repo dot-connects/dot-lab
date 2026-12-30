@@ -108,7 +108,7 @@ export async function handlePurchase(req, env, path, hashDevice, ctx) {
     return json({ open: rows.map(r => ({ book: r.book, token: r.token })) });
   }
   if (!DEVICE.test(b?.device) || !BOOK.test(b?.book) || !TOKEN.test(b?.token)) return json({ error: "body" }, 400);
-  if (path === "/purchase/refund" && b.reason !== "user" && b.reason !== "auto") return json({ error: "body" }, 400);
+  if (path === "/purchase/refund" && !["user", "auto", "lost"].includes(b.reason)) return json({ error: "body" }, 400);
   const dev = await hashDevice(b.device);
   // per phone, not per IP (a carrier NAT shares one IP among many phones)
   if (env.PURCHASE_LIMIT && !(await env.PURCHASE_LIMIT.limit({ key: dev })).success) return json({ error: "slow" }, 429);
@@ -131,6 +131,13 @@ export async function handlePurchase(req, env, path, hashDevice, ctx) {
       await env.DB.prepare("INSERT OR IGNORE INTO refunds (month, dev, book, ts) VALUES (?1, ?2, ?3, ?4)").bind(month, dev, b.book, Date.now()).run();
       const n = (await env.DB.prepare("SELECT COUNT(*) AS n FROM refunds WHERE month = ?1 AND dev = ?2").bind(month, dev).first()).n;
       if (n > Number(env.REFUND_MONTH ?? 3)) return json({ error: "limit" }, 429);
+    } else if (b.reason === "lost") {
+      // the book is gone from the phone (reinstalled, or an old version deleted it unrefunded): not one of the person's own
+      // refunds, so a count of its own. Same table under "lost|<month>", by refund time; the insert is the check (atomic)
+      const key = `lost|${month}`;
+      await env.DB.prepare(`INSERT OR IGNORE INTO refunds (month, dev, book, ts) SELECT ?1, ?2, ?3, ?4
+        WHERE (SELECT COUNT(*) FROM refunds WHERE month = ?1 AND dev = ?2) < ?5`).bind(key, dev, b.book, Date.now(), Number(env.LOST_MONTH ?? 3)).run();
+      if (!await env.DB.prepare("SELECT 1 AS n FROM refunds WHERE month = ?1 AND dev = ?2 AND book = ?3").bind(key, dev, b.book).first()) return json({ error: "limit" }, 429);
     } else {
       // ponytail: counted by purchase time (no refunded_at column), add one if the month edge ever matters
       const n = (await env.DB.prepare("SELECT COUNT(*) AS n FROM purchases WHERE dev = ?1 AND state = 'refunded' AND reason = 'auto' AND ts >= ?2")

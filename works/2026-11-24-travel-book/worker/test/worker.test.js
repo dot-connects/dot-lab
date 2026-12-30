@@ -947,3 +947,25 @@ test("/purchase/open gives a reinstalled phone its own paid, unconfirmed purchas
   assert.equal((await open("nope"))[0], 400);
   assert.deepEqual([await isPaid(env, "op1"), await isPaid(env, "op4"), await isPaid(env, "made-up"), await isPaid(env, null)], [true, false, false, false]);
 });
+
+test("REQUIRE_PAID closes /pick without a paid token, also for a request without a job", async () => {
+  env.REQUIRE_PAID = "1";
+  try {
+    assert.deepEqual(await call({ images: imgs(3) }).then(r => [r.status, r.body]), [402, { error: "unpaid" }]);
+    assert.equal((await call({ images: imgs(3), job: "0123456789abcdef0123456789abcdef" })).status, 402);
+    assert.equal(calls.length, 0);
+  } finally { delete env.REQUIRE_PAID; }
+});
+
+test("lost books are refunded on a monthly count of their own, by refund time, and never use the person's refunds", async () => {
+  env.GOOGLE_SA_JSON = JSON.stringify((await googleKey()).sa); env.PACKAGE = "kr.dot.tripbook"; env.REFUND_MONTH = "3"; delete env.PURCHASE_LIMIT;
+  const g = fakeGoogle(), d = "00aa00aa00aa00aa";
+  for (const t of ["l1", "l2", "l3", "l4"]) assert.equal((await buy(d, "b" + t, t)).status, 200);
+  db.prepare("UPDATE purchases SET ts = 1 WHERE token LIKE 'l%'").run();   // bought long ago: the count is by refund time
+  for (const t of ["l1", "l2", "l3"]) assert.equal((await giveBack(d, "b" + t, t, "lost")).status, 200);
+  assert.deepEqual(await giveBack(d, "bl4", "l4", "lost").then(r => [r.status, r.body]), [429, { error: "limit" }]);
+  assert.equal((await giveBack(d, "bl1", "l1", "lost")).status, 200);   // again: already refunded
+  assert.equal(g.refunds, 3);
+  assert.equal((await call({ device: d }, { path: "/refunds" })).body.refunds, 0);
+  assert.equal(db.prepare("SELECT state FROM purchases WHERE token = 'l4'").get().state, "paid");
+});
