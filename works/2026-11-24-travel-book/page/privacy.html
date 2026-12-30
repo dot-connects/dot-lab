@@ -62,7 +62,7 @@ a{color:var(--blue)}
     구매가 맞는지 확인하고 환불을 처리하려고 우리 서버가 Google Play Developer API에 이 구매 정보를 보냅니다.
     환불과 거래 기록에 필요한 동안 보관하며, 「전자상거래 등에서의 소비자보호에 관한 법률」에 따라 대금결제 및 재화 공급 기록은 5년간 보관합니다.</li>
   <li><b>책 선물 (선물하기를 눌렀을 때만)</b>: 그 책과 책에 든 사진·영상, 책 제목, 적었다면 보내는 사람 이름을 우리 서버(Cloudflare R2)에 올립니다.
-    그 책에는 사진을 찍은 시각과 위치, 다닌 길이 들어 있고, 다듬기에서 바꾸거나 뺀 사진도 함께 올라갈 수 있습니다. 선물 코드를 아는 사람은 누구나 그 책을 받을 수 있습니다. 올린 책은 7일 뒤에 지웁니다. 제목과 보내는 사람 이름은 "기간이 지난 코드"라고
+    책에 보이는 사진과 영상만 올라가고, 사진을 찍은 시각이 함께 들어 있습니다. 찍은 위치와 다닌 길은 책에 "다닌 길" 지도 쪽이 있을 때만 들어 있습니다. 2026년 12월 31일에 나온 버전보다 전의 앱에서 보낸 책에는 위치와, 다듬기에서 바꾸거나 뺀 사진도 들어 있을 수 있습니다. 선물 코드를 아는 사람은 누구나 그 책을 받을 수 있습니다. 올린 책은 7일 뒤에 지웁니다. 제목과 보내는 사람 이름은 "기간이 지난 코드"라고
     알려 주려고 그 뒤 60일까지 두고 지웁니다.</li>
   <li><b>취소할 때 적은 의견 (적었을 때만)</b>: 책을 취소하면서 고른 이유와 적은 글을 책 번호와 함께 저장합니다. 기기 번호는 의견에 적지 않지만,
     같은 책 번호가 있는 환불 기록과 견주면 이어질 수 있습니다. 1년 뒤에 지웁니다.</li>
@@ -134,7 +134,7 @@ There is no sign-up, no ads and no analytics. This is everything the app handles
     Our server sends the purchase to the Google Play Developer API to verify it and to process refunds. Records are kept as long as needed for refunds and
     bookkeeping; under the Korean Act on Consumer Protection in Electronic Commerce, payment and supply records are kept for 5 years.</li>
   <li><b>Gifting a book (only when you choose to gift)</b>: that book with its photos and videos, its title and, if you typed one,
-    the sender name are uploaded to our server (Cloudflare R2). The book file includes when and where its photos were taken and the route, and photos you swapped out or removed while editing may be uploaded with it. Anyone who knows the gift code can download the book. The uploaded
+    the sender name are uploaded to our server (Cloudflare R2). Only the photos and videos the book shows are uploaded, with the time they were taken. Where they were taken and the route are included only if the book has a route map page. Books sent from app versions older than the one released on December 31, 2026 may also include locations, and photos you swapped out or removed while editing. Anyone who knows the gift code can download the book. The uploaded
     book is deleted after 7 days. The title and sender name are kept for 60 more days, so an old code can be answered as "expired",
     then deleted.</li>
   <li><b>Feedback when cancelling (only if you give it)</b>: the reasons you tap and the note you write are stored with the book ID.
