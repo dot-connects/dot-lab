@@ -32,7 +32,6 @@ async function accessToken(env) {
 }
 
 const AUTO_MONTH = 10;   // default for env.AUTO_MONTH: refunds the app makes on its own (pick failure, AI ceiling, unsaved book) a KST month per phone
-const kstMonthStart = () => Date.parse(new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 7) + "-01T00:00:00Z") - 9 * 3600_000;
 const google = (env, path, init = {}) => accessToken(env).then(auth => (env.fetchGoogle || fetch)(
   `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${encodeURIComponent(env.PACKAGE)}/${path}`,
   { signal: AbortSignal.timeout(20_000), ...init, headers: { authorization: `Bearer ${auth}` } }));
@@ -92,6 +91,18 @@ async function refundClaimed(env, b, row) {
   }
 }
 
+/** One of [limit] places under [key] ("user|", "auto|" or "lost|" + month, in `refunds`) for this order, by refund time. The insert is
+ *  the check, so two refunds at once cannot both take the last place; the same order asked again keeps its own. */
+async function takePlace(env, key, dev, order, limit) {
+  await env.DB.prepare(`INSERT OR IGNORE INTO refunds (month, dev, book, ts) SELECT ?1, ?2, ?3, ?4
+    WHERE (SELECT COUNT(*) FROM refunds WHERE month = ?1 AND dev = ?2) < ?5`).bind(key, dev, order, Date.now(), limit).run();
+  return !!await env.DB.prepare("SELECT 1 AS n FROM refunds WHERE month = ?1 AND dev = ?2 AND book = ?3").bind(key, dev, order).first();
+}
+
+/** Purchases made in [from, to) ms, and how many of those are given back by now (at Google, or parked for the operator). Counts only. */
+export const orderCounts = async (env, from, to) => env.DB.prepare(
+  "SELECT COUNT(*) AS payments, COALESCE(SUM(state != 'paid'), 0) AS refunds FROM purchases WHERE ts >= ?1 AND ts < ?2").bind(from, to).first();
+
 /** Is [token] a purchase this Worker verified and has not refunded? */
 export const isPaid = async (env, token) => TOKEN.test(token || "") &&
   !!(await env.DB.prepare("SELECT 1 AS n FROM purchases WHERE token = ?1 AND state = 'paid'").bind(token).first());
@@ -127,25 +138,15 @@ export async function handlePurchase(req, env, path, hashDevice, ctx) {
     if (row.confirmed) return json({ error: "confirmed" }, 409);
     const month = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 7);
     if (b.reason === "user") {
-      // counted here, not trusted to the app: this refund is recorded (idempotent per book, the same row /refund writes), then the month counted
+      // the book's row is the number the app shows (the same row /refund writes). It decides nothing: refused tries and other books raise it too
       await env.DB.prepare("INSERT OR IGNORE INTO refunds (month, dev, book, ts) VALUES (?1, ?2, ?3, ?4)").bind(month, dev, b.book, Date.now()).run();
-      const n = (await env.DB.prepare("SELECT COUNT(*) AS n FROM refunds WHERE month = ?1 AND dev = ?2").bind(month, dev).first()).n;
-      // the count is per book id, which the app picks: a second purchase under a book already refunded this way is refused
-      const again = await env.DB.prepare("SELECT 1 AS n FROM purchases WHERE dev = ?1 AND book = ?2 AND token != ?3 AND state = 'refunded' AND reason = 'user'").bind(dev, b.book, b.token).first();
-      if (n > Number(env.REFUND_MONTH ?? 3) || again) return json({ error: "limit" }, 429);
+      if (!await takePlace(env, `user|${month}`, dev, row.order_id, Number(env.REFUND_MONTH ?? 3))) return json({ error: "limit" }, 429);
     } else if (b.reason === "lost") {
       // the book is gone from the phone (reinstalled, or an old version deleted it unrefunded): not one of the person's own
-      // refunds, so a count of its own. Same table under "lost|<month>", by refund time and per order (not per
-      // book id, which the app picks); the insert is the check (atomic)
-      const key = `lost|${month}`;
-      await env.DB.prepare(`INSERT OR IGNORE INTO refunds (month, dev, book, ts) SELECT ?1, ?2, ?3, ?4
-        WHERE (SELECT COUNT(*) FROM refunds WHERE month = ?1 AND dev = ?2) < ?5`).bind(key, dev, row.order_id, Date.now(), Number(env.LOST_MONTH ?? 3)).run();
-      if (!await env.DB.prepare("SELECT 1 AS n FROM refunds WHERE month = ?1 AND dev = ?2 AND book = ?3").bind(key, dev, row.order_id).first()) return json({ error: "limit" }, 429);
+      // refunds, so a count of its own
+      if (!await takePlace(env, `lost|${month}`, dev, row.order_id, Number(env.LOST_MONTH ?? 3))) return json({ error: "limit" }, 429);
     } else {
-      // ponytail: counted by purchase time (no refunded_at column), add one if the month edge ever matters
-      const n = (await env.DB.prepare("SELECT COUNT(*) AS n FROM purchases WHERE dev = ?1 AND state = 'refunded' AND reason = 'auto' AND ts >= ?2")
-        .bind(dev, kstMonthStart()).first()).n;
-      if (n >= Number(env.AUTO_MONTH ?? AUTO_MONTH)) return json({ error: "limit" }, 429);
+      if (!await takePlace(env, `auto|${month}`, dev, row.order_id, Number(env.AUTO_MONTH ?? AUTO_MONTH))) return json({ error: "limit" }, 429);
     }
     // claim the row before asking Google, so two refunds at once (or a confirm racing a refund) can't both go through.
     // waitUntil: a phone that drops the line must not leave the row at 'refunding' for good

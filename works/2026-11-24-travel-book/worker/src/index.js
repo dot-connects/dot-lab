@@ -8,7 +8,7 @@
 import { MemoryCounts, D1Counts } from "./counts.js";
 import { handleMap } from "./map.js";
 import { handleGift, giftCron } from "./gift.js";
-import { handlePurchase, isPaid, settleRefunds, stuckRefunds } from "./purchase.js";
+import { handlePurchase, isPaid, orderCounts, settleRefunds, stuckRefunds } from "./purchase.js";
 import { SYSTEM_PICK, SYSTEM_SCOUT, SCOUT_SCHEMA, systemWrite, systemRewrite, PICK_SCHEMA, WRITE_SCHEMA, REWRITE_SCHEMA,
   THEMES, systemLayout, LAYOUT_SCHEMA } from "./prompt.js";
 
@@ -50,6 +50,12 @@ const JOB = /^[A-Za-z0-9_-]{23,64}$/;   // the app sends 128 random bits: the na
 const MADE_CAP = 200;
 const REPORT_REASONS = ["harmful", "wrong", "photo", "other"];   // 문제 신고 in the app's settings
 const JOBS_A_BOOK = 20;
+/** The network an address belongs to (IPv6: its /48, one home may hold hundreds of /64s). */
+const network = ip => {
+  if (!ip?.includes(":")) return ip || "?";
+  const [a, b] = ip.split("::").map(x => x ? x.split(":") : []);
+  return (b ? [...a, ...Array(Math.max(0, 8 - a.length - b.length)).fill("0"), ...b] : a).slice(0, 3).join(":");
+};
 const FEEDBACK_CHIPS = ["photos", "text", "design", "pages", "other"];   // the refund popup's quick chips
 const DEVICE = /^[0-9a-f]{8,32}$/, BOOK = /^[A-Za-z0-9_-]{1,64}$/;   // ANDROID_ID is 16 hex
 const JOB_MAX_MS = 30 * 60_000, JOB_KEEP_MS = 24 * 3600_000;
@@ -275,6 +281,8 @@ export async function runJob(env, counts, job) {
 
 /** Cron: expired gifts (gift.js), drop rows older than a day, time out jobs stuck over 30 min (reservation kept). */
 export async function cron(env, counts, now = Date.now()) {
+  // yesterday's networks (/report). First and every minute: a late or failed run must not leave them a day longer than the policy says
+  await env.DB.prepare("DELETE FROM counts WHERE k >= 'rn|' AND k < ?1").bind(`rn|${kst(now).slice(0, 10)}`).run();
   await giftCron(env, now);
   if (Math.floor(now / 60_000) % 10 === 0) await settleRefunds(env);
   await env.DB.prepare("DELETE FROM jobs WHERE created < ?1").bind(now - JOB_KEEP_MS).run();
@@ -348,6 +356,14 @@ export async function handle(req, env, ctx, counts) {
       aiDown: down, refundStuck: await stuckRefunds(env),
       offToday: await counts.get(`of|${now.slice(0, 10)}`), reportsToday: await counts.get(`rp|${now.slice(0, 10)}`) });
   }
+  if (req.method === "GET" && url.pathname === "/orders") {   // ?from&to (ms): sales counts for the operator's weekly summary, behind a key of its own
+    if (env.LIMIT && !(await env.LIMIT.limit({ key: `orders|${req.headers.get("cf-connecting-ip") || "?"}` })).success) return json({ error: "slow" }, 429);
+    // hashed, so the comparison's time says nothing about the key
+    if (!env.OPS_KEY || await hashDevice(req.headers.get("x-ops-key") || "") !== await hashDevice(env.OPS_KEY)) return json({ error: "not found" }, 404);
+    const from = Number(url.searchParams.get("from")), to = Number(url.searchParams.get("to"));
+    if (!(from > 0 && to > from)) return json({ error: "range" }, 400);
+    return json(await orderCounts(env, from, to));
+  }
   const route = ROUTES[url.pathname], result = url.pathname === "/result", made = url.pathname === "/made", map = url.pathname === "/map", names = url.pathname === "/names";
   const refunds = url.pathname === "/refunds", refund = url.pathname === "/refund", report = url.pathname === "/report";
   const gift = url.pathname.startsWith("/gift/");   // 선물 코드 (gift.js): GET and PUT too, so before the POST-only check
@@ -404,7 +420,9 @@ export async function handle(req, env, ctx, counts) {
     try { b = await req.json(); } catch { return json({ error: "body" }, 400); }
     const text = typeof b?.text === "string" ? b.text.trim() : "";
     if (!REPORT_REASONS.includes(b?.reason) || text.length > 1000) return json({ error: "body" }, 400);
-    if (!(await counts.take(`rp|${kst().slice(0, 10)}`, 200))) return json({ error: "slow" }, 429);
+    // one network may not fill the day for everyone; its address is kept only hashed with a secret the app does not hold, and dropped by the cron the next day
+    const day = kst().slice(0, 10), net = await hashDevice(`${env.OPS_KEY || env.APP_TOKEN}|${day}|${network(req.headers.get("cf-connecting-ip"))}`);
+    if (!(await counts.take(`rn|${day}|${net}`, 20)) || !(await counts.take(`rp|${day}`, 200))) return json({ error: "slow" }, 429);
     await env.DB.prepare("INSERT INTO feedback (book, chips, text, ts) VALUES (NULL, ?1, ?2, ?3)").bind(`report:${b.reason}`, text, Date.now()).run();
     return json({ ok: true });
   }

@@ -989,12 +989,57 @@ test("/report keeps a reason and a note, nothing about the phone", async () => {
   assert.equal(await rep({ reason: "other", text: "x".repeat(1001) }), 400);
 });
 
-test("a second purchase under a book already refunded by the person is not refunded again", async () => {
+test("the person's refunds are counted per order, so one book id (the app picks it) or two at once cannot pass the month", async () => {
   env.GOOGLE_SA_JSON = JSON.stringify((await googleKey()).sa); env.PACKAGE = "kr.dot.tripbook"; env.REFUND_MONTH = "3"; delete env.PURCHASE_LIMIT;
-  fakeGoogle();
-  const d = "00cc00cc00cc00cc";
-  for (const t of ["n1", "n2"]) assert.equal((await buy(d, "one", t)).status, 200);
+  const g = fakeGoogle(), d = "00cc00cc00cc00cc", all = ["n1", "n2", "n3", "n4", "n5"];
+  for (const t of all) assert.equal((await buy(d, "one", t)).status, 200);
   assert.equal((await giveBack(d, "one", "n1", "user")).status, 200);
-  assert.equal((await giveBack(d, "one", "n1", "user")).status, 200);
-  assert.equal((await giveBack(d, "one", "n2", "user")).status, 429);
+  assert.equal((await giveBack(d, "one", "n1", "user")).status, 200);   // asked again: the same place
+  const st = (await Promise.all(all.slice(1).map(t => giveBack(d, "one", t, "user")))).map(r => r.status).sort();
+  assert.deepEqual(st, [200, 200, 429, 429]);
+  assert.equal(g.refunds, 3);
+  assert.equal((await call({ device: d }, { path: "/refunds" })).body.refunds, 1, "the number the app shows still counts books");
+});
+
+test("a refund someone is owed is not refused by other tries: different books given back at once fill the limit exactly", async () => {
+  env.GOOGLE_SA_JSON = JSON.stringify((await googleKey()).sa); env.PACKAGE = "kr.dot.tripbook"; env.REFUND_MONTH = "3"; env.AUTO_MONTH = "2"; delete env.PURCHASE_LIMIT;
+  const g = fakeGoogle();
+  for (const [reason, limit, d] of [["user", 3, "00dd00dd00dd00dd"], ["auto", 2, "00ee00ee00ee00ee"], ["lost", 3, "00ff00ff00ff00ff"]]) {
+    const all = [1, 2, 3, 4, 5, 6].map(i => reason + i), before = g.refunds;
+    for (const t of all) assert.equal((await buy(d, "b" + t, t)).status, 200);
+    db.prepare("UPDATE purchases SET ts = 1").run();   // bought in an earlier month
+    const st = (await Promise.all(all.map(t => giveBack(d, "b" + t, t, reason)))).map(r => r.status);
+    assert.equal(st.filter(s => s === 200).length, limit, reason + " at once");
+    assert.equal(g.refunds - before, limit);
+    const refused = all[st.indexOf(429)];
+    assert.equal((await giveBack(d, "b" + refused, refused, reason)).status, 429);
+  }
+});
+
+test("/report: one network cannot use up the day for everyone, and its address is not kept", async () => {
+  const rep = ip => handle(new Request("https://w/report", { method: "POST", headers: { "x-app-token": "tok", "cf-connecting-ip": ip },
+    body: JSON.stringify({ reason: "other", text: "" }) }), env, {}, counts).then(r => r.status);
+  for (let i = 0; i < 20; i++) assert.equal(await rep(`2001:db8::${i + 1}`), 200);
+  assert.equal(await rep("2001:db8:0:1:ffff::1"), 429, "the same /48 written another way");
+  assert.equal(await rep("2001:db8:1::1"), 200);
+  assert.equal(await rep("203.0.113.7"), 200);
+  assert.ok([...counts.m.keys()].every(k => !k.includes("2001") && !k.includes("203.0")));
+  const put = db.prepare("INSERT INTO counts VALUES (?, 1)"), DAY = 86400_000, midnight = Math.ceil(Date.now() / DAY) * DAY, kday = ms => new Date(ms + 9 * 3600_000).toISOString().slice(0, 10);
+  for (const k of [`rn|${kday(midnight - DAY)}|x`, `rn|${kday(midnight)}|x`, "m|2026-12"]) put.run(k);
+  await cron(env, counts, midnight);
+  assert.deepEqual(db.prepare("SELECT k FROM counts ORDER BY k").all().map(r => r.k), ["m|2026-12", `rn|${kday(midnight)}|x`]);
+});
+
+test("/orders: counts for a range, only with the operator's key", async () => {
+  const get = (q, key) => handle(new Request("https://w/orders" + q, { headers: key ? { "x-ops-key": key } : {} }), env, {}, counts).then(async r => [r.status, await r.json()]);
+  assert.equal((await get("?from=1&to=9", "undefined"))[0], 404, "no key set: closed");
+  assert.equal((await get("?from=1&to=9", ""))[0], 404);
+  env.OPS_KEY = "ops";
+  const put = db.prepare("INSERT INTO purchases (token, order_id, dev, book, state, ts) VALUES (?, ?, 'd', 'b', ?, ?)");
+  for (const [t, st, ts] of [["a", "paid", 10], ["b", "refunded", 11], ["c", "refunding", 19], ["d", "paid", 20], ["e", "paid", 9]]) put.run(t, "o" + t, st, ts);
+  assert.equal((await get("?from=10&to=20"))[0], 404);
+  assert.equal((await get("?from=10&to=20", "tok"))[0], 404);
+  assert.deepEqual(await get("?from=10&to=20", "ops"), [200, { payments: 3, refunds: 2 }]);
+  assert.deepEqual(await get("?from=100&to=200", "ops"), [200, { payments: 0, refunds: 0 }]);
+  assert.equal((await get("?from=20&to=10", "ops"))[0], 400);
 });
