@@ -140,6 +140,8 @@
     <string name="more_about_footer">알림 내용은 폰 밖으로 나가지 않아요.</string>
     <string name="more_privacy">개인정보 처리방침</string>
     <string name="more_weather_source">날씨 자료: Open-Meteo</string>
+    <string name="more_ad_consent">광고 동의 다시 고르기</string>
+    <string name="more_ad_consent_failed">열지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.</string>
     <string name="more_rate">Play에서 평가하기</string>
     <string name="more_version">버전</string>
     <string name="more_fonts_title">글꼴 라이선스</string>

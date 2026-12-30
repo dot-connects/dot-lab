@@ -140,6 +140,8 @@
     <string name="more_about_footer">Notification content never leaves your phone.</string>
     <string name="more_privacy">Privacy policy</string>
     <string name="more_weather_source">Weather data by Open-Meteo</string>
+    <string name="more_ad_consent">Ad privacy choices</string>
+    <string name="more_ad_consent_failed">Could not open it. Check your connection and try again.</string>
     <string name="more_rate">Rate on Google Play</string>
     <string name="more_version">Version</string>
     <string name="more_fonts_title">Font licenses</string>

@@ -66,8 +66,7 @@ class SettingsActivity : ComponentActivity() {
         kr.dot.sb.settings.ConfigStore.update(this) { kr.dot.sb.model.NewNames.relocalize(this, it) }
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT), navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT))
         granted.value = Perms.granted(this)
-        val fresh = runCatching { packageManager.getPackageInfo(packageName, 0).let { it.firstInstallTime == it.lastUpdateTime } }.getOrDefault(false)
-        firstRun = PermWalk.starts(fresh, walkDoneFile().exists(), ConfigStore.storedVersion(this), again = againFile().exists())
+        firstRun = PermWalk.starts(walkDoneFile().exists(), ConfigStore.storedVersion(this), again = againFile().exists())
         restoreWalk(savedInstanceState)
         kr.dot.sb.platform.clearOldWidgetHost(this)
         kr.dot.sb.platform.PostureProbe.attach(this, "설정") // plan-r15 measurement (personal build, foldables)
@@ -231,7 +230,7 @@ class SettingsActivity : ComponentActivity() {
 
     /**
      * plan-r15 F8 처음 설정으로: the config back to defaults, every persisted folder grant released, and the first run
-     * opens again (the done mark goes, the "again" mark makes [PermWalk.starts] skip the fresh-install check).
+     * opens again (the done mark goes, the "again" mark makes [PermWalk.starts] open it whatever is saved).
      */
     private fun reset() {
         contentResolver.persistedUriPermissions.forEach { p ->

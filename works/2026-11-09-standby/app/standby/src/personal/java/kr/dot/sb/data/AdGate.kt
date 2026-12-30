@@ -9,6 +9,12 @@ object AdGate {
     /** Nothing to count: this build has no ads. */
     @Suppress("UNUSED_PARAMETER")
     fun minutesLeft(ctx: Context): Int = 0
+
+    @Suppress("UNUSED_PARAMETER")
+    fun consentAsked(ctx: Context): Boolean = false
+
+    @Suppress("UNUSED_PARAMETER")
+    fun openConsent(ctx: Context, failed: () -> Unit) = Unit
 }
 
 @Composable

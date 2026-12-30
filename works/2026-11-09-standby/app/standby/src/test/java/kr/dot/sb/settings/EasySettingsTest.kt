@@ -46,18 +46,17 @@ class EasySettingsTest {
         assertNull(PermWalk.next(listOf(Perm.SCREEN_SAVER), setOf(Perm.SCREEN_SAVER)))
     }
 
-    @Test fun walkStartsOnlyOnAFreshInstall() {
-        assertTrue(PermWalk.starts(fresh = true, done = false, storedVersion = null))
-        assertTrue(PermWalk.starts(fresh = true, done = false, storedVersion = 11)) // restored from a backup: still walks
-        assertFalse(PermWalk.starts(fresh = false, done = false, storedVersion = null)) // an update without a saved config
-        assertFalse(PermWalk.starts(fresh = true, done = false, storedVersion = 10)) // a v10 config = the app was used before
-        assertFalse(PermWalk.starts(fresh = true, done = true, storedVersion = null))
+    @Test fun walkStartsUntilItWasDone() {
+        assertTrue(PermWalk.starts(done = false, storedVersion = null)) // also when Play updated the app before it was opened
+        assertTrue(PermWalk.starts(done = false, storedVersion = 11)) // restored from a backup: still walks
+        assertFalse(PermWalk.starts(done = false, storedVersion = 10)) // a v10 config = the app was used before
+        assertFalse(PermWalk.starts(done = true, storedVersion = null))
     }
 
     /** plan-r15 F8 처음 설정으로: the first run opens again on an old install, until it is done. */
     @Test fun resetBringsTheFirstRunBackOnce() {
-        assertTrue(PermWalk.starts(fresh = false, done = false, storedVersion = 10, again = true))
-        assertFalse(PermWalk.starts(fresh = false, done = true, storedVersion = 15, again = true))
+        assertTrue(PermWalk.starts(done = false, storedVersion = 10, again = true))
+        assertFalse(PermWalk.starts(done = true, storedVersion = 15, again = true))
     }
 
     /** r56: only the two grants ChargeRules.decide refuses without count; the listener and the screen saver do not. */

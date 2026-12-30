@@ -742,11 +742,18 @@ private val FONT_NAMES = mapOf(
 fun AboutScreen(config: AppConfig, nav: Nav, env: SettingsEnv, back: () -> Unit) {
     var resetting by rememberSaveable { mutableStateOf(false) }
     val missing = Perms.wanted(config, env.granted)
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val adConsent = remember { kr.dot.sb.data.AdGate.consentAsked(ctx) }
     Page(stringResource(R.string.more_about_title), back) {
         Section(stringResource(R.string.lang_title)) { item { LanguagePicker(Modifier.fillMaxWidth().padding(16.dp)) } }
         Section(null, footer = stringResource(R.string.more_about_footer)) {
             item { NavRow(stringResource(R.string.more_perms_title), { nav.push(Routes.PERMS) }, badge = if (missing.isEmpty()) stringResource(R.string.more_perms_badge_ok) else pluralStringResource(R.plurals.more_perms_needed, missing.size, missing.size), badgeOk = missing.isEmpty()) }
             item { val uri = androidx.compose.ui.platform.LocalUriHandler.current; NavRow(stringResource(R.string.more_privacy), { runCatching { uri.openUri(PRIVACY_URL) } }) }
+            if (adConsent) item {
+                NavRow(stringResource(R.string.more_ad_consent), {
+                    kr.dot.sb.data.AdGate.openConsent(ctx) { android.widget.Toast.makeText(ctx, R.string.more_ad_consent_failed, android.widget.Toast.LENGTH_LONG).show() }
+                })
+            }
             // Open-Meteo's licence (CC BY 4.0) asks for a visible link next to the data's use
             item { val uri = androidx.compose.ui.platform.LocalUriHandler.current; NavRow(stringResource(R.string.more_weather_source), { runCatching { uri.openUri("https://open-meteo.com/") } }) }
             item { val uri = androidx.compose.ui.platform.LocalUriHandler.current; NavRow(stringResource(R.string.more_rate), { runCatching { uri.openUri("https://play.google.com/store/apps/details?id=kr.dot.standscreen") } }) }

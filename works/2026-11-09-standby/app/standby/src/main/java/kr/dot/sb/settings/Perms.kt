@@ -187,10 +187,11 @@ data class PermWalk(val asked: Set<Perm> = emptySet(), val current: Perm? = null
         fun next(missing: List<Perm>, asked: Set<Perm>): Perm? = missing.firstOrNull { it !in asked }
 
         /**
-         * Whether the first run (plan-r15 F3) opens: fresh install only (an update, or a config saved before r13, v <= 10,
-         * never), once. [again] = 정보 › 처음 설정으로 asked for it (F8): it opens whatever the install looks like, until done.
+         * Whether the first run (plan-r15 F3) opens: until it was done once, except for a config saved before r13 (v <= 10:
+         * the app was in use before the first run existed). The install times do not count: Play may update the app before it
+         * is opened the first time. [again] = 정보 › 처음 설정으로 asked for it (F8).
          */
-        fun starts(fresh: Boolean, done: Boolean, storedVersion: Int?, again: Boolean = false): Boolean =
-            !done && (again || (fresh && (storedVersion == null || storedVersion > 10)))
+        fun starts(done: Boolean, storedVersion: Int?, again: Boolean = false): Boolean =
+            !done && (again || storedVersion == null || storedVersion > 10)
     }
 }

@@ -42,7 +42,24 @@ object AdGate {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putLong(UNTIL, AdUnlock.grant(System.currentTimeMillis())).apply()
     }
+
+    /**
+     * Someone answered the consent form before (Europe, UK): only they get the row that opens it again. The form leaves its answer
+     * in the default preferences (IAB TCF); the SDK's own consentStatus is unknown until a request is made in this process.
+     */
+    fun consentAsked(ctx: Context): Boolean =
+        !ctx.getSharedPreferences("${ctx.packageName}_preferences", Context.MODE_PRIVATE).getString("IABTCF_TCString", null).isNullOrEmpty()
+
+    /** The consent choices again; [failed] = it could not be shown (offline, or no form is needed here any more). */
+    fun openConsent(ctx: Context, failed: () -> Unit) {
+        val activity = activityOf(ctx) ?: return failed()
+        UserMessagingPlatform.getConsentInformation(activity).requestConsentInfoUpdate(activity, ConsentRequestParameters.Builder().build(), {
+            UserMessagingPlatform.showPrivacyOptionsForm(activity) { error -> if (error != null) failed() }
+        }, { failed() })
+    }
 }
+
+private fun activityOf(ctx: Context): Activity? = generateSequence(ctx) { (it as? android.content.ContextWrapper)?.baseContext }.firstNotNullOfOrNull { it as? Activity }
 
 /** An ad that is not there after this long lets the user through. */
 private const val LOAD_MS = 8_000L
@@ -66,7 +83,7 @@ fun rememberAdGate(): (() -> Unit) -> Unit {
         val load = flow.load()
         fun pass() { if (flow.loading(load)) flow.end(run = true) }
         // LocalContext may be a wrapper; no activity = no ad, let the user through
-        val activity = generateSequence(ctx) { (it as? android.content.ContextWrapper)?.baseContext }.firstNotNullOfOrNull { it as? Activity } ?: return pass()
+        val activity = activityOf(ctx) ?: return pass()
         val consent = UserMessagingPlatform.getConsentInformation(ctx)
         fun request() {
             if (!flow.loading(load)) return

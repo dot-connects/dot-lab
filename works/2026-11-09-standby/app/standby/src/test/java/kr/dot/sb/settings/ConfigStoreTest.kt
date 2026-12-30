@@ -34,10 +34,10 @@ class ConfigStoreTest {
         org.robolectric.Shadows.shadowOf(ctx.packageManager).installPackage(i)
     }
 
-    /** An app updated from a version that never saved anything was showing every page: they stay. */
-    @Test fun anUpdateWithNothingSavedKeepsEveryPage() {
+    /** Nothing saved = never opened, also when Play updated the app in between: it starts like any new install. */
+    @Test fun anUpdateBeforeTheFirstOpenStartsFresh() {
         updated()
-        assertEquals(8, Pages.visible(ConfigStore.flow(ctx).value).size)
+        assertEquals(Pages.visible(kr.dot.sb.model.Presets.fresh()), Pages.visible(ConfigStore.flow(ctx).value))
     }
 
     // ---- plan-r15 C8: a save that does not decode never costs the user their settings ----
