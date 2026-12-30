@@ -235,6 +235,9 @@ fun PetScreen(onBack: () -> Unit) {
         if (dev && kr.dot.catchpet.BuildConfig.DEBUG) Developer(ctx)
         val lost = remember { kr.dot.catchpet.billing.Billing.lost(ctx) }
         if (lost > 0) Note("예전에 산 펫 ${lost}마리를 이 폰에서 찾지 못했어요. dotconnects.lab@gmail.com 으로 알려 주시면 돌려드릴게요.")
+        Text("Play에서 평가하기", fontFamily = Book.Body, fontSize = 14.sp, color = Book.Muted,
+            modifier = Modifier.align(Alignment.CenterHorizontally).clip(RoundedCornerShape(50))
+                .clickable { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=kr.dot.catchpet"))) } }.padding(12.dp))
         // Play policy: the privacy policy reachable inside the app (T-0203)
         Text("개인정보 처리방침", fontFamily = Book.Body, fontSize = 14.sp, color = Book.Muted,
             modifier = Modifier.align(Alignment.CenterHorizontally).clip(RoundedCornerShape(50))
