@@ -3,7 +3,7 @@
 그냥 시켜봄 — 이게 될까? 싶던 걸 일단 시켜 봅니다. (D:OT lab · Will this even work? We try it anyway.)
 
 - Play: https://dot-connects.github.io/dot-lab/
-- Blog (one post per work): [www.dotconnects.kr/search/label/실험](https://www.dotconnects.kr/search/label/%EC%8B%A4%ED%97%98)
+- Blog: https://www.dotconnects.kr/ · Works: https://lab.dotconnects.kr/
 
 One folder per work under `works/<yyyy-mm-dd>-<slug>/`:
 
@@ -57,8 +57,7 @@ Then the operator opens the Threads post on the phone.
 deploy. Wait that long (or close the in-app window) before judging a fix on the phone.
 
 **Blog post (`blog_html`, T-0174 3b, 2026-10-26).** The post is the only part Google reads (it never reads inside
-the iframe), so it must explain the work, not just link it. Reader = players; a short dev note goes last. Model posts:
-[#001](https://www.dotconnects.kr/2026/10/001.html), [#002](https://www.dotconnects.kr/2026/10/2026-10-23-kimchi-fried-rice.html).
+the iframe), so it must explain the work, not just link it. Reader = players; a short dev note goes last.
 Required:
 - Title = the search phrase first, the number last: `지도 안 보고 한반도 그리기 테스트, 몇 점 나올까? (실험 #001)`.
 - Lead with a real result from the work (a measured score, a funny fail line), what you do, how long, which device.
