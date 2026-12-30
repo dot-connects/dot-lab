@@ -8,7 +8,7 @@
 import { MemoryCounts, D1Counts } from "./counts.js";
 import { handleMap } from "./map.js";
 import { handleGift, giftCron } from "./gift.js";
-import { handlePurchase, settleRefunds, stuckRefunds } from "./purchase.js";
+import { handlePurchase, isPaid, settleRefunds, stuckRefunds } from "./purchase.js";
 import { SYSTEM_PICK, SYSTEM_SCOUT, SCOUT_SCHEMA, systemWrite, systemRewrite, PICK_SCHEMA, WRITE_SCHEMA, REWRITE_SCHEMA,
   THEMES, systemLayout, LAYOUT_SCHEMA } from "./prompt.js";
 
@@ -348,7 +348,7 @@ export async function handle(req, env, ctx, counts) {
   const route = ROUTES[url.pathname], result = url.pathname === "/result", made = url.pathname === "/made", map = url.pathname === "/map", names = url.pathname === "/names";
   const refunds = url.pathname === "/refunds", refund = url.pathname === "/refund";
   const gift = url.pathname.startsWith("/gift/");   // 선물 코드 (gift.js): GET and PUT too, so before the POST-only check
-  const purchase = ["/purchase", "/purchase/refund", "/purchase/confirm"].includes(url.pathname);
+  const purchase = ["/purchase", "/purchase/refund", "/purchase/confirm", "/purchase/open"].includes(url.pathname);
   if (!gift && (req.method !== "POST" || !(route || result || made || map || names || refunds || refund || purchase))) return json({ error: "not found" }, 404);
   if (!env.APP_TOKEN || req.headers.get("x-app-token") !== env.APP_TOKEN) return json({ error: "token" }, 401);
   if (gift) return handleGift(req, env, url);
@@ -424,6 +424,8 @@ export async function handle(req, env, ctx, counts) {
   if (kind === "layout" && ((asJob && !JOB.test(body.job)) || !Object.hasOwn(THEMES, body.theme) || !Array.isArray(body.catalog) || !body.catalog.length ||
     body.catalog.length > MAX_CATALOG || JSON.stringify(body.prev ?? null).length > MAX_PREV)) return json({ error: "body" }, 400);
   if (!env.OPENAI_KEY) return json({ error: "off" }, 503);
+  // off until the apps without the header (vc9 and older) are gone; then "1" = the two dear calls answer paid books only
+  if (env.REQUIRE_PAID === "1" && asJob && !(await isPaid(env, req.headers.get("x-paid")))) return json({ error: "unpaid" }, 402);
   if (asJob) {   // idempotent: the same job never calls the model twice
     const row = await getJob(env.DB, body.job);
     if (row) return json(await queuedState(env, counts, row));

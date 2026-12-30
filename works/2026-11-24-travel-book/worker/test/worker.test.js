@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 import { handle, cron, runJob, MemoryCounts, D1Counts, reserveMills, realMills } from "../src/index.js";
-import { serviceJwt } from "../src/purchase.js";
+import { isPaid, serviceJwt } from "../src/purchase.js";
 
 const B64 = "/9j/" + "A".repeat(300);
 let counts, env, calls, logs, waits, db;
@@ -932,4 +932,18 @@ test("a row left at refunding is set right by the cron", async () => {
   await cron(env, counts, 600_000);
   assert.equal(purchaseRow("q2").state, "refunded");
   assert.equal(purchaseRow("q1").state, "paid");
+});
+
+test("/purchase/open gives a reinstalled phone its own paid, unconfirmed purchases only", async () => {
+  env.GOOGLE_SA_JSON = JSON.stringify((await googleKey()).sa); env.PACKAGE = "kr.dot.tripbook"; env.AUTO_MONTH = "10"; delete env.PURCHASE_LIMIT;
+  fakeGoogle();
+  const d = "0123456789abcdef", other = "fedcba9876543210";
+  for (const [dev, book, t] of [[d, "credit", "op1"], [d, "opB", "op2"], [d, "opC", "op3"], [d, "opD", "op4"], [other, "opE", "op5"]]) assert.equal((await buy(dev, book, t)).status, 200);
+  assert.equal((await call({ device: d, book: "opC", token: "op3" }, { path: "/purchase/confirm" })).status, 200);
+  assert.equal((await giveBack(d, "opD", "op4", "auto")).status, 200);
+  const open = device => call({ device }, { path: "/purchase/open" }).then(r => [r.status, r.body]);
+  assert.deepEqual(await open(d), [200, { open: [{ book: "credit", token: "op1" }, { book: "opB", token: "op2" }] }]);
+  assert.deepEqual(await open("0000000000000000"), [200, { open: [] }]);
+  assert.equal((await open("nope"))[0], 400);
+  assert.deepEqual([await isPaid(env, "op1"), await isPaid(env, "op4"), await isPaid(env, "made-up"), await isPaid(env, null)], [true, false, false, false]);
 });

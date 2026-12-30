@@ -92,10 +92,21 @@ async function refundClaimed(env, b, row) {
   }
 }
 
+/** Is [token] a purchase this Worker verified and has not refunded? */
+export const isPaid = async (env, token) => TOKEN.test(token || "") &&
+  !!(await env.DB.prepare("SELECT 1 AS n FROM purchases WHERE token = ?1 AND state = 'paid'").bind(token).first());
+
 export async function handlePurchase(req, env, path, hashDevice, ctx) {
   if (req.method !== "POST") return json({ error: "not found" }, 404);
   let b;
   try { b = await req.json(); } catch { return json({ error: "body" }, 400); }
+  if (path === "/purchase/open") {   // after a reinstall: this phone's paid, unconfirmed purchases, so the app can use or refund them
+    if (!DEVICE.test(b?.device)) return json({ error: "body" }, 400);
+    const dev = await hashDevice(b.device);
+    if (env.PURCHASE_LIMIT && !(await env.PURCHASE_LIMIT.limit({ key: dev })).success) return json({ error: "slow" }, 429);
+    const rows = (await env.DB.prepare("SELECT book, token FROM purchases WHERE dev = ?1 AND state = 'paid' AND confirmed = 0 ORDER BY ts LIMIT 20").bind(dev).all()).results;
+    return json({ open: rows.map(r => ({ book: r.book, token: r.token })) });
+  }
   if (!DEVICE.test(b?.device) || !BOOK.test(b?.book) || !TOKEN.test(b?.token)) return json({ error: "body" }, 400);
   if (path === "/purchase/refund" && b.reason !== "user" && b.reason !== "auto") return json({ error: "body" }, 400);
   const dev = await hashDevice(b.device);
