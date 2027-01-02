@@ -2,6 +2,9 @@ package kr.dot.sb.data
 
 import android.app.Activity
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -50,12 +53,41 @@ object AdGate {
     fun consentAsked(ctx: Context): Boolean =
         !ctx.getSharedPreferences("${ctx.packageName}_preferences", Context.MODE_PRIVATE).getString("IABTCF_TCString", null).isNullOrEmpty()
 
-    /** The consent choices again; [failed] = it could not be shown (offline, or no form is needed here any more). */
+    /** Taps before this moment are ignored: one is already on its way to the form. */
+    private var openingUntil = 0L
+
+    /** Only the latest tap may show the form: on a slow network an earlier one can answer after [openingUntil]. */
+    private var turn = 0
+
+    /**
+     * The consent choices again; [failed] = it could not be shown (offline, or no form is needed here any more). The SDK
+     * only starts loading the form when the update succeeds and answers with an error until it is there, so showing it
+     * is tried again for [LOAD_MS]. An activity that is gone by then (turned, folded, left) gets neither form nor message.
+     */
     fun openConsent(ctx: Context, failed: () -> Unit) {
         val activity = activityOf(ctx) ?: return failed()
-        UserMessagingPlatform.getConsentInformation(activity).requestConsentInfoUpdate(activity, ConsentRequestParameters.Builder().build(), {
-            UserMessagingPlatform.showPrivacyOptionsForm(activity) { error -> if (error != null) failed() }
-        }, { failed() })
+        if (SystemClock.elapsedRealtime() < openingUntil) return
+        openingUntil = SystemClock.elapsedRealtime() + LOAD_MS
+        val mine = ++turn
+        fun gone() = activity.isFinishing || activity.isDestroyed
+        fun fail() { if (mine != turn) return; openingUntil = 0L; if (!gone()) failed() }
+        val consent = UserMessagingPlatform.getConsentInformation(activity)
+        consent.requestConsentInfoUpdate(activity, ConsentRequestParameters.Builder().build(), {
+            val giveUp = SystemClock.elapsedRealtime() + LOAD_MS
+            fun show() {
+                if (mine != turn) return
+                if (gone()) { openingUntil = 0L; return }
+                UserMessagingPlatform.showPrivacyOptionsForm(activity) { error ->
+                    when {
+                        error == null -> openingUntil = 0L
+                        consent.privacyOptionsRequirementStatus == ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED &&
+                            SystemClock.elapsedRealtime() < giveUp -> Handler(Looper.getMainLooper()).postDelayed({ show() }, 500)
+                        else -> fail()
+                    }
+                }
+            }
+            show()
+        }, { fail() })
     }
 }
 

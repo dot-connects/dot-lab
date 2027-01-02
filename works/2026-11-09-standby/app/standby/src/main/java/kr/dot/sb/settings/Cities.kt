@@ -39,6 +39,11 @@ object Cities {
         Entry("런던", "London", 51.5074, -0.1278, "Europe/London"), Entry("뉴욕", "New York", 40.7128, -74.0060, "America/New_York"),
         Entry("로스앤젤레스", "Los Angeles", 34.0522, -118.2437, "America/Los_Angeles"),
         Entry("호놀룰루", "Honolulu", 21.3069, -157.8583, "Pacific/Honolulu"), Entry("시드니", "Sydney", -33.8688, 151.2093, "Australia/Sydney"),
+        // after the ones [suggest] shows; without them [forZone] gives these zones a neighbour's capital
+        Entry("타이베이", "Taipei", 25.0330, 121.5654, "Asia/Taipei"), Entry("홍콩", "Hong Kong", 22.3193, 114.1694, "Asia/Hong_Kong"),
+        Entry("마닐라", "Manila", 14.5995, 120.9842, "Asia/Manila"), Entry("쿠알라룸푸르", "Kuala Lumpur", 3.1390, 101.6869, "Asia/Kuala_Lumpur"),
+        Entry("자카르타", "Jakarta", -6.2088, 106.8456, "Asia/Jakarta"), Entry("뉴델리", "New Delhi", 28.6139, 77.2090, "Asia/Kolkata"),
+        Entry("카라치", "Karachi", 24.8607, 67.0011, "Asia/Karachi"), Entry("다카", "Dhaka", 23.8103, 90.4125, "Asia/Dhaka"),
     )
     private val ALL = KOREA + WORLD
 

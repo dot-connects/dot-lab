@@ -71,6 +71,10 @@ class RegionTest {
         assertEquals("London", city("Europe/Dublin"))
         assertEquals("Sydney", city("Australia/Perth"))
         assertEquals("Sydney", city("Pacific/Auckland"))
+        assertEquals("Taipei", city("Asia/Taipei"))
+        assertEquals("Hong Kong", city("Asia/Hong_Kong"))
+        assertEquals("New Delhi", city("Asia/Calcutta")) // the older id some phones still report
+        assertEquals("Karachi", city("Asia/Karachi"))
         assertNull(city("Asia/Seoul"))
         assertNull(city("not a zone"))
     }

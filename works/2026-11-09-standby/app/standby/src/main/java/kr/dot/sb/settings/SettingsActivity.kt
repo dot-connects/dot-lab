@@ -237,7 +237,7 @@ class SettingsActivity : ComponentActivity() {
         contentResolver.persistedUriPermissions.forEach { p ->
             runCatching { contentResolver.releasePersistableUriPermission(p.uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
         }
-        update { kr.dot.sb.model.Presets.fresh() }
+        update { kr.dot.sb.model.NewNames.relocalize(this, kr.dot.sb.model.Presets.fresh()) }
         kr.dot.sb.ui.board.LastCard.write(this, kr.dot.sb.ui.board.LastCard.CLOCK_FACE, "")
         runCatching { walkDoneFile().delete(); againFile().createNewFile() }
         firstRun = true
